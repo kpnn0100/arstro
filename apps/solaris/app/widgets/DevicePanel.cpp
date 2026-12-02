@@ -197,7 +197,7 @@ namespace solaris_ui
             mFace = std::make_shared<AnalogFace>(*this);
             if (d.type == "pulsar") // R-UI-19: Pulsar is drawn as the machine it is named after
             {
-                mFace->skin = AnalogFace::Skin::Hardware;
+                mFace->skin = AnalogFace::Skin::Neon; // R-UI-21: the look the user chose of five
                 mFace->brand = d.label;
             }
             mFace->build(d);

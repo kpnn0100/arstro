@@ -4543,3 +4543,13 @@ the tallest fits the plugin's 780-high editor and the application's 822-high win
 in; the rack in the signal's order; a selector stepped and dragged; a lamp key), `test_pulsars_face_is_a_machine` (a
 tab sends no line; a selector's step sends `set dv_1.lfo2.sync="4 bars"`; `reveal` brings the FX page). Frames
 `page0…4.png` (the application's `pulsar shot --page`) looked at.
+
+### DR-UI-21 The Neon face (R-UI-21)
+`AnalogFace::Skin::Neon`; `hardware()` is true for Hardware AND Neon (the layout's question), `neon()` for the drawing.
+`DevicePanel::build` gives `pulsar` the Neon skin. Each machine paint function begins with its Neon variant and
+returns: `paintChassis` (the room's radial light, the two rails, the nameplate), `paintPlate` (glass; the title muted
+while the module's lamp key is off), `paintKnobHardware` (track, three passes of glow, the ring, the cap, the dot),
+`paintSwitchHardware`, `paintSelector`, `paintPower`, `paintTabs` (the sliding pill), `paintGlass`; `paintScreen`
+draws its trace through `trace()` (the accent, or `neon::cyan`). Tokens: `Theme.h` `neon::`. The application's deck:
+`apps/pulsar/PulsarApp.cpp` `deck()`. No geometry, gesture or line changed: the tests of R-UI-19 / R-UI-20 pass
+unedited. Frames `neon0.png`, `neon4.png` (`pulsar shot --page`) and shot `pulsar-window` looked at.

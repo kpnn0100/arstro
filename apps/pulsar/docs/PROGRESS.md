@@ -7,10 +7,6 @@ UNVERIFIED.
 
 ## NEXT
 
-- `[~]` **The look** — five options drawn in [`face-options.html`](face-options.html) (open it in a browser; no
-  network needed): A Arstro, B wavetable modern, C vintage hardware (today's), D studio light, E festival neon.
-  WAITING on the user's choice, then restyle the skin (Solaris R-UI-19 / R-UI-20).
-
 - `[ ]` **The presets by ear.** Put the ten in the Sound Lab (the sound-design skill) and keep, fix or drop each on
   the approver's verdict. Nothing here has been heard by them.
 - `[!]` **The live window** (P-UI, DP-CLI-1): run `build/apps/pulsar/pulsar` on a display — the sound through the
@@ -21,6 +17,11 @@ UNVERIFIED.
   LFO and a modulation matrix are the two a sound designer will ask for first.
 
 ## Done
+
+- `[x]` 2026-12-02 **the look** — of the five in [`face-options.html`](face-options.html) the user chose E, festival
+  neon: the face (Solaris R-UI-21) and the deck (`PulsarApp::deck`) wear it. Thirty presets (ten more: FB Neon Chords,
+  FB Kawaii Pluck, FB Soft Keys, FB Riser, FB Drop Bass, MD Scream Lead, MD Deep Sub, MD Glass Arp, MD Swell Pad, MD
+  Stab Chords).
 
 - `[x]` 2026-12-02 **second pass** — the engine's device grew (a wavetable layer, thirteen effects, LFO 2 / 3, four
   macros, an eight-slot matrix: 161 parameters); the face is five pages that fit the window; twenty presets;

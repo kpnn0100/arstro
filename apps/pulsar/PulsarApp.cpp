@@ -9,7 +9,7 @@ namespace arstro
 namespace pulsar
 {
     using namespace artboard;
-    using namespace arstro::solaris_ui; // the suite's tokens: palette, font, and the Hardware face's materials (`machine`)
+    using namespace arstro::solaris_ui; // the suite's tokens: palette, font, and the Neon face's lights (`neon`)
     namespace textfit = interstellar_v1::textfit;
 
     namespace
@@ -51,7 +51,6 @@ namespace pulsar
             t.setStroke(c, w);
             t.beginPath(); t.moveTo(x0, y0); t.lineTo(x1, y1); t.strokePath();
         }
-        const char *kNoteNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         // the computer's keys: the home row the white keys, the row over it the black ones — an octave and a half
         int semitoneOf(int ch)
         {
@@ -251,53 +250,46 @@ namespace pulsar
     void PulsarApp::deck(IRenderTarget &t, double nowMs)
     {
         const double y0 = editorH(), W = mW, H = kDeckH;
-        // the same plate, the same boards: the deck is the machine's lower half
-        t.setLinearFill(0.0, y0, 0.0, y0 + H, machine::chassisTop(), machine::chassisBottom());
+        // the same dark room as the face over it (Solaris R-UI-21), a rail of light down each side
+        t.setFill(neon::bgOuter());
         box(t, Rect{0.0, y0, W, H});
         t.fillPath();
-        line(t, kCheek, y0 + 0.5, W - kCheek, y0 + 0.5, machine::black(0.55), 1.0);
-        line(t, kCheek, y0 + 1.5, W - kCheek, y0 + 1.5, palette::whiteAlpha(0.07), 1.0);
+        t.setLinearFill(0.0, y0, 0.0, y0 + H, neon::a(neon::bgInner(), 0.55), neon::a(neon::bgInner(), 0.0));
+        box(t, Rect{0.0, y0, W, H});
+        t.fillPath();
+        line(t, kCheek, y0 + 0.5, W - kCheek, y0 + 0.5, neon::glass(0.1), 1.0);
         for (int side = 0; side < 2; ++side)
         {
-            const double x0 = side == 0 ? 0.0 : W - kCheek, mid = x0 + kCheek * 0.45;
-            t.setLinearFill(x0, 0.0, mid, 0.0, machine::woodDark(), machine::woodLight());
-            box(t, Rect{x0, y0, mid - x0, H});
+            const double x = side == 0 ? kCheek * 0.5 : W - kCheek * 0.5;
+            box(t, Rect{x - 4.0, y0, 8.0, H});
+            t.setFill(neon::a(neon::cyan(), 0.16));
             t.fillPath();
-            t.setLinearFill(mid, 0.0, x0 + kCheek, 0.0, machine::woodLight(), machine::woodDark());
-            box(t, Rect{mid, y0, x0 + kCheek - mid, H});
+            box(t, Rect{x - 0.75, y0, 1.5, H});
+            t.setFill(neon::cyan());
             t.fillPath();
-            for (int g = 0; g < 5; ++g)
-            {
-                const double gx = x0 + 2.5 + g * (kCheek - 5.0) / 4.0, sway = (g % 2 ? 1.2 : -1.0);
-                Color c = machine::woodGrain();
-                c.a = 0.28 + 0.1 * (g % 3);
-                t.setStroke(c, g % 2 ? 0.8 : 1.2);
-                t.beginPath();
-                t.moveTo(gx + 0.5 * sway, y0);
-                t.cubicTo(gx + sway, y0 + H * 0.3, gx - sway, y0 + H * 0.65, gx, y0 + H);
-                t.strokePath();
-            }
         }
 
-        // ── the display: glass set into the plate, the preset's name lit in the accent ──
+        // ── the display: dark glass edged with light, the preset's name in it ──
         const Rect lcd{kCheek + kPad, y0 + 13.0, kPanelW - 2.0 * kPad - 3.25, 52.0};
-        rr(t, lcd, 3.0);
-        t.setFill(surface::screenBg());
+        rr(t, Rect{lcd.x - 2.0, lcd.y - 2.0, lcd.w + 4.0, lcd.h + 4.0}, 10.0);
+        t.setFill(neon::a(neon::magenta(), 0.08));
         t.fillPath();
-        t.setLinearFill(0.0, lcd.y, 0.0, lcd.y + 9.0, machine::black(0.6), machine::black(0.0));
-        box(t, Rect{lcd.x, lcd.y, lcd.w, 9.0});
+        rr(t, lcd, 8.0);
+        t.setFill(neon::display());
         t.fillPath();
-        line(t, lcd.x + 2.0, lcd.bottom() + 0.5, lcd.right() - 2.0, lcd.bottom() + 0.5, palette::whiteAlpha(0.13), 1.0);
+        rr(t, lcd, 8.0);
+        t.setStroke(neon::a(neon::magenta(), 0.32), 1.0);
+        t.strokePath();
         char head[48];
         if (mPreset >= 0) std::snprintf(head, sizeof head, "PRESET %02d/%02d", mPreset + 1, (int)mPresets.size());
         else std::snprintf(head, sizeof head, "PRESET --/%02d", (int)mPresets.size());
-        t.setFill(palette::primaryAlpha(0.6));
-        t.drawText(head, lcd.x + 8.0, lcd.y + 17.0, 9.0, font::mono(), 0.9);
+        t.setFill(neon::a(neon::magenta(), 0.8));
+        t.drawText(head, lcd.x + 9.0, lcd.y + 17.0, 9.0, font::mono(), 0.9);
         const bool bad = !mError.empty();
-        const std::string name = textfit::ellipsize(t, bad ? mError : mPresetName, lcd.w - 16.0, 14.0, font::sansSemiBold());
-        t.setFill(bad ? palette::destructive() : palette::primary());
-        t.drawText(name, lcd.x + 8.0, lcd.y + 38.0, 14.0, font::sansSemiBold());
-        // the level: eight lamps along the display's foot, eased toward what the engine last heard
+        const std::string name = textfit::ellipsize(t, bad ? mError : mPresetName, lcd.w - 18.0, 14.0, font::sansSemiBold());
+        t.setFill(bad ? palette::destructive() : neon::cyan());
+        t.drawText(name, lcd.x + 9.0, lcd.y + 38.0, 14.0, font::sansSemiBold());
+        // the level: eight lamps along the display's top, eased toward what the engine last heard — cyan rising to magenta
         mMeter.animateTo(mEngine.level(), 60.0, Easing::EaseOutCubic, nowMs);
         mMeter.update(nowMs);
         const double db = 20.0 * std::log10(std::max(1e-5, mMeter.value()));
@@ -305,14 +297,13 @@ namespace pulsar
         {
             const double at = -42.0 + 6.0 * k; // −42 … 0 dBFS
             const double on = std::clamp((db - at) / 6.0 + 1.0, 0.0, 1.0);
-            const Color lamp = k == 7 ? palette::destructive() : k == 6 ? surface::meterMid() : palette::primary();
-            Color c = lerpColor(palette::whiteAlpha(0.07), lamp, on);
-            rr(t, Rect{lcd.right() - 8.0 - (8 - k) * 9.0, lcd.y + 9.5, 7.0, 3.0}, 1.0);
-            t.setFill(c);
+            const Color lamp = k == 7 ? palette::destructive() : lerpColor(neon::cyan(), neon::magenta(), k / 6.0);
+            rr(t, Rect{lcd.right() - 9.0 - (8 - k) * 9.0, lcd.y + 9.5, 7.0, 3.0}, 1.5);
+            t.setFill(lerpColor(neon::glass(0.08), lamp, on));
             t.fillPath();
         }
 
-        // ── six keys, and what each pair moves printed over it ──
+        // ── six glass keys, and what each pair moves printed under it ──
         char bpm[24], oct[16];
         std::snprintf(bpm, sizeof bpm, "%d BPM", (int)std::lround(mEngine.tempo()));
         std::snprintf(oct, sizeof oct, "OCT C%d", mOctave);
@@ -320,24 +311,26 @@ namespace pulsar
             {presetKey(-1), presetKey(1), "PRESET", 1}, {tempoKey(-1), tempoKey(1), bpm, 3}, {octaveKey(-1), octaveKey(1), oct, 5}};
         for (const auto &pr : pairs)
         {
-            t.setFill(machine::ink(0.62));
+            t.setFill(neon::a(neon::text(), 0.72));
             t.drawText(pr.label, pr.minus.x, pr.minus.bottom() + 13.0, 8.0, font::sansSemiBold(), 0.14 * 8.0);
             for (int d = 0; d < 2; ++d)
             {
                 const Rect k = d == 0 ? pr.minus : pr.plus;
                 const bool down = mDeckPress == pr.id + d;
-                rr(t, Rect{k.x + 0.5, k.y + (down ? 1.0 : 2.5), k.w + 0.5, k.h}, 3.5);
-                t.setFill(machine::black(0.5));
+                if (down)
+                {
+                    rr(t, Rect{k.x - 2.5, k.y - 2.5, k.w + 5.0, k.h + 5.0}, 10.0);
+                    t.setFill(neon::a(neon::magenta(), 0.2));
+                    t.fillPath();
+                }
+                rr(t, k, 7.0);
+                t.setFill(down ? neon::a(neon::magenta(), 0.3) : neon::glass(0.06));
                 t.fillPath();
-                t.setLinearFill(0.0, k.y, 0.0, k.bottom(), down ? machine::keyBottom() : machine::keyTop(), machine::keyBottom());
-                rr(t, k, 3.0);
-                t.fillPath();
-                rr(t, k, 3.0);
-                t.setStroke(down ? palette::primaryAlpha(0.7) : machine::black(0.8), 1.0);
+                rr(t, k, 7.0);
+                t.setStroke(down ? neon::magenta() : neon::glass(0.18), 1.0);
                 t.strokePath();
-                line(t, k.x + 3.0, k.y + 1.0, k.right() - 3.0, k.y + 1.0, palette::whiteAlpha(down ? 0.05 : 0.16), 1.0);
-                const double cx = k.x + k.w * 0.5, cy = k.y + k.h * 0.5 + (down ? 0.8 : 0.0);
-                const Color ink = down ? palette::primary() : machine::ink(0.8);
+                const double cx = k.x + k.w * 0.5, cy = k.y + k.h * 0.5;
+                const Color ink = down ? palette::foreground() : neon::a(neon::text(), 0.85);
                 if (pr.id == 1) // previous / next: a triangle
                 {
                     const double s = d == 0 ? -1.0 : 1.0;
@@ -353,17 +346,19 @@ namespace pulsar
             }
         }
         const std::string voices = std::to_string(mEngine.voices()) + (mEngine.voices() == 1 ? " VOICE" : " VOICES");
-        t.setFill(machine::ink(0.36));
+        t.setFill(neon::a(neon::muted(), 0.8));
         t.drawText(voices, kCheek + kPad, y0 + H - kPad - 1.0, 8.0, font::sansSemiBold(), 0.14 * 8.0);
 
         // ── the keybed: seen from above and a little in front — a key's top, and its front face under it; a key
-        //    held has travelled down, so less of its front shows and its top is in its neighbours' shade ──
+        //    held has travelled down, so less of its front shows, and it fills with the panel's light ──
         const double kx = keysX(), ww = whiteW();
         const Rect bed{kx - 3.25, y0 + 9.75, kWhites * ww + 6.5, H - 9.75 - kPad + 3.25};
-        rr(t, bed, 3.0);
-        t.setFill(machine::black(0.85));
+        rr(t, bed, 8.0);
+        t.setFill(neon::display());
         t.fillPath();
-        line(t, kx, y0 + 14.0, kx + kWhites * ww, y0 + 14.0, palette::primaryAlpha(0.85), 3.0); // the felt along the key slip
+        t.setLinearFill(kx, 0.0, kx + kWhites * ww, 0.0, neon::magenta(), neon::cyan()); // the strip of light along the key slip
+        box(t, Rect{kx, y0 + 12.5, kWhites * ww, 3.0});
+        t.fillPath();
         for (int n = kFirstNote; n < kFirstNote + kKeys; ++n)
         {
             const size_t i = (size_t)(n - kFirstNote);
@@ -382,19 +377,18 @@ namespace pulsar
             const Rect r = keyRect(n);
             const double p = pressAmount(n), front = 9.0 - 6.0 * p;
             const Rect top{r.x + 0.75, r.y, r.w - 1.5, r.h - front};
-            t.setLinearFill(0.0, top.y, 0.0, top.bottom(), lerpColor(machine::ivoryTop(), machine::ivoryBottom(), 0.55 * p),
-                            lerpColor(machine::ivoryBottom(), palette::primary(), 0.22 * p));
-            rr(t, Rect{top.x, top.y - 3.0, top.w, top.h + 3.0}, 2.0);
+            t.setLinearFill(0.0, top.y, 0.0, top.bottom(), lerpColor(neon::ivoryTop(), neon::cyan(), 0.75 * p), lerpColor(neon::ivoryBottom(), neon::magenta(), 0.85 * p));
+            rr(t, Rect{top.x, top.y - 3.0, top.w, top.h + 3.0}, 2.5);
             t.fillPath();
             // its front face, turned from the light
-            t.setLinearFill(0.0, top.bottom(), 0.0, r.bottom(), lerpColor(machine::ivoryBottom(), machine::black(1.0), 0.28), lerpColor(machine::ivoryBottom(), machine::black(1.0), 0.5));
-            rr(t, Rect{top.x, top.bottom() - 1.0, top.w, front + 1.0}, 1.5);
+            t.setFill(lerpColor(neon::ivoryBottom(), neon::bgOuter(), 0.45));
+            rr(t, Rect{top.x, top.bottom() - 1.0, top.w, front + 1.0}, 2.0);
             t.fillPath();
-            line(t, top.x + 1.0, top.bottom() - 0.5, top.right() - 1.0, top.bottom() - 0.5, palette::whiteAlpha(0.55 - 0.3 * p), 1.0);
+            line(t, top.x + 1.0, top.bottom() - 0.5, top.right() - 1.0, top.bottom() - 0.5, neon::glass(0.6 - 0.3 * p), 1.0);
             if (((n % 12) + 12) % 12 == 0) // every C says which
             {
                 const std::string c = "C" + std::to_string(n / 12 - 1);
-                t.setFill(machine::black(0.42));
+                t.setFill(neon::a(neon::bgInner(), 0.6));
                 t.drawText(c, r.x + (r.w - t.measureText(c, 8.0, font::sans())) * 0.5, top.bottom() - 6.0, 8.0, font::sans());
             }
         }
@@ -404,23 +398,22 @@ namespace pulsar
             const Rect r = keyRect(n);
             const double p = pressAmount(n), front = 8.0 - 5.0 * p;
             // it stands over the white keys: its shadow falls on them, shorter when it is down
-            rr(t, Rect{r.x + 1.5, r.y, r.w + 2.0 - 1.5 * p, r.h + 3.5 - 2.5 * p}, 2.0);
-            t.setFill(machine::black(0.35));
+            rr(t, Rect{r.x + 1.5, r.y, r.w + 2.0 - 1.5 * p, r.h + 3.5 - 2.5 * p}, 2.5);
+            t.setFill(neon::a(neon::bgOuter(), 0.4));
             t.fillPath();
-            t.setLinearFill(0.0, r.y, 0.0, r.bottom(), machine::keyBottom(), machine::black(1.0));
-            rr(t, Rect{r.x, r.y - 3.0, r.w, r.h + 3.0}, 2.0);
+            t.setFill(neon::bgOuter());
+            rr(t, Rect{r.x, r.y - 3.0, r.w, r.h + 3.0}, 2.5);
             t.fillPath();
             const Rect top{r.x + 1.5, r.y, r.w - 3.0, r.h - front};
-            t.setLinearFill(0.0, top.y, 0.0, top.bottom(), lerpColor(machine::keyTop(), palette::primary(), 0.35 * p), machine::keyBottom());
-            rr(t, Rect{top.x, top.y - 3.0, top.w, top.h + 3.0}, 1.5);
+            t.setLinearFill(0.0, top.y, 0.0, top.bottom(), lerpColor(neon::capLight(), neon::cyan(), 0.7 * p), lerpColor(neon::blackKey(), neon::magenta(), 0.75 * p));
+            rr(t, Rect{top.x, top.y - 3.0, top.w, top.h + 3.0}, 2.0);
             t.fillPath();
-            line(t, top.x + 1.0, top.bottom() - 0.5, top.right() - 1.0, top.bottom() - 0.5, palette::whiteAlpha(0.2 - 0.12 * p), 1.0);
+            line(t, top.x + 1.0, top.bottom() - 0.5, top.right() - 1.0, top.bottom() - 0.5, neon::glass(0.22 - 0.1 * p), 1.0);
         }
         // the slip's shade over the keys' far end
-        t.setLinearFill(0.0, y0 + 15.5, 0.0, y0 + 26.0, machine::black(0.5), machine::black(0.0));
+        t.setLinearFill(0.0, y0 + 15.5, 0.0, y0 + 26.0, neon::a(neon::bgOuter(), 0.55), neon::a(neon::bgOuter(), 0.0));
         box(t, Rect{kx, y0 + 15.5, kWhites * ww, 10.5});
         t.fillPath();
-        (void)kNoteNames;
     }
 }
 }

@@ -61,12 +61,13 @@ namespace solaris_ui
          *  wooden cheeks, a nameplate, each module a raised plate held by four screws, a knob a knurled cap standing
          *  on a skirt and casting a shadow, its value an LED arc, a switch a row of keys that light, a screen glass
          *  set into the plate. Set before `build`. */
-        enum class Skin { Flat, Hardware };
+        enum class Skin { Flat, Hardware, Neon };  // Neon (R-UI-21): Hardware's layout and behaviour, drawn as glass and light
         Skin skin = Skin::Flat;
         std::string brand;                          // the nameplate's word (the instrument's label), Hardware only
         static constexpr double kCheekW = 22.75;    // u(7): a wooden cheek
         static constexpr double kBrandH = 42.25;    // u(13): the nameplate's strip
-        bool hardware() const { return skin == Skin::Hardware; }
+        bool hardware() const { return skin != Skin::Flat; }   // a machine's layout: insets, larger controls, pages, selectors
+        bool neon() const { return skin == Skin::Neon; }
         // … and its controls are a size larger, as a machine's are: there is a cap, a skirt and a scale to draw
         double dial() const { return hardware() ? 45.5 : kDial; }     // u(14)
         double cellW() const { return hardware() ? 68.25 : kCellW; }  // u(21)
@@ -189,6 +190,8 @@ namespace solaris_ui
         void paintSelector(artboard::IRenderTarget &t, const Control &c, int i, const artboard::Rect &cell) const;
         void paintTabs(artboard::IRenderTarget &t) const;
         void paintPower(artboard::IRenderTarget &t, const Control &c, int i, const artboard::Rect &cell) const;
+        /** A screen's trace and its fill: the theme's accent, or the Neon face's cyan. */
+        artboard::Color trace(double alpha = 1.0) const;
         void send(const Control &c, const std::string &value) const;
 
         DevicePanel &mOwner;

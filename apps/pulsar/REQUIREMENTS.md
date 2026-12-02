@@ -39,8 +39,9 @@ mock-up is replaced.
 
 ## P-UI — the window — ✅ BUILT (DP-UI-1…5) — live window ⚠️ UNVERIFIED
 
-- **P-UI-1 The window is the machine**: the hardware face, and under it a deck drawn as the same machine — the same
-  plate, the same wooden cheeks — with a display, keys and a keybed. It opens at the face's own size and lays out
+- **P-UI-1 The window is the machine**: the face, and under it a deck drawn in the same look, with a display, keys
+  and a keybed. (**AMENDED (the user's choice of five, 2026-12-02):** the look is festival neon — Solaris R-UI-21 —
+  not the wood and metal this entry first named.) It opens at the face's own size and lays out
   from its size.
 - **P-UI-2 A keybed that plays**: four octaves; a key is down the frame it is pressed (a response at once) and
   comes back up eased (nothing changes in one frame); a slide plays each key as the pointer reaches it; a key

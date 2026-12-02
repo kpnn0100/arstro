@@ -769,7 +769,13 @@ namespace solaris_ui
 
     void AnalogFace::paintScreen(IRenderTarget &t, const Section &s, int si, const Rect &r) const
     {
-        drawRoundedRect(t, r, radius::control(), Paint::filledStroked(surface::screenBg(), palette::whiteAlpha(0.06), 1.0));
+        if (neon())
+        {
+            // glass that glows: a soft halo of the light behind it, then the dark display
+            drawRoundedRect(t, Rect{r.x - 2.0, r.y - 2.0, r.w + 4.0, r.h + 4.0}, 10.0, Paint::filled(neon::a(neon::magenta(), 0.07)));
+            drawRoundedRect(t, r, 8.0, Paint::filledStroked(neon::display(), neon::a(neon::magenta(), 0.3), 1.0));
+        }
+        else drawRoundedRect(t, r, radius::control(), Paint::filledStroked(surface::screenBg(), palette::whiteAlpha(0.06), 1.0));
         t.save();
         t.clipRect(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0);
         t.setStroke(surface::screenGrid(), 1.0);
@@ -787,7 +793,7 @@ namespace solaris_ui
             if (pts.size() < 2) return;
             if (fill)
             {
-                t.setFill(palette::primaryAlpha(0.12));
+                t.setFill(trace(0.12));
                 t.beginPath();
                 t.moveTo(pts.front().x, in.bottom());
                 for (const auto &p : pts) t.lineTo(p.x, p.y);
@@ -795,7 +801,7 @@ namespace solaris_ui
                 t.closePath();
                 t.fillPath();
             }
-            t.setStroke(palette::primary(), 1.5);
+            t.setStroke(trace(), 1.5);
             t.beginPath();
             t.moveTo(pts[0].x, pts[0].y);
             for (size_t k = 1; k < pts.size(); ++k) t.lineTo(pts[k].x, pts[k].y);
@@ -827,7 +833,7 @@ namespace solaris_ui
                 if (v == 0) curve(pts, false);
                 else
                 {
-                    t.setStroke(palette::primaryAlpha(0.3), 1.0);
+                    t.setStroke(trace(0.3), 1.0);
                     t.beginPath();
                     t.moveTo(pts[0].x, pts[0].y);
                     for (size_t k = 1; k < pts.size(); ++k) t.lineTo(pts[k].x, pts[k].y);
@@ -867,9 +873,9 @@ namespace solaris_ui
             if (find(s.prefix, "env", si) >= 0)
             {
                 const double to = std::clamp(fc * std::pow(2.0, value("env", 0.0)), kLo, kHi), yb = in.bottom() - 2.0;
-                t.setStroke(palette::primaryAlpha(0.6), 1.5);
+                t.setStroke(trace(0.6), 1.5);
                 t.beginPath(); t.moveTo(xOf(fc), yb); t.lineTo(xOf(to), yb); t.strokePath();
-                drawCircle(t, xOf(to), yb, 2.0, Paint::filled(palette::primary()));
+                drawCircle(t, xOf(to), yb, 2.0, Paint::filled(trace()));
             }
         }
         else if (s.screen == Screen::Envelope)
@@ -1015,9 +1021,59 @@ namespace solaris_ui
         }
     }
 
+    Color AnalogFace::trace(double alpha) const { return neon() ? neon::a(neon::cyan(), alpha) : palette::primaryAlpha(alpha); }
+
     void AnalogFace::paintChassis(IRenderTarget &t) const
     {
         const double W = width.value(), H = height.value();
+        if (neon())
+        {
+            // R-UI-21: the panel is a dark room lit from its upper left — violet falling to black
+            t.setFill(neon::bgOuter());
+            t.beginPath(); t.moveTo(0, 0); t.lineTo(W, 0); t.lineTo(W, H); t.lineTo(0, H); t.closePath();
+            t.fillPath();
+            t.setRadialFill(W * 0.16, -scroll, std::max(W, H) * 0.95, neon::bgInner(), neon::a(neon::bgOuter(), 0.0));
+            t.beginPath(); t.moveTo(0, 0); t.lineTo(W, 0); t.lineTo(W, H); t.lineTo(0, H); t.closePath();
+            t.fillPath();
+            // where a cheek would be: a rail of light, magenta running to cyan down each side
+            for (int side = 0; side < 2; ++side)
+            {
+                const double x = side == 0 ? kCheekW * 0.5 : W - kCheekW * 0.5;
+                t.setLinearFill(0.0, 0.0, 0.0, H, neon::a(neon::magenta(), 0.16), neon::a(neon::cyan(), 0.16));
+                t.beginPath(); t.moveTo(x - 4.0, 0); t.lineTo(x + 4.0, 0); t.lineTo(x + 4.0, H); t.lineTo(x - 4.0, H); t.closePath();
+                t.fillPath();
+                t.setLinearFill(0.0, 0.0, 0.0, H, neon::magenta(), neon::cyan());
+                t.beginPath(); t.moveTo(x - 0.75, 0); t.lineTo(x + 0.75, 0); t.lineTo(x + 0.75, H); t.lineTo(x - 0.75, H); t.closePath();
+                t.fillPath();
+            }
+            const double top = -scroll;
+            if (top + kBrandH + kPad > 0.0)
+            {
+                const double x = sideInset() + 3.25, base = top + kPad + 21.0;
+                const std::string name = upper(brand.empty() ? std::string("synth") : brand);
+                const double track = 0.3 * 19.0;
+                t.setFill(palette::foreground());
+                t.drawText(name, x, base, 19.0, font::sansSemiBold(), track);
+                const double nw = t.measureText(name, 19.0, font::sansSemiBold()) + (double)name.size() * track;
+                t.setLinearFill(x + nw + 6.5, 0.0, x + nw + 46.0, 0.0, neon::magenta(), neon::cyan());
+                roundPath(t, Rect{x + nw + 6.5, base - 8.0, 39.0, 3.0}, 1.5);
+                t.fillPath();
+                const std::string what = solaris_strings::upper(::arstro::solaris_ui::shown(say("Analog polyphonic synthesizer")));
+                t.setFill(neon::a(neon::muted(), 0.9));
+                t.drawText(what, x + nw + 55.0, base - 3.5, 8.0, font::sansSemiBold(), 0.18 * 8.0);
+                const double lx = W - sideInset() - 9.75, ly = base - 6.5;
+                t.setRadialFill(lx, ly, 12.0, neon::a(neon::magenta(), 0.6), neon::a(neon::magenta(), 0.0));
+                discPath(t, lx, ly, 12.0);
+                t.fillPath();
+                discPath(t, lx, ly, 3.0);
+                t.setFill(lerpColor(neon::magenta(), palette::foreground(), 0.5));
+                t.fillPath();
+                const std::string maker = "arstro";
+                t.setFill(neon::a(neon::muted(), 0.8));
+                t.drawText(maker, lx - 13.0 - t.measureText(maker, 10.0, font::sansSemiBold()), base - 3.0, 10.0, font::sansSemiBold());
+            }
+            return;
+        }
         // the plate: anodised, brighter toward the light, brushed along its length
         t.setLinearFill(0.0, 0.0, 0.0, H, machine::chassisTop(), machine::chassisBottom());
         t.beginPath(); t.moveTo(0, 0); t.lineTo(W, 0); t.lineTo(W, H); t.lineTo(0, H); t.closePath();
@@ -1083,6 +1139,30 @@ namespace solaris_ui
 
     void AnalogFace::paintPlate(IRenderTarget &t, const Section &s, const Rect &box) const
     {
+        if (neon())
+        {
+            // a pane of glass over the room: barely there, its edge catching the light at the top
+            bool power = false, on = true;
+            for (int ci : s.controls)
+                if (mControls[(size_t)ci].power) { power = true; on = mControls[(size_t)ci].choice == 1; }
+            roundPath(t, box, 12.0);
+            t.setFill(neon::glass(0.045));
+            t.fillPath();
+            t.setLinearFill(0.0, box.y, 0.0, box.y + 46.0, neon::glass(0.05), neon::glass(0.0));
+            roundPath(t, Rect{box.x, box.y, box.w, 46.0}, 12.0);
+            t.fillPath();
+            roundPath(t, box, 12.0);
+            t.setStroke(neon::glass(0.13), 1.0);
+            t.strokePath();
+            const double left = box.x + kPad + 3.25, right = box.right() - kPad - 3.25 - (power ? (box.w < 2.0 * cellW() ? kPowerNarrowW : kPowerW) + 6.5 : 0.0);
+            const std::string title = textfit::ellipsize(t, solaris_strings::upper(::arstro::solaris_ui::shown(s.title)), right - left, 9.0, font::sansSemiBold());
+            const double ty = box.y + kTitleH * 0.5 + 1.0;
+            t.setFill(power && !on ? neon::a(neon::muted(), 0.9) : neon::title()); // a module switched off says so in its name
+            t.drawText(title, left, textfit::baseline(ty, 9.0), 9.0, font::sansSemiBold(), 0.16 * 9.0);
+            const double tx = left + t.measureText(title, 9.0, font::sansSemiBold()) + (double)title.size() * 0.16 * 9.0 + 6.5;
+            if (tx < right) line(t, tx, ty, right, ty, neon::a(neon::magenta(), 0.26), 1.0);
+            return;
+        }
         const double rad = 5.0;
         // it stands off the chassis: a soft shadow below and to the right
         roundPath(t, Rect{box.x + 1.0, box.y + 3.5, box.w + 1.5, box.h + 1.0}, rad + 1.5);
@@ -1124,6 +1204,41 @@ namespace solaris_ui
         const bool active = i == mDrag;
         const double cx = cell.x + cell.w * 0.5, cy = cell.y + 3.25 + dial() * 0.5, R = dial() * 0.5;
         const double a = kArc0 + kArcSpan * turn;
+        if (neon())
+        {
+            // a ring of light round a dark cap: the value is how far the ring is lit — magenta, or cyan for a
+            // knob the matrix can only reach (a bound one is dimmer)
+            const double r = R - 3.0;
+            double origin = 0.0;
+            if (c.spec.min < 0.0 && c.spec.max > 0.0) origin = toUnit(c.spec, 0.0);
+            const double from = kArc0 + kArcSpan * std::min(origin, turn), to = kArc0 + kArcSpan * std::max(origin, turn);
+            const Color lightC = lerpColor(neon::magenta(), neon::cyan(), std::max(lit, active ? 1.0 : 0.0));
+            const double glow = c.bound ? 0.5 : 1.0;
+            arc(t, cx, cy, r, kArc0, kArc0 + kArcSpan, neon::glass(0.11), 2.5);
+            arc(t, cx, cy, r, from, to, neon::a(lightC, 0.16 * glow), 11.0);
+            arc(t, cx, cy, r, from, to, neon::a(lightC, 0.32 * glow), 6.5);
+            arc(t, cx, cy, r, from, to, neon::a(lightC, glow), 2.6);
+            const double capR = R - 9.0;
+            t.setRadialFill(cx - 0.3 * capR, cy - 0.4 * capR, 1.5 * capR, lerpColor(neon::capLight(), neon::text(), 0.1 * hv), neon::capDark());
+            discPath(t, cx, cy, capR);
+            t.fillPath();
+            drawCircle(t, cx, cy, capR, Paint::stroked(neon::glass(active ? 0.4 : 0.16), 1.0));
+            const double px = cx + 0.62 * capR * std::cos(a), py = cy + 0.62 * capR * std::sin(a);
+            t.setRadialFill(px, py, 6.0, neon::a(lightC, 0.55), neon::a(lightC, 0.0));
+            discPath(t, px, py, 6.0);
+            t.fillPath();
+            discPath(t, px, py, 2.1);
+            t.setFill(lerpColor(lightC, palette::foreground(), 0.45));
+            t.fillPath();
+            const double ly = cell.y + 3.25 + dial() + 13.0;
+            const std::string label = textfit::ellipsize(t, c.spec.label, cell.w - 4.0, 10.0, font::sans());
+            t.setFill(lerpColor(neon::a(neon::text(), 0.78), palette::foreground(), std::max(hv, active ? 1.0 : 0.0)));
+            t.drawText(label, cx - t.measureText(label, 10.0, font::sans()) * 0.5, ly, 10.0, font::sans());
+            const std::string value = textfit::ellipsize(t, c.bound ? bindingText(c.spec.formula) : formatValue(c.spec, fromUnit(c.spec, turn)), cell.w - 4.0, 9.0, font::mono());
+            t.setFill(neon::a(neon::cyan(), c.bound || active ? 1.0 : 0.72));
+            t.drawText(value, cx - t.measureText(value, 9.0, font::mono()) * 0.5, ly + 12.0, 9.0, font::mono());
+            return;
+        }
         if (lit > 0.001) drawCircle(t, cx, cy, R + 2.5, Paint::stroked(palette::primaryAlpha(0.5 * lit), 1.5));
         // the scale printed round it: a tick a tenth of the turn — or one a step, for a few whole steps
         const bool steps = c.spec.integer && c.spec.max - c.spec.min >= 1.0 && c.spec.max - c.spec.min <= 12.0;
@@ -1196,6 +1311,41 @@ namespace solaris_ui
         const int n = (int)c.spec.choices.size();
         if (n <= 0) return;
         const double light = c.light.value(), hv = mHover.amount(i);
+        if (neon())
+        {
+            // glass keys: the chosen one fills with light, which slides from key to key (design rule §1)
+            for (int k = 0; k < n; ++k)
+            {
+                const Rect kr = keyRect(i, k);
+                const double on = std::max(0.0, 1.0 - std::fabs(light - k));
+                if (on > 0.001)
+                {
+                    roundPath(t, Rect{kr.x - 2.5, kr.y - 2.5, kr.w + 5.0, kr.h + 5.0}, 10.0);
+                    t.setFill(neon::a(neon::magenta(), 0.13 * on));
+                    t.fillPath();
+                }
+                roundPath(t, kr, 7.0);
+                t.setFill(lerpColor(neon::glass(0.05 + 0.04 * hv), neon::a(neon::magenta(), 0.24), on));
+                t.fillPath();
+                roundPath(t, kr, 7.0);
+                t.setStroke(lerpColor(neon::glass(0.16), neon::magenta(), on), 1.0);
+                t.strokePath();
+                const Rect inner{kr.x + 6.5, kr.y + 5.5, kr.w - 13.0, kr.h - 11.0};
+                const bool words = n == 2 && lower(c.spec.choices[0]) == "off" && lower(c.spec.choices[1]) == "on";
+                if (words || !drawGlyph(t, c.spec.choices[(size_t)k], inner, lerpColor(neon::muted(), neon::cyan(), on)))
+                {
+                    const std::string s = textfit::ellipsize(t, c.spec.choices[(size_t)k], kr.w - 4.0, 9.0, font::sans());
+                    t.setFill(lerpColor(neon::muted(), palette::foreground(), on));
+                    t.drawText(s, kr.x + (kr.w - t.measureText(s, 9.0, font::sans())) * 0.5, textfit::baseline(kr.y + kr.h * 0.5, 9.0), 9.0, font::sans());
+                }
+            }
+            const Rect first = keyRect(i, 0);
+            const std::string chosen = c.choice >= 0 && c.choice < n ? c.spec.choices[(size_t)c.choice] : std::string();
+            const std::string label = textfit::ellipsize(t, c.spec.label + " \xC2\xB7 " + chosen, cell.w, 10.0, font::sans());
+            t.setFill(neon::a(neon::text(), 0.78 + 0.22 * hv));
+            t.drawText(label, cell.x + (cell.w - t.measureText(label, 10.0, font::sans())) * 0.5, first.bottom() + 13.0, 10.0, font::sans());
+            return;
+        }
         for (int k = 0; k < n; ++k)
         {
             const Rect kr = keyRect(i, k);
@@ -1248,6 +1398,19 @@ namespace solaris_ui
 
     void AnalogFace::paintGlass(IRenderTarget &t, const Rect &r) const
     {
+        if (neon())
+        {
+            // one soft reflection across the display, nothing else: the light is the trace's
+            t.save();
+            t.clipRect(r.x, r.y, r.w, r.h);
+            t.setLinearFill(r.x, r.y, r.x + r.w * 0.5, r.y + r.h, neon::glass(0.06), neon::glass(0.0));
+            t.beginPath();
+            t.moveTo(r.x + r.w * 0.06, r.y); t.lineTo(r.x + r.w * 0.5, r.y); t.lineTo(r.x + r.w * 0.3, r.bottom()); t.lineTo(r.x - r.w * 0.14, r.bottom());
+            t.closePath();
+            t.fillPath();
+            t.restore();
+            return;
+        }
         // the screen is SET INTO the plate: the bezel's top lip shades it, its bottom lip catches the light, and
         // the glass over it carries one soft reflection
         t.save();
@@ -1277,6 +1440,33 @@ namespace solaris_ui
             const Rect r = tabRect(k);
             if (r.bottom() < 0.0) continue;
             const double on = std::max(0.0, 1.0 - std::fabs(at - k));
+            if (neon())
+            {
+                // the page shown: a pill of light, magenta running to violet, that slides from tab to tab
+                if (on > 0.001)
+                {
+                    roundPath(t, Rect{r.x - 3.0, r.y - 3.0, r.w + 6.0, r.h + 6.0}, 12.0);
+                    t.setFill(neon::a(neon::magenta(), 0.2 * on));
+                    t.fillPath();
+                }
+                roundPath(t, r, 8.0);
+                t.setFill(neon::glass(0.06));
+                t.fillPath();
+                if (on > 0.001)
+                {
+                    t.setLinearFill(r.x, 0.0, r.right(), 0.0, neon::a(neon::magenta(), on), neon::a(neon::violet(), on));
+                    roundPath(t, r, 8.0);
+                    t.fillPath();
+                }
+                roundPath(t, r, 8.0);
+                t.setStroke(neon::glass(0.14 * (1.0 - on)), 1.0);
+                t.strokePath();
+                const std::string name = solaris_strings::upper(mPages[(size_t)k]);
+                const double tw = t.measureText(name, 9.0, font::sansSemiBold()) + (double)name.size() * 0.14 * 9.0;
+                t.setFill(lerpColor(neon::muted(), palette::foreground(), on));
+                t.drawText(name, r.x + (r.w - tw) * 0.5, textfit::baseline(r.y + r.h * 0.5, 9.0), 9.0, font::sansSemiBold(), 0.14 * 9.0);
+                continue;
+            }
             roundPath(t, Rect{r.x + 0.5, r.y + 2.5 - 1.2 * on, r.w + 0.5, r.h}, 3.5);
             t.setFill(machine::black(0.5));
             t.fillPath();
@@ -1306,6 +1496,35 @@ namespace solaris_ui
         if (n <= 0) return;
         const double hv = mHover.amount(i), lit = c.lit.value();
         const Rect b = dialRect(i);
+        if (neon())
+        {
+            roundPath(t, b, 8.0);
+            t.setFill(neon::display());
+            t.fillPath();
+            roundPath(t, b, 8.0);
+            t.setStroke(lerpColor(neon::a(neon::magenta(), 0.3), neon::cyan(), std::max(lit, i == mDrag ? 1.0 : 0.0)), 1.0);
+            t.strokePath();
+            for (int dir = -1; dir <= 1; dir += 2)
+            {
+                const Rect s = stepRect(i, dir);
+                const bool can = dir < 0 ? c.choice > 0 : c.choice < n - 1;
+                const double cx = s.x + s.w * 0.5, cy = s.y + s.h * 0.5;
+                t.setFill(neon::a(neon::text(), can ? 0.55 + 0.4 * hv : 0.15));
+                t.beginPath();
+                t.moveTo(cx + 3.2 * dir, cy); t.lineTo(cx - 2.4 * dir, cy - 4.0); t.lineTo(cx - 2.4 * dir, cy + 4.0);
+                t.closePath();
+                t.fillPath();
+            }
+            const std::string chosen = c.choice >= 0 && c.choice < n ? c.spec.choices[(size_t)c.choice] : std::string();
+            const double arrived = std::clamp(1.0 - std::fabs(c.light.value() - c.choice), 0.25, 1.0);
+            const std::string text = textfit::ellipsize(t, c.bound ? bindingText(c.spec.formula) : chosen, b.w - 2.0 * kStepW - 4.0, 10.0, font::mono());
+            t.setFill(neon::a(neon::cyan(), arrived));
+            t.drawText(text, b.x + (b.w - t.measureText(text, 10.0, font::mono())) * 0.5, textfit::baseline(b.y + b.h * 0.5, 10.0), 10.0, font::mono());
+            const std::string label = textfit::ellipsize(t, c.spec.label, cell.w, 10.0, font::sans());
+            t.setFill(neon::a(neon::text(), 0.78 + 0.22 * hv));
+            t.drawText(label, cell.x + (cell.w - t.measureText(label, 10.0, font::sans())) * 0.5, b.bottom() + 13.0, 10.0, font::sans());
+            return;
+        }
         // a small display set into the plate, a step either side
         if (lit > 0.001) drawRoundedRect(t, Rect{b.x - 2.0, b.y - 2.0, b.w + 4.0, b.h + 4.0}, 5.0, Paint::stroked(palette::primaryAlpha(0.5 * lit), 1.5));
         roundPath(t, b, 3.0);
@@ -1342,6 +1561,31 @@ namespace solaris_ui
 
     void AnalogFace::paintPower(IRenderTarget &t, const Control &c, int i, const Rect &cell) const
     {
+        if (neon())
+        {
+            const double on = std::clamp(c.light.value(), 0.0, 1.0), hv = mHover.amount(i);
+            if (on > 0.001)
+            {
+                roundPath(t, Rect{cell.x - 2.5, cell.y - 2.5, cell.w + 5.0, cell.h + 5.0}, 10.0);
+                t.setFill(neon::a(neon::magenta(), 0.16 * on));
+                t.fillPath();
+            }
+            roundPath(t, cell, 8.0);
+            t.setFill(lerpColor(neon::glass(0.05 + 0.04 * hv), neon::a(neon::magenta(), 0.26), on));
+            t.fillPath();
+            roundPath(t, cell, 8.0);
+            t.setStroke(lerpColor(neon::glass(0.18), neon::magenta(), on), 1.0);
+            t.strokePath();
+            const double lx = cell.w < kPowerW ? cell.x + cell.w * 0.5 : cell.x + 7.5, ly = cell.y + cell.h * 0.5;
+            discPath(t, lx, ly, 2.4);
+            t.setFill(lerpColor(neon::glass(0.25), lerpColor(neon::magenta(), palette::foreground(), 0.5), on));
+            t.fillPath();
+            if (cell.w < kPowerW) return;
+            const std::string word = solaris_strings::upper(c.spec.choices[(size_t)c.choice]);
+            t.setFill(lerpColor(neon::muted(), palette::foreground(), on));
+            t.drawText(word, cell.x + 13.5, textfit::baseline(ly, 8.0), 8.0, font::sansSemiBold(), 0.08 * 8.0);
+            return;
+        }
         // the module's own switch: a small key in its title whose lamp is the module's state
         const double on = std::clamp(c.light.value(), 0.0, 1.0), hv = mHover.amount(i);
         roundPath(t, Rect{cell.x + 0.5, cell.y + 2.0 - on, cell.w + 0.5, cell.h}, 3.5);

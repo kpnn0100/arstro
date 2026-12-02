@@ -41,7 +41,8 @@ scale with four keys down — the loudest peaks −2.1 dBFS — and reads back a
 
 ### DP-UI-1 The window (P-UI-1)
 `PulsarApp::preferredSize` = the editor's (1170 × at most 780) plus `kDeckH` (149.5); `setSize` gives the editor the
-height above the deck. `deck()` draws, from `Theme.h`'s `machine::` materials: the plate, the cheeks, a display
+height above the deck. `deck()` draws, in the Neon look (Solaris R-UI-21; `Theme.h` `neon::`): the dark panel, a rail of
+light each side, a display
 (`PRESET nn/nn`, the name, eight level lamps eased toward `engine.level()`), six keys, the voice count, the keybed.
 Test `test_the_window_is_the_machine_and_its_deck` (`tests/appTests.cpp`); frame `pulsar-window.png` looked at.
 

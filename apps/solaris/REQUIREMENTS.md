@@ -1652,7 +1652,7 @@ a process is the host's (law 12).
   returning); the growl talking (**detailed while building it, G2:** a syllable a sixteenth, open and shut in turn — its
   mouth cycling every eighth); the field; the range.
 
-## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19) — 20 ✅ (pages, selectors, lamp keys, DR-UI-20)
+## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19) — 20 ✅ (pages, selectors, lamp keys, DR-UI-20) — 21 ✅ (the Neon face, DR-UI-21)
 
 - **R-UI-1 Two screens, as Interstellar:** Home (R-HOME) and the Project view.
 - **R-UI-2 The accent is orange, `#DD5A0C`, the only forked token.**
@@ -1877,8 +1877,21 @@ a process is the host's (law 12).
   `set` line a choice. (c) **A module's own switch** (`<group>.on`, off / on) is a lamp key in the module's title, not a
   row under it. (d) **A screen takes its module's spare height**, so a short module beside a tall one shows a larger
   curve instead of a gap. (e) The modules of a paged type are in the registry's group order (a rack in its signal's
-  order). All in the Hardware skin; the Flat face is unchanged. **The LOOK is not settled:** five styles were drawn
-  for the user to choose from (`apps/pulsar/docs/face-options.html`) and this entry will be amended by the choice.
+  order). All in the machine skins (Hardware, Neon); the Flat face is unchanged. (**AMENDED (the user's choice,
+  2026-12-02):** the look is settled by R-UI-21.)
+- **R-UI-21 Pulsar's face is NEON** (user, 2026-12-02, shown five styles in `apps/pulsar/docs/face-options.html` —
+  Arstro, wavetable modern, vintage hardware, studio light, festival neon: *"festival neon look good, go with that"*).
+  A third skin, `Neon`, with the Hardware skin's layout and behaviour (R-UI-19's insets and metrics, R-UI-20's pages,
+  selectors and lamp keys) and its own drawing: the panel a dark room lit violet from its upper left, a rail of light
+  (magenta running to cyan) down each side where a cheek was; a module a pane of glass, its title pink while it is on
+  and muted while it is switched off; a knob a ring of light round a dark cap — the value is how far the ring is lit,
+  magenta, turning cyan while it is dragged or was the last change — with a glowing dot for its pointer; a switch
+  glass keys, the chosen one filled with light; a selector and a screen dark glass edged in light, a screen's trace
+  cyan; the page tab a pill of light that slides. Every reading (a value, a preset's name) is cyan; what is ON is
+  magenta. Its colours are tokens (`Theme.h` `neon::`). **AMENDS R-UI-19:** "every light is the theme's accent" no
+  longer holds for Pulsar — this face has its own two lights, by the user's choice, and is knowingly unlike the rest
+  of the suite; the Hardware skin stays in the code, assigned to no instrument. The application's deck (its display,
+  keys and keybed) wears the same look (Pulsar P-UI-1).
 
 ## R-NFR — non-functional — 📋 SPECIFIED
 

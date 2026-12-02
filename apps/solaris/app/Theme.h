@@ -135,5 +135,28 @@ namespace solaris_ui
         inline artboard::Color black(double a) { return artboard::Color{0.0, 0.0, 0.0, a}; }
         inline artboard::Color ink(double a) { artboard::Color c = silk(); c.a = a; return c; }
     }
+
+    // The NEON face's lights and glass (R-UI-21) — Pulsar's look, chosen by the user from five (2026-12-02): deep violet
+    // glass, magenta and cyan light. The second place the app names colours that are not cosmo's; nothing outside a
+    // Neon face uses them.
+    namespace neon
+    {
+        inline artboard::Color bgInner() { return artboard::Color::hex(0x2A1246); }    // the panel, under the light …
+        inline artboard::Color bgOuter() { return artboard::Color::hex(0x0A0714); }    // … and away from it
+        inline artboard::Color magenta() { return artboard::Color::hex(0xFF3FB4); }    // what is ON, and a value's arc
+        inline artboard::Color cyan() { return artboard::Color::hex(0x49E6FF); }       // a trace, a reading
+        inline artboard::Color violet() { return artboard::Color::hex(0x8A5CFF); }     // between the two, in a gradient
+        inline artboard::Color title() { return artboard::Color::hex(0xFF7AD0); }      // a module's name
+        inline artboard::Color text() { return artboard::Color::hex(0xEADCFF); }
+        inline artboard::Color muted() { return artboard::Color::hex(0x9A86C4); }
+        inline artboard::Color capLight() { return artboard::Color::hex(0x2F2052); }   // a knob's cap
+        inline artboard::Color capDark() { return artboard::Color::hex(0x120A22); }
+        inline artboard::Color display() { return artboard::Color::hex(0x07040F); }    // a screen's glass
+        inline artboard::Color ivoryTop() { return artboard::Color::hex(0xF4ECFF); }   // a keybed's white key
+        inline artboard::Color ivoryBottom() { return artboard::Color::hex(0xC9B8EC); }
+        inline artboard::Color blackKey() { return artboard::Color::hex(0x160C2A); }
+        inline artboard::Color a(artboard::Color c, double alpha) { c.a = alpha; return c; }
+        inline artboard::Color glass(double alpha) { return artboard::Color{1.0, 1.0, 1.0, alpha}; }
+    }
 }
 }
