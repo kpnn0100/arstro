@@ -54,7 +54,7 @@ namespace solaris_ui
         static constexpr double kGap = 6.5;         // u(2): between modules, and a screen's margin
         static constexpr int kMaxCols = 4;
         static constexpr double kTurnPx = 195.0;    // u(60): a drag this far is the whole turn; Shift is 5× finer
-        enum class Screen { None, Wave, Filter, Envelope };
+        enum class Screen { None, Wave, Filter, Envelope, Lfo };
         /** R-UI-19: how the face is DRAWN. `Flat` is the Arstro panel every instrument has (R-UI-12). `Hardware` is
          *  Pulsar's: the same modules, knobs and switches — the same layout rules, gestures and command lines — drawn
          *  as a machine seen from the front in parallel projection, lit from above: an anodised plate between two
@@ -69,9 +69,9 @@ namespace solaris_ui
         bool hardware() const { return skin != Skin::Flat; }   // a machine's layout: insets, larger controls, pages, selectors
         bool neon() const { return skin == Skin::Neon; }
         // … and its controls are a size larger, as a machine's are: there is a cap, a skirt and a scale to draw
-        double dial() const { return hardware() ? 45.5 : kDial; }     // u(14)
-        double cellW() const { return hardware() ? 68.25 : kCellW; }  // u(21)
-        double cellH() const { return hardware() ? 84.5 : kCellH; }   // u(26)
+        double dial() const { return neon() ? kDial : hardware() ? 45.5 : kDial; }          // u(14); Neon's ring needs no skirt: u(12)
+        double cellW() const { return neon() ? 58.5 : hardware() ? 68.25 : kCellW; }       // u(21); u(18)
+        double cellH() const { return neon() ? 74.75 : hardware() ? 84.5 : kCellH; }       // u(26); u(23)
         int maxCols() const { return hardware() ? 6 : kMaxCols; }     // twelve knobs in two rows, so the face stays low
         double sideInset() const { return kPad + (hardware() ? kCheekW : 0.0); }  // the modules' left and right margin
         double topInset() const { return kPad + (hardware() ? kBrandH : 0.0); }   // … and where the first row begins
@@ -112,6 +112,33 @@ namespace solaris_ui
         static constexpr double kPowerW = 35.75;       // u(11)
         static constexpr double kPowerNarrowW = 16.25; // u(5): in a module too narrow for the word
         artboard::Rect stepRect(int i, int dir) const; // −1 previous, +1 next
+
+        // ── R-UI-22: a DESIGNED layout (FaceLayouts.h). `designWidth` > 0: the face is laid out at that width whatever
+        //    the window's, centred in a wider one — a window's size never moves a control. `fixed`: per page, each
+        //    module's rectangle and knob columns; a module of several groups is a STACK with a tab per group.
+        struct FixedModule { std::vector<std::string> prefixes; double x = 0, y = 0, w = 0, h = 0; int cols = 4; };
+        struct FixedPage { std::string page; std::vector<FixedModule> modules; };
+        std::vector<FixedPage> fixed;
+        double designWidth = 0.0;
+        double originX() const { return mOriginX; }              // where the design's left edge is in the face
+        int stackOf(int section) const { return mSections[(size_t)section].stack; }   // −1: not stacked
+        int stackTab(int stack) const { return stack >= 0 && stack < (int)mStackTab.size() ? mStackTab[(size_t)stack] : 0; }
+        void setStackTab(int stack, int k);
+        artboard::Rect stackTabRect(int section) const;          // a stacked group's tab, in its module's title
+        // ── R-UI-22: modulation by hand. A group that is one of the matrix's sources (its title is a choice of
+        //    `mod1.source`: LFO 1, Env 2 …) carries a BADGE in its title; dragged onto a knob the matrix may move, it
+        //    takes the first free slot — ONE `set` line: the slot's source, destination and amount. A knob that is
+        //    moved shows the reach as a second arc and carries a DOT: dragged, it is that slot's amount;
+        //    double-clicked, the slot is cleared.
+        static constexpr double kModAmount = 0.5;                // what a drop starts a slot at
+        static constexpr double kModPx = 120.0;                  // a dot dragged this far is the whole amount
+        int sourceOf(int section) const { return mSections[(size_t)section].source; } // its index in `mod1.source`; −1: not one
+        artboard::Rect sourceRect(int section) const;
+        artboard::Rect modDotRect(int i) const;                  // empty when nothing moves the knob
+        int modSlotOf(const std::string &param) const;           // 1 … 8, the first slot moving it; 0: none
+        double modAmountOf(const std::string &param) const;      // the sum of its slots' amounts
+        bool draggingSource() const { return mSrcDrag >= 0; }
+        int dropTarget() const { return mSrcTarget; }            // the knob a dragged badge is over; −1
 
         // ── what a test aims at and reads (LOCAL to the face, scrolled) ──
         int controlCount() const { return (int)mControls.size(); }
@@ -154,6 +181,8 @@ namespace solaris_ui
             int section = 0;
             bool knob = true;                       // a number; else a switch (a choice)
             bool selector = false;                  // … or, of many choices, a selector (R-UI-20)
+            int modSlot = 0;                        // R-UI-22: the first matrix slot moving it (1 … 8), 0: none
+            double modAmount = 0.0;                 // … and its slots' amounts, summed
             bool power = false;                     // … or a module's own off / on (`<group>.on`): a lamp key in its title (R-UI-20)
             artboard::Rect cell;                    // content coordinates
             double turn = 0.0, turnLast = 0.0;      // a knob: where it is going (0…1) …
@@ -172,6 +201,9 @@ namespace solaris_ui
             int knobs = 0, switches = 0, cols = 1, rows = 0;
             double naturalW = 0.0, naturalH = 0.0;
             artboard::Rect box;                     // content coordinates
+            int stack = -1, stackIndex = 0;         // R-UI-22: its module is shared, a tab each
+            int source = -1;                        // … it is the matrix's source of this index
+            int fixedCols = 0;                      // … its designed knob columns (0: generated)
             int page = 0;                           // R-UI-20
             bool hidden = false;                    // … on another page: no box, no controls
             double screenH = kScreenH;              // a Hardware screen takes its row's spare height
@@ -202,6 +234,17 @@ namespace solaris_ui
         int mPress = -1, mDrag = -1;
         double mPressY = 0.0, mPressTurn = 0.0;
         std::string mSent;                          // the last value a drag sent (a step that moved nothing says nothing)
+        void placeInside(Section &s);               // a module's screen, switches and knobs in its box
+        bool visible(const Section &s) const;       // on the page shown and, in a stack, the tab shown
+        void assign(int section, int control);      // a badge dropped on a knob
+        void refreshMods();
+        std::vector<int> mStackTab;                 // R-UI-22: the tab shown, per stack
+        std::vector<artboard::Rect> mStackBox;      // … and the stack's box (content coordinates)
+        std::vector<std::string> mDestNames;        // the matrix's destinations (`mod1.dest`'s choices)
+        double mOriginX = 0.0, mLayoutW = 0.0;
+        int mSrcPress = -1, mSrcDrag = -1, mSrcTarget = -1, mModDrag = -1;
+        artboard::Point mSrcPos{};
+        double mModStart = 0.0;
         std::vector<std::string> mPages;            // R-UI-20
         int mPage = 0, mPageNext = -1, mPressChoice = 0;
         artboard::AnimatedProperty mPageFade{1.0}, mTabAt{0.0};

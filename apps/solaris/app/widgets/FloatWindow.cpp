@@ -231,7 +231,7 @@ namespace solaris_ui
                         instrument = d.instrument && panel->analogFace;
                         machine = instrument && d.type == "pulsar"; // R-UI-19: a hardware face is larger — it opens with room for it
                     }
-            w = machine ? &place(std::make_shared<FloatWindow>(key, panel), 1170.0, 760.0)
+            w = machine ? &place(std::make_shared<FloatWindow>(key, panel), 1172.0, 760.0)
               : instrument ? &place(std::make_shared<FloatWindow>(key, panel), 820.0, 580.0) : &place(std::make_shared<FloatWindow>(key, panel), 390.0, 520.0);
         }
         w->open();

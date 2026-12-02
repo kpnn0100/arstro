@@ -17,6 +17,13 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-02, Pulsar's fourth pass (R-UI-22; DSP REQ-pulsar-9).**
+- `[x]` **R-UI-22** the designed Main page (the mock-up's), fixed whatever the window; Env 1…3 and LFO 1…3 as stacks;
+  a source's badge dragged onto a knob; the knob's dot; minimal tabs. DR-UI-22.
+- `[x]` **REQ-pulsar-9** three envelopes of the keys and a third LFO as sources; the matrix's LFOs renamed 1…3.
+- `[ ]` Not built, said so: a macro is not draggable (assign it on the Matrix page); the envelopes are one for the
+  whole instrument, not one a voice (Serum's are per voice) — a per-voice matrix is a DSP task in the analog voice.
+
 **2026-12-02, Pulsar's second pass (R-UI-20, R-INST-14 amended; DSP REQ-pulsar-5…8, REQ-device-13).**
 - `[x]` **R-UI-20** pages that fit, selectors, lamp keys, screens that take the spare height. DR-UI-20. D-31 found and
   closed. `solaris_plugin_editor` 8, `solaris_app_ui` 110, whole tree 82 of 82.

@@ -181,7 +181,7 @@ namespace
         PulsarEngine e(a.bpm);
         if (const int r = prepare(e, a)) return r;
         PulsarApp app(e, findPresets());
-        if (auto *face = app.editor().panel().face()) face->setPage(a.page, false); // 0 Osc · 1 Mod · 2 Matrix · 3 FX
+        if (auto *face = app.editor().panel().face()) face->setPage(a.page, false); // 0 Main · 1 Voice · 2 Matrix · 3 FX
         cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, (int)app.width(), (int)app.height());
         cairo_t *cr = cairo_create(surf);
         artboard::CairoTarget target;
@@ -344,8 +344,9 @@ namespace
         w.window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
         gtk_window_set_title(GTK_WINDOW(w.window), "Pulsar");
         gtk_window_set_default_size(GTK_WINDOW(w.window), (int)w.app.width(), (int)w.app.height());
+        gtk_window_set_resizable(GTK_WINDOW(w.window), FALSE); // a designed face: one size (Solaris R-UI-22)
         w.area = gtk_drawing_area_new();
-        gtk_widget_set_size_request(w.area, 720, 480);
+        gtk_widget_set_size_request(w.area, (int)w.app.width(), (int)w.app.height());
         gtk_widget_set_can_focus(w.area, TRUE);
         gtk_widget_add_events(w.area, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK |
                                           GDK_SMOOTH_SCROLL_MASK | GDK_KEY_PRESS_MASK | GDK_KEY_RELEASE_MASK);

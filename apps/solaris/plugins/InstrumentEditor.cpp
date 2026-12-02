@@ -82,14 +82,34 @@ namespace solaris_ui
 
     bool InstrumentEditor::command(const std::string &line)
     {
-        // `set dv_1.<name>=<value>` — the only line the panel sends with the song's controls off
-        const std::string head = std::string("set ") + kDevice + ".";
-        if (line.rfind(head, 0) != 0) return false;
-        const auto eq = line.find('=', head.size());
+        // `set dv_1.<name>=<value> [dv_1.<name>=<value> …]` — the only line the panel sends with the song's controls
+        // off; a value with a space comes quoted (D-31), and a badge dropped on a knob sends three at once (R-UI-22)
+        if (line.rfind("set ", 0) != 0) return false;
+        std::vector<std::string> parts;
+        std::string cur;
+        bool quoted = false;
+        for (size_t k = 4; k < line.size(); ++k)
+        {
+            const char ch = line[k];
+            if (ch == '"') quoted = !quoted;
+            if (ch == ' ' && !quoted) { if (!cur.empty()) parts.push_back(cur); cur.clear(); }
+            else cur += ch;
+        }
+        if (!cur.empty()) parts.push_back(cur);
+        bool all = !parts.empty();
+        for (const auto &part : parts) all = assignOne(part) && all;
+        return all;
+    }
+
+    bool InstrumentEditor::assignOne(const std::string &part)
+    {
+        const std::string head = std::string(kDevice) + ".";
+        if (part.rfind(head, 0) != 0) return false;
+        const auto eq = part.find('=', head.size());
         if (eq == std::string::npos) return false;
-        const std::string name = line.substr(head.size(), eq - head.size());
-        std::string text = line.substr(eq + 1);
-        if (text.size() >= 2 && text.front() == '"' && text.back() == '"') text = text.substr(1, text.size() - 2); // a name with a space comes quoted (D-31)
+        const std::string name = part.substr(head.size(), eq - head.size());
+        std::string text = part.substr(eq + 1);
+        if (text.size() >= 2 && text.front() == '"' && text.back() == '"') text = text.substr(1, text.size() - 2);
         for (size_t i = 0; i < mType.params.size(); ++i)
         {
             if (mType.params[i].name != name) continue;

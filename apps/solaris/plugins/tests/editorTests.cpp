@@ -3,6 +3,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
+#include <algorithm>
 #include <cassert>
 #include "PluginAccess.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
@@ -447,9 +448,9 @@ namespace
         const auto &t = r.controller.type();
         using Face = arstro::solaris_ui::AnalogFace;
         assert(f && f->hardware() && f->brand == "Pulsar" && p.rowCount() == (int)t.params.size());
-        assert(f->sectionCount() == 36); // the voice's eleven, the layer, two LFOs, the macros, eight matrix slots, the rack's thirteen
-        assert(f->pageCount() == 5 && f->pageTitle(0) == "Osc" && f->pageTitle(4) == "FX" && f->page() == 0);
-        assert(f->dial() > Face::kDial && f->cellW() > Face::kCellW);
+        assert(f->sectionCount() == 40); // the voice's eleven, the layer, three LFOs, three envelopes, the macros, eight matrix slots, the rack's thirteen
+        assert(f->pageCount() == 4 && f->pageTitle(0) == "Main" && f->pageTitle(3) == "FX" && f->page() == 0);
+        assert(f->neon() && f->designWidth == InstrumentEditor::kMachineWidth);
         assert(r.editor.width() == InstrumentEditor::kMachineWidth && r.editor.height() <= InstrumentEditor::kMachineHeight);
         // the modules stand between the cheeks and under the nameplate; none spills
         // R-UI-20: one page of modules at a time — the others have no box — and NO page is taller than the window
@@ -461,13 +462,84 @@ namespace
             assert(f->sectionRect(k).x >= Face::kPad + Face::kCheekW - 0.5 && f->sectionRect(k).right() <= p.width.value() - Face::kPad - Face::kCheekW + 0.5);
             assert(f->sectionRect(k).y + f->scroll >= Face::kPad + Face::kBrandH - 0.5);
         }
-        assert(shown == 4); // Osc: the two oscillators, the sub, the wavetable layer
+        assert(shown == 10); // Main: five sources and the filter's row, five movers' row — of each stack, the tab shown
+        auto section = [&](const char *prefix) {
+            for (int k = 0; k < f->sectionCount(); ++k)
+                if (f->sectionPrefix(k) == prefix) return k;
+            return -1;
+        };
+        // R-UI-22: the layout is DESIGNED — a wider window moves nothing but the whole face's origin
+        {
+            const artboard::Rect osc = f->sectionRect(section("osc1")), knob = f->dialRect(f->controlIndex("filter.cutoff"));
+            assert(osc.x == 163.0 && osc.w == 252.0 && f->originX() == 0.0);
+            r.resize(1400.0, 900.0);
+            r.settle();
+            assert(f->originX() == 115.0 && f->sectionRect(section("osc1")).x == osc.x + 115.0 && f->sectionRect(section("osc1")).w == osc.w);
+            assert(f->dialRect(f->controlIndex("filter.cutoff")).x == knob.x + 115.0 && f->dialRect(f->controlIndex("filter.cutoff")).y == knob.y);
+            double w = 0, h = 0;
+            r.editor.preferredSize(w, h);
+            r.resize(w, h);
+            r.settle();
+            assert(f->originX() == 0.0 && f->sectionRect(section("osc1")).x == osc.x);
+        }
+        // a stack: Env 1 · Env 2 · Env 3 share a module, a tab each — a click shows that one
+        {
+            const int e1 = section("env1"), e2 = section("env2");
+            assert(f->stackOf(e1) >= 0 && f->stackOf(e1) == f->stackOf(e2) && f->sectionRect(e1).w > 0.0 && f->sectionRect(e2).w <= 0.0);
+            const artboard::Rect tab2 = f->stackTabRect(e2);
+            r.click(f->x.value() + tab2.x + tab2.w * 0.5, f->y.value() + tab2.y + tab2.h * 0.5);
+            r.settle();
+            assert(f->sectionRect(e2).w > 0.0 && f->sectionRect(e1).w <= 0.0 && f->sectionRect(e2).x == 269.0);
+        }
+        // modulation by hand: LFO 1's badge dragged onto the cutoff takes the first free slot — source, destination, amount
+        {
+            const int l1 = section("lfo1"), cut = f->controlIndex("filter.cutoff");
+            assert(f->sourceOf(l1) == 1 && f->sourceOf(section("env2")) == 10 && f->sourceOf(section("osc1")) == -1);
+            const artboard::Rect badge = f->sourceRect(l1), knob = f->dialRect(cut);
+            const double bx = f->x.value() + badge.x + badge.w * 0.5, by = f->y.value() + badge.y + badge.h * 0.5;
+            const double kx = f->x.value() + knob.x + knob.w * 0.5, ky = f->y.value() + knob.y + knob.h * 0.5;
+            r.editor.pointer(1, bx, by, 0, r.now);
+            r.editor.pointer(0, bx, by, 0, r.now);
+            r.frame();
+            for (int k = 1; k <= 6; ++k) { r.editor.pointer(1, bx + (kx - bx) * k / 6.0, by + (ky - by) * k / 6.0, 0, r.now); r.frame(); }
+            assert(f->draggingSource() && f->dropTarget() == cut);
+            r.write("plugin-editor-pulsar-drag");
+            r.editor.pointer(2, kx, ky, 0, r.now);
+            r.settle();
+            const auto &dests = t.params[(size_t)r.index("mod1.dest")].choices;
+            const double want = (double)(std::find(dests.begin(), dests.end(), "filter.cutoff") - dests.begin());
+            assert(!f->draggingSource() && r.controller.plainValue(r.index("mod1.source")) == 1.0 && r.controller.plainValue(r.index("mod1.dest")) == want);
+            assert(r.controller.plainValue(r.index("mod1.amount")) == Face::kModAmount && f->modSlotOf("filter.cutoff") == 1 && f->modAmountOf("filter.cutoff") == 0.5);
+            assert(r.controller.plainValue(r.index("filter.cutoff")) == 20000.0); // the knob's own value is the player's
+            // its dot dragged up 30 px: a quarter more
+            const artboard::Rect dot = f->modDotRect(cut);
+            assert(dot.w > 0.0 && f->modDotRect(f->controlIndex("filter.res")).w <= 0.0);
+            r.dragV(f->x.value() + dot.x + dot.w * 0.5, f->y.value() + dot.y + dot.h * 0.5, f->y.value() + dot.y + dot.h * 0.5 - 30.0, 5);
+            r.settle();
+            assert(std::fabs(r.controller.plainValue(r.index("mod1.amount")) - 0.75) < 1e-9);
+            r.write("plugin-editor-pulsar-moved");
+            // the same badge on the same knob again changes nothing; another knob takes the next slot
+            const artboard::Rect res = f->dialRect(f->controlIndex("filter.res"));
+            r.editor.pointer(1, bx, by, 0, r.now);
+            r.editor.pointer(0, bx, by, 0, r.now);
+            r.frame();
+            for (int k = 1; k <= 4; ++k) { r.editor.pointer(1, bx + (f->x.value() + res.x + res.w * 0.5 - bx) * k / 4.0, by + (f->y.value() + res.y + res.h * 0.5 - by) * k / 4.0, 0, r.now); r.frame(); }
+            r.editor.pointer(2, f->x.value() + res.x + res.w * 0.5, f->y.value() + res.y + res.h * 0.5, 0, r.now);
+            r.settle();
+            assert(f->modSlotOf("filter.res") == 2 && r.controller.plainValue(r.index("mod2.source")) == 1.0);
+            // the dot double-clicked: the slot is cleared
+            const artboard::Rect dot2 = f->modDotRect(cut);
+            r.click(f->x.value() + dot2.x + dot2.w * 0.5, f->y.value() + dot2.y + dot2.h * 0.5);
+            r.click(f->x.value() + dot2.x + dot2.w * 0.5, f->y.value() + dot2.y + dot2.h * 0.5);
+            r.settle();
+            assert(f->modSlotOf("filter.cutoff") == 0 && r.controller.plainValue(r.index("mod1.source")) == 0.0 && r.controller.plainValue(r.index("mod1.amount")) == 0.0);
+        }
         assert(f->tallestPage(p.width.value()) <= p.height.value() - p.bodyTop() + 1.0);
         // a tab: that page — the one leaving fades out, the one arriving fades in (caught on the way), the light slides
-        const artboard::Rect tab = f->tabRect(4);
+        const artboard::Rect tab = f->tabRect(3);
         r.click(f->x.value() + tab.x + tab.w * 0.5, f->y.value() + tab.y + tab.h * 0.5);
         r.frame(); r.frame();
-        assert(f->page() == 4 && f->pageAmount() < 1.0);
+        assert(f->page() == 3 && f->pageAmount() < 1.0);
         r.settle();
         assert(f->pageAmount() == 1.0 && f->sectionRect(0).w <= 0.0);
         r.write("plugin-editor-pulsar-fx");
@@ -517,7 +589,7 @@ namespace
         assert(r.controller.plainValue(cut) < before && r.host.of((Vst::ParamID)cut).back().kind == 'e');
         r.settle();
         r.write("plugin-editor-pulsar-rack");
-        pass("Pulsar's editor is the machine: 36 modules on five pages, none taller than the window; a tab fades its page in; the rack in the signal's order with lamp keys; a selector stepped and dragged; a rack key clicked is one host edit, its lamp caught sliding; a knob dragged down turns the cutoff down (R-INST-14, R-UI-19, R-UI-20)");
+        pass("Pulsar's editor: 40 modules on four pages, the first a DESIGNED layout a wider window does not move; Env 1…3 a stack with a tab each; LFO 1's badge dragged onto the cutoff takes a matrix slot (one edit of three values), its dot sets the amount and clears it; a tab fades its page in; the rack in the signal's order; a selector stepped and dragged (R-INST-14, R-UI-20, R-UI-21, R-UI-22)");
     }
 
 int main()

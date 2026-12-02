@@ -15,10 +15,11 @@ All three play the DSP library's registry device `pulsar`:
 - **a wavetable layer** beside it — seven tables, a position the envelope or the matrix moves, its own unison and filter;
 - **a rack of thirteen effects**, each with a switch, in this order: Distortion · Crusher · Vowel · FX Filter ·
   Multiband · Pump · Phaser · Flanger · Chorus · Delay · Reverb · Tone · Width;
-- **a modulation matrix** — eight slots; sources LFO 2, LFO 3, Macro 1 … 4 and the mod wheel; a destination is any
-  continuous parameter.
+- **a modulation matrix** — eight slots; sources LFO 1 … 3, Env 1 … 3, Macro 1 … 4 and the mod wheel; a destination is
+  any continuous parameter. **Drag a source's MOD badge onto a knob** to connect them; the knob's cyan dot is the
+  amount (drag it; double-click to disconnect).
 
-The face has five pages — **Osc · Filter · Mod · Matrix · FX** — each fitting the window. No sound lives in this directory. The face is Solaris's generated instrument panel in its Hardware
+The face has four pages — **Main · Voice · Matrix · FX** — in a fixed design; the window is one size. No sound lives in this directory. The face is Solaris's generated instrument panel in its Hardware
 skin, so a parameter the DSP library adds appears here with no code.
 
 - What it must do: [`REQUIREMENTS.md`](REQUIREMENTS.md) · what it does today: [`docs/requirements.md`](docs/requirements.md)

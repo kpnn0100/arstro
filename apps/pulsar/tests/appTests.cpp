@@ -199,7 +199,7 @@ namespace
         auto *face = ed.panel().face();
         ed.panel().reveal("filter.cutoff"); // its page (Filter) first
         r.settle();
-        assert(face->page() == 1);
+        assert(face->page() == 0);
         const auto dial = face->dialRect(face->controlIndex("filter.cutoff"));
         const double x = face->x.value() + dial.x + dial.w * 0.5, y = face->y.value() + dial.y + dial.h * 0.5;
         r.app.pointer(1, x, y, 0, r.now);

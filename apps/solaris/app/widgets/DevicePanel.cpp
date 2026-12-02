@@ -1,4 +1,5 @@
 #include "DevicePanel.h"
+#include "FaceLayouts.h"
 #include "AnalogFace.h"
 #include "ParamMenu.h"
 #include "ParamFormat.h"
@@ -200,6 +201,7 @@ namespace solaris_ui
                 mFace->skin = AnalogFace::Skin::Neon; // R-UI-21: the look the user chose of five
                 mFace->brand = d.label;
             }
+            applyFaceLayout(d.type, *mFace); // R-UI-22: a designed instrument's layout
             mFace->build(d);
             addChild(mFace);
             mBody->visible = false;

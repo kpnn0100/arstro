@@ -544,7 +544,7 @@ static void test_pulsars_face_is_a_machine()
     r.settle();
     auto &p = *wl.devicePanel("dv_1");
     auto *f = p.face();
-    assert(f && f->hardware() && f->brand == "Pulsar" && f->sectionCount() == 36 && f->pageCount() == 5);
+    assert(f && f->hardware() && f->brand == "Pulsar" && f->sectionCount() == 40 && f->pageCount() == 4);
     assert(wl.window("dev:dv_1")->width.value() >= 1100.0);                  // a machine's width
     assert(f->sectionRect(0).x == Face::kPad + Face::kCheekW && f->sectionRect(0).y + f->scroll == Face::kPad + Face::kBrandH);
     // a knob is the pointer's while held, and each step that moved it one line
@@ -570,16 +570,33 @@ static void test_pulsars_face_is_a_machine()
     assert(f->page() == 2 && f->pageAmount() < 1.0 && r.sent.size() == before);
     r.settle();
     assert(f->pageAmount() == 1.0 && f->sectionRect(0).w <= 0.0);
-    // a selector's step is one line — and a name with a space goes quoted, so the grammar takes it (D-31)
+    // a selector's step is one line — and a name with a space goes quoted, so the grammar takes it (D-31).
+    // (LFO 2 is the second tab of the LFOs' stack on Main: `reveal` brings its page AND its tab — R-UI-22)
+    p.reveal("lfo2.sync");
+    r.settle();
     const int sync = f->controlIndex("lfo2.sync");
-    assert(f->isSelector(sync));
+    assert(f->isSelector(sync) && f->page() == 0 && f->stepRect(sync, 1).w > 0.0);
     r.click(world(*f, f->stepRect(sync, 1)));
     r.settle();
     assert(sentLine(r, "set dv_1.lfo2.sync=\"4 bars\"") && f->valueText("lfo2.sync") == "4 bars");
     // a slot's key: one line; its lamp slides there — caught on its way
     p.reveal("reverb.on");
     r.settle();
-    assert(f->page() == 4);
+    assert(f->page() == 3);
+    // R-UI-22 in Solaris's grammar: Env 1's badge dragged onto the resonance is ONE line of three assignments
+    p.reveal("filter.res");
+    r.settle();
+    int env1 = -1;
+    for (int k = 0; k < f->sectionCount(); ++k)
+        if (f->sectionPrefix(k) == "env1") env1 = k;
+    const artboard::Rect badge = world(*f, f->sourceRect(env1)), resKnob = world(*f, f->dialRect(f->controlIndex("filter.res")));
+    const size_t lines = r.sent.size();
+    r.drag(cx(badge), cy(badge), cx(resKnob), cy(resKnob), 6);
+    r.settle();
+    assert(r.sent.size() == lines + 1 && sentLine(r, "set dv_1.mod1.source=\"env 1\" dv_1.mod1.dest=filter.res dv_1.mod1.amount=0.5"));
+    assert(f->modSlotOf("filter.res") == 1 && f->valueText("mod1.source") == "env 1");
+    p.reveal("reverb.on"); // back to the rack for its key
+    r.settle();
     r.click(world(*f, f->keyRect(f->controlIndex("reverb.on"), 1)));
     r.frame();
     r.frame();

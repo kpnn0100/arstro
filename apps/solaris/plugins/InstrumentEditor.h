@@ -116,6 +116,7 @@ namespace solaris_ui
     private:
         void refresh();
         bool command(const std::string &line);
+        bool assignOne(const std::string &assignment); // `dv_1.<name>=<value>`
 
         const DeviceType &mType;
         ParamAccess &mAccess;

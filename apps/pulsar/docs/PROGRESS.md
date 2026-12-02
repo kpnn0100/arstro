@@ -18,6 +18,10 @@ UNVERIFIED.
 
 ## Done
 
+- `[x]` 2026-12-02 **fourth pass** — the mock-up's Main page as a fixed design (the window is not resizable), Env 1…3
+  and LFO 1…3 in tabbed modules, modulation by dragging a badge onto a knob, minimal tabs (Solaris R-UI-22; DSP
+  REQ-pulsar-9). `pulsar shot --page 0…3`: Main, Voice, Matrix, FX.
+
 - `[x]` 2026-12-02 **the look** — of the five in [`face-options.html`](face-options.html) the user chose E, festival
   neon: the face (Solaris R-UI-21) and the deck (`PulsarApp::deck`) wear it. Thirty presets (ten more: FB Neon Chords,
   FB Kawaii Pluck, FB Soft Keys, FB Riser, FB Drop Bass, MD Scream Lead, MD Deep Sub, MD Glass Arp, MD Swell Pad, MD

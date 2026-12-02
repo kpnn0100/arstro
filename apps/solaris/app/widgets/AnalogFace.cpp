@@ -209,7 +209,27 @@ namespace solaris_ui
             else if (find(s.prefix, "attack", si) >= 0 && find(s.prefix, "decay", si) >= 0 && find(s.prefix, "sustain", si) >= 0 &&
                      find(s.prefix, "release", si) >= 0)
                 s.screen = Screen::Envelope;
-            s.cols = s.knobs <= maxCols() ? std::max(1, s.knobs) : std::min(maxCols(), (s.knobs + 1) / 2);
+            else if (hardware() && find(s.prefix, "shape", si) >= 0 && find(s.prefix, "rate", si) >= 0 && find(s.prefix, "on", si) < 0) s.screen = Screen::Lfo; // (an LFO, not an effect that has a shape)
+            // R-UI-22: a designed module — its stack, its knob columns
+            for (const auto &fp : fixed)
+                for (size_t m = 0; m < fp.modules.size(); ++m)
+                    for (size_t k = 0; k < fp.modules[m].prefixes.size(); ++k)
+                        if (fp.modules[m].prefixes[k] == s.prefix)
+                        {
+                            s.fixedCols = fp.modules[m].cols;
+                            if (fp.modules[m].prefixes.size() > 1)
+                            {
+                                // one stack per designed module of several groups; its number is the first group's section
+                                int id = -1;
+                                for (int o = 0; o < si && id < 0; ++o)
+                                    if (mSections[(size_t)o].stack >= 0 && mSections[(size_t)o].prefix == fp.modules[m].prefixes[0]) id = mSections[(size_t)o].stack;
+                                if (id < 0) { id = (int)mStackTab.size(); mStackTab.push_back(0); mStackBox.push_back(Rect{}); }
+                                s.stack = id;
+                                s.stackIndex = (int)k;
+                            }
+                        }
+            s.cols = s.fixedCols > 0 ? std::min(s.fixedCols, std::max(1, s.knobs))
+                   : s.knobs <= maxCols() ? std::max(1, s.knobs) : std::min(maxCols(), (s.knobs + 1) / 2);
             s.rows = s.knobs == 0 ? 0 : (s.knobs + s.cols - 1) / s.cols;
             double inner = s.knobs > 0 ? s.cols * cellW() : 0.0;
             for (int i : s.controls)
@@ -226,7 +246,110 @@ namespace solaris_ui
             s.naturalW = inner + 2.0 * kPad;
             s.naturalH = kTitleH + (s.screen != Screen::None ? kScreenH + kGap : 0.0) + s.switches * kSwitchH + s.rows * cellH() + kPad;
         }
+        // R-UI-22: which groups are the matrix's sources (by their titles), and what it may move
+        const int src = controlIndex("mod1.source"), dst = controlIndex("mod1.dest");
+        if (src >= 0 && dst >= 0)
+        {
+            mDestNames = mControls[(size_t)dst].spec.choices;
+            const auto &names = mControls[(size_t)src].spec.choices;
+            for (auto &s : mSections)
+                for (size_t k = 1; k < names.size(); ++k)
+                    if (lower(s.title) == lower(names[k])) s.source = (int)k;
+        }
         bind(d, {});
+    }
+
+    bool AnalogFace::visible(const Section &s) const
+    {
+        if (pageCount() > 0 && s.page != mPage) return false;
+        return s.stack < 0 || mStackTab[(size_t)s.stack] == s.stackIndex;
+    }
+
+    void AnalogFace::setStackTab(int stack, int k)
+    {
+        if (stack < 0 || stack >= (int)mStackTab.size() || k < 0 || k == mStackTab[(size_t)stack]) return;
+        mStackTab[(size_t)stack] = k;
+        if (mWidth > 0.0) layoutFor(mWidth);
+    }
+
+    Rect AnalogFace::stackTabRect(int section) const
+    {
+        const Section &s = mSections[(size_t)section];
+        if (s.stack < 0 || (pageCount() > 0 && s.page != mPage)) return Rect{};
+        const Rect b = mStackBox[(size_t)s.stack];
+        return Rect{b.x + kPad + s.stackIndex * 45.5, b.y - scroll + 3.25, 42.25, kTitleH - 3.25};
+    }
+
+    Rect AnalogFace::sourceRect(int section) const
+    {
+        const Section &s = mSections[(size_t)section];
+        if (s.source < 0 || s.hidden) return Rect{};
+        return Rect{s.box.right() - kPad - 32.5, s.box.y - scroll + (kTitleH - 16.25) * 0.5 + 1.0, 32.5, 16.25};
+    }
+
+    Rect AnalogFace::modDotRect(int i) const
+    {
+        if (i < 0 || i >= controlCount() || !mControls[(size_t)i].knob || mControls[(size_t)i].modSlot == 0) return Rect{};
+        const Rect d = dialRect(i);
+        if (d.w <= 0.0) return Rect{};
+        return Rect{d.right() - 6.5, d.y - 3.25, 13.0, 13.0};
+    }
+
+    int AnalogFace::modSlotOf(const std::string &param) const
+    {
+        const int i = controlIndex(param);
+        return i >= 0 ? mControls[(size_t)i].modSlot : 0;
+    }
+
+    double AnalogFace::modAmountOf(const std::string &param) const
+    {
+        const int i = controlIndex(param);
+        return i >= 0 ? mControls[(size_t)i].modAmount : 0.0;
+    }
+
+    void AnalogFace::refreshMods()
+    {
+        if (mDestNames.empty()) return;
+        for (auto &c : mControls) { c.modSlot = 0; c.modAmount = 0.0; }
+        for (int k = 1; k <= 64; ++k)
+        {
+            const std::string m = "mod" + std::to_string(k);
+            const int s = controlIndex(m + ".source"), d = controlIndex(m + ".dest"), a = controlIndex(m + ".amount");
+            if (s < 0 || d < 0 || a < 0) break;
+            const Control &dc = mControls[(size_t)d];
+            if (mControls[(size_t)s].choice <= 0 || dc.choice <= 0 || dc.choice >= (int)mDestNames.size()) continue;
+            const int target = controlIndex(mDestNames[(size_t)dc.choice]);
+            if (target < 0) continue;
+            Control &tc = mControls[(size_t)target];
+            if (tc.modSlot == 0) tc.modSlot = k;
+            tc.modAmount += mControls[(size_t)a].spec.value;
+        }
+    }
+
+    void AnalogFace::assign(int section, int control)
+    {
+        // a badge dropped on a knob: the slot that already joins the two, or the first free one — ONE line
+        const Section &src = mSections[(size_t)section];
+        const Control &knob = mControls[(size_t)control];
+        const auto it = std::find(mDestNames.begin(), mDestNames.end(), knob.spec.name);
+        if (src.source < 0 || it == mDestNames.end()) return;
+        const int dest = (int)(it - mDestNames.begin());
+        int slot = 0, free = 0;
+        for (int k = 1; k <= 64; ++k)
+        {
+            const std::string m = "mod" + std::to_string(k);
+            const int s = controlIndex(m + ".source"), d = controlIndex(m + ".dest");
+            if (s < 0 || d < 0) break;
+            if (mControls[(size_t)s].choice == src.source && mControls[(size_t)d].choice == dest && slot == 0) slot = k;
+            if ((mControls[(size_t)s].choice == 0 || mControls[(size_t)d].choice == 0) && free == 0) free = k;
+        }
+        if (slot == 0) slot = free;
+        if (slot == 0 || !mOwner.onCommand) return; // every slot taken: nothing changes (the Matrix page frees one)
+        const std::string m = mOwner.device() + ".mod" + std::to_string(slot);
+        const int sc = controlIndex("mod1.source");
+        std::string name = mControls[(size_t)sc].spec.choices[(size_t)src.source];
+        if (name.find(' ') != std::string::npos) name = "\"" + name + "\"";
+        mOwner.onCommand("set " + m + ".source=" + name + " " + m + ".dest=" + knob.spec.name + " " + m + ".amount=" + storeText(kModAmount, false));
     }
 
     int AnalogFace::find(const std::string &prefix, const std::string &suffix, int si) const
@@ -258,24 +381,83 @@ namespace solaris_ui
             if (c.knob) c.turn = toUnit(c.spec, v);
             else c.choice = std::clamp((int)std::lround(c.spec.value), 0, std::max(0, (int)c.spec.choices.size() - 1));
         }
+        refreshMods();
+    }
+
+    void AnalogFace::placeInside(Section &s)
+    {
+        // a Hardware screen takes the height its module has to spare, so a short module beside a tall one shows a
+        // larger curve, not a gap (R-UI-20)
+        s.screenH = kScreenH + (hardware() && s.screen != Screen::None ? std::min(97.5, std::max(0.0, s.box.h - s.naturalH)) : 0.0);
+        // inside: the screen, the switches, then the knobs centred in what is left
+        double cy = s.box.y + kTitleH + (s.screen != Screen::None ? s.screenH + kGap : 0.0);
+        const double innerX = s.box.x + kPad, innerW = s.box.w - 2.0 * kPad;
+        for (int ci : s.controls)
+            if (mControls[(size_t)ci].power)
+            {
+                // a narrow module's key is its lamp alone, so its title still fits beside it
+                const double pw = s.box.w < 2.0 * cellW() ? kPowerNarrowW : kPowerW;
+                mControls[(size_t)ci].cell = Rect{s.box.right() - kPad - 9.75 - pw, s.box.y + (kTitleH - 16.25) * 0.5 + 1.0, pw, 16.25};
+            }
+            else if (!mControls[(size_t)ci].knob)
+            {
+                mControls[(size_t)ci].cell = Rect{innerX, cy, innerW, kSwitchH};
+                cy += kSwitchH;
+            }
+        const double gridH = s.rows * cellH(), room = s.box.bottom() - kPad - cy;
+        cy += std::max(0.0, (room - gridH) * 0.5);
+        const double cw = s.cols > 0 ? innerW / s.cols : innerW;
+        int n = 0;
+        for (int ci : s.controls)
+            if (mControls[(size_t)ci].knob)
+            {
+                mControls[(size_t)ci].cell = Rect{innerX + (n % s.cols) * cw, cy + (n / s.cols) * cellH(), cw, cellH()};
+                ++n;
+            }
     }
 
     double AnalogFace::layoutFor(double width)
     {
         mWidth = width;
-        // R-UI-20: only the page shown has modules; the rest have no box and no controls
+        // R-UI-22: a designed face is laid out at its own width whatever the window's, centred in a wider one
+        mLayoutW = designWidth > 0.0 ? designWidth : width;
+        mOriginX = designWidth > 0.0 ? std::max(0.0, std::floor((width - designWidth) * 0.5)) : 0.0;
+        // R-UI-20: only the page shown has modules (and, of a stack, the tab shown); the rest have no box, no controls
         std::vector<size_t> vis;
         for (size_t k = 0; k < mSections.size(); ++k)
         {
             Section &s = mSections[k];
-            s.hidden = pageCount() > 0 && s.page != mPage;
+            s.hidden = !visible(s);
             if (!s.hidden) { vis.push_back(k); continue; }
             s.box = Rect{};
             for (int ci : s.controls) mControls[(size_t)ci].cell = Rect{};
         }
+        // a designed page: every module where the design says
+        const FixedPage *design = nullptr;
+        for (const auto &fp : fixed)
+            if (pageCount() > 0 && fp.page == mPages[(size_t)mPage]) design = &fp;
+        if (design)
+        {
+            double bottom = 0.0;
+            for (const auto &m : design->modules)
+            {
+                const Rect box{mOriginX + m.x, m.y, m.w, m.h};
+                bottom = std::max(bottom, box.bottom());
+                for (size_t k : vis)
+                {
+                    Section &s = mSections[k];
+                    if (std::find(m.prefixes.begin(), m.prefixes.end(), s.prefix) == m.prefixes.end()) continue;
+                    s.box = box;
+                    if (s.stack >= 0) mStackBox[(size_t)s.stack] = box;
+                    placeInside(s);
+                }
+            }
+            mContentH = bottom + kPad;
+            return mContentH;
+        }
         // modules flow into rows; a row shares its spare width (in proportion) and its height
         const double side = sideInset();
-        const double avail = std::max(0.0, width - 2.0 * side);
+        const double avail = std::max(0.0, mLayoutW - 2.0 * side);
         double y = topInset();
         size_t i = 0;
         while (i < vis.size())
@@ -296,41 +478,14 @@ namespace solaris_ui
                 rowH = std::max(rowH, mSections[vis[k]].naturalH);
             }
             const double spare = std::max(0.0, avail - (natural + (double)(j - i - 1) * kGap));
-            double x = side;
+            double x = side + mOriginX;
             for (size_t k = i; k < j; ++k)
             {
                 Section &s = mSections[vis[k]];
                 const double w = j - i == 1 ? std::max(s.naturalW, avail) : s.naturalW + spare * s.naturalW / std::max(1.0, natural);
                 s.box = Rect{x, y, std::min(w, std::max(s.naturalW, avail)), rowH};
                 x += s.box.w + kGap;
-                // a Hardware screen takes the height its module has to spare, so a short module beside a tall one shows
-                // a larger curve, not a gap (R-UI-20)
-                s.screenH = kScreenH + (hardware() && s.screen != Screen::None ? std::min(97.5, std::max(0.0, rowH - s.naturalH)) : 0.0);
-                // inside: the screen, the switches, then the knobs centred in what is left
-                double cy = y + kTitleH + (s.screen != Screen::None ? s.screenH + kGap : 0.0);
-                const double innerX = s.box.x + kPad, innerW = s.box.w - 2.0 * kPad;
-                for (int ci : s.controls)
-                    if (mControls[(size_t)ci].power)
-                    {
-                        // a narrow module's key is its lamp alone, so its title still fits beside it
-                        const double pw = s.box.w < 2.0 * cellW() ? kPowerNarrowW : kPowerW;
-                        mControls[(size_t)ci].cell = Rect{s.box.right() - kPad - 9.75 - pw, s.box.y + (kTitleH - 16.25) * 0.5 + 1.0, pw, 16.25};
-                    }
-                    else if (!mControls[(size_t)ci].knob)
-                    {
-                        mControls[(size_t)ci].cell = Rect{innerX, cy, innerW, kSwitchH};
-                        cy += kSwitchH;
-                    }
-                const double gridH = s.rows * cellH(), room = s.box.bottom() - kPad - cy;
-                cy += std::max(0.0, (room - gridH) * 0.5);
-                const double cw = s.cols > 0 ? innerW / s.cols : innerW;
-                int n = 0;
-                for (int ci : s.controls)
-                    if (mControls[(size_t)ci].knob)
-                    {
-                        mControls[(size_t)ci].cell = Rect{innerX + (n % s.cols) * cw, cy + (n / s.cols) * cellH(), cw, cellH()};
-                        ++n;
-                    }
+                placeInside(s);
             }
             y += rowH + kGap;
             i = j;
@@ -374,14 +529,17 @@ namespace solaris_ui
     void AnalogFace::showPageOf(const std::string &param)
     {
         const int i = controlIndex(param);
-        if (i >= 0 && pageCount() > 0) setPage(mSections[(size_t)mControls[(size_t)i].section].page, false);
+        if (i < 0) return;
+        const Section &s = mSections[(size_t)mControls[(size_t)i].section];
+        if (pageCount() > 0) setPage(s.page, false);
+        if (s.stack >= 0) setStackTab(s.stack, s.stackIndex);
     }
 
     Rect AnalogFace::tabRect(int k) const
     {
         if (k < 0 || k >= pageCount()) return Rect{};
         const double w = 61.75, h = kKeysH, gap = kKeyGap, total = pageCount() * w + (pageCount() - 1) * gap;
-        const double x0 = mWidth - sideInset() - 78.0 - total; // left of the maker's name and the lamp
+        const double x0 = mOriginX + (mLayoutW > 0.0 ? mLayoutW : mWidth) - sideInset() - 78.0 - total; // left of the maker's name and the lamp
         return Rect{x0 + k * (w + gap), kPad + 9.75 - scroll, w, h};
     }
 
@@ -578,6 +736,26 @@ namespace solaris_ui
             return true;
         case Gesture::Type::Down:
         {
+            // R-UI-22: a knob's modulation dot, then a source's badge, before the knob under either
+            mModDrag = mSrcPress = -1;
+            for (int k = 0; k < controlCount(); ++k)
+                if (mControls[(size_t)k].modSlot > 0 && modDotRect(k).contains(local))
+                {
+                    const int a = controlIndex("mod" + std::to_string(mControls[(size_t)k].modSlot) + ".amount");
+                    mModDrag = k;
+                    mPressY = local.y;
+                    mModStart = a >= 0 ? mControls[(size_t)a].spec.value : 0.0;
+                    mSent.clear();
+                    mPress = -1;
+                    return true;
+                }
+            for (int si = 0; si < sectionCount(); ++si)
+                if (mSections[(size_t)si].source >= 0 && sourceRect(si).contains(local))
+                {
+                    mSrcPress = si;
+                    mPress = -1;
+                    return true;
+                }
             const int i = controlAt(local);
             mPress = i >= 0 && (mControls[(size_t)i].knob || mControls[(size_t)i].selector) && !mControls[(size_t)i].bound ? i : -1; // a bound knob is its formula's
             if (mPress >= 0)
@@ -591,9 +769,32 @@ namespace solaris_ui
         }
         case Gesture::Type::DragStart:
             if (mPress >= 0) mDrag = mPress;
+            if (mSrcPress >= 0) mSrcDrag = mSrcPress;
             [[fallthrough]];
         case Gesture::Type::Drag:
         {
+            if (mModDrag >= 0)
+            {
+                // the dot dragged: that slot's amount, up for more — one line a step that moved it
+                const double amount = std::clamp(mModStart + (mPressY - local.y) / kModPx * (g.shift ? 0.2 : 1.0), -1.0, 1.0);
+                const std::string text = storeText(std::round(amount * 100.0) / 100.0, false);
+                if (text != mSent && mOwner.onCommand)
+                {
+                    mSent = text;
+                    mOwner.onCommand("set " + mOwner.device() + ".mod" + std::to_string(mControls[(size_t)mModDrag].modSlot) + ".amount=" + text);
+                }
+                return true;
+            }
+            if (mSrcDrag >= 0)
+            {
+                // a badge in the hand: it follows the pointer, and the knob under it — if the matrix may move it — is the target
+                mSrcPos = local;
+                mSrcTarget = -1;
+                const int k = controlAt(local);
+                if (k >= 0 && mControls[(size_t)k].knob && std::find(mDestNames.begin(), mDestNames.end(), mControls[(size_t)k].spec.name) != mDestNames.end())
+                    mSrcTarget = k;
+                return true;
+            }
             if (mDrag < 0) return true;
             Control &c = mControls[(size_t)mDrag];
             if (c.selector)
@@ -624,6 +825,8 @@ namespace solaris_ui
         }
         case Gesture::Type::Up:
         case Gesture::Type::Drop:
+            if (mSrcDrag >= 0 && mSrcTarget >= 0) assign(mSrcDrag, mSrcTarget); // let go over a knob: it is moved by that source
+            mSrcDrag = mSrcPress = mSrcTarget = mModDrag = -1;
             mDrag = -1;
             mPress = -1;
             return true;
@@ -632,6 +835,15 @@ namespace solaris_ui
             // a tab: that page (R-UI-20) — the view's, no line
             for (int k = 0; k < pageCount(); ++k)
                 if (tabRect(k).contains(local)) { setPage(k); return true; }
+            // … and a stacked module's tab: that group (R-UI-22)
+            for (int si = 0; si < sectionCount(); ++si)
+                if (mSections[(size_t)si].stack >= 0 && stackTabRect(si).contains(local))
+                {
+                    setStackTab(mSections[(size_t)si].stack, mSections[(size_t)si].stackIndex);
+                    return true;
+                }
+            for (int si = 0; si < sectionCount(); ++si)
+                if (mSections[(size_t)si].source >= 0 && sourceRect(si).contains(local)) return true; // a badge is dragged, not clicked
             // a switch's key: that choice, one line
             const int i = controlAt(local);
             if (i < 0 || mControls[(size_t)i].knob) return true;
@@ -655,6 +867,14 @@ namespace solaris_ui
         }
         case Gesture::Type::DoubleClick:
         {
+            // a modulation dot double-clicked: its slot is cleared — one line
+            for (int k = 0; k < controlCount(); ++k)
+                if (mControls[(size_t)k].modSlot > 0 && modDotRect(k).contains(local))
+                {
+                    const std::string m = mOwner.device() + ".mod" + std::to_string(mControls[(size_t)k].modSlot);
+                    if (mOwner.onCommand) mOwner.onCommand("set " + m + ".source=none " + m + ".dest=none " + m + ".amount=0.0");
+                    return true;
+                }
             const int i = controlAt(local);
             if (i >= 0 && mControls[(size_t)i].knob && !mControls[(size_t)i].bound)
                 send(mControls[(size_t)i], storeText(mControls[(size_t)i].spec.def, mControls[(size_t)i].spec.integer)); // the default
@@ -891,6 +1111,48 @@ namespace solaris_ui
             t.setStroke(palette::whiteAlpha(0.12), 1.0);
             t.beginPath(); t.moveTo(x3, in.y); t.lineTo(x3, in.bottom()); t.strokePath(); // the note-off
         }
+        else if (s.screen == Screen::Lfo)
+        {
+            // two cycles of the LFO's shape, morphing as the selector's light arrives; random: a step a half-cycle
+            const int si2 = find(s.prefix, "shape", si);
+            const auto &names = mControls[(size_t)si2].spec.choices;
+            const double at = mControls[(size_t)si2].light.value();
+            const int k0 = std::clamp((int)std::floor(at), 0, (int)names.size() - 1), k1 = std::min((int)names.size() - 1, k0 + 1);
+            const double mix = at - k0;
+            auto shape = [](const std::string &n, double p) {
+                p -= std::floor(p);
+                if (n == "sine") return std::sin(2.0 * kPi * p);
+                if (n == "triangle") return 1.0 - 4.0 * std::fabs(p - 0.5);
+                if (n == "saw down") return 1.0 - 2.0 * p;
+                if (n == "saw up" || n == "saw") return 2.0 * p - 1.0;
+                if (n == "square") return p < 0.5 ? 1.0 : -1.0;
+                static const double steps[4] = {0.55, -0.7, 0.15, -0.3}; // random: what one might be
+                return steps[(int)(p * 2.0) % 4];
+            };
+            std::vector<Point> pts;
+            const int steps = 96;
+            for (int k = 0; k <= steps; ++k)
+            {
+                const double p = 2.0 * k / steps;
+                const double a = shape(names[(size_t)k0], p), b = shape(names[(size_t)k1], p);
+                if (names[(size_t)k0] == "random" && mix < 0.5) { /* steps: hold */ }
+                const double v = a + (b - a) * mix;
+                pts.push_back(Point{in.x + in.w * k / steps, in.y + in.h * 0.5 - v * (in.h * 0.5 - 2.0)});
+            }
+            // a random LFO holds a value a cycle: redraw its steps across both cycles
+            if (names[(size_t)std::lround(at)] == "random" && mix < 0.01)
+            {
+                pts.clear();
+                static const double held[5] = {0.55, -0.7, 0.15, -0.3, 0.8};
+                for (int k = 0; k < 4; ++k)
+                {
+                    const double y = in.y + in.h * 0.5 - held[k] * (in.h * 0.5 - 2.0);
+                    pts.push_back(Point{in.x + in.w * k / 4.0, y});
+                    pts.push_back(Point{in.x + in.w * (k + 1) / 4.0, y});
+                }
+            }
+            curve(pts, false);
+        }
         t.restore();
     }
 
@@ -942,6 +1204,17 @@ namespace solaris_ui
             }
         }
         if (fadeIn < 0.999) t.popLayer();
+        if (mSrcDrag >= 0)
+        {
+            // the badge in the hand: its source's name, at the pointer
+            const std::string name = solaris_strings::upper(mSections[(size_t)mSrcDrag].title);
+            const double w = t.measureText(name, 9.0, font::sansSemiBold()) + 18.0;
+            const Rect g{mSrcPos.x + 9.0, mSrcPos.y - 21.0, w, 18.0};
+            drawRoundedRect(t, Rect{g.x - 3.0, g.y - 3.0, g.w + 6.0, g.h + 6.0}, 12.0, Paint::filled(neon::a(neon::cyan(), 0.22)));
+            drawRoundedRect(t, g, 9.0, Paint::filledStroked(neon::a(neon::bgOuter(), 0.92), neon::cyan(), 1.0));
+            t.setFill(palette::foreground());
+            t.drawText(name, g.x + 9.0, textfit::baseline(g.y + g.h * 0.5, 9.0), 9.0, font::sansSemiBold());
+        }
         // R-UI-11: Show IDs — each address over its label
         const double ids = mOwner.idsShown();
         if (ids > 0.001)
@@ -1049,7 +1322,7 @@ namespace solaris_ui
             const double top = -scroll;
             if (top + kBrandH + kPad > 0.0)
             {
-                const double x = sideInset() + 3.25, base = top + kPad + 21.0;
+                const double x = mOriginX + sideInset() + 3.25, base = top + kPad + 21.0;
                 const std::string name = upper(brand.empty() ? std::string("synth") : brand);
                 const double track = 0.3 * 19.0;
                 t.setFill(palette::foreground());
@@ -1061,7 +1334,7 @@ namespace solaris_ui
                 const std::string what = solaris_strings::upper(::arstro::solaris_ui::shown(say("Analog polyphonic synthesizer")));
                 t.setFill(neon::a(neon::muted(), 0.9));
                 t.drawText(what, x + nw + 55.0, base - 3.5, 8.0, font::sansSemiBold(), 0.18 * 8.0);
-                const double lx = W - sideInset() - 9.75, ly = base - 6.5;
+                const double lx = mOriginX + (mLayoutW > 0.0 ? mLayoutW : W) - sideInset() - 9.75, ly = base - 6.5;
                 t.setRadialFill(lx, ly, 12.0, neon::a(neon::magenta(), 0.6), neon::a(neon::magenta(), 0.0));
                 discPath(t, lx, ly, 12.0);
                 t.fillPath();
@@ -1154,9 +1427,57 @@ namespace solaris_ui
             roundPath(t, box, 12.0);
             t.setStroke(neon::glass(0.13), 1.0);
             t.strokePath();
-            const double left = box.x + kPad + 3.25, right = box.right() - kPad - 3.25 - (power ? (box.w < 2.0 * cellW() ? kPowerNarrowW : kPowerW) + 6.5 : 0.0);
-            const std::string title = textfit::ellipsize(t, solaris_strings::upper(::arstro::solaris_ui::shown(s.title)), right - left, 9.0, font::sansSemiBold());
             const double ty = box.y + kTitleH * 0.5 + 1.0;
+            const int self = (int)(&s - mSections.data());
+            if (s.source >= 0)
+            {
+                // R-UI-22: its badge — take it and drop it on a knob. Four dots (a grip) and the light it gives
+                const Rect b = sourceRect(self);
+                const bool held = mSrcDrag == self;
+                roundPath(t, Rect{b.x - 2.0, b.y - 2.0, b.w + 4.0, b.h + 4.0}, 10.0);
+                t.setFill(neon::a(neon::cyan(), held ? 0.28 : 0.1));
+                t.fillPath();
+                roundPath(t, b, 8.0);
+                t.setFill(neon::a(neon::cyan(), held ? 0.35 : 0.14));
+                t.fillPath();
+                roundPath(t, b, 8.0);
+                t.setStroke(neon::a(neon::cyan(), 0.8), 1.0);
+                t.strokePath();
+                for (int gx = 0; gx < 2; ++gx)
+                    for (int gy = 0; gy < 2; ++gy)
+                    {
+                        discPath(t, b.x + 7.0 + gx * 3.6, b.y + b.h * 0.5 - 1.8 + gy * 3.6, 1.0);
+                        t.setFill(neon::cyan());
+                        t.fillPath();
+                    }
+                t.setFill(palette::foreground());
+                t.drawText("MOD", b.x + 14.5, textfit::baseline(b.y + b.h * 0.5, 7.5), 7.5, font::sansSemiBold(), 0.06 * 7.5);
+            }
+            if (s.stack >= 0)
+            {
+                // a stack: a word per group, the one shown white over a short line of light — nothing else
+                for (int o = 0; o < sectionCount(); ++o)
+                {
+                    const Section &other = mSections[(size_t)o];
+                    if (other.stack != s.stack) continue;
+                    const Rect tr = stackTabRect(o);
+                    const bool on = o == self;
+                    const std::string name = solaris_strings::upper(::arstro::solaris_ui::shown(other.title));
+                    t.setFill(on ? palette::foreground() : neon::a(neon::muted(), 0.85));
+                    t.drawText(name, tr.x + 3.25, textfit::baseline(ty, 9.0), 9.0, font::sansSemiBold(), 0.12 * 9.0);
+                    if (on)
+                    {
+                        const double tw = t.measureText(name, 9.0, font::sansSemiBold()) + (double)name.size() * 0.12 * 9.0;
+                        t.setLinearFill(tr.x + 3.25, 0.0, tr.x + 3.25 + tw, 0.0, neon::magenta(), neon::cyan());
+                        roundPath(t, Rect{tr.x + 3.25, ty + 8.0, tw - 1.0, 1.5}, 0.75);
+                        t.fillPath();
+                    }
+                }
+                return;
+            }
+            const double left = box.x + kPad + 3.25,
+                         right = box.right() - kPad - 3.25 - (power ? (box.w < 2.0 * cellW() ? kPowerNarrowW : kPowerW) + 6.5 : 0.0) - (s.source >= 0 ? 39.0 : 0.0);
+            const std::string title = textfit::ellipsize(t, solaris_strings::upper(::arstro::solaris_ui::shown(s.title)), right - left, 9.0, font::sansSemiBold());
             t.setFill(power && !on ? neon::a(neon::muted(), 0.9) : neon::title()); // a module switched off says so in its name
             t.drawText(title, left, textfit::baseline(ty, 9.0), 9.0, font::sansSemiBold(), 0.16 * 9.0);
             const double tx = left + t.measureText(title, 9.0, font::sansSemiBold()) + (double)title.size() * 0.16 * 9.0 + 6.5;
@@ -1218,6 +1539,22 @@ namespace solaris_ui
             arc(t, cx, cy, r, from, to, neon::a(lightC, 0.16 * glow), 11.0);
             arc(t, cx, cy, r, from, to, neon::a(lightC, 0.32 * glow), 6.5);
             arc(t, cx, cy, r, from, to, neon::a(lightC, glow), 2.6);
+            if (c.modSlot > 0)
+            {
+                // R-UI-22: something moves it — the reach, as a second arc outside the ring, and the dot that sets it
+                const double reach = std::clamp(turn + c.modAmount, 0.0, 1.0);
+                arc(t, cx, cy, r + 4.5, kArc0 + kArcSpan * std::min(turn, reach), kArc0 + kArcSpan * std::max(turn, reach), neon::cyan(), 1.6);
+                const Rect dot = modDotRect(i);
+                const double dx = dot.x + dot.w * 0.5, dy = dot.y + dot.h * 0.5;
+                t.setRadialFill(dx, dy, 8.0, neon::a(neon::cyan(), i == mModDrag ? 0.8 : 0.45), neon::a(neon::cyan(), 0.0));
+                discPath(t, dx, dy, 8.0);
+                t.fillPath();
+                discPath(t, dx, dy, 3.4);
+                t.setFill(neon::cyan());
+                t.fillPath();
+            }
+            if (mSrcDrag >= 0 && std::find(mDestNames.begin(), mDestNames.end(), c.spec.name) != mDestNames.end())
+                drawCircle(t, cx, cy, R + 1.5, Paint::stroked(neon::a(neon::cyan(), i == mSrcTarget ? 1.0 : 0.3), i == mSrcTarget ? 2.0 : 1.0)); // where a badge may land
             const double capR = R - 9.0;
             t.setRadialFill(cx - 0.3 * capR, cy - 0.4 * capR, 1.5 * capR, lerpColor(neon::capLight(), neon::text(), 0.1 * hv), neon::capDark());
             discPath(t, cx, cy, capR);
@@ -1442,29 +1779,19 @@ namespace solaris_ui
             const double on = std::max(0.0, 1.0 - std::fabs(at - k));
             if (neon())
             {
-                // the page shown: a pill of light, magenta running to violet, that slides from tab to tab
-                if (on > 0.001)
-                {
-                    roundPath(t, Rect{r.x - 3.0, r.y - 3.0, r.w + 6.0, r.h + 6.0}, 12.0);
-                    t.setFill(neon::a(neon::magenta(), 0.2 * on));
-                    t.fillPath();
-                }
-                roundPath(t, r, 8.0);
-                t.setFill(neon::glass(0.06));
-                t.fillPath();
-                if (on > 0.001)
-                {
-                    t.setLinearFill(r.x, 0.0, r.right(), 0.0, neon::a(neon::magenta(), on), neon::a(neon::violet(), on));
-                    roundPath(t, r, 8.0);
-                    t.fillPath();
-                }
-                roundPath(t, r, 8.0);
-                t.setStroke(neon::glass(0.14 * (1.0 - on)), 1.0);
-                t.strokePath();
+                // R-UI-22: a word a page, the one shown white — and ONE short line of light under the row, sliding
                 const std::string name = solaris_strings::upper(mPages[(size_t)k]);
-                const double tw = t.measureText(name, 9.0, font::sansSemiBold()) + (double)name.size() * 0.14 * 9.0;
-                t.setFill(lerpColor(neon::muted(), palette::foreground(), on));
-                t.drawText(name, r.x + (r.w - tw) * 0.5, textfit::baseline(r.y + r.h * 0.5, 9.0), 9.0, font::sansSemiBold(), 0.14 * 9.0);
+                const double tw = t.measureText(name, 10.0, font::sansSemiBold()) + (double)name.size() * 0.16 * 10.0;
+                t.setFill(lerpColor(neon::a(neon::muted(), 0.9), palette::foreground(), on));
+                t.drawText(name, r.x + (r.w - tw) * 0.5, textfit::baseline(r.y + r.h * 0.5, 10.0), 10.0, font::sansSemiBold(), 0.16 * 10.0);
+                if (k == pageCount() - 1)
+                {
+                    const Rect first = tabRect(0);
+                    const double ux = first.x + at * (first.w + kKeyGap) + first.w * 0.5 - 13.0;
+                    t.setLinearFill(ux, 0.0, ux + 26.0, 0.0, neon::magenta(), neon::cyan());
+                    roundPath(t, Rect{ux, first.bottom() + 1.0, 26.0, 2.0}, 1.0);
+                    t.fillPath();
+                }
                 continue;
             }
             roundPath(t, Rect{r.x + 0.5, r.y + 2.5 - 1.2 * on, r.w + 0.5, r.h}, 3.5);

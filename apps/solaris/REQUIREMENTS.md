@@ -1652,7 +1652,7 @@ a process is the host's (law 12).
   returning); the growl talking (**detailed while building it, G2:** a syllable a sixteenth, open and shut in turn — its
   mouth cycling every eighth); the field; the range.
 
-## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19) — 20 ✅ (pages, selectors, lamp keys, DR-UI-20) — 21 ✅ (the Neon face, DR-UI-21)
+## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19) — 20 ✅ (pages, selectors, lamp keys, DR-UI-20) — 21 ✅ (the Neon face, DR-UI-21) — 22 ✅ (a designed layout, modulation by hand, DR-UI-22)
 
 - **R-UI-1 Two screens, as Interstellar:** Home (R-HOME) and the Project view.
 - **R-UI-2 The accent is orange, `#DD5A0C`, the only forked token.**
@@ -1892,6 +1892,27 @@ a process is the host's (law 12).
   longer holds for Pulsar — this face has its own two lights, by the user's choice, and is knowingly unlike the rest
   of the suite; the Hardware skin stays in the code, assigned to no instrument. The application's deck (its display,
   keys and keybed) wears the same look (Pulsar P-UI-1).
+- **R-UI-22 Pulsar's face is DESIGNED, and modulation is done by hand** (user, 2026-12-02, with the mock-up of
+  R-UI-21's style beside it: *"it should like serum where i can drag and drop lfo and env directly to filter, also the
+  tab design is too lame, make it more clean and minimalism, also right now the size of windows affect the layout,
+  make the layout fixed, it should look like the one you show me … for the amp env keep that way but env1 2 3 should
+  be in a tab and can drag and drop that item, lfo too like the first version of pulsa"*).
+  (a) **A designed layout** (`FaceLayouts.h`): a type may fix its face's width and, per page, each module's rectangle
+  and knob columns. The face is laid out at that width WHATEVER the window's (centred in a wider one): a window's size
+  never moves a control. Pulsar's first page, Main, is the mock-up's: Sub & Noise, Oscillator 1, Oscillator 2,
+  Wavetable, Filter; under them Amp Envelope, the envelopes, the LFOs, Macros, Voice. What is INSIDE a module is still
+  generated (R-UI-5): a parameter the DSP library adds appears. The application's window is not resizable.
+  (b) **A stack**: a designed module naming several groups shows one at a time, a tab each in its title — Env 1 · Env 2
+  · Env 3, LFO 1 · LFO 2 · LFO 3. The Amp Envelope stays its own module.
+  (c) **Modulation by hand**: a group that is one of the matrix's sources carries a badge; DRAGGED onto any knob the
+  matrix may move (those knobs ring while a badge is in the hand, the one under it brightest) it takes the slot that
+  already joins the two or the first free one — ONE `set` line of three assignments (source, destination, amount 0.5).
+  A knob that is moved shows the reach as a second arc and carries a dot: the dot dragged is that slot's amount (one
+  line a step), double-clicked it clears the slot. The Matrix page shows the same eight slots; with all eight taken
+  a drop changes nothing.
+  (d) **Minimal tabs**: a page is a word, the one shown white, ONE short line of light sliding under the row; a
+  stack's tabs the same. No pills, no keys. **AMENDS R-UI-20 (a)** (five pages chosen by key-like tabs → four pages —
+  Main, Voice, Matrix, FX — chosen by words) and R-UI-19's metrics for the Neon skin (a 39 px ring, no skirt to draw).
 
 ## R-NFR — non-functional — 📋 SPECIFIED
 

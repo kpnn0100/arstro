@@ -4553,3 +4553,25 @@ while the module's lamp key is off), `paintKnobHardware` (track, three passes of
 draws its trace through `trace()` (the accent, or `neon::cyan`). Tokens: `Theme.h` `neon::`. The application's deck:
 `apps/pulsar/PulsarApp.cpp` `deck()`. No geometry, gesture or line changed: the tests of R-UI-19 / R-UI-20 pass
 unedited. Frames `neon0.png`, `neon4.png` (`pulsar shot --page`) and shot `pulsar-window` looked at.
+
+### DR-UI-22 A designed layout, stacks, modulation by hand (R-UI-22)
+`app/widgets/FaceLayouts.h` `applyFaceLayout(type, face)` (called by `DevicePanel::build`): for `pulsar`,
+`designWidth` 1170 and page Main's ten `FixedModule`s (rows of 306 and 268; a module's `cols`). `AnalogFace::layoutFor`
+lays out at `designWidth` with `originX() = ⌊(width − designWidth)/2⌋`; a page with a `FixedPage` places each visible
+group in its module's rectangle (`placeInside`), any other page flows at the design width. **Stacks**: groups sharing a
+module get a `stack`; `visible()` = on the page AND the stack's tab; `stackTabRect(section)`, `setStackTab`;
+`showPageOf` brings a parameter's tab too. **Sources**: a group whose title is a choice of `mod1.source` has `source`
+= that index and a badge at `sourceRect`. Down on a badge, drag: `draggingSource()`, `dropTarget()` (the knob under the
+pointer whose name is one of `mod1.dest`'s choices); release → `assign`: `set <dv>.modK.source=… <dv>.modK.dest=…
+<dv>.modK.amount=0.5`, K the slot joining the two or the first with no source or destination. `refreshMods` (each
+`bind`) gives a knob `modSlot` and `modAmount`; `modDotRect(i)`; the dot dragged sends `set <dv>.modK.amount=` (two
+decimals, `kModPx` 120 px the whole range), double-clicked `…source=none …dest=none …amount=0.0`.
+`InstrumentEditor::command` takes several assignments on a line. **Screens**: `Screen::Lfo` — two cycles of the
+`shape` choice, morphing as the selector's light arrives. **Tabs** (Neon): words and one sliding line. Neon metrics:
+`dial()` 39, `cellW()` 58.5, `cellH()` 74.75. The application: `gtk_window_set_resizable(FALSE)`. Tests:
+`test_pulsars_editor_is_the_machine` (Oscillator 1 at x 163, w 252; in a 1400-wide editor everything is 115 further
+right and nothing else moved; Env 2's tab shows Env 2 in the same rectangle; LFO 1's badge onto the cutoff: mod1 =
+lfo 1 → filter.cutoff × 0.5, the cutoff's own value untouched; the dot up 30 px: 0.75; the same badge on the resonance:
+slot 2; the dot double-clicked: slot 1 cleared), `test_pulsars_face_is_a_machine` (Env 1's badge onto the resonance in
+Solaris is the ONE line `set dv_1.mod1.source="env 1" dv_1.mod1.dest=filter.res dv_1.mod1.amount=0.5`). Frames
+`main.png`, `plugin-editor-pulsar-drag.png`, `-moved.png` looked at.

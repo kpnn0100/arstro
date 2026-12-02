@@ -7859,7 +7859,7 @@
           "log": false
         },
         {
-          "name": "lfo2.shape",
+          "name": "lfo1.shape",
           "label": "Shape",
           "unit": "",
           "choices": [
@@ -7873,7 +7873,7 @@
           "default": "sine"
         },
         {
-          "name": "lfo2.rate",
+          "name": "lfo1.rate",
           "label": "Rate",
           "unit": "Hz",
           "min": 0.01,
@@ -7883,7 +7883,7 @@
           "log": true
         },
         {
-          "name": "lfo2.sync",
+          "name": "lfo1.sync",
           "label": "Sync",
           "unit": "",
           "choices": [
@@ -7908,7 +7908,7 @@
           "default": "free"
         },
         {
-          "name": "lfo3.shape",
+          "name": "lfo2.shape",
           "label": "Shape",
           "unit": "",
           "choices": [
@@ -7922,7 +7922,7 @@
           "default": "sine"
         },
         {
-          "name": "lfo3.rate",
+          "name": "lfo2.rate",
           "label": "Rate",
           "unit": "Hz",
           "min": 0.01,
@@ -7932,7 +7932,7 @@
           "log": true
         },
         {
-          "name": "lfo3.sync",
+          "name": "lfo2.sync",
           "label": "Sync",
           "unit": "",
           "choices": [
@@ -8002,13 +8002,17 @@
           "unit": "",
           "choices": [
             "none",
+            "lfo 1",
             "lfo 2",
-            "lfo 3",
             "macro 1",
             "macro 2",
             "macro 3",
             "macro 4",
-            "mod wheel"
+            "mod wheel",
+            "lfo 3",
+            "env 1",
+            "env 2",
+            "env 3"
           ],
           "default": "none"
         },
@@ -8103,8 +8107,8 @@
             "wt.cutoff",
             "wt.res",
             "wt.env",
-            "lfo2.rate",
-            "lfo3.rate"
+            "lfo1.rate",
+            "lfo2.rate"
           ],
           "default": "none"
         },
@@ -8124,13 +8128,17 @@
           "unit": "",
           "choices": [
             "none",
+            "lfo 1",
             "lfo 2",
-            "lfo 3",
             "macro 1",
             "macro 2",
             "macro 3",
             "macro 4",
-            "mod wheel"
+            "mod wheel",
+            "lfo 3",
+            "env 1",
+            "env 2",
+            "env 3"
           ],
           "default": "none"
         },
@@ -8225,8 +8233,8 @@
             "wt.cutoff",
             "wt.res",
             "wt.env",
-            "lfo2.rate",
-            "lfo3.rate"
+            "lfo1.rate",
+            "lfo2.rate"
           ],
           "default": "none"
         },
@@ -8246,13 +8254,17 @@
           "unit": "",
           "choices": [
             "none",
+            "lfo 1",
             "lfo 2",
-            "lfo 3",
             "macro 1",
             "macro 2",
             "macro 3",
             "macro 4",
-            "mod wheel"
+            "mod wheel",
+            "lfo 3",
+            "env 1",
+            "env 2",
+            "env 3"
           ],
           "default": "none"
         },
@@ -8347,8 +8359,8 @@
             "wt.cutoff",
             "wt.res",
             "wt.env",
-            "lfo2.rate",
-            "lfo3.rate"
+            "lfo1.rate",
+            "lfo2.rate"
           ],
           "default": "none"
         },
@@ -8368,13 +8380,17 @@
           "unit": "",
           "choices": [
             "none",
+            "lfo 1",
             "lfo 2",
-            "lfo 3",
             "macro 1",
             "macro 2",
             "macro 3",
             "macro 4",
-            "mod wheel"
+            "mod wheel",
+            "lfo 3",
+            "env 1",
+            "env 2",
+            "env 3"
           ],
           "default": "none"
         },
@@ -8469,8 +8485,8 @@
             "wt.cutoff",
             "wt.res",
             "wt.env",
-            "lfo2.rate",
-            "lfo3.rate"
+            "lfo1.rate",
+            "lfo2.rate"
           ],
           "default": "none"
         },
@@ -8490,13 +8506,17 @@
           "unit": "",
           "choices": [
             "none",
+            "lfo 1",
             "lfo 2",
-            "lfo 3",
             "macro 1",
             "macro 2",
             "macro 3",
             "macro 4",
-            "mod wheel"
+            "mod wheel",
+            "lfo 3",
+            "env 1",
+            "env 2",
+            "env 3"
           ],
           "default": "none"
         },
@@ -8591,8 +8611,8 @@
             "wt.cutoff",
             "wt.res",
             "wt.env",
-            "lfo2.rate",
-            "lfo3.rate"
+            "lfo1.rate",
+            "lfo2.rate"
           ],
           "default": "none"
         },
@@ -8612,13 +8632,17 @@
           "unit": "",
           "choices": [
             "none",
+            "lfo 1",
             "lfo 2",
-            "lfo 3",
             "macro 1",
             "macro 2",
             "macro 3",
             "macro 4",
-            "mod wheel"
+            "mod wheel",
+            "lfo 3",
+            "env 1",
+            "env 2",
+            "env 3"
           ],
           "default": "none"
         },
@@ -8713,8 +8737,8 @@
             "wt.cutoff",
             "wt.res",
             "wt.env",
-            "lfo2.rate",
-            "lfo3.rate"
+            "lfo1.rate",
+            "lfo2.rate"
           ],
           "default": "none"
         },
@@ -8734,13 +8758,17 @@
           "unit": "",
           "choices": [
             "none",
+            "lfo 1",
             "lfo 2",
-            "lfo 3",
             "macro 1",
             "macro 2",
             "macro 3",
             "macro 4",
-            "mod wheel"
+            "mod wheel",
+            "lfo 3",
+            "env 1",
+            "env 2",
+            "env 3"
           ],
           "default": "none"
         },
@@ -8835,8 +8863,8 @@
             "wt.cutoff",
             "wt.res",
             "wt.env",
-            "lfo2.rate",
-            "lfo3.rate"
+            "lfo1.rate",
+            "lfo2.rate"
           ],
           "default": "none"
         },
@@ -8856,13 +8884,17 @@
           "unit": "",
           "choices": [
             "none",
+            "lfo 1",
             "lfo 2",
-            "lfo 3",
             "macro 1",
             "macro 2",
             "macro 3",
             "macro 4",
-            "mod wheel"
+            "mod wheel",
+            "lfo 3",
+            "env 1",
+            "env 2",
+            "env 3"
           ],
           "default": "none"
         },
@@ -8957,8 +8989,8 @@
             "wt.cutoff",
             "wt.res",
             "wt.env",
-            "lfo2.rate",
-            "lfo3.rate"
+            "lfo1.rate",
+            "lfo2.rate"
           ],
           "default": "none"
         },
@@ -8971,6 +9003,175 @@
           "default": 0.0,
           "integer": false,
           "log": false
+        },
+        {
+          "name": "lfo3.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "sine",
+            "triangle",
+            "saw down",
+            "saw up",
+            "square",
+            "random"
+          ],
+          "default": "sine"
+        },
+        {
+          "name": "lfo3.rate",
+          "label": "Rate",
+          "unit": "Hz",
+          "min": 0.01,
+          "max": 30.0,
+          "default": 0.5,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "lfo3.sync",
+          "label": "Sync",
+          "unit": "",
+          "choices": [
+            "free",
+            "4 bars",
+            "2 bars",
+            "1/1",
+            "1/2",
+            "1/4",
+            "1/8",
+            "1/16",
+            "1/32",
+            "1/2D",
+            "1/4D",
+            "1/8D",
+            "1/16D",
+            "1/2T",
+            "1/4T",
+            "1/8T",
+            "1/16T"
+          ],
+          "default": "free"
+        },
+        {
+          "name": "env1.attack",
+          "label": "Attack",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 10000.0,
+          "default": 5.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "env1.decay",
+          "label": "Decay",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 10000.0,
+          "default": 300.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "env1.sustain",
+          "label": "Sustain",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "env1.release",
+          "label": "Release",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 10000.0,
+          "default": 200.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "env2.attack",
+          "label": "Attack",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 10000.0,
+          "default": 5.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "env2.decay",
+          "label": "Decay",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 10000.0,
+          "default": 300.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "env2.sustain",
+          "label": "Sustain",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "env2.release",
+          "label": "Release",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 10000.0,
+          "default": 200.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "env3.attack",
+          "label": "Attack",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 10000.0,
+          "default": 5.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "env3.decay",
+          "label": "Decay",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 10000.0,
+          "default": 300.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "env3.sustain",
+          "label": "Sustain",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "env3.release",
+          "label": "Release",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 10000.0,
+          "default": 200.0,
+          "integer": false,
+          "log": true
         }
       ]
     },
