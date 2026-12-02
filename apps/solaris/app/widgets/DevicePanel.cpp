@@ -484,6 +484,7 @@ namespace solaris_ui
     {
         if (mFace)
         {
+            mFace->showPageOf(param); // R-UI-20: its page first
             const int i = mFace->controlIndex(param);
             if (i >= 0) mScroll.reveal(mFace->contentTop(i), mFace->cellH());
             return;

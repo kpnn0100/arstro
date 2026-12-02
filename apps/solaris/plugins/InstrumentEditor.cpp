@@ -43,7 +43,7 @@ namespace solaris_ui
         if (AnalogFace *f = mPanel->face())
         {
             w = f->hardware() ? kMachineWidth : kFaceWidth;
-            h = DevicePanel::kHeaderH + (mPads ? mPads->contentHeight() : 0.0) + f->layoutFor(w);
+            h = DevicePanel::kHeaderH + (mPads ? mPads->contentHeight() : 0.0) + f->tallestPage(w); // R-UI-20: no page scrolls
             if (f->hardware()) h = std::min(h, kMachineHeight);
             return;
         }
@@ -87,7 +87,9 @@ namespace solaris_ui
         if (line.rfind(head, 0) != 0) return false;
         const auto eq = line.find('=', head.size());
         if (eq == std::string::npos) return false;
-        const std::string name = line.substr(head.size(), eq - head.size()), text = line.substr(eq + 1);
+        const std::string name = line.substr(head.size(), eq - head.size());
+        std::string text = line.substr(eq + 1);
+        if (text.size() >= 2 && text.front() == '"' && text.back() == '"') text = text.substr(1, text.size() - 2); // a name with a space comes quoted (D-31)
         for (size_t i = 0; i < mType.params.size(); ++i)
         {
             if (mType.params[i].name != name) continue;

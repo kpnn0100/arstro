@@ -4481,10 +4481,12 @@ song open; File's rows call the same. `docs/api.json` and `docs/API.md` are rege
 `core/DigitalSignalProcessing/src/device/DeviceRegistry.cpp` — the `analog` device as its voice, then eight registry
 effects (drive, vowel, multiband, shaper, chorus, delay, reverb, eq) each behind `<slot>.on`, rendered in pieces of 256
 frames into a bus and added to the output (`instrument/README.md` ## Pulsar, (P1)–(P4)). **Here** there is no code for
-it: `clip add --instrument pulsar` drops it, its 91 parameters are addresses (the analog synth's 58 by their names,
+it: `clip add --instrument pulsar` drops it, its 161 parameters are addresses (91 before REQ-pulsar-5…8; the analog synth's 58 by their names,
 then `dist.*`, `vowel.*`, `comp.*`, `pump.*`, `chorus.*`, `delay.*`, `reverb.*`, `tone.*`), its 15 samples of latency are
 compensated as the analog synth's are, and the engine's `setTransport` before each piece reaches its LFO and its pump.
-**Presets**: `presets/pulsar/*.slpreset`, ten — FB Supersaw Chords, FB Pluck, FB Glass Lead, FB Vocal Chop, DS Hard
+**Presets**: `presets/pulsar/*.slpreset`, twenty (ten added with REQ-pulsar-5…8: FB Wide Supersaw, FB Shimmer Pad, FB
+Bell Keys, FB Reese Bass, FB Formant Lead, MD Hyper Stack, MD Talking Bass, MD Rhythm Bass, MD Emotion Pluck, MD Choir
+Pad) — the first ten: FB Supersaw Chords, FB Pluck, FB Glass Lead, FB Vocal Chop, DS Hard
 Bass, DS Vowel Growl, MD Heavy Lead, MD 8-bit Arp, TR 808 Sub, TR Brass Stab — in the preset format `preset load`
 reads. Tests: L2 `test_pulsar_is_the_analog_voice_through_its_own_rack` (`core/tests/serviceTests.cpp`: rack off, 0 of
 192 000 rendered samples differ from the analog synth's on the same notes; the pump at 1/4, depth 1 — 0.019 rms just
@@ -4522,3 +4524,22 @@ the other two. Its editor is the Hardware face (DR-UI-19). `vst3_install` copies
 between the cheeks, a rack key one begin / perform / end with value 1, its lamp caught sliding, a knob dragged down
 turns the cutoff down; frames `plugin-editor-pulsar*.png` looked at). **Not verified:** the editor embedded in a real
 host's window (L5, `vst3_editorhost build/vst3/ArstroPulsar.vst3`), and a third-party DAW.
+
+### DR-UI-20 Pages, selectors, lamp keys (R-UI-20)
+**The model**: `ParamGroupModel::page` (`core/service/AppModel.h`), filled by `deviceModelOf`
+(`core/service/RegistryModel.cpp`) from the registry's `groupPages`, the groups in the pages' order; in the dump as
+`groups[].page`. **The face** (`app/widgets/AnalogFace.cpp`, Hardware skin): `build` orders the modules by the groups
+and gives each its page; `layoutFor` lays out only the page shown (a hidden module has no box and its controls no
+cell) and gives a screen its row's spare height (`Section::screenH`, at most 97.5 more); `tallestPage(width)` is what
+`InstrumentEditor::preferredSize` asks for. `setPage(k)` fades the modules out (`mPageFade`), `advance` swaps the page
+at the bottom and fades it in, `mTabAt` slides the tabs' light; `showPageOf(param)` (from `DevicePanel::reveal`) is
+immediate. `tabRect(k)` — in the nameplate, left of the maker's name. A control is a KNOB, a SWITCH, a SELECTOR
+(`isSelector`: more than `kSelectorOver` = 5 choices; `stepRect(i, ±1)`; a click on a step or a drag of `kStepPx` = 8 px
+a choice sends the choice's name) or a POWER key (`isPower`: the group's `on`; its cell is in the title, `kPowerW`
+wide — `kPowerNarrowW`, the lamp alone, in a module under two cells wide; a click sends the other choice). A choice's
+name with a space is sent quoted (D-31). Pulsar's pages at 1170 wide: Osc 4 modules, Filter 4, Mod 6, Matrix 9, FX 13;
+the tallest fits the plugin's 780-high editor and the application's 822-high window. Tests:
+`test_pulsars_editor_is_the_machine` (36 modules, five pages, none taller than the window; a tab's page caught fading
+in; the rack in the signal's order; a selector stepped and dragged; a lamp key), `test_pulsars_face_is_a_machine` (a
+tab sends no line; a selector's step sends `set dv_1.lfo2.sync="4 bars"`; `reveal` brings the FX page). Frames
+`page0…4.png` (the application's `pulsar shot --page`) looked at.

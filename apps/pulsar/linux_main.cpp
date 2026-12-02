@@ -5,6 +5,7 @@
  *  The only OS code Pulsar has: everything it decides is the engine's or the app's.
  */
 #include "PulsarApp.h"
+#include "widgets/AnalogFace.h"
 #include "../../core/Artboard/src/adapter/native/CairoTarget.h"
 #include <gtk/gtk.h>
 #include <pulse/error.h>
@@ -86,7 +87,7 @@ namespace
             "  pulsar render --out <file.wav> [--preset <file.slpreset>] [--set <name>=<value>]…\n"
             "                [--notes 57,60,64] [--hold <s>] [--seconds <s>] [--bpm <n>]\n"
             "                                           the same engine offline: the notes held, then released, 16-bit stereo\n"
-            "  pulsar shot --out <file.png> [--preset <file.slpreset>] [--notes 57,60,64]\n"
+            "  pulsar shot --out <file.png> [--preset <file.slpreset>] [--notes 57,60,64] [--page 0…3]\n"
             "                                           the window drawn into a picture, with no display\n"
             "  pulsar params                            every parameter: name, range, default, unit (the registry's)\n"
             "  pulsar presets                           the presets it finds\n"
@@ -100,6 +101,7 @@ namespace
         std::vector<std::string> sets;
         std::vector<int> notes{57, 60, 64};
         double hold = 2.0, seconds = 4.0, bpm = 140.0;
+        int page = 0;
         bool ok = true;
     };
     Args parse(int argc, char **argv, int from)
@@ -115,6 +117,7 @@ namespace
             else if (k == "--hold") a.hold = std::atof(next().c_str());
             else if (k == "--seconds") a.seconds = std::atof(next().c_str());
             else if (k == "--bpm") a.bpm = std::atof(next().c_str());
+            else if (k == "--page") a.page = std::atoi(next().c_str());
             else if (k == "--notes")
             {
                 a.notes.clear();
@@ -178,6 +181,7 @@ namespace
         PulsarEngine e(a.bpm);
         if (const int r = prepare(e, a)) return r;
         PulsarApp app(e, findPresets());
+        if (auto *face = app.editor().panel().face()) face->setPage(a.page, false); // 0 Osc · 1 Mod · 2 Matrix · 3 FX
         cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, (int)app.width(), (int)app.height());
         cairo_t *cr = cairo_create(surf);
         artboard::CairoTarget target;

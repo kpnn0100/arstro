@@ -71,7 +71,7 @@ namespace solaris_ui
         double dial() const { return hardware() ? 45.5 : kDial; }     // u(14)
         double cellW() const { return hardware() ? 68.25 : kCellW; }  // u(21)
         double cellH() const { return hardware() ? 84.5 : kCellH; }   // u(26)
-        int maxCols() const { return hardware() ? 5 : kMaxCols; }     // nine knobs in two rows, so the face stays low
+        int maxCols() const { return hardware() ? 6 : kMaxCols; }     // twelve knobs in two rows, so the face stays low
         double sideInset() const { return kPad + (hardware() ? kCheekW : 0.0); }  // the modules' left and right margin
         double topInset() const { return kPad + (hardware() ? kBrandH : 0.0); }   // … and where the first row begins
 
@@ -83,6 +83,34 @@ namespace solaris_ui
         double contentHeight() const { return mContentH; }
         double scroll = 0.0;                        // the panel's eased scroll, set each frame
         void advance(double nowMs) override;
+
+        // ── R-UI-20: pages. An instrument whose registry groups name pages (REQ-device-13) shows ONE page of modules
+        //    at a time, picked by a row of tabs in the nameplate (Hardware skin; the Flat skin shows every module). The
+        //    page leaving fades out, then the one arriving fades in; the tabs' light slides. The view's, like scroll:
+        //    not a command, not saved. A parameter revealed (a menu, a shell's `set`) brings its page.
+        int pageCount() const { return hardware() ? (int)mPages.size() : 0; }
+        std::string pageTitle(int k) const { return k >= 0 && k < (int)mPages.size() ? mPages[(size_t)k] : std::string(); }
+        int page() const { return mPageNext >= 0 ? mPageNext : mPage; }   // where it is, or is going
+        void setPage(int k, bool eased = true);
+        void showPageOf(const std::string &param);
+        artboard::Rect tabRect(int k) const;
+        double pageAmount() const { return mPageFade.value(); }           // LIVE: the modules' opacity
+        /** The tallest page's content at `width` — what a window that never scrolls must hold. */
+        double tallestPage(double width);
+        // ── R-UI-20: a SELECTOR — a choice of more than six (an LFO's seventeen lengths, the matrix's eighty-eight
+        //    destinations — more than five) is a small display with a step either side, not a row of keys: click a step, or drag it
+        //    as a knob (8 px a choice). Hardware skin.
+        static constexpr int kSelectorOver = 5;
+        static constexpr double kSelectorW = 162.5;    // u(50)
+        static constexpr double kStepW = 22.75;        // u(7)
+        static constexpr double kStepPx = 8.0;
+        bool isSelector(int i) const { return i >= 0 && i < controlCount() && mControls[(size_t)i].selector; }
+        /** A module's own switch — its group's `on`, off / on — is a lamp key in the module's title, not a row of its
+         *  own: one click turns the module on or off (`keyRect(i, 0 or 1)` is that key). Hardware skin. */
+        bool isPower(int i) const { return i >= 0 && i < controlCount() && mControls[(size_t)i].power; }
+        static constexpr double kPowerW = 35.75;       // u(11)
+        static constexpr double kPowerNarrowW = 16.25; // u(5): in a module too narrow for the word
+        artboard::Rect stepRect(int i, int dir) const; // −1 previous, +1 next
 
         // ── what a test aims at and reads (LOCAL to the face, scrolled) ──
         int controlCount() const { return (int)mControls.size(); }
@@ -124,6 +152,8 @@ namespace solaris_ui
             solaris::ParamModel spec;               // value, formula — the model's
             int section = 0;
             bool knob = true;                       // a number; else a switch (a choice)
+            bool selector = false;                  // … or, of many choices, a selector (R-UI-20)
+            bool power = false;                     // … or a module's own off / on (`<group>.on`): a lamp key in its title (R-UI-20)
             artboard::Rect cell;                    // content coordinates
             double turn = 0.0, turnLast = 0.0;      // a knob: where it is going (0…1) …
             artboard::AnimatedProperty shown{0.0};  // … and where it is DRAWN
@@ -141,6 +171,9 @@ namespace solaris_ui
             int knobs = 0, switches = 0, cols = 1, rows = 0;
             double naturalW = 0.0, naturalH = 0.0;
             artboard::Rect box;                     // content coordinates
+            int page = 0;                           // R-UI-20
+            bool hidden = false;                    // … on another page: no box, no controls
+            double screenH = kScreenH;              // a Hardware screen takes its row's spare height
         };
         int find(const std::string &section, const std::string &suffix, int s) const; // a control of section s by its name's tail
         double liveValue(int i) const;              // a control's DRAWN value, engineering units
@@ -153,6 +186,9 @@ namespace solaris_ui
         void paintKnobHardware(artboard::IRenderTarget &t, const Control &c, int i, const artboard::Rect &cell) const;
         void paintSwitchHardware(artboard::IRenderTarget &t, const Control &c, int i, const artboard::Rect &cell) const;
         void paintGlass(artboard::IRenderTarget &t, const artboard::Rect &r) const;
+        void paintSelector(artboard::IRenderTarget &t, const Control &c, int i, const artboard::Rect &cell) const;
+        void paintTabs(artboard::IRenderTarget &t) const;
+        void paintPower(artboard::IRenderTarget &t, const Control &c, int i, const artboard::Rect &cell) const;
         void send(const Control &c, const std::string &value) const;
 
         DevicePanel &mOwner;
@@ -163,6 +199,9 @@ namespace solaris_ui
         int mPress = -1, mDrag = -1;
         double mPressY = 0.0, mPressTurn = 0.0;
         std::string mSent;                          // the last value a drag sent (a step that moved nothing says nothing)
+        std::vector<std::string> mPages;            // R-UI-20
+        int mPage = 0, mPageNext = -1, mPressChoice = 0;
+        artboard::AnimatedProperty mPageFade{1.0}, mTabAt{0.0};
         cosmo_v2::HoverFade mHover;
     };
 }

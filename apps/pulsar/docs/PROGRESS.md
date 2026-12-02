@@ -7,6 +7,10 @@ UNVERIFIED.
 
 ## NEXT
 
+- `[~]` **The look** — five options drawn in [`face-options.html`](face-options.html) (open it in a browser; no
+  network needed): A Arstro, B wavetable modern, C vintage hardware (today's), D studio light, E festival neon.
+  WAITING on the user's choice, then restyle the skin (Solaris R-UI-19 / R-UI-20).
+
 - `[ ]` **The presets by ear.** Put the ten in the Sound Lab (the sound-design skill) and keep, fix or drop each on
   the approver's verdict. Nothing here has been heard by them.
 - `[!]` **The live window** (P-UI, DP-CLI-1): run `build/apps/pulsar/pulsar` on a display — the sound through the
@@ -17,6 +21,10 @@ UNVERIFIED.
   LFO and a modulation matrix are the two a sound designer will ask for first.
 
 ## Done
+
+- `[x]` 2026-12-02 **second pass** — the engine's device grew (a wavetable layer, thirteen effects, LFO 2 / 3, four
+  macros, an eight-slot matrix: 161 parameters); the face is five pages that fit the window; twenty presets;
+  `pulsar shot --page 0…4`. `pulsar_engine` 5 of 5 (every preset under full scale), `pulsar_app` 5 of 5.
 
 - `[x]` 2026-12-02 **P-CORE, P-ENG, P-UI, P-CLI** — `pulsar_engine` 5 of 5, `pulsar_app` 5 of 5; frames looked at.
 

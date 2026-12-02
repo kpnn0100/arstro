@@ -34,6 +34,7 @@ namespace solaris
     struct ParamGroupModel
     {
         std::string prefix, label;
+        std::string page;       // R-UI-20: the page of its instrument's face it is on (REQ-device-13); "" = the one panel
     };
 
     /** R-FX-17 (Round 12): what a device measures — its registry's description and its value while playing. */

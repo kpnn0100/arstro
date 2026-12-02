@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulsar Face Options</title>
+<style>
+/* layout: a short brief, then five full-width artboards stacked, each the same OSC page in a different skin */
+:root{--bg:#f3f3f5;--fg:#17181c;--muted:#5d6068;--line:#d5d6db;--card:#ffffff;--accent:#dd5a0c;
+  --sans:"Roboto",system-ui,sans-serif;--display:"Space Grotesk","Roboto",system-ui,sans-serif;--mono:"Roboto Mono",ui-monospace,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1012;--fg:#ececee;--muted:#9a9ca4;--line:#2a2c31;--card:#17181b;--accent:#f0711f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1012;--fg:#ececee;--muted:#9a9ca4;--line:#2a2c31;--card:#17181b;--accent:#f0711f;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);padding-block:28px 56px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1{font-family:var(--display);font-size:28px;margin:0;text-wrap:balance}
+.lede{color:var(--muted);max-width:68ch;line-height:1.55;margin:8px 0 0}
+.opt{display:flex;flex-direction:column;gap:10px;min-width:0}
+.opt h2{font-family:var(--display);font-size:19px;margin:0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.opt h2 b{font-family:var(--mono);font-weight:500;color:var(--accent);font-size:14px}
+.opt p{margin:0;color:var(--muted);max-width:78ch;line-height:1.5}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+.same{border-top:1px solid var(--line);padding-top:18px;color:var(--muted);line-height:1.6;max-width:78ch}
+.same strong{color:var(--fg)}
+
+/* ── the synth mock: every colour is the skin's own (an artboard, the same in either page theme) ── */
+.syn{width:1146px;font-family:var(--f);color:var(--tx);background:var(--panel);padding:var(--pad);display:flex;flex-direction:column;gap:var(--gap);position:relative;box-sizing:border-box}
+.syn *{box-sizing:border-box}
+.bar{display:flex;align-items:center;gap:16px;height:40px}
+.logo{font-weight:700;letter-spacing:var(--logoTrack);font-size:20px;color:var(--logo)}
+.logo small{font-size:9px;letter-spacing:.18em;color:var(--mut);font-weight:500;margin-left:10px}
+.preset{display:flex;align-items:center;gap:8px;background:var(--disp);border:1px solid var(--edge);border-radius:var(--r);height:28px;padding:0 10px;min-width:230px;font-family:var(--fm);font-size:12px;color:var(--acc)}
+.preset i{font-style:normal;color:var(--mut)}
+.preset span{flex:1}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tab{font-size:11px;font-weight:700;letter-spacing:.14em;padding:7px 14px;border-radius:var(--r);color:var(--mut);background:var(--tab);border:1px solid var(--tabEdge)}
+.tab.on{color:var(--tabOnTx);background:var(--tabOn);border-color:var(--tabOnEdge);box-shadow:var(--tabGlow)}
+.meter{display:flex;gap:2px;align-items:center}
+.meter u{width:5px;height:14px;background:var(--acc);opacity:.9;border-radius:1px}
+.meter u.off{opacity:.18}
+.row{display:grid;gap:var(--gap)}
+.r1{grid-template-columns:150px 1fr 1fr 1fr 232px}
+.r2{grid-template-columns:1fr 1fr 1fr 232px 150px}
+.mod{background:var(--mod);border:1px solid var(--edge);border-radius:var(--rm);box-shadow:var(--modShadow);padding:9px 11px 11px;display:flex;flex-direction:column;gap:8px;min-width:0;position:relative}
+.mh{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ttl)}
+.mh::after{content:"";flex:1;height:1px;background:var(--rule)}
+.led{width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:var(--ledGlow)}
+.led.off{background:var(--ledOff);box-shadow:none}
+.scr{background:var(--disp);border:1px solid var(--dispEdge);border-radius:var(--r);height:74px;box-shadow:var(--dispShadow);overflow:hidden}
+.scr svg{display:block;width:100%;height:100%}
+.knobs{display:flex;justify-content:space-between;gap:4px}
+.k{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:0}
+.k svg{width:var(--ks);height:var(--ks);overflow:visible}
+.k em{font-style:normal;font-size:9.5px;color:var(--tx);white-space:nowrap}
+.k s{text-decoration:none;font-family:var(--fm);font-size:8.5px;color:var(--val);white-space:nowrap}
+.seg{display:flex;gap:3px}
+.seg b{flex:1;text-align:center;font-size:9px;font-weight:500;padding:5px 0;border-radius:var(--r);background:var(--key);border:1px solid var(--keyEdge);color:var(--mut);box-shadow:var(--keyShadow)}
+.seg b.on{color:var(--keyOnTx);background:var(--keyOn);border-color:var(--acc)}
+.sel{display:flex;align-items:center;justify-content:space-between;background:var(--disp);border:1px solid var(--dispEdge);border-radius:var(--r);font-family:var(--fm);font-size:10px;color:var(--acc);padding:5px 8px}
+.sel i{font-style:normal;color:var(--mut)}
+.keys{display:flex;gap:var(--gap);align-items:stretch;height:74px}
+.wheels{display:flex;gap:6px;width:150px;padding:8px 14px;background:var(--mod);border:1px solid var(--edge);border-radius:var(--rm)}
+.wheels i{flex:1;border-radius:4px;background:var(--wheel);border:1px solid var(--edge)}
+.kb{flex:1;position:relative;display:flex;background:var(--kbBed);border-radius:var(--rm);padding:3px;gap:1px;overflow:hidden}
+.kb .w{flex:1;background:var(--white);border-radius:0 0 2px 2px}
+.kb .w.dn{background:var(--whiteDn)}
+.kb .b{position:absolute;top:3px;height:58%;background:var(--black);border-radius:0 0 2px 2px;box-shadow:var(--blackShadow)}
+/* skin extras */
+.s-hw{border-left:22px solid #6b4020;border-right:22px solid #6b4020;border-image:linear-gradient(90deg,#3f2410,#8a5429 45%,#3f2410) 1}
+.s-hw .mod::before,.s-hw .mod::after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#a4a7ad,#34363a);top:5px}
+.s-hw .mod::before{left:5px}.s-hw .mod::after{right:5px}
+.s-hw .mh{padding:0 10px}
+.s-neon .mod{backdrop-filter:blur(6px)}
+</style>
+<style>body{margin:0;font-size:14px}</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Pulsar — five faces to choose from</h1>
+    <p class="lede">Each board is the same OSC page in a different style. Tell me the letter you want (or a mix, such as “B’s knobs on A’s panel”) and I’ll build that one into the app, the plugin and Solaris.</p>
+  </header>
+  <div id="boards" class="wrap" style="gap:34px"></div>
+  <p class="same"><strong>The same in all five:</strong> a Serum-style layout that fits the window with no scrolling. One row of sources (Sub and Noise, Osc A, Osc B, Wavetable, Filter), one row of movers (two envelopes, LFO, Macros, Voice), a preset bar, and tabs for OSC, MOD, MATRIX and FX. Long option lists such as LFO sync become a compact selector with arrows, not a row of seventeen keys. These are drawings of the look; knob positions and values are examples.</p>
+</div>
+
+<script>
+const SK = {
+ A:{name:"Arstro", cls:"s-arstro", knob:"arc", why:"The suite’s own design, as in Solaris and Cosmo: flat near-black surfaces, hairline borders, Roboto, one orange accent, values as arcs. It will look like part of the same family as the rest of your apps.",
+  v:{f:"Roboto,sans-serif",fm:"'Roboto Mono',monospace",panel:"#0c0c0d",mod:"#151516",edge:"#262628",rule:"#ffffff1a",tx:"#d7d7da",mut:"#8a8a90",ttl:"#9a9aa0",logo:"#f2f2f3",acc:"#dd5a0c",val:"#8a8a90",disp:"#060607",dispEdge:"#ffffff10",dispShadow:"none",modShadow:"none",
+   key:"#1e1e20",keyEdge:"#2a2a2d",keyOn:"#dd5a0c2e",keyOnTx:"#f2f2f3",keyShadow:"none",tab:"transparent",tabEdge:"transparent",tabOn:"transparent",tabOnTx:"#f2f2f3",tabOnEdge:"transparent",tabGlow:"inset 0 -2px 0 #dd5a0c",
+   ledGlow:"none",ledOff:"#333336",r:"4px",rm:"5px",pad:"14px",gap:"8px",ks:"40px",logoTrack:".02em",wheel:"#1e1e20",kbBed:"#060607",white:"#d9d9dc",whiteDn:"#dd5a0c",black:"#141415",blackShadow:"none",
+   capA:"#2a2a2d",capB:"#19191b",track:"#ffffff17",ptr:"#f2f2f3",trace:"#dd5a0c",fill:"#dd5a0c22",grid:"#ffffff0a"}},
+ B:{name:"Wavetable modern", cls:"s-mod", knob:"ring", why:"The look of today’s wavetable synths: slate-blue panels, large bright displays that dominate each module, thin ring knobs, cool cyan with a warm second colour for modulation. Closest to the Serum reference.",
+  v:{f:"'IBM Plex Sans Condensed',Roboto,sans-serif",fm:"'Roboto Mono',monospace",panel:"#232a33",mod:"#2c3540",edge:"#1a2027",rule:"#ffffff14",tx:"#d5dde6",mut:"#8494a5",ttl:"#b9c6d3",logo:"#ffffff",acc:"#3fd0e6",val:"#3fd0e6",disp:"#141a21",dispEdge:"#0e1318",dispShadow:"inset 0 1px 4px #0008",modShadow:"0 1px 0 #ffffff0d inset",
+   key:"#222a33",keyEdge:"#181e25",keyOn:"#3fd0e6",keyOnTx:"#0d1a1f",keyShadow:"none",tab:"#1c232b",tabEdge:"#161c22",tabOn:"#3fd0e6",tabOnTx:"#0d1a1f",tabOnEdge:"#3fd0e6",tabGlow:"none",
+   ledGlow:"0 0 6px #3fd0e6",ledOff:"#1a2027",r:"3px",rm:"4px",pad:"12px",gap:"6px",ks:"38px",logoTrack:".12em",wheel:"#1c232b",kbBed:"#141a21",white:"#e7edf2",whiteDn:"#3fd0e6",black:"#1b222a",blackShadow:"none",
+   capA:"#3a4654",capB:"#2a333e",track:"#11161c",ptr:"#ffffff",trace:"#3fd0e6",fill:"#3fd0e633",grid:"#ffffff0d",acc2:"#f2a23a"}},
+ C:{name:"Vintage hardware", cls:"s-hw", knob:"hw", why:"What Pulsar has now, tidied into the new layout: wooden cheeks, brushed metal, screws, knurled knobs that cast shadows, lit keys. A real instrument on a desk.",
+  v:{f:"Roboto,sans-serif",fm:"'Roboto Mono',monospace",panel:"linear-gradient(#2b2d31,#17181a)",mod:"linear-gradient(#34373c,#24262a)",edge:"#0c0d0e",rule:"#e4e0d629",tx:"#e4e0d6",mut:"#a09d95",ttl:"#e4e0d6",logo:"#e4e0d6",acc:"#dd5a0c",val:"#c98a5e",disp:"#07080a",dispEdge:"#000",dispShadow:"inset 0 6px 8px #000a, 0 1px 0 #ffffff21",modShadow:"0 3px 5px #0007, inset 0 1px 0 #ffffff26",
+   key:"linear-gradient(#3d4046,#222427)",keyEdge:"#0c0d0e",keyOn:"linear-gradient(#5a3018,#3a2010)",keyOnTx:"#fff",keyShadow:"0 2px 2px #0008",tab:"linear-gradient(#3d4046,#222427)",tabEdge:"#0c0d0e",tabOn:"linear-gradient(#5a3018,#3a2010)",tabOnTx:"#fff",tabOnEdge:"#dd5a0c",tabGlow:"0 0 8px #dd5a0c66",
+   ledGlow:"0 0 7px #dd5a0c",ledOff:"#2a1a10",r:"3px",rm:"5px",pad:"14px",gap:"8px",ks:"42px",logoTrack:".34em",wheel:"linear-gradient(90deg,#111,#3a3c40,#111)",kbBed:"#050505",white:"linear-gradient(#f1eee6,#c9c5ba)",whiteDn:"linear-gradient(#d9b79d,#c98a5e)",black:"linear-gradient(#3d4046,#000)",blackShadow:"2px 3px 3px #0009",
+   capA:"#747882",capB:"#1d1e21",track:"#000000a0",ptr:"#ffffff",trace:"#dd5a0c",fill:"#dd5a0c22",grid:"#ffffff0a"}},
+ D:{name:"Studio light", cls:"s-light", knob:"light", why:"A light aluminium panel with black caps and printed labels, in the spirit of classic desktop synths. Very readable in a bright room and unlike most plugins; the displays stay dark so traces still glow.",
+  v:{f:"'Space Grotesk',Roboto,sans-serif",fm:"'Roboto Mono',monospace",panel:"linear-gradient(#e6e4de,#d3d0c8)",mod:"#eceae4",edge:"#b9b5ab",rule:"#00000024",tx:"#25241f",mut:"#6f6c63",ttl:"#25241f",logo:"#1a1915",acc:"#e2541b",val:"#6f6c63",disp:"#1b1c1e",dispEdge:"#8f8b81",dispShadow:"inset 0 2px 5px #000a",modShadow:"0 1px 0 #fff inset, 0 1px 2px #0002",
+   key:"#dcd9d1",keyEdge:"#b0aca2",keyOn:"#25241f",keyOnTx:"#f3f1ec",keyShadow:"0 1px 0 #fff inset",tab:"#dcd9d1",tabEdge:"#b0aca2",tabOn:"#25241f",tabOnTx:"#f3f1ec",tabOnEdge:"#25241f",tabGlow:"none",
+   ledGlow:"0 0 5px #e2541b",ledOff:"#b0aca2",r:"3px",rm:"6px",pad:"14px",gap:"8px",ks:"40px",logoTrack:".2em",wheel:"linear-gradient(90deg,#222,#555,#222)",kbBed:"#1b1c1e",white:"linear-gradient(#fbfaf7,#e2dfd7)",whiteDn:"#f0a98a",black:"linear-gradient(#333,#0c0c0c)",blackShadow:"1px 2px 2px #0006",
+   capA:"#3a3a3c",capB:"#111112",track:"#00000026",ptr:"#f6f4ef",trace:"#ff7a3c",fill:"#ff7a3c2e",grid:"#ffffff12"}},
+ E:{name:"Festival neon", cls:"s-neon", knob:"neon", why:"Built for the genres you named: deep violet-black glass, glowing magenta and cyan traces, light that bleeds from every active control. The loudest of the five, and the least like the rest of the Arstro suite.",
+  v:{f:"Rajdhani,Roboto,sans-serif",fm:"'Roboto Mono',monospace",panel:"radial-gradient(120% 140% at 15% 0%,#2a1246,#0a0714 60%)",mod:"#ffffff0b",edge:"#ffffff1f",rule:"#ff3fb43d",tx:"#eadcff",mut:"#9a86c4",ttl:"#ff7ad0",logo:"#ffffff",acc:"#ff3fb4",val:"#49e6ff",disp:"#07040f",dispEdge:"#ff3fb440",dispShadow:"0 0 14px #ff3fb42b, inset 0 0 18px #49e6ff14",modShadow:"0 0 0 1px #ffffff08 inset",
+   key:"#ffffff0d",keyEdge:"#ffffff24",keyOn:"#ff3fb42e",keyOnTx:"#fff",keyShadow:"none",tab:"#ffffff0d",tabEdge:"#ffffff1f",tabOn:"linear-gradient(90deg,#ff3fb4,#8a5cff)",tabOnTx:"#fff",tabOnEdge:"transparent",tabGlow:"0 0 14px #ff3fb480",
+   ledGlow:"0 0 9px #ff3fb4",ledOff:"#2a1e40",r:"8px",rm:"12px",pad:"14px",gap:"8px",ks:"40px",logoTrack:".3em",wheel:"linear-gradient(#49e6ff33,#ff3fb433)",kbBed:"#07040f",white:"linear-gradient(#f4ecff,#c9b8ec)",whiteDn:"linear-gradient(#49e6ff,#ff3fb4)",black:"#160c2a",blackShadow:"none",
+   capA:"#2a1c48",capB:"#120a22",track:"#ffffff1c",ptr:"#ffffff",trace:"#49e6ff",fill:"#ff3fb42e",grid:"#ffffff0a",acc2:"#49e6ff"}}
+};
+const A0=Math.PI*.75, SP=Math.PI*1.5;
+function arc(r,t0,t1){const a=A0+SP*t0,b=A0+SP*t1,p=(x)=>(20+r*Math.cos(x)).toFixed(2)+","+(20+r*Math.sin(x)).toFixed(2);return `M${p(a)}A${r},${r} 0 ${b-a>Math.PI?1:0} 1 ${p(b)}`}
+function knob(kind,v,t,label,val,second){
+  const a=A0+SP*t, px=(r)=>(20+r*Math.cos(a)).toFixed(2), py=(r)=>(20+r*Math.sin(a)).toFixed(2), id="g"+Math.random().toString(36).slice(2,8);
+  const col=second&&v.acc2?v.acc2:v.acc; let s="";
+  if(kind==="arc") s=`<path d="${arc(17,0,1)}" stroke="${v.track}" stroke-width="3" fill="none"/><path d="${arc(17,0,t)}" stroke="${col}" stroke-width="3" fill="none"/><circle cx="20" cy="20" r="12" fill="${v.capA}"/><line x1="${px(4)}" y1="${py(4)}" x2="${px(11)}" y2="${py(11)}" stroke="${v.ptr}" stroke-width="2"/>`;
+  if(kind==="ring") s=`<circle cx="20" cy="20" r="14.5" fill="${v.capB}" stroke="${v.track}" stroke-width="5"/><path d="${arc(14.5,0,t)}" stroke="${col}" stroke-width="5" fill="none"/><circle cx="20" cy="20" r="11" fill="${v.capA}"/><circle cx="${px(7.5)}" cy="${py(7.5)}" r="1.8" fill="${v.ptr}"/>`;
+  if(kind==="hw") s=`<defs><radialGradient id="${id}" cx=".35" cy=".3"><stop offset="0" stop-color="${v.capA}"/><stop offset="1" stop-color="${v.capB}"/></radialGradient></defs><path d="${arc(18.5,0,1)}" stroke="${v.track}" stroke-width="3.2" fill="none"/><path d="${arc(18.5,0,t)}" stroke="${col}" stroke-width="5.5" opacity=".25" fill="none"/><path d="${arc(18.5,0,t)}" stroke="${col}" stroke-width="2.2" fill="none"/><ellipse cx="22.5" cy="25" rx="14" ry="13" fill="#000" opacity=".5"/><circle cx="20" cy="20" r="14" fill="#2e3035" stroke="#000" stroke-width=".8"/><circle cx="20" cy="21" r="10.6" fill="#0d0e0f"/><circle cx="20" cy="18.5" r="10.2" fill="#2a2c30"/><circle cx="20" cy="18.5" r="7.6" fill="url(#${id})"/><line x1="${px(2)}" y1="${(+py(2)-1.5).toFixed(2)}" x2="${px(10)}" y2="${(+py(10)-1.5).toFixed(2)}" stroke="${v.ptr}" stroke-width="1.7"/>`;
+  if(kind==="light") s=`<defs><linearGradient id="${id}" x2="0" y2="1"><stop offset="0" stop-color="${v.capA}"/><stop offset="1" stop-color="${v.capB}"/></linearGradient></defs>`+[0,.25,.5,.75,1].map(k=>{const x=A0+SP*k;return `<line x1="${(20+17*Math.cos(x)).toFixed(1)}" y1="${(20+17*Math.sin(x)).toFixed(1)}" x2="${(20+19.5*Math.cos(x)).toFixed(1)}" y2="${(20+19.5*Math.sin(x)).toFixed(1)}" stroke="#25241f" stroke-width="1"/>`}).join("")+`<ellipse cx="21" cy="23" rx="13.5" ry="13" fill="#000" opacity=".22"/><circle cx="20" cy="20" r="13.5" fill="url(#${id})"/><circle cx="20" cy="20" r="13.5" fill="none" stroke="#fff" stroke-opacity=".18"/><line x1="${px(4)}" y1="${py(4)}" x2="${px(12.5)}" y2="${py(12.5)}" stroke="${col}" stroke-width="2.4"/>`;
+  if(kind==="neon") s=`<path d="${arc(16.5,0,1)}" stroke="${v.track}" stroke-width="2.5" fill="none"/><path d="${arc(16.5,0,t)}" stroke="${col}" stroke-width="7" opacity=".3" fill="none"/><path d="${arc(16.5,0,t)}" stroke="${col}" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="20" cy="20" r="11.5" fill="${v.capB}" stroke="${v.edge}"/><circle cx="${px(7)}" cy="${py(7)}" r="2" fill="${col}"/>`;
+  return `<div class="k"><svg viewBox="0 0 40 40">${s}</svg><em>${label}</em><s>${val}</s></div>`;
+}
+function scr(v,type){
+  let p="",g=`<line x1="0" y1="37" x2="300" y2="37" stroke="${v.grid}"/>`+[75,150,225].map(x=>`<line x1="${x}" y1="0" x2="${x}" y2="74" stroke="${v.grid}"/>`).join("");
+  const T=(d,f)=>`<path d="${d}" fill="${f?v.fill:"none"}" stroke="${f?"none":v.trace}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  if(type==="saw"){for(let k=-3;k<=3;k++){const o=k*2.2;p+=`<path d="M${8+o},58 L${150+o},16 L${150+o},58 L${292+o},16" fill="none" stroke="${v.trace}" stroke-width="${k?0.8:1.6}" opacity="${k?0.4:1}"/>`}}
+  if(type==="saw2"){p=T("M8,56 L150,18 L150,56 L292,18")}
+  if(type==="sub"){let d="M8,37";for(let x=0;x<=284;x+=6)d+=` L${8+x},${(37-20*Math.sin(x/284*Math.PI*2)).toFixed(1)}`;p=T(d)}
+  if(type==="wt"){for(let k=0;k<7;k++){let d="";for(let x=0;x<=200;x+=5){const ph=x/200*Math.PI*2,y=Math.sin(ph)+k/6*0.8*Math.sin(ph*3)+k/6*0.4*Math.sin(ph*5);d+=(x?" L":"M")+(40+x+k*9)+","+(58-k*5.5-y*9).toFixed(1)}p+=`<path d="${d}" fill="none" stroke="${k===3?(v.acc2||v.acc):v.trace}" stroke-width="${k===3?1.8:0.9}" opacity="${k===3?1:.45}"/>`}}
+  if(type==="filter"){const d="M8,30 L150,30 Q196,30 208,14 Q222,34 250,70 L292,74";p=T(d+" L292,74 L8,74 Z",1)+T(d)}
+  if(type==="env"){const d="M8,68 L26,10 L92,34 L196,34 L292,68";p=T(d+" Z",1)+T(d)}
+  if(type==="env2"){const d="M8,68 L14,10 L70,52 L196,52 L262,68";p=T(d+" L8,68 Z",1)+T(d)}
+  if(type==="lfo"){const d="M8,14 L79,62 L79,14 L150,62 L150,14 L221,62 L221,14 L292,62";p=T(d)}
+  return `<div class="scr"><svg viewBox="0 0 300 74" preserveAspectRatio="none">${g}${p}</svg></div>`;
+}
+function board(key){
+  const S=SK[key],v=S.v,K=(t,l,x,sec)=>knob(S.knob,v,t,l,x,sec);
+  const mod=(title,on,inner)=>`<div class="mod"><div class="mh"><span class="led${on?"":" off"}"></span>${title}</div>${inner}</div>`;
+  const seg=(a,i)=>`<div class="seg">${a.map((x,k)=>`<b class="${k===i?"on":""}">${x}</b>`).join("")}</div>`;
+  const sel=(x)=>`<div class="sel"><i>◀</i>${x}<i>▶</i></div>`;
+  let keys="";for(let i=0;i<29;i++)keys+=`<div class="w${i===14?" dn":""}"></div>`;
+  [0,1,3,4,5].forEach(o=>{for(let oc=0;oc<4;oc++){const i=oc*7+o+1;keys+=`<div class="b" style="left:calc(${(i/29*100).toFixed(3)}% - 1.1%);width:2.2%"></div>`}});
+  const style=Object.entries(v).map(([k,x])=>`--${k}:${x}`).join(";");
+  return `<section class="opt"><h2><b>${key}</b>${S.name}</h2><p>${S.why}</p><div class="scroll"><div class="syn ${S.cls}" style="${style}">
+   <div class="bar"><div class="logo">PULSAR<small>ANALOG · WAVETABLE</small></div>
+     <div class="preset"><i>◀</i><span>FB Supersaw Chords</span><i>▶</i></div>
+     <div class="tabs"><div class="tab on">OSC</div><div class="tab">MOD</div><div class="tab">MATRIX</div><div class="tab">FX</div></div>
+     <div class="meter">${[1,1,1,1,1,0,0,0].map(x=>`<u class="${x?"":"off"}"></u>`).join("")}</div></div>
+   <div class="row r1">
+     ${mod("SUB · NOISE",1,scr(v,"sub")+seg(["SINE","SQR"],0)+`<div class="knobs">${K(.3,"Sub","30 %")+K(.05,"Noise","4 %")}</div>`)}
+     ${mod("OSC A",1,scr(v,"saw")+seg(["SAW","PULSE","TRI","SINE"],0)+`<div class="knobs">${K(.5,"Octave","0")+K(1,"Unison","7")+K(.42,"Detune","42 %")+K(.6,"Blend","60 %")+K(.8,"Level","80 %")}</div>`)}
+     ${mod("OSC B",1,scr(v,"saw2")+seg(["SAW","PULSE","TRI","SINE"],0)+`<div class="knobs">${K(.67,"Octave","+1")+K(1,"Unison","7")+K(.36,"Detune","36 %")+K(.55,"Blend","55 %")+K(.5,"Level","50 %")}</div>`)}
+     ${mod("WAVETABLE",1,scr(v,"wt")+sel("formant")+`<div class="knobs">${K(.3,"Position","0.30",1)+K(.6,"Env→Pos","+0.2",1)+K(.4,"Unison","3")+K(.7,"Level","70 %")}</div>`)}
+     ${mod("FILTER",1,scr(v,"filter")+seg(["LP24","LP12","BP","HP"],1)+`<div class="knobs">${K(.82,"Cutoff","6.2 k")+K(.3,"Res","30 %")+K(.25,"Drive","6 dB")+K(.66,"Env","+2.5")}</div>`)}
+   </div>
+   <div class="row r2">
+     ${mod("AMP ENV",1,scr(v,"env")+`<div class="knobs">${K(.12,"A","2 ms")+K(.5,"D","300 ms")+K(1,"S","100 %")+K(.4,"R","90 ms")}</div>`)}
+     ${mod("FILTER ENV",1,scr(v,"env2")+`<div class="knobs">${K(.1,"A","3 ms")+K(.55,"D","400 ms")+K(.5,"S","50 %")+K(.5,"R","300 ms")}</div>`)}
+     ${mod("LFO 1",1,scr(v,"lfo")+sel("saw down · 1/8")+`<div class="knobs">${K(.5,"Rate","1/8",1)+K(0,"Fade","0 ms",1)+K(.7,"→ Level","70 %",1)+K(.5,"→ Cutoff","0",1)}</div>`)}
+     ${mod("MACROS",1,`<div class="knobs" style="margin-top:6px">${K(.7,"Bright","70 %",1)+K(.2,"Grit","20 %",1)}</div><div class="knobs">${K(.45,"Space","45 %",1)+K(.8,"Pump","80 %",1)}</div>`)}
+     ${mod("VOICE",1,seg(["POLY","MONO","LEG"],0)+`<div class="knobs" style="margin-top:6px">${K(0,"Glide","0 ms")+K(.15,"Drift","15 %")}</div><div class="knobs">${K(.75,"Master","−14 dB")}</div>`)}
+   </div>
+   <div class="keys"><div class="wheels"><i></i><i></i></div><div class="kb">${keys}</div></div>
+  </div></div></section>`;
+}
+document.getElementById("boards").innerHTML=Object.keys(SK).map(board).join("");
+</script>
+
+</body>
+</html>

@@ -365,3 +365,7 @@ with `set <dv>.sample=<file.sfz>` — a browser drop of an .sfz onto the device 
 - **`say()` returns a marked string**: draw it through `shown()`, and add its English to `lang/vi.strings`, or
   `test_the_table_has_every_word_the_window_says` fails (the nameplate's words did).
 - **Shot:** `pulsar-window`. A new look is judged at 1440×900 — at 1024×640 the window is clamped and scrolls.
+- **Pages (R-UI-20):** a control on another page has an EMPTY rect — `reveal(param)` first (it brings the page), then
+  aim. Use `tabRect`, `stepRect`, `isSelector`, `isPower`; a lamp key's `keyRect(i, 0 or 1)` is the one key.
+- **A choice's name with a space is sent quoted** (D-31) — assert the quoted line.
+- **`pulsar shot --page k`** renders a page of the real face without a display — the quickest look at a layout change.

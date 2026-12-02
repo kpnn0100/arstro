@@ -544,10 +544,12 @@ static void test_pulsars_face_is_a_machine()
     r.settle();
     auto &p = *wl.devicePanel("dv_1");
     auto *f = p.face();
-    assert(f && f->hardware() && f->brand == "Pulsar" && f->sectionCount() == 19);
+    assert(f && f->hardware() && f->brand == "Pulsar" && f->sectionCount() == 36 && f->pageCount() == 5);
     assert(wl.window("dev:dv_1")->width.value() >= 1100.0);                  // a machine's width
     assert(f->sectionRect(0).x == Face::kPad + Face::kCheekW && f->sectionRect(0).y + f->scroll == Face::kPad + Face::kBrandH);
     // a knob is the pointer's while held, and each step that moved it one line
+    p.reveal("filter.cutoff");
+    r.settle();
     const artboard::Rect cut = world(*f, f->dialRect(f->controlIndex("filter.cutoff")));
     const size_t n = r.sent.size();
     r.drag(cx(cut), cy(cut), cx(cut), cy(cut) + 40.0, 4);
@@ -560,9 +562,24 @@ static void test_pulsars_face_is_a_machine()
                 for (const auto &pm : d.params)
                     if (pm.name == "filter.cutoff") cutoff = pm.value;
     assert(cutoff < 20000.0 && cutoff > 20.0);
+    // R-UI-20: a tab is the view's — no line — and its page fades in; a `reveal` brings a parameter's page
+    const size_t before = r.sent.size();
+    r.click(world(*f, f->tabRect(2)));
+    r.frame();
+    r.frame();
+    assert(f->page() == 2 && f->pageAmount() < 1.0 && r.sent.size() == before);
+    r.settle();
+    assert(f->pageAmount() == 1.0 && f->sectionRect(0).w <= 0.0);
+    // a selector's step is one line — and a name with a space goes quoted, so the grammar takes it (D-31)
+    const int sync = f->controlIndex("lfo2.sync");
+    assert(f->isSelector(sync));
+    r.click(world(*f, f->stepRect(sync, 1)));
+    r.settle();
+    assert(sentLine(r, "set dv_1.lfo2.sync=\"4 bars\"") && f->valueText("lfo2.sync") == "4 bars");
     // a slot's key: one line; its lamp slides there — caught on its way
     p.reveal("reverb.on");
     r.settle();
+    assert(f->page() == 4);
     r.click(world(*f, f->keyRect(f->controlIndex("reverb.on"), 1)));
     r.frame();
     r.frame();

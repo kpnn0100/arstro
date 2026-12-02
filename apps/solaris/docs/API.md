@@ -413,6 +413,7 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `strips[].devices[].groups` | object[] | R-UI-12: its parameter groups' titles, the registry's — `prefix` (before a parameter's dot, "" for none) and `label` |
 | `strips[].devices[].groups[].prefix` | string | the prefix before a parameter's dot; "" = the parameters with none |
 | `strips[].devices[].groups[].label` | string | its title, for a person |
+| `strips[].devices[].groups[].page` | string | R-UI-20: the page of the instrument's face it is on, the registry's (REQ-device-13) — the groups are in the pages' order; "" = the one panel |
 | `strips[].devices[].params` | object[] | every registry parameter, stored or default (R-UI-5) |
 | `strips[].devices[].params[].name` | string | the registry name, e.g. filter.cutoff |
 | `strips[].devices[].params[].label` | string |  |
@@ -1012,7 +1013,7 @@ A virtual-analog polysynth: two alias-free oscillators with the JP-8000's seven-
 
 ### `pulsar` — Pulsar (instrument)
 
-The analog synth's voice — two supersaw oscillators, a sub, noise, the ladder filter, three envelopes, a beat-locked LFO — through its own rack: distortion, a vowel filter, a multiband compressor, a pump on the song's beat, chorus, delay, reverb and a tone control, each with a switch.
+The analog synth's voice — two supersaw oscillators, a sub, noise, the ladder filter, three envelopes, a beat-locked LFO — with a wavetable layer beside it, through a rack of thirteen effects each with a switch; two more LFOs, four macros and the mod wheel move any continuous parameter through an eight-slot matrix.
 
 | parameter | range | default |
 |---|---|---|
@@ -1107,6 +1108,75 @@ The analog synth's voice — two supersaw oscillators, a sub, noise, the ladder 
 | `tone.on` | off · on | off |
 | `tone.low` | -18.0 … 18.0 dB | 0.0 dB |
 | `tone.high` | -18.0 … 18.0 dB | 0.0 dB |
+| `crush.on` | off · on | off |
+| `crush.bits` | 1.0 … 24.0 | 8.0 |
+| `crush.rate` | 100.0 … 96000.0 Hz | 12000.0 Hz |
+| `crush.mix` | 0.0 … 1.0 | 1.0 |
+| `fxfilter.on` | off · on | off |
+| `fxfilter.mode` | lowpass · bandpass · highpass · notch | lowpass |
+| `fxfilter.cutoff` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `fxfilter.res` | 0.0 … 1.0 | 0.3 |
+| `fxfilter.mix` | 0.0 … 1.0 | 1.0 |
+| `phaser.on` | off · on | off |
+| `phaser.rate` | 0.01 … 10.0 Hz | 0.5 Hz |
+| `phaser.depth` | 0.0 … 4.0 oct | 2.0 oct |
+| `phaser.feedback` | -0.9 … 0.9 | 0.3 |
+| `phaser.mix` | 0.0 … 1.0 | 0.5 |
+| `flanger.on` | off · on | off |
+| `flanger.rate` | 0.01 … 10.0 Hz | 0.25 Hz |
+| `flanger.depth` | 0.0 … 10.0 ms | 3.0 ms |
+| `flanger.feedback` | -0.95 … 0.95 | 0.5 |
+| `flanger.mix` | 0.0 … 1.0 | 0.5 |
+| `width.on` | off · on | off |
+| `width.width` | 0.0 … 200.0 % | 140.0 % |
+| `wt.on` | off · on | off |
+| `wt.table` | basic · pulse · harmonics · formant · sync · fold · sample | basic |
+| `wt.position` | 0.0 … 1.0 | 0.3 |
+| `wt.posenv` | -1.0 … 1.0 | 0.0 |
+| `wt.octave` | -3.0 … 3.0 oct | 0.0 oct |
+| `wt.semi` | -12.0 … 12.0 st | 0.0 st |
+| `wt.fine` | -100.0 … 100.0 ct | 0.0 ct |
+| `wt.level` | 0.0 … 1.0 | 0.7 |
+| `wt.voices` | 1.0 … 5.0 | 3.0 |
+| `wt.detune` | 0.0 … 100.0 ct | 12.0 ct |
+| `wt.spread` | 0.0 … 50.0 ct | 10.0 ct |
+| `wt.cutoff` | 20.0 … 20000.0 Hz | 20000.0 Hz |
+| `wt.res` | 0.0 … 1.0 | 0.0 |
+| `wt.env` | -8.0 … 8.0 oct | 0.0 oct |
+| `lfo2.shape` | sine · triangle · saw down · saw up · square · random | sine |
+| `lfo2.rate` | 0.01 … 30.0 Hz | 2.0 Hz |
+| `lfo2.sync` | free · 4 bars · 2 bars · 1/1 · 1/2 · 1/4 · 1/8 · 1/16 · 1/32 · 1/2D · 1/4D · 1/8D · 1/16D · 1/2T · 1/4T · 1/8T · 1/16T | free |
+| `lfo3.shape` | sine · triangle · saw down · saw up · square · random | sine |
+| `lfo3.rate` | 0.01 … 30.0 Hz | 0.25 Hz |
+| `lfo3.sync` | free · 4 bars · 2 bars · 1/1 · 1/2 · 1/4 · 1/8 · 1/16 · 1/32 · 1/2D · 1/4D · 1/8D · 1/16D · 1/2T · 1/4T · 1/8T · 1/16T | free |
+| `macro.1` | 0.0 … 1.0 | 0.0 |
+| `macro.2` | 0.0 … 1.0 | 0.0 |
+| `macro.3` | 0.0 … 1.0 | 0.0 |
+| `macro.4` | 0.0 … 1.0 | 0.0 |
+| `mod1.source` | none · lfo 2 · lfo 3 · macro 1 · macro 2 · macro 3 · macro 4 · mod wheel | none |
+| `mod1.dest` | none · osc1.fine · osc1.level · osc1.width · osc1.detune · osc1.blend · osc1.spread · osc2.fine · osc2.level · osc2.width · osc2.detune · osc2.blend · osc2.spread · sub.level · sub.noise · filter.cutoff · filter.res · filter.drive · filter.env · filter.keytrack · filter.velocity · fenv.attack · fenv.decay · fenv.sustain · fenv.release · amp.attack · amp.decay · amp.sustain · amp.release · penv.amount · penv.decay · lfo.rate · lfo.fade · lfo.pitch · lfo.cutoff · lfo.amp · lfo.width · voice.glide · voice.drift · vibrato.depth · vibrato.rate · velocity · dist.drive · dist.tone · dist.level · vowel.vowel · vowel.resonance · vowel.mix · comp.threshold · comp.ratio · comp.gain · pump.depth · chorus.rate · chorus.depth · chorus.mix · delay.time · delay.feedback · delay.tone · delay.mix · reverb.size · reverb.decay · reverb.highcut · reverb.mix · crush.rate · crush.mix · fxfilter.cutoff · fxfilter.res · fxfilter.mix · phaser.rate · phaser.depth · phaser.feedback · phaser.mix · flanger.rate · flanger.depth · flanger.feedback · flanger.mix · width.width · wt.position · wt.posenv · wt.fine · wt.level · wt.detune · wt.spread · wt.cutoff · wt.res · wt.env · lfo2.rate · lfo3.rate | none |
+| `mod1.amount` | -1.0 … 1.0 | 0.0 |
+| `mod2.source` | none · lfo 2 · lfo 3 · macro 1 · macro 2 · macro 3 · macro 4 · mod wheel | none |
+| `mod2.dest` | none · osc1.fine · osc1.level · osc1.width · osc1.detune · osc1.blend · osc1.spread · osc2.fine · osc2.level · osc2.width · osc2.detune · osc2.blend · osc2.spread · sub.level · sub.noise · filter.cutoff · filter.res · filter.drive · filter.env · filter.keytrack · filter.velocity · fenv.attack · fenv.decay · fenv.sustain · fenv.release · amp.attack · amp.decay · amp.sustain · amp.release · penv.amount · penv.decay · lfo.rate · lfo.fade · lfo.pitch · lfo.cutoff · lfo.amp · lfo.width · voice.glide · voice.drift · vibrato.depth · vibrato.rate · velocity · dist.drive · dist.tone · dist.level · vowel.vowel · vowel.resonance · vowel.mix · comp.threshold · comp.ratio · comp.gain · pump.depth · chorus.rate · chorus.depth · chorus.mix · delay.time · delay.feedback · delay.tone · delay.mix · reverb.size · reverb.decay · reverb.highcut · reverb.mix · crush.rate · crush.mix · fxfilter.cutoff · fxfilter.res · fxfilter.mix · phaser.rate · phaser.depth · phaser.feedback · phaser.mix · flanger.rate · flanger.depth · flanger.feedback · flanger.mix · width.width · wt.position · wt.posenv · wt.fine · wt.level · wt.detune · wt.spread · wt.cutoff · wt.res · wt.env · lfo2.rate · lfo3.rate | none |
+| `mod2.amount` | -1.0 … 1.0 | 0.0 |
+| `mod3.source` | none · lfo 2 · lfo 3 · macro 1 · macro 2 · macro 3 · macro 4 · mod wheel | none |
+| `mod3.dest` | none · osc1.fine · osc1.level · osc1.width · osc1.detune · osc1.blend · osc1.spread · osc2.fine · osc2.level · osc2.width · osc2.detune · osc2.blend · osc2.spread · sub.level · sub.noise · filter.cutoff · filter.res · filter.drive · filter.env · filter.keytrack · filter.velocity · fenv.attack · fenv.decay · fenv.sustain · fenv.release · amp.attack · amp.decay · amp.sustain · amp.release · penv.amount · penv.decay · lfo.rate · lfo.fade · lfo.pitch · lfo.cutoff · lfo.amp · lfo.width · voice.glide · voice.drift · vibrato.depth · vibrato.rate · velocity · dist.drive · dist.tone · dist.level · vowel.vowel · vowel.resonance · vowel.mix · comp.threshold · comp.ratio · comp.gain · pump.depth · chorus.rate · chorus.depth · chorus.mix · delay.time · delay.feedback · delay.tone · delay.mix · reverb.size · reverb.decay · reverb.highcut · reverb.mix · crush.rate · crush.mix · fxfilter.cutoff · fxfilter.res · fxfilter.mix · phaser.rate · phaser.depth · phaser.feedback · phaser.mix · flanger.rate · flanger.depth · flanger.feedback · flanger.mix · width.width · wt.position · wt.posenv · wt.fine · wt.level · wt.detune · wt.spread · wt.cutoff · wt.res · wt.env · lfo2.rate · lfo3.rate | none |
+| `mod3.amount` | -1.0 … 1.0 | 0.0 |
+| `mod4.source` | none · lfo 2 · lfo 3 · macro 1 · macro 2 · macro 3 · macro 4 · mod wheel | none |
+| `mod4.dest` | none · osc1.fine · osc1.level · osc1.width · osc1.detune · osc1.blend · osc1.spread · osc2.fine · osc2.level · osc2.width · osc2.detune · osc2.blend · osc2.spread · sub.level · sub.noise · filter.cutoff · filter.res · filter.drive · filter.env · filter.keytrack · filter.velocity · fenv.attack · fenv.decay · fenv.sustain · fenv.release · amp.attack · amp.decay · amp.sustain · amp.release · penv.amount · penv.decay · lfo.rate · lfo.fade · lfo.pitch · lfo.cutoff · lfo.amp · lfo.width · voice.glide · voice.drift · vibrato.depth · vibrato.rate · velocity · dist.drive · dist.tone · dist.level · vowel.vowel · vowel.resonance · vowel.mix · comp.threshold · comp.ratio · comp.gain · pump.depth · chorus.rate · chorus.depth · chorus.mix · delay.time · delay.feedback · delay.tone · delay.mix · reverb.size · reverb.decay · reverb.highcut · reverb.mix · crush.rate · crush.mix · fxfilter.cutoff · fxfilter.res · fxfilter.mix · phaser.rate · phaser.depth · phaser.feedback · phaser.mix · flanger.rate · flanger.depth · flanger.feedback · flanger.mix · width.width · wt.position · wt.posenv · wt.fine · wt.level · wt.detune · wt.spread · wt.cutoff · wt.res · wt.env · lfo2.rate · lfo3.rate | none |
+| `mod4.amount` | -1.0 … 1.0 | 0.0 |
+| `mod5.source` | none · lfo 2 · lfo 3 · macro 1 · macro 2 · macro 3 · macro 4 · mod wheel | none |
+| `mod5.dest` | none · osc1.fine · osc1.level · osc1.width · osc1.detune · osc1.blend · osc1.spread · osc2.fine · osc2.level · osc2.width · osc2.detune · osc2.blend · osc2.spread · sub.level · sub.noise · filter.cutoff · filter.res · filter.drive · filter.env · filter.keytrack · filter.velocity · fenv.attack · fenv.decay · fenv.sustain · fenv.release · amp.attack · amp.decay · amp.sustain · amp.release · penv.amount · penv.decay · lfo.rate · lfo.fade · lfo.pitch · lfo.cutoff · lfo.amp · lfo.width · voice.glide · voice.drift · vibrato.depth · vibrato.rate · velocity · dist.drive · dist.tone · dist.level · vowel.vowel · vowel.resonance · vowel.mix · comp.threshold · comp.ratio · comp.gain · pump.depth · chorus.rate · chorus.depth · chorus.mix · delay.time · delay.feedback · delay.tone · delay.mix · reverb.size · reverb.decay · reverb.highcut · reverb.mix · crush.rate · crush.mix · fxfilter.cutoff · fxfilter.res · fxfilter.mix · phaser.rate · phaser.depth · phaser.feedback · phaser.mix · flanger.rate · flanger.depth · flanger.feedback · flanger.mix · width.width · wt.position · wt.posenv · wt.fine · wt.level · wt.detune · wt.spread · wt.cutoff · wt.res · wt.env · lfo2.rate · lfo3.rate | none |
+| `mod5.amount` | -1.0 … 1.0 | 0.0 |
+| `mod6.source` | none · lfo 2 · lfo 3 · macro 1 · macro 2 · macro 3 · macro 4 · mod wheel | none |
+| `mod6.dest` | none · osc1.fine · osc1.level · osc1.width · osc1.detune · osc1.blend · osc1.spread · osc2.fine · osc2.level · osc2.width · osc2.detune · osc2.blend · osc2.spread · sub.level · sub.noise · filter.cutoff · filter.res · filter.drive · filter.env · filter.keytrack · filter.velocity · fenv.attack · fenv.decay · fenv.sustain · fenv.release · amp.attack · amp.decay · amp.sustain · amp.release · penv.amount · penv.decay · lfo.rate · lfo.fade · lfo.pitch · lfo.cutoff · lfo.amp · lfo.width · voice.glide · voice.drift · vibrato.depth · vibrato.rate · velocity · dist.drive · dist.tone · dist.level · vowel.vowel · vowel.resonance · vowel.mix · comp.threshold · comp.ratio · comp.gain · pump.depth · chorus.rate · chorus.depth · chorus.mix · delay.time · delay.feedback · delay.tone · delay.mix · reverb.size · reverb.decay · reverb.highcut · reverb.mix · crush.rate · crush.mix · fxfilter.cutoff · fxfilter.res · fxfilter.mix · phaser.rate · phaser.depth · phaser.feedback · phaser.mix · flanger.rate · flanger.depth · flanger.feedback · flanger.mix · width.width · wt.position · wt.posenv · wt.fine · wt.level · wt.detune · wt.spread · wt.cutoff · wt.res · wt.env · lfo2.rate · lfo3.rate | none |
+| `mod6.amount` | -1.0 … 1.0 | 0.0 |
+| `mod7.source` | none · lfo 2 · lfo 3 · macro 1 · macro 2 · macro 3 · macro 4 · mod wheel | none |
+| `mod7.dest` | none · osc1.fine · osc1.level · osc1.width · osc1.detune · osc1.blend · osc1.spread · osc2.fine · osc2.level · osc2.width · osc2.detune · osc2.blend · osc2.spread · sub.level · sub.noise · filter.cutoff · filter.res · filter.drive · filter.env · filter.keytrack · filter.velocity · fenv.attack · fenv.decay · fenv.sustain · fenv.release · amp.attack · amp.decay · amp.sustain · amp.release · penv.amount · penv.decay · lfo.rate · lfo.fade · lfo.pitch · lfo.cutoff · lfo.amp · lfo.width · voice.glide · voice.drift · vibrato.depth · vibrato.rate · velocity · dist.drive · dist.tone · dist.level · vowel.vowel · vowel.resonance · vowel.mix · comp.threshold · comp.ratio · comp.gain · pump.depth · chorus.rate · chorus.depth · chorus.mix · delay.time · delay.feedback · delay.tone · delay.mix · reverb.size · reverb.decay · reverb.highcut · reverb.mix · crush.rate · crush.mix · fxfilter.cutoff · fxfilter.res · fxfilter.mix · phaser.rate · phaser.depth · phaser.feedback · phaser.mix · flanger.rate · flanger.depth · flanger.feedback · flanger.mix · width.width · wt.position · wt.posenv · wt.fine · wt.level · wt.detune · wt.spread · wt.cutoff · wt.res · wt.env · lfo2.rate · lfo3.rate | none |
+| `mod7.amount` | -1.0 … 1.0 | 0.0 |
+| `mod8.source` | none · lfo 2 · lfo 3 · macro 1 · macro 2 · macro 3 · macro 4 · mod wheel | none |
+| `mod8.dest` | none · osc1.fine · osc1.level · osc1.width · osc1.detune · osc1.blend · osc1.spread · osc2.fine · osc2.level · osc2.width · osc2.detune · osc2.blend · osc2.spread · sub.level · sub.noise · filter.cutoff · filter.res · filter.drive · filter.env · filter.keytrack · filter.velocity · fenv.attack · fenv.decay · fenv.sustain · fenv.release · amp.attack · amp.decay · amp.sustain · amp.release · penv.amount · penv.decay · lfo.rate · lfo.fade · lfo.pitch · lfo.cutoff · lfo.amp · lfo.width · voice.glide · voice.drift · vibrato.depth · vibrato.rate · velocity · dist.drive · dist.tone · dist.level · vowel.vowel · vowel.resonance · vowel.mix · comp.threshold · comp.ratio · comp.gain · pump.depth · chorus.rate · chorus.depth · chorus.mix · delay.time · delay.feedback · delay.tone · delay.mix · reverb.size · reverb.decay · reverb.highcut · reverb.mix · crush.rate · crush.mix · fxfilter.cutoff · fxfilter.res · fxfilter.mix · phaser.rate · phaser.depth · phaser.feedback · phaser.mix · flanger.rate · flanger.depth · flanger.feedback · flanger.mix · width.width · wt.position · wt.posenv · wt.fine · wt.level · wt.detune · wt.spread · wt.cutoff · wt.res · wt.env · lfo2.rate · lfo3.rate | none |
+| `mod8.amount` | -1.0 … 1.0 | 0.0 |
 
 ### `piano` — Piano (instrument)
 

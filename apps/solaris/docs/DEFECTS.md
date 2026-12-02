@@ -162,6 +162,15 @@ skill, which never fixes; fixed by `arstro.solaris.implement`). Reproductions li
 
 ## Closed
 
+### D-31 A choice whose name has a space could not be chosen on an instrument's face — closed 2026-12-02
+- **Found:** 2026-12-02, writing R-UI-20's selector test: `AnalogFace::send` wrote `set dv_1.filter.mode=lowpass 12`,
+  and the grammar read `12` as a second address — `refused: expected <address>=<value>, got \`12\``. So on the Analog
+  Synth's face (R-INST-13) the keys "lowpass 12", "bandpass 12", "highpass 12" did nothing in Solaris's window since
+  the modes were renamed (DSP 06ec9da); the plugin's editor, which parses the line itself, was not affected.
+- **Judgement:** code defect (the face), not a grammar gap: the grammar's quoting is documented.
+- **Fix:** `send` quotes a value that holds a space; `InstrumentEditor::command` strips the quotes.
+  **Guard:** `test_pulsars_face_is_a_machine` asserts the line `set dv_1.lfo2.sync="4 bars"` and the face's value after it.
+
 ### D-30 The `home-vi` shot showed an empty Home — its own `project new` was refused — closed 2026-11-17 (uncommitted, with R-FAM)
 - **Found:** 2026-11-17, looking at `home-vi` for R-FAM-7: the rig printed `project new …/Night Drive.slp refused: too
   many arguments` — the path has a space and was not quoted (`app/tests/shots/renderShots.cpp`, the `home-vi` entry), so

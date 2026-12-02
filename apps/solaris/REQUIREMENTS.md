@@ -129,7 +129,10 @@ OSC."*
   built from the approver's standing sound lessons (the sound-design skill's `taste.md`); they are loaded by
   `preset load` (R-PRESET-1) and are NOT yet judged by ear — the Sound Lab decides which stay. **Its window** is the
   generated face in the Hardware skin (R-UI-19). The Analog Synth stays, for songs that use it and for a rack built
-  on the strip.
+  on the strip. (**AMENDED (user request, 2026-12-02: "add feature so that it can use for most case … make me some
+  preset for future bass, melodic dubstep too, refer xfer serum"):** the DSP library's REQ-pulsar-5…8 — thirteen slots,
+  a wavetable layer, LFO 2 and 3, four macros, an eight-slot matrix; 161 parameters, the first 91 unmoved — and twenty
+  presets: ten more for future bass and melodic dubstep that use the layer, the macros and the matrix.)
 - **R-INST-12 A guitar — a plucked string, the DSP library's** ✅ (DR-INST-12) (user request, 2026-10-21: *"make me another future
   bass banger, that sound good, apply style from san holo, illenium …"* — that style is built on a clean electric
   guitar, and Solaris has none). The DSP library's guitar (REQ-guitar-1/2): a string PLUCKED — released from rest at a
@@ -1649,7 +1652,7 @@ a process is the host's (law 12).
   returning); the growl talking (**detailed while building it, G2:** a syllable a sixteenth, open and shut in turn — its
   mouth cycling every eighth); the field; the range.
 
-## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19)
+## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19) — 20 ✅ (pages, selectors, lamp keys, DR-UI-20)
 
 - **R-UI-1 Two screens, as Interstellar:** Home (R-HOME) and the Project view.
 - **R-UI-2 The accent is orange, `#DD5A0C`, the only forked token.**
@@ -1863,6 +1866,19 @@ a process is the host's (law 12).
   §1). The materials are tokens (`Theme.h` `machine::`), the one place the app names colours that are not cosmo's.
   (**AMENDS R-UI-12's "in the Arstro look" and R-UI-2's "the only forked token":** one instrument's face may wear
   materials of its own; every other instrument keeps the flat face, and nothing outside a Hardware face uses them.)
+- **R-UI-20 A large instrument's face is laid out in pages that fit** (user request, 2026-12-02: *"fix it, the layout
+  need to be good … refer xfer serum"*, after R-UI-19's face scrolled through nineteen modules with gaps in them).
+  (a) **Pages.** A type whose registry groups name pages (REQ-device-13; the model's `groups[].page`) shows one page of
+  modules at a time, chosen by tabs in the nameplate; the page leaving fades out, the one arriving fades in, the tabs'
+  light slides. A page is the view's (not a command, not saved); revealing a parameter brings its page. **No page is
+  taller than the window it opens in** — Pulsar's five (Osc, Filter, Mod, Matrix, FX) fit 1170 × 672 with nothing to
+  scroll. (b) **A selector.** A choice of more than five (an LFO's seventeen lengths, the matrix's destinations) is a
+  small display with a step either side, not a row of keys: a step clicked or the display dragged like a knob is one
+  `set` line a choice. (c) **A module's own switch** (`<group>.on`, off / on) is a lamp key in the module's title, not a
+  row under it. (d) **A screen takes its module's spare height**, so a short module beside a tall one shows a larger
+  curve instead of a gap. (e) The modules of a paged type are in the registry's group order (a rack in its signal's
+  order). All in the Hardware skin; the Flat face is unchanged. **The LOOK is not settled:** five styles were drawn
+  for the user to choose from (`apps/pulsar/docs/face-options.html`) and this entry will be amended by the choice.
 
 ## R-NFR — non-functional — 📋 SPECIFIED
 

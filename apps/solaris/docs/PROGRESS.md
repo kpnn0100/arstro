@@ -17,6 +17,15 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-02, Pulsar's second pass (R-UI-20, R-INST-14 amended; DSP REQ-pulsar-5…8, REQ-device-13).**
+- `[x]` **R-UI-20** pages that fit, selectors, lamp keys, screens that take the spare height. DR-UI-20. D-31 found and
+  closed. `solaris_plugin_editor` 8, `solaris_app_ui` 110, whole tree 82 of 82.
+- `[x]` **R-INST-14 amended** thirteen slots, the wavetable layer, LFO 2 / 3, four macros, the matrix; twenty presets.
+- `[~]` **The look.** The user was not satisfied with R-UI-19's hardware look and asked for five options, one in the
+  Arstro style: `apps/pulsar/docs/face-options.html` (a local file — they had the published page removed). WAITING on
+  their choice; then the skin is restyled (the layout above does not depend on it).
+- `[!]` Still unverified: every preset by ear; the window and the plugin's editor live.
+
 **2026-12-02, Pulsar (R-INST-14, R-UI-19, R-VST-9; DSP REQ-pulsar-1…4, REQ-vst-8; the application in `apps/pulsar`).**
 - `[x]` **R-INST-14** the DSP library's `pulsar` here with no Solaris code; rack off = the analog synth byte for byte;
   ten factory presets for future bass, dubstep, melodic dubstep and festival trap. DR-INST-14. `solaris_service` 131.

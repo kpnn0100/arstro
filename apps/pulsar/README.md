@@ -8,10 +8,17 @@ Pulsar is one instrument in three places:
 | **a VST3 plugin** (`ArstroPulsar.vst3`) | the same instrument and the same face inside any VST3 host |
 | **Solaris** (`clip add --instrument pulsar`) | the same instrument on a strip of the DAW, every parameter an address |
 
-All three play the DSP library's registry device `pulsar` — the analog synth's voice (two alias-free oscillators
-with the JP-8000's seven-voice unison, a sub, noise, a four-pole ladder, three envelopes, a beat-locked LFO, mono /
-legato glide) through its own rack: **Distortion · Vowel · Multiband · Pump · Chorus · Delay · Reverb · Tone**, each
-with a switch. No sound lives in this directory. The face is Solaris's generated instrument panel in its Hardware
+All three play the DSP library's registry device `pulsar`:
+
+- **the voice** — the analog synth's: two alias-free oscillators with the JP-8000's seven-voice unison, a sub, noise, a
+  four-pole ladder, three envelopes, a beat-locked LFO, mono / legato glide;
+- **a wavetable layer** beside it — seven tables, a position the envelope or the matrix moves, its own unison and filter;
+- **a rack of thirteen effects**, each with a switch, in this order: Distortion · Crusher · Vowel · FX Filter ·
+  Multiband · Pump · Phaser · Flanger · Chorus · Delay · Reverb · Tone · Width;
+- **a modulation matrix** — eight slots; sources LFO 2, LFO 3, Macro 1 … 4 and the mod wheel; a destination is any
+  continuous parameter.
+
+The face has five pages — **Osc · Filter · Mod · Matrix · FX** — each fitting the window. No sound lives in this directory. The face is Solaris's generated instrument panel in its Hardware
 skin, so a parameter the DSP library adds appears here with no code.
 
 - What it must do: [`REQUIREMENTS.md`](REQUIREMENTS.md) · what it does today: [`docs/requirements.md`](docs/requirements.md)

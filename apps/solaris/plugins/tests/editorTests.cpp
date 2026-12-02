@@ -447,16 +447,51 @@ namespace
         const auto &t = r.controller.type();
         using Face = arstro::solaris_ui::AnalogFace;
         assert(f && f->hardware() && f->brand == "Pulsar" && p.rowCount() == (int)t.params.size());
-        assert(f->sectionCount() == 19); // the analog synth's eleven modules and the rack's eight
+        assert(f->sectionCount() == 36); // the voice's eleven, the layer, two LFOs, the macros, eight matrix slots, the rack's thirteen
+        assert(f->pageCount() == 5 && f->pageTitle(0) == "Osc" && f->pageTitle(4) == "FX" && f->page() == 0);
         assert(f->dial() > Face::kDial && f->cellW() > Face::kCellW);
         assert(r.editor.width() == InstrumentEditor::kMachineWidth && r.editor.height() <= InstrumentEditor::kMachineHeight);
         // the modules stand between the cheeks and under the nameplate; none spills
+        // R-UI-20: one page of modules at a time — the others have no box — and NO page is taller than the window
+        int shown = 0;
         for (int k = 0; k < f->sectionCount(); ++k)
         {
+            if (f->sectionRect(k).w <= 0.0) continue;
+            ++shown;
             assert(f->sectionRect(k).x >= Face::kPad + Face::kCheekW - 0.5 && f->sectionRect(k).right() <= p.width.value() - Face::kPad - Face::kCheekW + 0.5);
             assert(f->sectionRect(k).y + f->scroll >= Face::kPad + Face::kBrandH - 0.5);
         }
-        assert(f->sectionTitle(10) == "Distortion" && f->sectionTitle(17) == "Tone" && f->sectionTitle(18) == "Output"); // the ungrouped last
+        assert(shown == 4); // Osc: the two oscillators, the sub, the wavetable layer
+        assert(f->tallestPage(p.width.value()) <= p.height.value() - p.bodyTop() + 1.0);
+        // a tab: that page — the one leaving fades out, the one arriving fades in (caught on the way), the light slides
+        const artboard::Rect tab = f->tabRect(4);
+        r.click(f->x.value() + tab.x + tab.w * 0.5, f->y.value() + tab.y + tab.h * 0.5);
+        r.frame(); r.frame();
+        assert(f->page() == 4 && f->pageAmount() < 1.0);
+        r.settle();
+        assert(f->pageAmount() == 1.0 && f->sectionRect(0).w <= 0.0);
+        r.write("plugin-editor-pulsar-fx");
+        // the rack is in the signal's order, each module's switch a lamp key in its title
+        std::vector<std::string> fx;
+        for (int k = 0; k < f->sectionCount(); ++k)
+            if (f->sectionRect(k).w > 0.0) fx.push_back(f->sectionTitle(k));
+        assert(fx.size() == 13 && fx.front() == "Distortion" && fx[1] == "Crusher" && fx[11] == "Tone" && fx.back() == "Width");
+        assert(f->isPower(f->controlIndex("reverb.on")) && f->dialRect(f->controlIndex("reverb.on")).w == Face::kPowerW);
+        // a selector: a choice of many is a display with a step either side — one click, one edit, the next choice
+        {
+            const int rate = r.index("pump.rate"), ci = f->controlIndex("pump.rate");
+            assert(f->isSelector(ci) && !f->isSelector(f->controlIndex("fxfilter.mode")));
+            const double before = r.controller.plainValue(rate);
+            const artboard::Rect step = f->stepRect(ci, 1);
+            r.click(f->x.value() + step.x + step.w * 0.5, f->y.value() + step.y + step.h * 0.5);
+            assert(r.controller.plainValue(rate) == before + 1.0 && r.host.of((Vst::ParamID)rate).back().kind == 'e');
+            // … and dragged as a knob: down, a choice every 8 px
+            const artboard::Rect box = f->dialRect(ci);
+            r.dragV(f->x.value() + box.x + box.w * 0.5, f->y.value() + box.y + box.h * 0.5, f->y.value() + box.y + box.h * 0.5 + 17.0, 4);
+            assert(r.controller.plainValue(rate) == before - 1.0);
+        }
+        f->setPage(0, false);
+        r.settle();
         r.write("plugin-editor-pulsar");
         // a slot's switch is a key: one click is the host's edit — begun, performed with the shared mapping, ended
         const int on = r.index("reverb.on");
@@ -482,7 +517,7 @@ namespace
         assert(r.controller.plainValue(cut) < before && r.host.of((Vst::ParamID)cut).back().kind == 'e');
         r.settle();
         r.write("plugin-editor-pulsar-rack");
-        pass("Pulsar's editor is the machine: 19 modules between its cheeks under its nameplate, larger controls; a rack key clicked is one host edit, its lamp caught sliding; a knob dragged down turns the cutoff down (R-INST-14, R-UI-19)");
+        pass("Pulsar's editor is the machine: 36 modules on five pages, none taller than the window; a tab fades its page in; the rack in the signal's order with lamp keys; a selector stepped and dragged; a rack key clicked is one host edit, its lamp caught sliding; a knob dragged down turns the cutoff down (R-INST-14, R-UI-19, R-UI-20)");
     }
 
 int main()

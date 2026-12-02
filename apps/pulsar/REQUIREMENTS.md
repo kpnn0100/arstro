@@ -61,7 +61,8 @@ mock-up is replaced.
 
 ## Not asked for, and not built (so nobody assumes them)
 
-A second LFO, a modulation matrix, wavetable or FM oscillators, a phaser or bitcrusher slot, tempo-synced delay
-times, MPE, a preset browser with tags, saving a preset from the standalone window (Solaris's `preset save` writes
+(**AMENDED 2026-12-02:** LFO 2 and 3, the matrix, the macros, the wavetable layer, the phaser, flanger, crusher, FX
+filter and width were then asked for and built — DSP REQ-pulsar-5…8.) FM oscillators, oscillator sync, per-voice
+(polyphonic) modulation, an envelope or velocity as a matrix source, tempo-synced delay times, MPE, a preset browser with tags, saving a preset from the standalone window (Solaris's `preset save` writes
 the folder Pulsar reads), Windows and macOS hosts, VST3 factory programs inside the plugin (a host's own preset
 system stores its state).
