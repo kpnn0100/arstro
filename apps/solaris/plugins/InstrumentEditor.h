@@ -92,6 +92,7 @@ namespace solaris_ui
         static constexpr double kWidth = 520.0, kHeight = 600.0, kMinWidth = 360.0, kMinHeight = 320.0;
         static constexpr const char *kDevice = "dv_1"; // the one device of its model
         static constexpr double kFaceWidth = 980.0;     // an instrument's face opens this wide: two rows of modules (R-UI-12)
+        static constexpr double kMachineWidth = 1170.0, kMachineHeight = 780.0; // a hardware face (R-UI-19): wider, and no taller than a laptop's screen — the rest scrolls
         /** The size a host should open it at: an instrument's face, as tall as its modules need at kFaceWidth. */
         void preferredSize(double &w, double &h);
 

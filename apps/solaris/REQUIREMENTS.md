@@ -66,7 +66,7 @@ dsp."*
 - **R-DSP-5 Splitting at note events is the host's job.** A device renders whole blocks; the engine
   splits a block at every note event so a note starts on its exact sample (was SR-TIME-3).
 
-## R-INST — instruments — ✅ IMPLEMENTED (DR-INST-1, DR-INST-2; played through Solaris's engine, DR-ENG-1) — 5 ✅ (the piano, DR-INST-5) — 1 amended ✅ (stereo unison, DR-INST-1) — 2 amended ✅ (crash and ride, DR-INST-2) — 12 ✅ (the guitar, DR-INST-12)
+## R-INST — instruments — ✅ IMPLEMENTED (DR-INST-1, DR-INST-2; played through Solaris's engine, DR-ENG-1) — 5 ✅ (the piano, DR-INST-5) — 1 amended ✅ (stereo unison, DR-INST-1) — 2 amended ✅ (crash and ride, DR-INST-2) — 12 ✅ (the guitar, DR-INST-12) — 14 ✅ (Pulsar, DR-INST-14)
 
 The user's request (2026-10-08): *"make me some basic instruments: Drum Machine, Basic Synth with 2
 OSC."*
@@ -115,6 +115,21 @@ OSC."*
   **Its window** is the generated face (R-UI-12), which must draw what this synth is: the unison's voices fanned in the
   oscillator's screen, the pulse at its width, the LADDER's response (four poles, its resonance) by its mode, a
   filter switched off as a flat line. The Basic Synth stays, for songs that use it.
+- **R-INST-14 Pulsar — the analog voice through its own rack, the DSP library's** ✅ (DR-INST-14) (user request,
+  2026-12-02: *"now make pulsa like an analog synth with cool 2.5d UI like a real synth … i want a professional vst3
+  synth that can use for most of the case, focus on future bass, dubstep, melodic dubstep, festival trap, then add that
+  to solaris for me"*). The DSP library's `pulsar` (REQ-pulsar-1…4): the analog synth's voice (R-INST-13), then eight
+  slots — Distortion, Vowel, Multiband, Pump (on the song's beat), Chorus, Delay, Reverb, Tone — each with a switch.
+  A synth that is a whole sound on one strip, and the SAME instrument as its VST3 plugin (R-VST-9) and as the Pulsar
+  application (`apps/pulsar`). Solaris has it with no engine or service code of its own (R-DSP-2):
+  `clip add --instrument pulsar`, its parameters addresses (`<dv>.reverb.on`, `<dv>.pump.rate`, …), its latency
+  compensated, the song's beat handed to its LFO and its pump. With its rack off it renders what the analog synth
+  renders, byte for byte, so a song may move a strip from one to the other. **Factory presets** ship for the four
+  genres the request names (`presets/pulsar/`: FB future bass, DS dubstep, MD melodic dubstep, TR festival trap),
+  built from the approver's standing sound lessons (the sound-design skill's `taste.md`); they are loaded by
+  `preset load` (R-PRESET-1) and are NOT yet judged by ear — the Sound Lab decides which stay. **Its window** is the
+  generated face in the Hardware skin (R-UI-19). The Analog Synth stays, for songs that use it and for a rack built
+  on the strip.
 - **R-INST-12 A guitar — a plucked string, the DSP library's** ✅ (DR-INST-12) (user request, 2026-10-21: *"make me another future
   bass banger, that sound good, apply style from san holo, illenium …"* — that style is built on a clean electric
   guitar, and Solaris has none). The DSP library's guitar (REQ-guitar-1/2): a string PLUCKED — released from rest at a
@@ -846,7 +861,7 @@ the object it belongs to, shows it on the timeline, and that property will use a
   note is deleted. A note value chosen in the Length menu (R-ROLL-10) still sets the length. Until a note is selected: the
   last length, velocity 100, chance 1. The view's, not a command.
 
-## R-VST — VST3 — ✅ BUILT 1–5 (user request, 2026-10-09; replaces R-INST-4's VST3 half; DR-VST-1; 6 reserved) — 7, 8 ✅ (the plugins' own editor — the shared panel, Drum Machine's pads — DR-VST-7)
+## R-VST — VST3 — ✅ BUILT 1–5 (user request, 2026-10-09; replaces R-INST-4's VST3 half; DR-VST-1; 6 reserved) — 7, 8 ✅ (the plugins' own editor — the shared panel, Drum Machine's pads — DR-VST-7) — 9 ✅ (Pulsar as a plugin, DR-VST-9)
 
 The user: *"need to sync with current workflow of other apps that use VST3 (because this will use
 VST3 later) — install the VST3 SDK and adapt Basic Synth and Drum Machine to VST3."* No app in the
@@ -888,6 +903,12 @@ controller, normalised parameters and saved state.
   rendered headless at its size and looked at; a slider dragged makes `performEdit` with the shared
   mapping's value; a host change is caught mid-tween; a pad click reaches the processor as a note; and
   the editor runs embedded in a real VST3 host window on X11 (the SDK's editor host, L5).
+- **R-VST-9 Pulsar is a VST3 instrument with its own editor** (user request, 2026-12-02, with R-INST-14).
+  `ArstroPulsar.vst3` — the DSP library's wrapper around its `pulsar` (REQ-pulsar-4), parameters the registry's
+  (R-VST-3), state as text (R-VST-4), the host's tempo and position reaching its LFO and pump (REQ-vst-8) — with
+  Solaris's instrument editor compiled into it (R-VST-7), drawn in the Hardware skin (R-UI-19) at a machine's size
+  (1170 wide, no taller than 780: the rest scrolls). Verified as R-VST-5 and R-VST-8 ask: the validator, equality with
+  the device, the editor rendered headless and looked at, a key and a knob as the host's edits.
 
 ## R-EDM — what a professional EDM DAW needs (user request, 2026-10-09: *"suggest all necessary features"*) — 🚧 IN PROGRESS (1 ✅ DR-EDM-1; 2 ✅ DR-EDM-2; 3 ✅ with R-MIX-15, DR-MIX-15; 4 ✅ DR-EDM-4; 5 ✅ with R-AUTO, DR-AUTO-2; 6 ✅ with R-ROLL, DR-ROLL-1; 7 ✅ DR-EDM-7; 8 ✅ DR-EDM-8; 9 ✅ DR-EDM-9)
 
@@ -1628,7 +1649,7 @@ a process is the host's (law 12).
   returning); the growl talking (**detailed while building it, G2:** a syllable a sixteenth, open and shut in turn — its
   mouth cycling every eighth); the field; the range.
 
-## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14)
+## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19)
 
 - **R-UI-1 Two screens, as Interstellar:** Home (R-HOME) and the Project view.
 - **R-UI-2 The accent is orange, `#DD5A0C`, the only forked token.**
@@ -1824,6 +1845,24 @@ a process is the host's (law 12).
   "(Ctrl+S)" and "(Ctrl+,)" written into the labels are gone. (**(d) AMENDED (R-FAM-1): the key is in
   the row's shortcut column, not in its label, and Settings… is in File.**) (e) The `toast-refusal` shot's rig has
   no output device, so the refusal it is named for is what it shows (R-UI-6).
+- **R-UI-19 Pulsar's face is drawn as hardware** (user request, 2026-12-02: *"cool 2.5d UI like a real synth, refer
+  that online"*). The generated face (R-UI-12) gains a SKIN, `Hardware`, chosen for the `pulsar` device: the same
+  modules, knobs, switches and screens — the same layout rules, gestures, command lines, menus and tests — drawn as a
+  machine seen from the front in PARALLEL projection (a knob at the edge is drawn as the one in the middle: nothing
+  leans toward a vanishing point), under one light from above and a little to the left. Depth is said three ways
+  only: a thing that stands up casts a shadow down and to the right; a face turned to the light is brighter at its top
+  than its bottom; an edge that catches the light has a thin bright line and the edge opposite a dark one. So: an
+  anodised, brushed plate between two wooden cheeks; a nameplate (the instrument's name, a lamp); each module a raised
+  plate held by four screws, its title printed; a knob a knurled cap standing on a metal skirt over its shadow, its
+  grip turning with it, its value an arc of light in a groove, a printed scale round it; a switch a row of keys, the
+  chosen one pressed in and its lamp lit; a screen glass set into the plate. Controls are a size larger (a 45.5 px
+  dial) and nine knobs make two rows of five, so the face stays low; its window opens 1170 wide. **Clarity outranks
+  the costume** (what the references agree on — hardware-style faces are loved for familiarity and faulted when
+  wood and gloss cost contrast): every value is still printed under its control, every light is the theme's accent,
+  text on the plate is a warm white at the suite's sizes, and motion is the suite's (every value eased, design rule
+  §1). The materials are tokens (`Theme.h` `machine::`), the one place the app names colours that are not cosmo's.
+  (**AMENDS R-UI-12's "in the Arstro look" and R-UI-2's "the only forked token":** one instrument's face may wear
+  materials of its own; every other instrument keeps the flat face, and nothing outside a Hardware face uses them.)
 
 ## R-NFR — non-functional — 📋 SPECIFIED
 

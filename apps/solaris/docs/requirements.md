@@ -4475,3 +4475,50 @@ song open; File's rows call the same. `docs/api.json` and `docs/API.md` are rege
 `solaris_service` `test_keys_are_settings` (the three defaults; no two actions of one keyboard share a default combo),
 `test_the_menus_are_the_familys` (the keys shown and pressed), `test_closing_the_window_asks_and_the_title_says_unsaved`.
 **Not run live:** the GTK title bar and real key presses.
+
+### DR-INST-14 Pulsar (R-INST-14)
+**The sound** is the DSP library's (REQ-pulsar-1…4): the registry type `pulsar`, `PulsarDevice` in
+`core/DigitalSignalProcessing/src/device/DeviceRegistry.cpp` — the `analog` device as its voice, then eight registry
+effects (drive, vowel, multiband, shaper, chorus, delay, reverb, eq) each behind `<slot>.on`, rendered in pieces of 256
+frames into a bus and added to the output (`instrument/README.md` ## Pulsar, (P1)–(P4)). **Here** there is no code for
+it: `clip add --instrument pulsar` drops it, its 91 parameters are addresses (the analog synth's 58 by their names,
+then `dist.*`, `vowel.*`, `comp.*`, `pump.*`, `chorus.*`, `delay.*`, `reverb.*`, `tone.*`), its 15 samples of latency are
+compensated as the analog synth's are, and the engine's `setTransport` before each piece reaches its LFO and its pump.
+**Presets**: `presets/pulsar/*.slpreset`, ten — FB Supersaw Chords, FB Pluck, FB Glass Lead, FB Vocal Chop, DS Hard
+Bass, DS Vowel Growl, MD Heavy Lead, MD 8-bit Arp, TR 808 Sub, TR Brass Stab — in the preset format `preset load`
+reads. Tests: L2 `test_pulsar_is_the_analog_voice_through_its_own_rack` (`core/tests/serviceTests.cpp`: rack off, 0 of
+192 000 rendered samples differ from the analog synth's on the same notes; the pump at 1/4, depth 1 — 0.019 rms just
+after beat 2 against 0.095 before it; a second after the clip ends the dry render is silent and the one through the
+reverb rings at 0.0036 rms; `set dv_1.reverb.om=on` refused naming `reverb.om`); the refusal list of
+`clip add --instrument flute` names `pulsar`; every shipped preset loads, sounds and stays under full scale with four
+keys down (`apps/pulsar/tests/engineTests.cpp`). **Not verified:** the presets by ear (the Sound Lab's job).
+
+### DR-UI-19 The Hardware face (R-UI-19)
+`AnalogFace::Skin` (`app/widgets/AnalogFace.h`): `Flat` (every instrument) and `Hardware`, set by
+`DevicePanel::build` when the device's type is `pulsar` (with `brand` = its label). The skin changes three things and
+no behaviour: **insets** — `sideInset()` adds a cheek (`kCheekW` 22.75) to the modules' margin and `topInset()` the
+nameplate (`kBrandH` 42.25); **metrics** — `dial()` 45.5, `cellW()` 68.25, `cellH()` 84.5, `maxCols()` 5 (flat: 39,
+65, 78, 4); **drawing** — `paintChassis` (the plate's gradient and brushing, the nameplate, the cheeks and their
+shadows), `paintPlate` (a module: its shadow, gradient, lit and unlit edges, four screws whose slots are a hash of its
+prefix, its printed title), `paintKnobHardware` (scale ticks, the value's arc in a groove with its glow, the cast
+shadow, skirt, cap side, cap top lifted 2 px, eighteen grip lines turning with the value, the domed face, the inlaid
+pointer), `paintSwitchHardware` (keys with a shadow that shortens and a lamp that lights as the eased light arrives;
+an off / on pair is words, not the filter's "off" glyph), `paintGlass` (the bezel's shade, a reflection, lit lower
+lip) over the flat `paintScreen`. Geometry (`controlRect`, `dialRect`, `keyRect`), gestures, `send`, the eased values
+and the menus are the flat face's, unchanged. Materials: `Theme.h` `machine::` (the raw-hex test still passes: no
+widget names a colour). A Hardware face's window opens 1170 × 760 (`WindowLayer::openDevice`); the plugin's editor
+asks for `kMachineWidth` 1170 and at most `kMachineHeight` 780 (`InstrumentEditor::preferredSize`). Tests:
+`test_pulsars_face_is_a_machine` (`app/tests/ui/uiTests.cpp`: hardware for `pulsar`, flat for `analog`; the first
+module at `kPad + kCheekW`, under `kPad + kBrandH`; a knob dragged and a rack key clicked are one `set` line each; the
+lamp and a shell's change caught mid-tween); `test_pulsars_editor_is_the_machine` (`plugins/tests/editorTests.cpp`);
+shot `pulsar-window` at both sizes, looked at. `vi.strings` has the nameplate's words.
+
+### DR-VST-9 Pulsar as a plugin (R-VST-9)
+`arstro_vst3_pulsar` → `build/vst3/ArstroPulsar.vst3` (the DSP repo's `apps/vst3`: `factory.cpp` kind 3, frozen class
+ids); `apps/solaris/plugins/CMakeLists.txt` compiles the X11 view and links the instrument editor into it as into
+the other two. Its editor is the Hardware face (DR-UI-19). `vst3_install` copies it to `~/.vst3`. Tests:
+`vst3_validate_pulsar` (the SDK's validator, with the editor compiled in), `vst3_equivalence` (the whole rack on: 0 of
+96 000 samples differ from the device), `solaris_plugin_editor` (`test_pulsars_editor_is_the_machine`: 19 modules
+between the cheeks, a rack key one begin / perform / end with value 1, its lamp caught sliding, a knob dragged down
+turns the cutoff down; frames `plugin-editor-pulsar*.png` looked at). **Not verified:** the editor embedded in a real
+host's window (L5, `vst3_editorhost build/vst3/ArstroPulsar.vst3`), and a third-party DAW.

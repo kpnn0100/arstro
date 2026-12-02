@@ -1,0 +1,230 @@
+// Pulsar's window (P-UI-1…5): the real app over the real engine, drawn into an image — no display.
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "PulsarApp.h"
+#include "widgets/AnalogFace.h"
+#include "../../core/Artboard/src/adapter/native/CairoTarget.h"
+#include <cairo.h>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+using arstro::pulsar::Preset;
+using arstro::pulsar::PulsarApp;
+using arstro::pulsar::PulsarEngine;
+
+namespace
+{
+    int gPassed = 0;
+    void pass(const char *what) { std::printf("[PASS] %s\n", what); ++gPassed; }
+
+    std::vector<Preset> presets()
+    {
+        std::vector<Preset> out;
+        for (const auto &f : std::filesystem::directory_iterator(PULSAR_PRESETS_DIR))
+        {
+            if (f.path().extension() != ".slpreset") continue;
+            std::ifstream in(f.path());
+            std::stringstream ss;
+            ss << in.rdbuf();
+            out.push_back({f.path().stem().string(), ss.str()});
+        }
+        std::sort(out.begin(), out.end(), [](const Preset &a, const Preset &b) { return a.name < b.name; });
+        return out;
+    }
+
+    struct Rig
+    {
+        PulsarEngine engine;
+        PulsarApp app;
+        cairo_surface_t *surf;
+        cairo_t *cr;
+        artboard::CairoTarget target;
+        double now = 0.0;
+        std::vector<float> heard;
+
+        Rig() : engine(140.0), app(engine, presets())
+        {
+            surf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, (int)app.width(), (int)app.height());
+            cr = cairo_create(surf);
+        }
+        ~Rig() { cairo_destroy(cr); cairo_surface_destroy(surf); }
+        /** A frame: 16 ms of sound, then the picture. */
+        void frame()
+        {
+            std::vector<float> y(2 * 768);
+            engine.render(y.data(), 768);
+            heard.insert(heard.end(), y.begin(), y.end());
+            target.setContext(cr);
+            app.render(target, now);
+            cairo_surface_flush(surf);
+            now += 16.0;
+        }
+        void settle() { for (int i = 0; i < 50; ++i) frame(); }
+        double loudness(size_t lastFrames) const
+        {
+            double e = 0;
+            const size_t n = std::min(heard.size(), lastFrames * 2);
+            for (size_t i = heard.size() - n; i < heard.size(); ++i) e += (double)heard[i] * heard[i];
+            return n ? std::sqrt(e / (double)n) : 0.0;
+        }
+        void click(const artboard::Rect &r)
+        {
+            app.pointer(1, r.x + r.w * 0.5, r.y + r.h * 0.5, 0, now);
+            app.pointer(0, r.x + r.w * 0.5, r.y + r.h * 0.5, 0, now);
+            frame();
+            app.pointer(2, r.x + r.w * 0.5, r.y + r.h * 0.5, 0, now);
+            frame();
+        }
+        void write(const std::string &name)
+        {
+            const char *dir = std::getenv("PULSAR_TEST_DIR");
+            const std::string d = dir ? dir : (std::filesystem::temp_directory_path() / "pulsar_tests").string();
+            std::filesystem::create_directories(d);
+            cairo_surface_write_to_png(surf, (d + "/" + name + ".png").c_str());
+        }
+        /** The share of the picture's pixels that are not the first pixel's colour: a blank frame says 0. */
+        double inked() const
+        {
+            const unsigned char *px = cairo_image_surface_get_data(surf);
+            const int w = cairo_image_surface_get_width(surf), h = cairo_image_surface_get_height(surf), stride = cairo_image_surface_get_stride(surf);
+            const uint32_t first = *(const uint32_t *)px;
+            long other = 0;
+            for (int y = 0; y < h; y += 3)
+                for (int x = 0; x < w; x += 3) other += *(const uint32_t *)(px + y * stride + x * 4) != first;
+            return (double)other / ((w / 3) * (h / 3));
+        }
+    };
+
+    void test_the_window_is_the_machine_and_its_deck()
+    {
+        Rig r;
+        r.settle();
+        auto *face = r.app.editor().panel().face();
+        assert(face && face->hardware() && face->brand == "Pulsar");                 // the plugin's own editor, not a second face
+        assert(r.app.width() == arstro::solaris_ui::InstrumentEditor::kMachineWidth);
+        assert(r.app.height() <= arstro::solaris_ui::InstrumentEditor::kMachineHeight + PulsarApp::kDeckH + 0.5);
+        assert(r.app.editor().height() == r.app.height() - PulsarApp::kDeckH);
+        // the keybed: 49 keys inside the window, under the face; a black key lies over its neighbours
+        for (int n = PulsarApp::kFirstNote; n < PulsarApp::kFirstNote + PulsarApp::kKeys; ++n)
+        {
+            const auto k = r.app.keyRect(n);
+            assert(k.w > 4.0 && k.x >= 0.0 && k.right() <= r.app.width() && k.y >= r.app.editor().height() && k.bottom() <= r.app.height());
+        }
+        assert(r.app.keyRect(61).h < r.app.keyRect(60).h && r.app.keyRect(61).x < r.app.keyRect(60).right());
+        assert(r.inked() > 0.5);
+        r.write("pulsar-window");
+        pass("the window is the plugin's hardware face over a deck: 49 keys inside it, under the face; the frame is drawn (P-UI-1)");
+    }
+
+    void test_a_key_pressed_is_heard_and_comes_back_up_eased()
+    {
+        Rig r;
+        r.settle();
+        assert(r.loudness(4000) == 0.0);
+        const auto k = r.app.keyRect(60);
+        r.app.pointer(0, k.x + k.w * 0.5, k.bottom() - 12.0, 0, r.now);
+        r.frame();
+        assert(r.app.held(60) && r.app.pressAmount(60) == 1.0);               // down this frame (R2)
+        for (int i = 0; i < 20; ++i) r.frame();
+        assert(r.loudness(8000) > 0.005 && r.engine.voices() >= 1);
+        r.write("pulsar-key-held");
+        // a slide: the next key as the pointer reaches it, the first let go
+        const auto k2 = r.app.keyRect(62);
+        r.app.pointer(1, k2.x + k2.w * 0.5, k2.bottom() - 12.0, 0, r.now);
+        r.frame();
+        assert(r.app.held(62) && !r.app.held(60));
+        r.app.pointer(2, k2.x + k2.w * 0.5, k2.bottom() - 12.0, 0, r.now);
+        r.frame();
+        r.frame();
+        const double mid = r.app.pressAmount(62);
+        assert(!r.app.held(62) && mid > 0.0 && mid < 1.0);                     // coming back up: caught on its way
+        r.write("pulsar-key-rising");
+        r.settle();
+        assert(r.app.pressAmount(62) == 0.0);
+        for (int i = 0; i < 80; ++i) r.frame();
+        assert(r.engine.voices() == 0);
+        pass("a key pressed is down that frame and heard; a slide plays the next key; released, it comes back up eased — caught mid-way (P-UI-2)");
+    }
+
+    void test_the_computers_keys_play_and_the_octave_moves()
+    {
+        Rig r;
+        r.settle();
+        assert(r.app.octave() == 4 && r.app.key('a', true) && r.app.held(60));    // A is C4
+        assert(r.app.key('a', true) && r.app.held(60));                           // the keyboard's repeat: still one press
+        assert(r.app.key('x', true) && r.app.octave() == 5);
+        assert(r.app.key('a', false) && !r.app.held(60));                         // the note it started, not C5
+        assert(r.app.key('w', true) && r.app.held(73));                           // W is C#5 now
+        r.app.key('w', false);
+        assert(!r.app.key('q', true));                                            // not Pulsar's
+        // the deck's octave keys do the same
+        r.click(r.app.octaveKey(-1));
+        assert(r.app.octave() == 4);
+        // the tempo keys move the engine's tempo: one a click
+        r.click(r.app.tempoKey(1));
+        assert(r.engine.tempo() == 141.0);
+        pass("the computer's keys play from the deck's octave, a key releases the note it started, Z / X and the deck's keys move the octave, the tempo keys the tempo (P-UI-3)");
+    }
+
+    void test_the_preset_keys_step_through_the_presets()
+    {
+        Rig r;
+        r.settle();
+        assert(r.app.preset() == -1 && r.app.presetName() == "Init");
+        r.click(r.app.presetKey(1));
+        assert(r.app.preset() == 0 && r.app.presetName() == "DS Hard Bass");     // the first by name
+        assert(r.engine.value("dist.on") == 1.0 && r.engine.value("voice.mode") == 1.0);
+        r.settle();
+        // the face shows it: the knob turned to the preset's value (the face reads the engine)
+        auto *face = r.app.editor().panel().face();
+        assert(std::fabs(face->turnTarget("filter.res") - 0.22) < 1e-9 && face->lightLive("dist.on") == 1.0);
+        r.write("pulsar-preset");
+        r.click(r.app.presetKey(-1));
+        assert(r.app.preset() == (int)presets().size() - 1);                     // round the end
+        assert(r.app.key('.', true) && r.app.preset() == 0);
+        pass("the preset keys (and , .) step through the shipped presets, round the ends; the engine takes each and the face turns to it (P-UI-4)");
+    }
+
+    void test_a_knob_of_the_face_moves_the_engine()
+    {
+        Rig r;
+        r.settle();
+        auto &ed = r.app.editor();
+        auto *face = ed.panel().face();
+        const auto dial = face->dialRect(face->controlIndex("filter.cutoff"));
+        const double x = face->x.value() + dial.x + dial.w * 0.5, y = face->y.value() + dial.y + dial.h * 0.5;
+        r.app.pointer(1, x, y, 0, r.now);
+        r.app.pointer(0, x, y, 0, r.now);
+        r.frame();
+        for (int k = 1; k <= 5; ++k) { r.app.pointer(1, x, y + 12.0 * k, 0, r.now); r.frame(); }
+        r.app.pointer(2, x, y + 60.0, 0, r.now);
+        r.frame();
+        assert(r.engine.value("filter.cutoff") < 20000.0);
+        // a rack key: one click, and the engine has it
+        ed.panel().reveal("chorus.on");
+        r.settle();
+        const auto key = face->keyRect(face->controlIndex("chorus.on"), 1);
+        r.click(artboard::Rect{face->x.value() + key.x, face->y.value() + key.y, key.w, key.h});
+        assert(r.engine.value("chorus.on") == 1.0);
+        r.settle();
+        r.write("pulsar-rack");
+        pass("a knob of the face dragged and a rack key clicked move the engine's values (P-UI-5)");
+    }
+}
+
+int main()
+{
+    test_the_window_is_the_machine_and_its_deck();
+    test_a_key_pressed_is_heard_and_comes_back_up_eased();
+    test_the_computers_keys_play_and_the_octave_moves();
+    test_the_preset_keys_step_through_the_presets();
+    test_a_knob_of_the_face_moves_the_engine();
+    std::printf("\n%d passed, 0 failed\n", gPassed);
+    return 0;
+}

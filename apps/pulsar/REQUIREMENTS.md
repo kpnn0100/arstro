@@ -1,0 +1,67 @@
+# Pulsar — requirements (intent)
+
+What was asked for, and why. What the code does today is [`docs/requirements.md`](docs/requirements.md) (DP- ids,
+each citing its P- tag). Ids are stable: never renumbered, never reused.
+
+**The brief** (user request, 2026-12-02): *"remake pulsa — now make pulsa like an analog synth with cool 2.5d UI
+like a real synth refer that online — i want a professional vst3 synth that can use for most of the case, focus on
+future bass, dubstep, melodic dubstep, festival trap — then add that to solaris for me."*
+
+Read against what the repository already had: an analog synth voice the approver had judged and kept (DSP
+REQ-analog, Solaris R-INST-13), a VST3 wrapper for any registry instrument (REQ-vst), a generated instrument face
+(Solaris R-UI-12), and an `apps/pulsar` that was a UI mock-up with no sound. So Pulsar is that voice made a whole
+instrument — an effects rack inside it — given a hardware face, wrapped as a plugin, and put in Solaris; and the
+mock-up is replaced.
+
+## P-CORE — one instrument, three places — ✅ BUILT (DP-CORE-1)
+
+- **P-CORE-1 The sound is the DSP library's `pulsar`** (REQ-pulsar-1…4). Nothing in `apps/pulsar` makes or shapes
+  sound. The application, the VST3 plugin and Solaris's instrument play the same device with the same parameters, so
+  a preset, a measurement or a fix is true of all three.
+- **P-CORE-2 The face is the generated one** (Solaris R-UI-12, in the Hardware skin of R-UI-19) — the editor the
+  plugin shows. Pulsar draws only what an instrument on its own needs and a plugin's host already gives: a deck with
+  keys, presets, a tempo.
+- **P-CORE-3 It serves the four genres named**: future bass (a sharp, clean supersaw; a pluck; a lead that slides; a
+  vocal chop; a level that falls every eighth), dubstep (a hard saw-and-square bass; a growl through the vowel
+  filter), melodic dubstep (a heavy lead; an 8-bit arp), festival trap (an 808; a brass stab) — as presets, built
+  from the approver's recorded sound lessons, and JUDGED BY EAR before any is called good.
+
+## P-ENG — the engine — ✅ BUILT (DP-ENG-1…4)
+
+- **P-ENG-1 It plays the device live and offline with one code path**: a key sounds, its release ends it, and the
+  same keys give the same samples however time is cut into blocks.
+- **P-ENG-2 A value is the registry's**: clamped as its spec says, read back as set, an unknown name refused. A
+  change made by the window reaches the thread that renders without that thread locking, waiting or allocating.
+- **P-ENG-3 It keeps the beat**: a tempo (40 … 240 bpm) the LFO and the Pump follow.
+- **P-ENG-4 Presets are Solaris's** (`.slpreset`, R-PRESET-1) — one set of sounds for the app, the plugin's host and
+  the DAW. A file with a name or a value Pulsar does not have is refused NAMING it and nothing changes; an analog
+  synth's preset loads (its parameters are Pulsar's first). Every preset shipped loads, is heard and does not clip.
+
+## P-UI — the window — ✅ BUILT (DP-UI-1…5) — live window ⚠️ UNVERIFIED
+
+- **P-UI-1 The window is the machine**: the hardware face, and under it a deck drawn as the same machine — the same
+  plate, the same wooden cheeks — with a display, keys and a keybed. It opens at the face's own size and lays out
+  from its size.
+- **P-UI-2 A keybed that plays**: four octaves; a key is down the frame it is pressed (a response at once) and
+  comes back up eased (nothing changes in one frame); a slide plays each key as the pointer reaches it; a key
+  struck toward its front is struck harder. Drawn in parallel projection from above and a little in front: a key's
+  top and its front face, a black key's shadow on the white ones, less of the front showing while it is down.
+- **P-UI-3 The computer's keys play**, an octave and a half from the deck's octave; a key releases the note it
+  started even if the octave moved; the octave and the tempo each have a pair of deck keys.
+- **P-UI-4 Presets are stepped through** from the deck (and `,` / `.`), round the ends; the display names the one
+  loaded, or says in the destructive colour why one was refused.
+- **P-UI-5 The face moves the engine**: a knob dragged, a key clicked — the engine's value, heard at once.
+
+## P-CLI — with no window — ✅ BUILT (DP-CLI-1)
+
+- **P-CLI-1** `pulsar render` (a preset, `--set name=value`, notes held then released, a WAV and its measured peak
+  and level), `pulsar shot` (the window drawn into a picture), `pulsar params`, `pulsar presets`. An unknown
+  option, name or value is refused by name with a non-zero exit. (Pulsar has no command grammar of its own: the
+  scriptable, automatable instrument is Solaris's `pulsar` device — arstro.rule's ladder, rung 2.)
+
+## Not asked for, and not built (so nobody assumes them)
+
+A second LFO, a modulation matrix, wavetable or FM oscillators, a phaser or bitcrusher slot, tempo-synced delay
+times, MPE, a preset browser with tags, saving a preset from the standalone window (Solaris's `preset save` writes
+the folder Pulsar reads), Windows and macOS hosts, VST3 factory programs inside the plugin (a host's own preset
+system stores its state).

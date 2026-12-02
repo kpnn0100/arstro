@@ -223,11 +223,16 @@ namespace solaris_ui
             panel->idsAmount = [this] { return idsAmount ? idsAmount() : 0.0; };
             panel->bind(mModel, mInteracting);
             // an instrument's window opens wide enough for its face's modules, three a row (R-UI-12); an effect's list is narrow
-            bool instrument = false;
+            bool instrument = false, machine = false;
             for (const auto &s : mModel.strips)
                 for (const auto &d : s.devices)
-                    if (d.id == dv) instrument = d.instrument && panel->analogFace;
-            w = instrument ? &place(std::make_shared<FloatWindow>(key, panel), 820.0, 580.0) : &place(std::make_shared<FloatWindow>(key, panel), 390.0, 520.0);
+                    if (d.id == dv)
+                    {
+                        instrument = d.instrument && panel->analogFace;
+                        machine = instrument && d.type == "pulsar"; // R-UI-19: a hardware face is larger — it opens with room for it
+                    }
+            w = machine ? &place(std::make_shared<FloatWindow>(key, panel), 1170.0, 760.0)
+              : instrument ? &place(std::make_shared<FloatWindow>(key, panel), 820.0, 580.0) : &place(std::make_shared<FloatWindow>(key, panel), 390.0, 520.0);
         }
         w->open();
         bind(mModel, mInteracting); // its title, now

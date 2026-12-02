@@ -1010,6 +1010,104 @@ A virtual-analog polysynth: two alias-free oscillators with the JP-8000's seven-
 | `volume` | -60.0 … 6.0 dB | -12.0 dB |
 | `velocity` | 0.0 … 1.0 | 0.6 |
 
+### `pulsar` — Pulsar (instrument)
+
+The analog synth's voice — two supersaw oscillators, a sub, noise, the ladder filter, three envelopes, a beat-locked LFO — through its own rack: distortion, a vowel filter, a multiband compressor, a pump on the song's beat, chorus, delay, reverb and a tone control, each with a switch.
+
+| parameter | range | default |
+|---|---|---|
+| `osc1.wave` | saw · pulse · triangle · sine | saw |
+| `osc1.octave` | -3.0 … 3.0 oct | 0.0 oct |
+| `osc1.semi` | -12.0 … 12.0 st | 0.0 st |
+| `osc1.fine` | -100.0 … 100.0 ct | 0.0 ct |
+| `osc1.level` | 0.0 … 1.0 | 0.8 |
+| `osc1.width` | 0.05 … 0.95 | 0.5 |
+| `osc1.unison` | 1.0 … 7.0 | 1.0 |
+| `osc1.detune` | 0.0 … 1.0 | 0.3 |
+| `osc1.blend` | 0.0 … 1.0 | 0.5 |
+| `osc1.spread` | 0.0 … 1.0 | 0.7 |
+| `osc2.wave` | saw · pulse · triangle · sine | saw |
+| `osc2.octave` | -3.0 … 3.0 oct | 0.0 oct |
+| `osc2.semi` | -12.0 … 12.0 st | 0.0 st |
+| `osc2.fine` | -100.0 … 100.0 ct | 0.0 ct |
+| `osc2.level` | 0.0 … 1.0 | 0.0 |
+| `osc2.width` | 0.05 … 0.95 | 0.5 |
+| `osc2.unison` | 1.0 … 7.0 | 1.0 |
+| `osc2.detune` | 0.0 … 1.0 | 0.3 |
+| `osc2.blend` | 0.0 … 1.0 | 0.5 |
+| `osc2.spread` | 0.0 … 1.0 | 0.7 |
+| `sub.level` | 0.0 … 1.0 | 0.0 |
+| `sub.octave` | -1 · -2 | -1 |
+| `sub.wave` | sine · square | sine |
+| `sub.noise` | 0.0 … 1.0 | 0.0 |
+| `filter.mode` | lowpass 24 · lowpass 12 · bandpass 12 · highpass 12 · off | lowpass 24 |
+| `filter.cutoff` | 20.0 … 20000.0 Hz | 20000.0 Hz |
+| `filter.res` | 0.0 … 1.0 | 0.0 |
+| `filter.drive` | 0.0 … 24.0 dB | 0.0 dB |
+| `filter.env` | -8.0 … 8.0 oct | 0.0 oct |
+| `filter.keytrack` | 0.0 … 1.0 | 0.0 |
+| `filter.velocity` | 0.0 … 4.0 oct | 0.0 oct |
+| `fenv.attack` | 0.0 … 10000.0 ms | 3.0 ms |
+| `fenv.decay` | 0.0 … 10000.0 ms | 400.0 ms |
+| `fenv.sustain` | 0.0 … 1.0 | 0.5 |
+| `fenv.release` | 0.0 … 10000.0 ms | 300.0 ms |
+| `amp.attack` | 0.0 … 10000.0 ms | 3.0 ms |
+| `amp.decay` | 0.0 … 10000.0 ms | 300.0 ms |
+| `amp.sustain` | 0.0 … 1.0 | 0.8 |
+| `amp.release` | 0.0 … 10000.0 ms | 250.0 ms |
+| `penv.amount` | -24.0 … 24.0 st | 0.0 st |
+| `penv.decay` | 1.0 … 5000.0 ms | 80.0 ms |
+| `lfo.shape` | sine · triangle · saw · square · random | sine |
+| `lfo.rate` | 0.01 … 30.0 Hz | 5.0 Hz |
+| `lfo.sync` | free · 4 bars · 2 bars · 1/1 · 1/2 · 1/4 · 1/8 · 1/16 · 1/32 · 1/2D · 1/4D · 1/8D · 1/16D · 1/2T · 1/4T · 1/8T · 1/16T | free |
+| `lfo.fade` | 0.0 … 5000.0 ms | 0.0 ms |
+| `lfo.pitch` | -24.0 … 24.0 st | 0.0 st |
+| `lfo.cutoff` | -4.0 … 4.0 oct | 0.0 oct |
+| `lfo.amp` | 0.0 … 1.0 | 0.0 |
+| `lfo.width` | 0.0 … 0.45 | 0.0 |
+| `voice.mode` | poly · mono · legato | poly |
+| `voice.glide` | 0.0 … 2000.0 ms | 0.0 ms |
+| `voice.bend` | 0.0 … 24.0 st | 2.0 st |
+| `voice.drift` | 0.0 … 1.0 | 0.15 |
+| `voice.phase` | free · reset | free |
+| `vibrato.depth` | 0.0 … 2.0 st | 0.5 st |
+| `vibrato.rate` | 0.1 … 20.0 Hz | 5.5 Hz |
+| `volume` | -60.0 … 6.0 dB | -12.0 dB |
+| `velocity` | 0.0 … 1.0 | 0.6 |
+| `dist.on` | off · on | off |
+| `dist.drive` | 1.0 … 50.0 x | 6.0 x |
+| `dist.tone` | 500.0 … 20000.0 Hz | 8000.0 Hz |
+| `dist.level` | -24.0 … 12.0 dB | -6.0 dB |
+| `vowel.on` | off · on | off |
+| `vowel.vowel` | 0.0 … 4.0 | 0.0 |
+| `vowel.resonance` | 0.5 … 4.0 | 1.0 |
+| `vowel.mix` | 0.0 … 1.0 | 1.0 |
+| `comp.on` | off · on | off |
+| `comp.threshold` | -60.0 … 0.0 dB | -24.0 dB |
+| `comp.ratio` | 1.0 … 20.0 :1 | 4.0 :1 |
+| `comp.gain` | -24.0 … 24.0 dB | 6.0 dB |
+| `pump.on` | off · on | off |
+| `pump.rate` | 1/1 · 1/2 · 1/4 · 1/8 · 1/16 · 1/32 · 1/4T · 1/8T · 1/16T · 1/4D · 1/8D | 1/4 |
+| `pump.shape` | sine · triangle · saw down · saw up · square · pump | pump |
+| `pump.depth` | 0.0 … 1.0 | 0.8 |
+| `chorus.on` | off · on | off |
+| `chorus.rate` | 0.05 … 10.0 Hz | 0.6 Hz |
+| `chorus.depth` | 0.0 … 10.0 ms | 3.0 ms |
+| `chorus.mix` | 0.0 … 1.0 | 0.4 |
+| `delay.on` | off · on | off |
+| `delay.time` | 1.0 … 2000.0 ms | 375.0 ms |
+| `delay.feedback` | 0.0 … 0.95 | 0.4 |
+| `delay.tone` | 200.0 … 20000.0 Hz | 4000.0 Hz |
+| `delay.mix` | 0.0 … 1.0 | 0.25 |
+| `reverb.on` | off · on | off |
+| `reverb.size` | 10.0 … 300.0 ms | 100.0 ms |
+| `reverb.decay` | 100.0 … 10000.0 ms | 2400.0 ms |
+| `reverb.highcut` | 1000.0 … 20000.0 Hz | 8000.0 Hz |
+| `reverb.mix` | 0.0 … 1.0 | 0.25 |
+| `tone.on` | off · on | off |
+| `tone.low` | -18.0 … 18.0 dB | 0.0 dB |
+| `tone.high` | -18.0 … 18.0 dB | 0.0 dB |
+
 ### `piano` — Piano (instrument)
 
 A physical piano: felt hammers on stiff, inharmonic strings through a shared bridge and soundboard; sustain and soft pedals; 16 voices, a held key never stolen while a released one rings.

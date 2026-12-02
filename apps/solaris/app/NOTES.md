@@ -145,6 +145,7 @@ helpers it borrows.
 | Dock › a device chip · an instrument strip's name, double-click | its WINDOW opens or comes forward (the view's) |
 | Device window › a slider · a choice (left/right half) · double-click a slider | `set <dv>.<param>=<value in its unit>` · `set <dv>.<param>=<name>` · the registry default — an EFFECT's list |
 | Instrument window (its analog face, R-UI-12) › a knob dragged up/down (Shift: 5× finer) · double-clicked · right-clicked | `set <dv>.<param>=<value>` at each step that moved it · the registry default · the parameter's menu (R-WIN-3); a bound knob names its binding and takes no drag |
+| Pulsar's window (the Hardware skin, R-UI-19) › every knob and key | the SAME lines as the row above — the skin changes the drawing, the insets (`sideInset`, `topInset`) and the metrics (`dial()`, `cellW()`, `cellH()`), never a gesture; a rack slot's key: `set <dv>.<slot>.on=on` |
 | Instrument window › a switch's key | `set <dv>.<param>=<choice>` — its light slides there; a screen morphs through the shapes between |
 | Device window › a row, right-click › Create Automation · Formula… · Clear Binding · Reset to Default · Copy Address · Copy Value · Copy as Formula | `auto create <dv>.<param>` · cosmo's field → `set <dv>.<param>="=<typed>"` · `bind clear <dv>.<param>` · `set <dv>.<param>=<default>` · the host's clipboard (`dv_1.filter.cutoff` · `900 Hz` · `=dv_1.filter.cutoff`; a choice: no binding items, no "as Formula") — the SAME menu as the dock's numbers (`ParamMenu`) |
 | Device window › On/Bypassed · Remove | `set <dv>.bypass=…` · `device remove <dv>` |
@@ -355,3 +356,12 @@ _XEMBED_INFO failed").
 
 **A multi-sample's instrument (R-INST-9).** The device panel's header asks for "an .sfz" (`takesDefinition`); give it
 with `set <dv>.sample=<file.sfz>` — a browser drop of an .sfz onto the device is not yet wired.
+
+## The Hardware skin (R-UI-19) — gotchas
+- **Use `dial()`, `cellW()`, `cellH()`, `maxCols()`, `sideInset()`, `topInset()`** in the face, never the `k…`
+  constants: those are the Flat skin's, and a Hardware face laid out with them puts its modules under the cheeks.
+- **A material is a token** (`Theme.h` `machine::`): `test_small_things_the_frames_showed` fails any `Color::hex(` in a
+  widget file — it caught the skin's first draft.
+- **`say()` returns a marked string**: draw it through `shown()`, and add its English to `lang/vi.strings`, or
+  `test_the_table_has_every_word_the_window_says` fails (the nameplate's words did).
+- **Shot:** `pulsar-window`. A new look is judged at 1440×900 — at 1024×640 the window is clamped and scrolls.

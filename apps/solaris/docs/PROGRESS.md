@@ -11,11 +11,24 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-11-18 — Solaris hosted inside Interstellar: a version's mix for a host, the window in a host's frame (R-HOST-1/2, DR-HOST-1).*
+*Last updated: 2026-12-02 — Pulsar: the analog voice through its own rack, its Hardware face, its VST3 (R-INST-14, R-UI-19, R-VST-9).*
 
 ---
 
 ## NEXT
+
+**2026-12-02, Pulsar (R-INST-14, R-UI-19, R-VST-9; DSP REQ-pulsar-1…4, REQ-vst-8; the application in `apps/pulsar`).**
+- `[x]` **R-INST-14** the DSP library's `pulsar` here with no Solaris code; rack off = the analog synth byte for byte;
+  ten factory presets for future bass, dubstep, melodic dubstep and festival trap. DR-INST-14. `solaris_service` 131.
+- `[x]` **R-UI-19** the Hardware skin of the generated face, for Pulsar. DR-UI-19. `solaris_app_ui` 110; shot
+  `pulsar-window` looked at.
+- `[x]` **R-VST-9** `ArstroPulsar.vst3` with its editor. DR-VST-9. `vst3_validate_pulsar`, `vst3_equivalence`,
+  `solaris_plugin_editor` 8.
+- `[!]` UNVERIFIED: the presets BY EAR (nothing here has been heard by the approver — the Sound Lab is the next step);
+  the plugin's editor in a real host window and in a third-party DAW (L5); the Pulsar window live (its GTK host, sound
+  through PulseAudio, a MIDI keyboard through ALSA were compiled and never run on a display).
+- `[ ]` What Pulsar's voice does not have, said so nobody assumes it: a second LFO, a wavetable or FM oscillator, a
+  modulation matrix, a bitcrusher or phaser slot, tempo-synced delay times. Each is a DSP-library task first.
 
 **2026-11-18, Solaris inside Interstellar (R-HOST, for Interstellar R-SONG-2/7).**
 - `[x]` **R-HOST-1** `SolarisService::compileVersion` — what `render --version` compiles, at the song's own rate,
@@ -1135,6 +1148,17 @@ good UI UX, physical base (math base) and follow music industrial standard / lea
 ---
 
 ## Decisions log (newest first)
+
+- **2026-12-02 — Pulsar, decided without a round (the user asked for it built, in one message):** (a) Pulsar is a
+  COMPOSITION in the registry, not a new voice — the analog synth's voice was judged and kept (taste.md lesson 1), so a
+  second engine would have been a second sound to approve; what a "professional synth for most cases" lacked was the
+  rack, so the rack is what was added. (b) The rack's distortion is `drive`, not `saturator`: the saturator is
+  oversampled and latent, and Pulsar's latency must stay the voice's. (c) The 2.5D look is a SKIN of the generated
+  face, not a hand-laid panel: every parameter the DSP library adds still appears with no UI code (law 2), and every
+  test of the face's behaviour covers it. (d) The skin is Pulsar's only — the other instruments keep the flat face
+  until the user asks. (e) The old `apps/pulsar` (a UI mock-up with no sound, 2 563 lines) was removed, not migrated:
+  nothing in it was the registry's. (f) The VST3 wrapper now warms the device on activation and forwards the host's
+  tempo (DSP REQ-vst-8) — both needed by an instrument with effects inside.
 
 - **2026-11-17 — the family standard in Solaris (R-FAM), decided without a round (the standard was the founder's):**
   (a) a menu's key is drawn as its character (`Ctrl+,`), though the keymap and Settings › Keyboard spell it

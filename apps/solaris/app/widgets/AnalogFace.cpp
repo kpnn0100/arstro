@@ -184,18 +184,18 @@ namespace solaris_ui
             else if (find(s.prefix, "attack", si) >= 0 && find(s.prefix, "decay", si) >= 0 && find(s.prefix, "sustain", si) >= 0 &&
                      find(s.prefix, "release", si) >= 0)
                 s.screen = Screen::Envelope;
-            s.cols = s.knobs <= kMaxCols ? std::max(1, s.knobs) : std::min(kMaxCols, (s.knobs + 1) / 2);
+            s.cols = s.knobs <= maxCols() ? std::max(1, s.knobs) : std::min(maxCols(), (s.knobs + 1) / 2);
             s.rows = s.knobs == 0 ? 0 : (s.knobs + s.cols - 1) / s.cols;
-            double inner = s.knobs > 0 ? s.cols * kCellW : 0.0;
+            double inner = s.knobs > 0 ? s.cols * cellW() : 0.0;
             for (int i : s.controls)
                 if (!mControls[(size_t)i].knob)
                 {
                     const double n = (double)std::max<size_t>(1, mControls[(size_t)i].spec.choices.size());
                     inner = std::max(inner, n * kKeyMinW + (n - 1.0) * kKeyGap);
                 }
-            if (s.screen != Screen::None) inner = std::max(inner, 2.0 * kCellW);
+            if (s.screen != Screen::None) inner = std::max(inner, 2.0 * cellW());
             s.naturalW = inner + 2.0 * kPad;
-            s.naturalH = kTitleH + (s.screen != Screen::None ? kScreenH + kGap : 0.0) + s.switches * kSwitchH + s.rows * kCellH + kPad;
+            s.naturalH = kTitleH + (s.screen != Screen::None ? kScreenH + kGap : 0.0) + s.switches * kSwitchH + s.rows * cellH() + kPad;
         }
         bind(d, {});
     }
@@ -235,8 +235,9 @@ namespace solaris_ui
     {
         mWidth = width;
         // modules flow into rows; a row shares its spare width (in proportion) and its height
-        const double avail = std::max(0.0, width - 2.0 * kPad);
-        double y = kPad;
+        const double side = sideInset();
+        const double avail = std::max(0.0, width - 2.0 * side);
+        double y = topInset();
         size_t i = 0;
         while (i < mSections.size())
         {
@@ -256,7 +257,7 @@ namespace solaris_ui
                 rowH = std::max(rowH, mSections[k].naturalH);
             }
             const double spare = std::max(0.0, avail - (natural + (double)(j - i - 1) * kGap));
-            double x = kPad;
+            double x = side;
             for (size_t k = i; k < j; ++k)
             {
                 Section &s = mSections[k];
@@ -272,14 +273,14 @@ namespace solaris_ui
                         mControls[(size_t)ci].cell = Rect{innerX, cy, innerW, kSwitchH};
                         cy += kSwitchH;
                     }
-                const double gridH = s.rows * kCellH, room = s.box.bottom() - kPad - cy;
+                const double gridH = s.rows * cellH(), room = s.box.bottom() - kPad - cy;
                 cy += std::max(0.0, (room - gridH) * 0.5);
                 const double cw = s.cols > 0 ? innerW / s.cols : innerW;
                 int n = 0;
                 for (int ci : s.controls)
                     if (mControls[(size_t)ci].knob)
                     {
-                        mControls[(size_t)ci].cell = Rect{innerX + (n % s.cols) * cw, cy + (n / s.cols) * kCellH, cw, kCellH};
+                        mControls[(size_t)ci].cell = Rect{innerX + (n % s.cols) * cw, cy + (n / s.cols) * cellH(), cw, cellH()};
                         ++n;
                     }
             }
@@ -360,7 +361,7 @@ namespace solaris_ui
             const Rect k0 = keyRect(i, 0), kn = keyRect(i, (int)mControls[(size_t)i].spec.choices.size() - 1);
             return Rect{k0.x, k0.y, kn.right() - k0.x, k0.h};
         }
-        return Rect{c.x + (c.w - kDial) * 0.5, c.y + 3.25, kDial, kDial};
+        return Rect{c.x + (c.w - dial()) * 0.5, c.y + 3.25, dial(), dial()};
     }
 
     Rect AnalogFace::keyRect(int i, int choice) const
@@ -526,7 +527,7 @@ namespace solaris_ui
     {
         const double hv = mHover.amount(i), lit = c.lit.value(), turn = c.shown.value();
         const bool active = i == mDrag;
-        const double cx = cell.x + cell.w * 0.5, cy = cell.y + 3.25 + kDial * 0.5, R = kDial * 0.5;
+        const double cx = cell.x + cell.w * 0.5, cy = cell.y + 3.25 + dial() * 0.5, R = dial() * 0.5;
         // the last change: a halo
         if (lit > 0.001) drawCircle(t, cx, cy, R + 2.5, Paint::stroked(palette::primaryAlpha(0.55 * lit), 2.0));
         // the track, and the value's arc in the accent — from the minimum, or from zero when the range spans it
@@ -569,7 +570,7 @@ namespace solaris_ui
         t.lineTo(cx + 0.92 * capR * std::cos(a), cy + 0.92 * capR * std::sin(a));
         t.strokePath();
         // its label and its value, or its binding
-        const double ly = cell.y + 3.25 + kDial + 13.0;
+        const double ly = cell.y + 3.25 + dial() + 13.0;
         const std::string label = textfit::ellipsize(t, c.spec.label, cell.w - 4.0, 10.0, font::sans());
         t.setFill(lerpColor(palette::mutedForeground(), palette::foreground(), std::max(hv, active ? 1.0 : 0.0)));
         t.drawText(label, cx - t.measureText(label, 10.0, font::sans()) * 0.5, ly, 10.0, font::sans());
@@ -734,13 +735,18 @@ namespace solaris_ui
     void AnalogFace::onPaint(IRenderTarget &t) const
     {
         const double H = height.value();
+        const bool hw = hardware();
+        if (hw) paintChassis(t);
         for (int si = 0; si < sectionCount(); ++si)
         {
             const Section &s = mSections[(size_t)si];
             const Rect box = sectionRect(si);
             if (box.bottom() < 0.0 || box.y > H) continue;
-            drawRoundedRect(t, box, radius::control(), Paint::filledStroked(surface::moduleBg(), palette::border(), 1.0));
+            if (hw) paintPlate(t, s, box);
+            else drawRoundedRect(t, box, radius::control(), Paint::filledStroked(surface::moduleBg(), palette::border(), 1.0));
             // the module's title, a faceplate's: tracked capitals, a rule running on from it
+            if (!hw)
+            {
             const std::string title = textfit::ellipsize(t, solaris_strings::upper(::arstro::solaris_ui::shown(s.title)), box.w - 2.0 * kPad, 9.0, font::sansSemiBold());
             const double ty = box.y + kTitleH * 0.5;
             t.setFill(palette::mutedForeground());
@@ -751,14 +757,20 @@ namespace solaris_ui
                 t.setStroke(palette::whiteAlpha(0.1), 1.0);
                 t.beginPath(); t.moveTo(tx, ty); t.lineTo(box.right() - kPad, ty); t.strokePath();
             }
-            if (s.screen != Screen::None) paintScreen(t, s, si, Rect{box.x + kPad, box.y + kTitleH, box.w - 2.0 * kPad, kScreenH});
+            }
+            if (s.screen != Screen::None)
+            {
+                const Rect screen{box.x + kPad, box.y + kTitleH, box.w - 2.0 * kPad, kScreenH};
+                paintScreen(t, s, si, screen);
+                if (hw) paintGlass(t, screen);
+            }
             for (int i : s.controls)
             {
                 const Control &c = mControls[(size_t)i];
                 const Rect cell = controlRect(i);
                 if (cell.bottom() < 0.0 || cell.y > H) continue;
-                if (c.knob) paintKnob(t, c, i, cell);
-                else paintSwitch(t, c, i, cell);
+                if (c.knob) hw ? paintKnobHardware(t, c, i, cell) : paintKnob(t, c, i, cell);
+                else hw ? paintSwitchHardware(t, c, i, cell) : paintSwitch(t, c, i, cell);
             }
         }
         // R-UI-11: Show IDs — each address over its label
@@ -770,7 +782,7 @@ namespace solaris_ui
                 if (cell.bottom() < 0.0 || cell.y > H) continue;
                 const std::string address = mOwner.device() + "." + mControls[(size_t)i].spec.name;
                 const double px = 8.0, w = std::min(cell.w + 8.0, t.measureText(address, px, font::mono()) + 8.0);
-                const double y = mControls[(size_t)i].knob ? cell.y + 3.25 + kDial + 3.0 : cell.y + 3.25 + kKeysH + 3.0;
+                const double y = mControls[(size_t)i].knob ? cell.y + 3.25 + dial() + 3.0 : cell.y + 3.25 + kKeysH + 3.0;
                 const Rect b{cell.x + (cell.w - w) * 0.5, y, w, 13.0};
                 drawRoundedRect(t, b, radius::control(), Paint::filledStroked(fade(palette::popover(), 0.97 * ids), palette::primaryAlpha(0.45 * ids), 1.0));
                 t.setFill(fade(palette::primary(), ids));
@@ -782,6 +794,313 @@ namespace solaris_ui
             const double th = std::max(18.0, H * H / mContentH), ty = (H - th) * (scroll / (mContentH - H));
             drawRoundedRect(t, Rect{width.value() - 5.0, ty, 3.0, th}, radius::pill(), Paint::filled(palette::whiteAlpha(0.18)));
         }
+    }
+
+    // ── the Hardware skin (R-UI-19) ─────────────────────────────────────────────────────────
+    //
+    // A machine seen from the front, in PARALLEL projection (nothing leans toward a vanishing point: a knob at the
+    // edge is drawn as the one in the middle), under one light from above and a little to the left. Depth is said
+    // three ways and only three: a thing that stands up casts a shadow down and to the right; a face turned to the
+    // light is brighter at its top than at its bottom; an edge that catches the light has a thin bright line and
+    // the edge opposite a dark one. The materials are this skin's own (a painted plate is not a theme surface);
+    // every LIGHT on it — an LED arc, a lit key, a trace — is the theme's accent, so the panel is still Solaris's.
+    namespace
+    {
+        void discPath(IRenderTarget &t, double cx, double cy, double r)
+        {
+            t.beginPath();
+            for (int k = 0; k < 40; ++k)
+            {
+                const double a = 2.0 * kPi * k / 40.0;
+                if (k == 0) t.moveTo(cx + r, cy);
+                else t.lineTo(cx + r * std::cos(a), cy + r * std::sin(a));
+            }
+            t.closePath();
+        }
+        void roundPath(IRenderTarget &t, const Rect &r, double rad)
+        {
+            rad = std::min(rad, 0.5 * std::min(r.w, r.h));
+            t.beginPath();
+            t.moveTo(r.x + rad, r.y);
+            t.lineTo(r.right() - rad, r.y);
+            t.quadTo(r.right(), r.y, r.right(), r.y + rad);
+            t.lineTo(r.right(), r.bottom() - rad);
+            t.quadTo(r.right(), r.bottom(), r.right() - rad, r.bottom());
+            t.lineTo(r.x + rad, r.bottom());
+            t.quadTo(r.x, r.bottom(), r.x, r.bottom() - rad);
+            t.lineTo(r.x, r.y + rad);
+            t.quadTo(r.x, r.y, r.x + rad, r.y);
+            t.closePath();
+        }
+        void line(IRenderTarget &t, double x0, double y0, double x1, double y1, const Color &c, double w)
+        {
+            t.setStroke(c, w);
+            t.beginPath(); t.moveTo(x0, y0); t.lineTo(x1, y1); t.strokePath();
+        }
+        /** A screw head: a domed disc lit from above, its slot at an angle of its own. */
+        void screw(IRenderTarget &t, double cx, double cy, double angle)
+        {
+            const double r = 3.0;
+            discPath(t, cx + 0.6, cy + 1.0, r + 0.6);
+            t.setFill(machine::black(0.45));
+            t.fillPath();
+            t.setRadialFill(cx - 0.9, cy - 1.1, 2.0 * r, machine::screwLight(), machine::screwDark());
+            discPath(t, cx, cy, r);
+            t.fillPath();
+            line(t, cx - (r - 0.6) * std::cos(angle), cy - (r - 0.6) * std::sin(angle), cx + (r - 0.6) * std::cos(angle),
+                 cy + (r - 0.6) * std::sin(angle), machine::black(0.7), 1.1);
+        }
+    }
+
+    void AnalogFace::paintChassis(IRenderTarget &t) const
+    {
+        const double W = width.value(), H = height.value();
+        // the plate: anodised, brighter toward the light, brushed along its length
+        t.setLinearFill(0.0, 0.0, 0.0, H, machine::chassisTop(), machine::chassisBottom());
+        t.beginPath(); t.moveTo(0, 0); t.lineTo(W, 0); t.lineTo(W, H); t.lineTo(0, H); t.closePath();
+        t.fillPath();
+        t.setStroke(palette::whiteAlpha(0.016), 1.0);
+        t.beginPath();
+        for (double y = 0.5 - std::fmod(scroll, 3.0); y < H; y += 3.0) { t.moveTo(kCheekW, y); t.lineTo(W - kCheekW, y); }
+        t.strokePath();
+        // the nameplate (it scrolls with the modules): the name printed, what it is under it, a lamp that is on
+        const double top = -scroll;
+        if (top + kBrandH + kPad > 0.0)
+        {
+            const double x = sideInset() + 3.25, base = top + kPad + 21.0;
+            const std::string name = upper(brand.empty() ? std::string("synth") : brand);
+            const double track = 0.34 * 19.0;
+            t.setFill(machine::silk());
+            t.drawText(name, x, base, 19.0, font::sansSemiBold(), track);
+            const double nw = t.measureText(name, 19.0, font::sansSemiBold()) + (double)name.size() * track;
+            line(t, x + nw + 6.5, base - 6.5, x + nw + 6.5 + 26.0, base - 6.5, palette::primary(), 2.0);
+            const std::string what = solaris_strings::upper(::arstro::solaris_ui::shown(say("Analog polyphonic synthesizer")));
+            t.setFill(machine::ink(0.5));
+            t.drawText(what, x + nw + 6.5 + 26.0 + 9.75, base - 3.5, 8.0, font::sansSemiBold(), 0.18 * 8.0);
+            const double lx = W - sideInset() - 9.75, ly = base - 6.5;
+            t.setRadialFill(lx, ly, 11.0, palette::primaryAlpha(0.55), palette::primaryAlpha(0.0));
+            discPath(t, lx, ly, 11.0);
+            t.fillPath();
+            t.setRadialFill(lx - 0.8, ly - 0.8, 4.0, lerpColor(palette::primary(), palette::foreground(), 0.55), palette::primary());
+            discPath(t, lx, ly, 3.0);
+            t.fillPath();
+            const std::string maker = "arstro";
+            t.setFill(machine::ink(0.42));
+            t.drawText(maker, lx - 13.0 - t.measureText(maker, 10.0, font::sansSemiBold()), base - 3.0, 10.0, font::sansSemiBold());
+        }
+        // the cheeks: wood, rounded toward the light at its middle, the grain running its length; each throws a
+        // shadow onto the plate beside it
+        for (int side = 0; side < 2; ++side)
+        {
+            const double x0 = side == 0 ? 0.0 : W - kCheekW, mid = x0 + kCheekW * 0.45;
+            t.setLinearFill(x0, 0.0, mid, 0.0, machine::woodDark(), machine::woodLight());
+            t.beginPath(); t.moveTo(x0, 0); t.lineTo(mid, 0); t.lineTo(mid, H); t.lineTo(x0, H); t.closePath();
+            t.fillPath();
+            t.setLinearFill(mid, 0.0, x0 + kCheekW, 0.0, machine::woodLight(), machine::woodDark());
+            t.beginPath(); t.moveTo(mid, 0); t.lineTo(x0 + kCheekW, 0); t.lineTo(x0 + kCheekW, H); t.lineTo(mid, H); t.closePath();
+            t.fillPath();
+            for (int g = 0; g < 5; ++g)
+            {
+                const double gx = x0 + 2.5 + g * (kCheekW - 5.0) / 4.0, sway = (g % 2 ? 1.6 : -1.3) * (side ? -1.0 : 1.0);
+                Color c = machine::woodGrain();
+                c.a = 0.28 + 0.1 * (g % 3);
+                t.setStroke(c, g % 2 ? 0.8 : 1.2);
+                t.beginPath();
+                t.moveTo(gx, 0.0);
+                t.cubicTo(gx + sway, H * 0.3, gx - sway, H * 0.65, gx + 0.5 * sway, H);
+                t.strokePath();
+            }
+            line(t, side == 0 ? 0.5 : W - 0.5, 0.0, side == 0 ? 0.5 : W - 0.5, H, palette::whiteAlpha(0.10), 1.0);
+            const double sx = side == 0 ? kCheekW : W - kCheekW, dir = side == 0 ? 1.0 : -1.0;
+            t.setLinearFill(sx, 0.0, sx + dir * 9.0, 0.0, machine::black(side == 0 ? 0.5 : 0.28), machine::black(0.0));
+            t.beginPath(); t.moveTo(sx, 0); t.lineTo(sx + dir * 9.0, 0); t.lineTo(sx + dir * 9.0, H); t.lineTo(sx, H); t.closePath();
+            t.fillPath();
+        }
+    }
+
+    void AnalogFace::paintPlate(IRenderTarget &t, const Section &s, const Rect &box) const
+    {
+        const double rad = 5.0;
+        // it stands off the chassis: a soft shadow below and to the right
+        roundPath(t, Rect{box.x + 1.0, box.y + 3.5, box.w + 1.5, box.h + 1.0}, rad + 1.5);
+        t.setFill(machine::black(0.22));
+        t.fillPath();
+        roundPath(t, Rect{box.x + 0.5, box.y + 1.5, box.w + 0.5, box.h + 0.5}, rad);
+        t.setFill(machine::black(0.38));
+        t.fillPath();
+        t.setLinearFill(0.0, box.y, 0.0, box.bottom(), machine::plateTop(), machine::plateBottom());
+        roundPath(t, box, rad);
+        t.fillPath();
+        roundPath(t, box, rad);
+        t.setStroke(machine::plateEdge(), 1.0);
+        t.strokePath();
+        line(t, box.x + rad, box.y + 1.0, box.right() - rad, box.y + 1.0, palette::whiteAlpha(0.15), 1.0);   // the edge that catches the light
+        line(t, box.x + rad, box.bottom() - 1.0, box.right() - rad, box.bottom() - 1.0, machine::black(0.4), 1.0);  // … and the one that does not
+        // four screws, each slot where its turn stopped (by the module's name, so it never moves)
+        unsigned h = 2166136261u;
+        for (char ch : s.prefix) h = (h ^ (unsigned char)ch) * 16777619u;
+        const double in = 7.5;
+        const double sx[4] = {box.x + in, box.right() - in, box.x + in, box.right() - in};
+        const double sy[4] = {box.y + in, box.y + in, box.bottom() - in, box.bottom() - in};
+        for (int k = 0; k < 4; ++k) screw(t, sx[k], sy[k], (double)((h >> (k * 5)) % 31) * kPi / 31.0);
+        // its name, printed
+        const double left = box.x + kPad + 9.75, right = box.right() - kPad - 9.75;
+        const std::string title = textfit::ellipsize(t, solaris_strings::upper(::arstro::solaris_ui::shown(s.title)), right - left, 9.0, font::sansSemiBold());
+        const double ty = box.y + kTitleH * 0.5 + 1.0;
+        t.setFill(machine::ink(0.82));
+        t.drawText(title, left, textfit::baseline(ty, 9.0), 9.0, font::sansSemiBold(), 0.16 * 9.0);
+        const double tx = left + t.measureText(title, 9.0, font::sansSemiBold()) + (double)title.size() * 0.16 * 9.0 + 6.5;
+        if (tx < right) line(t, tx, ty, right, ty, machine::ink(0.16), 1.0);
+    }
+
+    void AnalogFace::paintKnobHardware(IRenderTarget &t, const Control &c, int i, const Rect &cell) const
+    {
+        const double hv = mHover.amount(i), lit = c.lit.value(), turn = c.shown.value();
+        const bool active = i == mDrag;
+        const double cx = cell.x + cell.w * 0.5, cy = cell.y + 3.25 + dial() * 0.5, R = dial() * 0.5;
+        const double a = kArc0 + kArcSpan * turn;
+        if (lit > 0.001) drawCircle(t, cx, cy, R + 2.5, Paint::stroked(palette::primaryAlpha(0.5 * lit), 1.5));
+        // the scale printed round it: a tick a tenth of the turn — or one a step, for a few whole steps
+        const bool steps = c.spec.integer && c.spec.max - c.spec.min >= 1.0 && c.spec.max - c.spec.min <= 12.0;
+        const int n = steps ? (int)std::lround(c.spec.max - c.spec.min) : 10;
+        for (int k = 0; k <= n; ++k)
+        {
+            const double ta = kArc0 + kArcSpan * (double)k / n;
+            const bool here = steps && std::fabs((double)k / n - turn) < 0.5 / n;
+            const bool major = steps || k == 0 || k == n || k == n / 2;
+            line(t, cx + (R + 1.0) * std::cos(ta), cy + (R + 1.0) * std::sin(ta), cx + (R + (major ? 4.0 : 2.8)) * std::cos(ta),
+                 cy + (R + (major ? 4.0 : 2.8)) * std::sin(ta), here ? palette::primary() : machine::ink(major ? 0.42 : 0.22), here ? 1.6 : 1.0);
+        }
+        // the value: an arc of LEDs in a groove — from the minimum, or from zero when the range spans it
+        arc(t, cx, cy, R - 1.75, kArc0, kArc0 + kArcSpan, machine::black(0.62), 3.5);
+        double origin = 0.0;
+        if (c.spec.min < 0.0 && c.spec.max > 0.0) origin = toUnit(c.spec, 0.0);
+        const double from = kArc0 + kArcSpan * std::min(origin, turn), to = kArc0 + kArcSpan * std::max(origin, turn);
+        const double glow = c.bound ? 0.55 : 1.0;
+        arc(t, cx, cy, R - 1.75, from, to, palette::primaryAlpha(0.22 * glow), 6.5);
+        arc(t, cx, cy, R - 1.75, from, to, palette::primaryAlpha(glow), 2.2);
+        // the knob stands on the plate: its shadow falls down and to the right
+        const double skirtR = R - 5.0, capR = R - 8.0, lift = 2.0 + 0.6 * hv;
+        t.setRadialFill(cx + 2.5, cy + 5.0, skirtR + 6.0, machine::black(0.62), machine::black(0.0));
+        discPath(t, cx + 2.5, cy + 5.0, skirtR + 6.0);
+        t.fillPath();
+        // the skirt: a flared metal foot, brighter where it faces the light
+        t.setLinearFill(cx, cy - skirtR, cx, cy + skirtR, machine::skirtTop(), machine::skirtBottom());
+        discPath(t, cx, cy, skirtR);
+        t.fillPath();
+        drawCircle(t, cx, cy, skirtR, Paint::stroked(machine::black(0.75), 1.0));
+        arc(t, cx, cy, skirtR - 0.8, 1.05 * kPi, 1.7 * kPi, palette::whiteAlpha(0.22), 1.0);
+        // the cap: a cylinder — its side seen under its top, the top lifted toward the eye
+        discPath(t, cx, cy + 1.2, capR + 0.4);
+        t.setFill(machine::capSide());
+        t.fillPath();
+        const double ty = cy - lift;
+        t.setLinearFill(cx, ty - capR, cx, ty + capR, lerpColor(machine::capTop(), palette::foreground(), 0.08 * hv), machine::capBottom());
+        discPath(t, cx, ty, capR);
+        t.fillPath();
+        // its knurled grip turns with it
+        for (int k = 0; k < 18; ++k)
+        {
+            const double ka = a + 2.0 * kPi * k / 18.0;
+            const double facing = 0.5 - 0.5 * std::sin(ka); // 1 at the top of the screen, where the light is
+            line(t, cx + 0.76 * capR * std::cos(ka), ty + 0.76 * capR * std::sin(ka), cx + 0.98 * capR * std::cos(ka),
+                 ty + 0.98 * capR * std::sin(ka), k % 2 ? machine::black(0.42) : palette::whiteAlpha(0.05 + 0.16 * facing), 1.0);
+        }
+        // the top face, domed, the light caught on its upper left
+        t.setRadialFill(cx - 0.3 * capR, ty - 0.38 * capR, 1.25 * capR, lerpColor(machine::faceLight(), palette::foreground(), 0.12 * hv), machine::faceDark());
+        discPath(t, cx, ty, 0.72 * capR);
+        t.fillPath();
+        arc(t, cx, ty, capR - 0.5, 1.1 * kPi, 1.62 * kPi, palette::whiteAlpha(active ? 0.5 : 0.32), 1.0);
+        // the pointer: a white line inlaid from the centre to the grip
+        line(t, cx + 0.12 * capR * std::cos(a), ty + 0.12 * capR * std::sin(a), cx + 0.96 * capR * std::cos(a), ty + 0.96 * capR * std::sin(a),
+             machine::black(0.55), 3.2);
+        line(t, cx + 0.12 * capR * std::cos(a), ty + 0.12 * capR * std::sin(a), cx + 0.96 * capR * std::cos(a), ty + 0.96 * capR * std::sin(a),
+             palette::foreground(), 1.7);
+        // its label and its value (or its binding), printed on the plate
+        const double ly = cell.y + 3.25 + dial() + 13.0;
+        const std::string label = textfit::ellipsize(t, c.spec.label, cell.w - 4.0, 10.0, font::sans());
+        t.setFill(machine::ink(0.62 + 0.38 * std::max(hv, active ? 1.0 : 0.0)));
+        t.drawText(label, cx - t.measureText(label, 10.0, font::sans()) * 0.5, ly, 10.0, font::sans());
+        const std::string value = textfit::ellipsize(t, c.bound ? bindingText(c.spec.formula) : formatValue(c.spec, fromUnit(c.spec, turn)), cell.w - 4.0, 9.0, font::mono());
+        t.setFill(c.bound || active ? palette::primary() : lerpColor(machine::ink(0.42), palette::primary(), 0.35));
+        t.drawText(value, cx - t.measureText(value, 9.0, font::mono()) * 0.5, ly + 12.0, 9.0, font::mono());
+    }
+
+    void AnalogFace::paintSwitchHardware(IRenderTarget &t, const Control &c, int i, const Rect &cell) const
+    {
+        const int n = (int)c.spec.choices.size();
+        if (n <= 0) return;
+        const double light = c.light.value(), hv = mHover.amount(i);
+        for (int k = 0; k < n; ++k)
+        {
+            const Rect kr = keyRect(i, k);
+            const double on = std::max(0.0, 1.0 - std::fabs(light - k)); // the light slides from key to key (design rule §1)
+            // a key stands a little off the plate; the lit one is pressed in, so its shadow is shorter
+            roundPath(t, Rect{kr.x + 0.5, kr.y + 2.5 - 1.2 * on, kr.w + 0.5, kr.h}, 3.5);
+            t.setFill(machine::black(0.5));
+            t.fillPath();
+            t.setLinearFill(0.0, kr.y, 0.0, kr.bottom(), lerpColor(machine::keyTop(), palette::foreground(), 0.07 * hv), machine::keyBottom());
+            roundPath(t, kr, 3.0);
+            t.fillPath();
+            if (on > 0.001)
+            {
+                roundPath(t, kr, 3.0);
+                t.setFill(palette::primaryAlpha(0.16 * on));
+                t.fillPath();
+            }
+            roundPath(t, kr, 3.0);
+            t.setStroke(lerpColor(machine::black(0.8), palette::primary(), 0.55 * on), 1.0);
+            t.strokePath();
+            line(t, kr.x + 3.0, kr.y + 1.0, kr.right() - 3.0, kr.y + 1.0, palette::whiteAlpha(0.16 - 0.08 * on), 1.0);
+            // its lamp: a bar set into the top of the key
+            const double lw = std::min(12.0, kr.w - 10.0), lx = kr.x + (kr.w - lw) * 0.5, lyy = kr.y + 3.5;
+            if (on > 0.001)
+            {
+                roundPath(t, Rect{lx - 3.0, lyy - 2.5, lw + 6.0, 7.0}, 3.5);
+                t.setFill(palette::primaryAlpha(0.3 * on));
+                t.fillPath();
+            }
+            roundPath(t, Rect{lx, lyy, lw, 2.0}, 1.0);
+            t.setFill(lerpColor(machine::black(0.7), lerpColor(palette::primary(), palette::foreground(), 0.35), on));
+            t.fillPath();
+            const Color inkC = lerpColor(machine::ink(0.5), palette::foreground(), on);
+            const Rect inner{kr.x + 6.5, kr.y + 8.5, kr.w - 13.0, kr.h - 12.5};
+            // a shape where the choice has one — but a slot's off / on are words: "off" is not a filter switched out here
+            const bool words = n == 2 && lower(c.spec.choices[0]) == "off" && lower(c.spec.choices[1]) == "on";
+            if (words || !drawGlyph(t, c.spec.choices[(size_t)k], inner, lerpColor(machine::ink(0.5), palette::primary(), on)))
+            {
+                const std::string s = textfit::ellipsize(t, c.spec.choices[(size_t)k], kr.w - 4.0, 9.0, font::sans());
+                t.setFill(inkC);
+                t.drawText(s, kr.x + (kr.w - t.measureText(s, 9.0, font::sans())) * 0.5, textfit::baseline(kr.y + kr.h * 0.5 + 2.5, 9.0), 9.0, font::sans());
+            }
+        }
+        const Rect first = keyRect(i, 0);
+        const std::string chosen = c.choice >= 0 && c.choice < n ? c.spec.choices[(size_t)c.choice] : std::string();
+        const std::string label = textfit::ellipsize(t, c.spec.label + " \xC2\xB7 " + chosen, cell.w, 10.0, font::sans());
+        t.setFill(machine::ink(0.62 + 0.38 * hv));
+        t.drawText(label, cell.x + (cell.w - t.measureText(label, 10.0, font::sans())) * 0.5, first.bottom() + 13.0, 10.0, font::sans());
+    }
+
+    void AnalogFace::paintGlass(IRenderTarget &t, const Rect &r) const
+    {
+        // the screen is SET INTO the plate: the bezel's top lip shades it, its bottom lip catches the light, and
+        // the glass over it carries one soft reflection
+        t.save();
+        t.clipRect(r.x, r.y, r.w, r.h);
+        t.setLinearFill(0.0, r.y, 0.0, r.y + 9.0, machine::black(0.6), machine::black(0.0));
+        t.beginPath(); t.moveTo(r.x, r.y); t.lineTo(r.right(), r.y); t.lineTo(r.right(), r.y + 9.0); t.lineTo(r.x, r.y + 9.0); t.closePath();
+        t.fillPath();
+        t.setLinearFill(r.x, 0.0, r.x + 6.0, 0.0, machine::black(0.4), machine::black(0.0));
+        t.beginPath(); t.moveTo(r.x, r.y); t.lineTo(r.x + 6.0, r.y); t.lineTo(r.x + 6.0, r.bottom()); t.lineTo(r.x, r.bottom()); t.closePath();
+        t.fillPath();
+        t.setLinearFill(r.x, r.y, r.x + r.w * 0.5, r.y + r.h, palette::whiteAlpha(0.075), palette::whiteAlpha(0.0));
+        t.beginPath();
+        t.moveTo(r.x + r.w * 0.06, r.y); t.lineTo(r.x + r.w * 0.5, r.y); t.lineTo(r.x + r.w * 0.3, r.bottom()); t.lineTo(r.x - r.w * 0.14, r.bottom());
+        t.closePath();
+        t.fillPath();
+        t.restore();
+        line(t, r.x + 2.0, r.y - 0.5, r.right() - 2.0, r.y - 0.5, machine::black(0.7), 1.0);
+        line(t, r.x + 2.0, r.bottom() + 0.5, r.right() - 2.0, r.bottom() + 0.5, palette::whiteAlpha(0.13), 1.0);
     }
 }
 }

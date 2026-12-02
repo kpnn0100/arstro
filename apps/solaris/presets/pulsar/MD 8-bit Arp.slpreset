@@ -1,0 +1,20 @@
+arstro-preset = 1
+type = pulsar
+name = MD 8-bit Arp
+; melodic dubstep: an 8-bit arp for the bars before the snare — one narrow pulse from phase zero, no filter, short
+osc1.wave = pulse
+osc1.width = 0.25
+osc1.level = 0.9
+osc2.level = 0.0
+filter.mode = off
+amp.attack = 0.0
+amp.decay = 110.0
+amp.sustain = 0.25
+amp.release = 40.0
+voice.phase = reset
+voice.drift = 0.0
+delay.on = on
+delay.time = 214.0
+delay.feedback = 0.25
+delay.mix = 0.15
+volume = -17.0

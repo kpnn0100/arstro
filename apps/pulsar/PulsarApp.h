@@ -1,53 +1,96 @@
 /*
- *  Pulsar by arstro — the app: three OscillatorPanels (OSC1/2/3) of identical
- *  design, laid out left-to-right. OSC2 is snapped to the right edge of OSC1 and
- *  OSC3 to the right edge of OSC2 (Artboard's Segment snap), so the rack stays
- *  glued together — move OSC1 and the others follow.
+ *  Pulsar — the window (P-UI-1…5): the instrument's face over a deck with its keys.
  *
- *  Platform-free: only Artboard's Segment/IRenderTarget. (Audio + macro/LFO are
- *  reserved for a later pass.)
+ *  Platform-free: a host feeds it pointer and key input, a size and a render target each frame (GTK in
+ *  `linux_main.cpp`, a Cairo image in the tests). The FACE is not Pulsar's own code: it is Solaris's
+ *  InstrumentEditor — the panel generated from the registry, in its Hardware skin (Solaris R-UI-19) — the very
+ *  editor the VST3 plugin shows, so the standalone, the plugin and Solaris's window are one instrument. What this
+ *  class adds is the DECK under it, drawn as the same machine: a display naming the preset, keys that step through
+ *  the presets, the tempo and the octave, a level meter, and a keybed played with the pointer or the computer's
+ *  keys. Every control only calls the engine (`set`, `note`, `setTempo`, `loadPreset`): nothing here makes sound.
  */
 #pragma once
-#include "../../core/Artboard/include/artboard/artboard.h"
-#include "OscillatorPanel.h"
-#include "SubOscPanel.h"
-#include "FilterPanel.h"
-#include "GainPanel.h"
-#include "EnvPanel.h"
-#include "LfoPanel.h"
-#include "MacroPanel.h"
-#include "Keyboard.h"
+#include "PulsarEngine.h"
+#include "InstrumentEditor.h"
 #include <array>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace arstro
 {
 namespace pulsar
 {
+    struct Preset
+    {
+        std::string name, text; // Solaris's preset text (`PulsarEngine::loadPreset`)
+    };
+
     class PulsarApp
     {
     public:
-        PulsarApp(double width, double height);
+        static constexpr double kDeckH = 149.5;   // u(46): the deck under the face
+        static constexpr double kPanelW = 247.0;  // u(76): its display and keys, left of the keybed
+        static constexpr int kFirstNote = 36;     // C2 at the keybed's left
+        static constexpr int kKeys = 49;          // four octaves and the C over them
+        static constexpr int kWhites = 29;
 
-        void render(artboard::IRenderTarget &target, double nowMs);
-        void pointer(int kind, double x, double y, int button, double timeMs);
+        PulsarApp(PulsarEngine &engine, std::vector<Preset> presets);
+        ~PulsarApp();
+        /** What a host should open the window at: the face's own size and the deck under it. */
+        void preferredSize(double &w, double &h);
+        void setSize(double w, double h);
+        double width() const { return mW; }
+        double height() const { return mH; }
 
-        int modCount() const; // total modulation routings across all knobs (inspection)
+        /** kind 0 press, 1 move, 2 release; button 0 left, 2 right. */
+        void pointer(int kind, double x, double y, int button, double timeMs, bool shift = false, bool ctrl = false);
+        void wheel(double x, double y, double notches, double timeMs);
+        /** A computer key by its character (lower case): the two rows A … L and W … P play an octave and a half from
+         *  the deck's octave; Z and X move the octave; , and . step the presets. True when it was Pulsar's. */
+        bool key(int ch, bool down);
+        void render(artboard::IRenderTarget &t, double nowMs);
+
+        // ── what a test aims at and reads ──
+        solaris_ui::InstrumentEditor &editor() { return *mEditor; }
+        artboard::Rect keyRect(int note) const;       // a key of the keybed, in the window
+        artboard::Rect presetKey(int dir) const;      // −1 previous, +1 next
+        artboard::Rect tempoKey(int dir) const;
+        artboard::Rect octaveKey(int dir) const;
+        int preset() const { return mPreset; }        // −1: none loaded (the instrument's defaults)
+        const std::string &presetName() const { return mPresetName; }
+        const std::string &lastError() const { return mError; }
+        int octave() const { return mOctave; }
+        bool held(int note) const { return note >= 0 && note < 128 && mHeld[(size_t)note] > 0; }
+        double pressAmount(int note) const;           // LIVE: a key's travel, eased back up on release
+        bool stepPreset(int dir);                     // false: no presets, or the one it stepped to was refused
+        void setTempo(double bpm) { mEngine.setTempo(bpm); }
 
     private:
-        double mW, mH;
-        artboard::Color mTitleColor;
-        std::shared_ptr<artboard::Segment> mRoot;
-        std::array<std::shared_ptr<OscillatorPanel>, 2> mOsc;
-        std::shared_ptr<FilterPanel> mFilter;
-        std::shared_ptr<SubOscPanel> mSub;
-        std::shared_ptr<GainPanel> mGain;
-        std::shared_ptr<EnvPanel> mEnv;
-        std::shared_ptr<LfoPanel> mLfo;
-        std::shared_ptr<MacroPanel> mMacro;
-        std::shared_ptr<Keyboard> mKeyboard;
-        artboard::ModBus mBus; // live modulation-source values read by the knobs
-        artboard::GestureRecognizer mRecognizer;
+        class Access;
+        void deck(artboard::IRenderTarget &t, double nowMs);
+        void hold(int note, int velocity);
+        void release(int note);
+        int keyAt(double x, double y) const;
+        double editorH() const { return mH - kDeckH; }
+        double keysX() const;
+        double whiteW() const;
+
+        PulsarEngine &mEngine;
+        std::vector<Preset> mPresets;
+        std::unique_ptr<Access> mAccess;
+        std::unique_ptr<solaris_ui::InstrumentEditor> mEditor;
+        double mW = 1170.0, mH = 780.0 + kDeckH, mNowMs = 0.0;
+        int mPreset = -1, mOctave = 4;                 // the octave of the computer keys' "A" (C4)
+        std::string mPresetName = "Init", mError;
+        std::array<int, 128> mHeld{};                  // how many hands hold each note (a pointer, a key)
+        std::array<artboard::AnimatedProperty, kKeys> mPress;
+        std::array<bool, kKeys> mPressLast{};
+        int mPointerNote = -1;                         // the note the pointer holds on the keybed
+        int mDeckPress = 0;                            // a deck key held: 1 … 6, lit while down
+        bool mInEditor = false;
+        std::array<int, 128> mKeyNote;                 // a computer key's note while it is down (−1: up)
+        artboard::AnimatedProperty mMeter{0.0};
     };
 }
 }

@@ -32,7 +32,7 @@ adapter, so it adapts to any screen or OS the same way a driver adapts to hardwa
 |---|---|---|
 | [`apps/cosmo`](apps/cosmo/) | Professional photo editor | **Building** — Linux desktop, plus an Android build path |
 | [`apps/genesis`](apps/genesis/) | Animation designer whose deliverable is source code — draw a control, bind its geometry, and it emits a `.h`/`.cpp` pair that compiles against Artboard | **Building** — editor, CLI and core |
-| [`apps/pulsar`](apps/pulsar/) | Synthesiser UI over the DSP engine | **Building** — Linux desktop |
+| [`apps/pulsar`](apps/pulsar/) | Analog synthesiser — the DSP library's `pulsar` (a virtual-analog voice through its own effects rack) with a hardware-style face and a keybed; the same instrument as the `ArstroPulsar.vst3` plugin and as Solaris's Pulsar | **Building** — Linux desktop, a VST3 plugin, and a shell front end (`pulsar render`) |
 | [`apps/launcher`](apps/launcher/) | An Android-style touch shell for GNOME and KDE Plasma, drawn entirely with Artboard | **Building** — milestones code-complete, live-desktop verification pending |
 | [`apps/arstrobench`](apps/arstrobench/) | Benchmark that answers "can this computer run cosmo?" — times the image pipeline and the signal pipeline, scores each as `1/seconds`, and reports the chip, RAM and OS it measured | **Building** — Linux and Windows desktop |
 | [`apps/solaris`](apps/solaris/) | Digital audio workstation | **Spec only** — no code yet |

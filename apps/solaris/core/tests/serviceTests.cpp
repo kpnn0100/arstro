@@ -799,7 +799,7 @@ static void test_an_instrument_drop_is_one_command_and_a_refusal_says_nothing_ch
 
     const std::string before = r.text();
     r.events.clear();
-    assert(contains(r.no("clip add --instrument flute"), "`flute` is not an instrument (instruments: synth wavetable fm analog piano drums 808 guitar granular multisample sampler)"));
+    assert(contains(r.no("clip add --instrument flute"), "`flute` is not an instrument (instruments: synth wavetable fm analog pulsar piano drums 808 guitar granular multisample sampler)"));
     assert(contains(r.no("clip add --instrument synth --strip ch_2"), "without --src or --strip"));
     assert(contains(r.no("clip add --instrument synth --length -1"), "--length"));   // the strip was made, then the clip refused
     assert(r.text() == before && r.events.size() == 3);                                // three rejections, no change
@@ -5568,6 +5568,64 @@ static void test_the_guitar_plays_with_no_code_of_its_own()
     pass("the guitar (R-INST-12): the DSP library's plucked string, here as its registry says — one line to drop, 110 Hz from an A2, its palm mute an address (over 20 dB shorter), the bend lane bending it two semitones");
 }
 
+// R-INST-14: Pulsar — the DSP library's (REQ-pulsar-1…3), here as its registry says with no code of its own: one line to
+// drop it; with its rack off it renders what the analog synth renders, byte for byte; a slot is an address; the pump
+// follows the song's beat; the reverb rings on after the note; a name it does not have is refused by name.
+static void test_pulsar_is_the_analog_voice_through_its_own_rack()
+{
+    const std::string dir = scratch();
+    auto song = [&](Run &r, const std::string &type) {
+        r.ok("project new " + freshSong(type + "-rack") + " --bpm 120");
+        r.ok("clip add --instrument " + type + " --at 0 --length 8");      // ch_2 dv_1, pt_1
+        r.ok("set dv_1.osc1.unison=7 dv_1.osc1.detune=0.4 dv_1.voice.phase=reset dv_1.voice.drift=0 dv_1.filter.cutoff=4000 "
+             "dv_1.amp.sustain=1 dv_1.amp.release=30");
+        r.ok("notes add pt_1 \"A3@0:4:110\" \"E4@0:4:110\"");
+    };
+    auto render = [&](Run &r, const std::string &name, int beats = 8) {
+        const std::string out = dir + "/" + name + ".wav";
+        r.ok("render --out " + out + " --to " + std::to_string(beats) + " --bits 32f");
+        return r.fake.written[out][0];
+    };
+    auto rms = [](const std::vector<float> &x, long a, long n) {
+        double e = 0;
+        for (long i = a; i < a + n; ++i) e += (double)x[(size_t)i] * x[(size_t)i];
+        return std::sqrt(e / (double)n);
+    };
+    Run a, r;
+    song(a, "analog");
+    song(r, "pulsar");
+    const DeviceModel *d = nullptr;
+    for (const auto &st : r.svc.model().strips)
+        for (const auto &dv : st.devices)
+            if (dv.type == "pulsar") d = &dv;
+    assert(d && d->instrument && d->label == "Pulsar");
+    bool rack = false;
+    for (const auto &g : d->groups) rack |= g.prefix == "pump" && g.label == "Pump";
+    assert(rack && r.ok("get dv_1.reverb.on") == "off\n");
+    const auto ya = render(a, "rack-analog"), dry = render(r, "rack-off");
+    size_t differ = 0;
+    for (size_t i = 0; i < ya.size(); ++i) differ += ya[i] != dry[i];
+    std::printf("    rack off: %zu of %zu samples differ from the analog synth's; %.4f rms\n", differ, ya.size(), rms(dry, 24000, 24000));
+    assert(differ == 0 && rms(dry, 24000, 24000) > 0.02);
+    // the pump, a quarter note long, all the way down: just after each beat the chord is ducked, before it it is back
+    r.ok("set dv_1.pump.on=on dv_1.pump.depth=1 dv_1.pump.rate=1/4");
+    const auto pumped = render(r, "rack-pump");
+    const double ducked = rms(pumped, 48000 + 200, 1500), open = rms(pumped, 48000 - 3000, 1500);
+    std::printf("    the pump on the beat: %.4f rms just after beat 2, %.4f just before it\n", ducked, open);
+    assert(ducked < 0.4 * open);
+    // the reverb: the clip ends at beat 8 (sample 192000); a second later the dry render is silent, the wet one rings
+    r.ok("set dv_1.pump.on=off");
+    const auto tail = render(r, "rack-off-tail", 12);
+    r.ok("set dv_1.reverb.on=on dv_1.reverb.mix=0.5 dv_1.reverb.decay=4000");
+    const auto wet = render(r, "rack-reverb", 12);
+    std::printf("    a second after the clip ends: dry %.6f rms, through the reverb %.6f\n", rms(tail, 240000, 20000), rms(wet, 240000, 20000));
+    assert(rms(tail, 240000, 20000) < 1e-4 && rms(wet, 240000, 20000) > 1e-3);
+    // a refusal names what it did not understand, and nothing changed
+    assert(contains(r.no("set dv_1.reverb.om=on"), "reverb.om"));
+    assert(r.ok("get dv_1.reverb.on") == "on\n");
+    pass("Pulsar (R-INST-14): the DSP library's, one line to drop; rack off = the analog synth byte for byte; its pump ducks on the song's beat; its reverb rings after the note; an unknown slot name is refused");
+}
+
 // R-INST-13: the DSP library's analog synth is an instrument here as its registry says — one line to drop it; its note
 // ON its sample though the synth is 15 samples late inside (its latency compensated, R-MIX-17); its LFO on the song's
 // beat (the transport reaches an instrument, R-FX-18); its ladder singing at the cutoff an address sets
@@ -8125,6 +8183,7 @@ int main()
     test_a_vowel_filter_speaks_on_a_strip();
     test_the_guitar_plays_with_no_code_of_its_own();
     test_the_analog_synth_plays_with_no_code_of_its_own();
+    test_pulsar_is_the_analog_voice_through_its_own_rack();
     test_every_instrument_drops_as_one_line_and_sounds();
     test_a_multisample_reads_its_sfz();
     test_every_effect_drops_as_one_line_and_passes_sound();

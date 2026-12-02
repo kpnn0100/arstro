@@ -436,8 +436,58 @@ namespace
     }
 }
 
+    void test_pulsars_editor_is_the_machine()
+    {
+        // R-INST-14, R-UI-19: Pulsar's editor is the same generated face — every registry parameter a knob or a switch,
+        // a module per group — drawn as hardware: between two cheeks, under a nameplate, at a machine's size
+        Rig r("pulsar");
+        r.settle();
+        auto &p = r.editor.panel();
+        auto *f = p.face();
+        const auto &t = r.controller.type();
+        using Face = arstro::solaris_ui::AnalogFace;
+        assert(f && f->hardware() && f->brand == "Pulsar" && p.rowCount() == (int)t.params.size());
+        assert(f->sectionCount() == 19); // the analog synth's eleven modules and the rack's eight
+        assert(f->dial() > Face::kDial && f->cellW() > Face::kCellW);
+        assert(r.editor.width() == InstrumentEditor::kMachineWidth && r.editor.height() <= InstrumentEditor::kMachineHeight);
+        // the modules stand between the cheeks and under the nameplate; none spills
+        for (int k = 0; k < f->sectionCount(); ++k)
+        {
+            assert(f->sectionRect(k).x >= Face::kPad + Face::kCheekW - 0.5 && f->sectionRect(k).right() <= p.width.value() - Face::kPad - Face::kCheekW + 0.5);
+            assert(f->sectionRect(k).y + f->scroll >= Face::kPad + Face::kBrandH - 0.5);
+        }
+        assert(f->sectionTitle(10) == "Distortion" && f->sectionTitle(17) == "Tone" && f->sectionTitle(18) == "Output"); // the ungrouped last
+        r.write("plugin-editor-pulsar");
+        // a slot's switch is a key: one click is the host's edit — begun, performed with the shared mapping, ended
+        const int on = r.index("reverb.on");
+        p.reveal("reverb.on");
+        r.settle();
+        const artboard::Rect key = f->keyRect(f->controlIndex("reverb.on"), 1);
+        r.click(f->x.value() + key.x + key.w * 0.5, f->y.value() + key.y + key.h * 0.5);
+        auto e = r.host.of((Vst::ParamID)on);
+        assert(e.size() == 3 && e[0].kind == 'b' && e[1].kind == 'p' && e[2].kind == 'e' && e[1].value == 1.0);
+        r.frame(); r.frame();
+        const double mid = f->lightLive("reverb.on");
+        assert(mid > 0.0 && mid < 1.0); // the lamp slides to the key: caught on its way (design rule §1)
+        r.write("plugin-editor-pulsar-rack-mid");
+        r.settle();
+        assert(f->lightLive("reverb.on") == 1.0);
+        // a knob is still the pointer's, and each step the host's edit in engineering units
+        const int cut = r.index("filter.cutoff");
+        p.reveal("filter.cutoff");
+        r.settle();
+        const artboard::Rect dial = f->dialRect(f->controlIndex("filter.cutoff"));
+        const double before = r.controller.plainValue(cut);
+        r.dragV(f->x.value() + dial.x + dial.w * 0.5, f->y.value() + dial.y + dial.h * 0.5, f->y.value() + dial.y + dial.h * 0.5 + 50.0, 5);
+        assert(r.controller.plainValue(cut) < before && r.host.of((Vst::ParamID)cut).back().kind == 'e');
+        r.settle();
+        r.write("plugin-editor-pulsar-rack");
+        pass("Pulsar's editor is the machine: 19 modules between its cheeks under its nameplate, larger controls; a rack key clicked is one host edit, its lamp caught sliding; a knob dragged down turns the cutoff down (R-INST-14, R-UI-19)");
+    }
+
 int main()
 {
+    test_pulsars_editor_is_the_machine();
     test_the_synth_editor_is_the_registry_in_the_arstro_look();
     test_a_drag_is_the_hosts_edit_with_the_shared_mapping();
     test_a_host_change_eases_in_and_is_lit();

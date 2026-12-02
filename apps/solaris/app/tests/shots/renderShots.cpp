@@ -781,6 +781,19 @@ namespace
                  r.app->project().windows().openDevice(dv);
                  r.settle();
              }},
+            {"pulsar-window", // R-INST-14, R-UI-19: Pulsar's face, drawn as hardware — cheeks, plates, knobs that stand, keys that light
+             [](sltest::Rig &r) {
+                 r.cmd("project new " + r.song("Halcyon") + ".slp --bpm 150");
+                 r.cmd("strip add --kind instrument --instrument pulsar --name Pulsar");
+                 r.settle();
+                 std::string dv;
+                 for (const auto &st : r.svc->model().strips)
+                     for (const auto &d : st.devices)
+                         if (d.type == "pulsar" && dv.empty()) dv = d.id;
+                 r.cmd("set " + dv + ".osc1.unison=7 " + dv + ".osc1.detune=0.45 " + dv + ".filter.cutoff=5200 " + dv + ".filter.res=0.35 " + dv + ".filter.env=2.5");
+                 r.app->project().windows().openDevice(dv);
+                 r.settle();
+             }},
             {"mixer-vca", // R-MIX-19: a VCA "Synths" at −6 dB moving two synth lines — its card names them, no meter; theirs say "VCA Synths −6.0"
              [](sltest::Rig &r) {
                  r.cmd("project new " + r.song("Groups") + ".slp --bpm 120");

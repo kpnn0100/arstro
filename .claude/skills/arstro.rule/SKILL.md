@@ -364,9 +364,9 @@ do not pretend the whole ladder is a prerequisite for any work at all.
 
 | rung | what it means | who has it |
 |---|---|---|
-| 0 | spec only | pulsar |
+| 0 | spec only | — |
 | 1 | core split out; `Command`/`Event`/model with one text codec | — |
-| 2 | registered with the root `ctest`; L2 headless service tests | genesis, arstrobench |
+| 2 | registered with the root `ctest`; L2 headless service tests | genesis, arstrobench, pulsar (its engine and window tested headless, `pulsar render|shot|params` from a shell; no `Command`/`Event` grammar of its own — its scriptable instrument is Solaris's `pulsar` device) |
 | 3 | a real CLI front end that is the whole app without a window | genesis (partial), cosmo |
 | 4 | generated API document, committed, drift-tested | interstellar, solaris |
 | 5 | control socket + the equivalence test (§1) | cosmo |

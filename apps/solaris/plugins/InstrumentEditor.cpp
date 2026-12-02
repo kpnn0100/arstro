@@ -42,8 +42,9 @@ namespace solaris_ui
         mPanel->advance(0.0); // built from the model the constructor bound
         if (AnalogFace *f = mPanel->face())
         {
-            w = kFaceWidth;
+            w = f->hardware() ? kMachineWidth : kFaceWidth;
             h = DevicePanel::kHeaderH + (mPads ? mPads->contentHeight() : 0.0) + f->layoutFor(w);
+            if (f->hardware()) h = std::min(h, kMachineHeight);
             return;
         }
         w = kWidth;

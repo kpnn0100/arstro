@@ -24,6 +24,7 @@ endif()
 option(ARSTRO_BUILD_COSMO "Build the cosmo photo editor GUI" ON)
 option(ARSTRO_BUILD_INTERSTELLAR "Build Interstellar (interstellar_core, interstellar-cc, GUI)" ON)
 option(ARSTRO_BUILD_SOLARIS "Build Solaris (the DAW: solaris_model, engine, core, solaris-cc, GUI)" ON)
+option(ARSTRO_BUILD_PULSAR "Build Pulsar (the analog synth: pulsar_engine, its window; its VST3 is the DSP library's)" ON)
 option(ARSTRO_BUILD_GENESIS "Build Genesis (animation designer: genesis_core, genesis-cc, GUI)" ON)
 option(ARSTRO_BUILD_ANDROID_SHELL "Build the Android-theme touch shell (apps/launcher/android-shell)" ON)
 option(ARSTRO_BUILD_SHELL "Build the Arstro touch stack: arstro-shell, its app SDK and apps (apps/launcher/shell)" ON)
@@ -91,6 +92,12 @@ endif()
 # `solaris_core` once it is defined.
 if(ARSTRO_BUILD_SOLARIS)
   add_subdirectory(apps/solaris)
+endif()
+
+# pulsar: the analog synth as its own application. AFTER apps/solaris: its face is Solaris's instrument editor
+# (`solaris_instrument_editor`, the one the VST3 plugin shows) and its presets are Solaris's for the `pulsar` device.
+if(ARSTRO_BUILD_PULSAR AND ARSTRO_BUILD_DSP)
+  add_subdirectory(apps/pulsar)
 endif()
 
 # interstellar: a video colour tool with an editor attached. AFTER apps/cosmo, because its rack

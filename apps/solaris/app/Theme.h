@@ -104,5 +104,36 @@ namespace solaris_ui
             return artboard::Color::hex(hues[((index % 10) + 10) % 10]);
         }
     }
+
+    // The Hardware face's MATERIALS (R-UI-19) — the one place the app names colours that are not cosmo's: a painted
+    // plate, wood, turned metal and moulded plastic are not theme surfaces. Every LIGHT on that face (an LED arc, a lit
+    // key, a trace) is still the accent, so the panel stays Solaris's.
+    namespace machine
+    {
+        inline artboard::Color chassisTop() { return artboard::Color::hex(0x2B2D31); }    // the anodised plate, toward the light …
+        inline artboard::Color chassisBottom() { return artboard::Color::hex(0x17181A); } // … and away from it
+        inline artboard::Color plateTop() { return artboard::Color::hex(0x34373C); }      // a module's raised plate
+        inline artboard::Color plateBottom() { return artboard::Color::hex(0x24262A); }
+        inline artboard::Color plateEdge() { return artboard::Color::hex(0x0C0D0E); }
+        inline artboard::Color woodLight() { return artboard::Color::hex(0x8A5429); }     // a cheek: walnut, its crown …
+        inline artboard::Color woodDark() { return artboard::Color::hex(0x3F2410); }      // … its edges …
+        inline artboard::Color woodGrain() { return artboard::Color::hex(0x2C1809); }     // … and its grain
+        inline artboard::Color skirtTop() { return artboard::Color::hex(0x5C5F66); }      // a knob's metal foot
+        inline artboard::Color skirtBottom() { return artboard::Color::hex(0x1B1C1F); }
+        inline artboard::Color capTop() { return artboard::Color::hex(0x4B4E55); }        // its cap: the grip …
+        inline artboard::Color capBottom() { return artboard::Color::hex(0x1D1E21); }
+        inline artboard::Color capSide() { return artboard::Color::hex(0x0D0E0F); }       // … the cylinder's side under it …
+        inline artboard::Color faceLight() { return artboard::Color::hex(0x747882); }     // … and its domed top
+        inline artboard::Color faceDark() { return artboard::Color::hex(0x2A2C30); }
+        inline artboard::Color keyTop() { return artboard::Color::hex(0x3D4046); }        // a switch's key, and a keybed's black key
+        inline artboard::Color keyBottom() { return artboard::Color::hex(0x222427); }
+        inline artboard::Color screwLight() { return artboard::Color::hex(0xA4A7AD); }
+        inline artboard::Color screwDark() { return artboard::Color::hex(0x34363A); }
+        inline artboard::Color ivoryTop() { return artboard::Color::hex(0xF1EEE6); }      // a keybed's white key …
+        inline artboard::Color ivoryBottom() { return artboard::Color::hex(0xC9C5BA); }   // … toward the player
+        inline artboard::Color silk() { return artboard::Color::hex(0xE4E0D6); }          // the plate's printing: a warm white
+        inline artboard::Color black(double a) { return artboard::Color{0.0, 0.0, 0.0, a}; }
+        inline artboard::Color ink(double a) { artboard::Color c = silk(); c.a = a; return c; }
+    }
 }
 }

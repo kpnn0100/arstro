@@ -1,0 +1,27 @@
+arstro-preset = 1
+type = pulsar
+name = FB Vocal Chop
+; future bass: a bright saw through the vowel filter — it sings the verse softly; slide between notes
+osc1.wave = saw
+osc1.unison = 3
+osc1.detune = 0.15
+osc1.level = 0.85
+osc2.wave = pulse
+osc2.octave = 1
+osc2.level = 0.25
+filter.mode = lowpass 12
+filter.cutoff = 6000.0
+amp.attack = 12.0
+amp.decay = 240.0
+amp.sustain = 0.7
+amp.release = 160.0
+voice.mode = legato
+voice.glide = 45.0
+vowel.on = on
+vowel.vowel = 1.4
+vowel.resonance = 2.2
+vowel.mix = 1.0
+reverb.on = on
+reverb.decay = 2200.0
+reverb.mix = 0.24
+volume = -4.0

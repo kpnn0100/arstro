@@ -523,6 +523,63 @@ static void test_midi_clips_are_made_looped_moved_and_listed()
     pass("MIDI clips: a double-click on a track makes one there (its menu too); an end dragged is the pointer's, one `set .length` on release, a shell's eases; moved onto another track it plays through it; the Song tab lists the MIDI, New MIDI grows in, a pattern dropped on a track or below plays through the right instrument, unplayed off a track says so, a double-click opens its roll (R-CLIP-6…8, R-BROWSE-4)");
 }
 
+static void test_pulsars_face_is_a_machine()
+{
+    // R-UI-19 in Solaris's window: Pulsar's face is the same generated panel — every gesture still ONE line — drawn as
+    // hardware, in a window that opens with room for it; the analog synth beside it keeps the flat face
+    sltest::Rig r("ui-machine", 1440, 900);
+    r.cmd("project new " + r.song("Machine") + ".slp --bpm 150");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2, dv_1
+    r.cmd("clip add --instrument analog --at 0 --length 4");                // ch_3, dv_2
+    r.settle();
+    auto &wl = r.app->project().windows();
+    wl.openDevice("dv_2");
+    r.settle();
+    using Face = arstro::solaris_ui::AnalogFace;
+    assert(wl.devicePanel("dv_2")->face() && !wl.devicePanel("dv_2")->face()->hardware());
+    assert(wl.devicePanel("dv_2")->face()->sectionRect(0).x == Face::kPad);
+    wl.close("dev:dv_2");
+    r.settle();
+    wl.openDevice("dv_1");
+    r.settle();
+    auto &p = *wl.devicePanel("dv_1");
+    auto *f = p.face();
+    assert(f && f->hardware() && f->brand == "Pulsar" && f->sectionCount() == 19);
+    assert(wl.window("dev:dv_1")->width.value() >= 1100.0);                  // a machine's width
+    assert(f->sectionRect(0).x == Face::kPad + Face::kCheekW && f->sectionRect(0).y + f->scroll == Face::kPad + Face::kBrandH);
+    // a knob is the pointer's while held, and each step that moved it one line
+    const artboard::Rect cut = world(*f, f->dialRect(f->controlIndex("filter.cutoff")));
+    const size_t n = r.sent.size();
+    r.drag(cx(cut), cy(cut), cx(cut), cy(cut) + 40.0, 4);
+    r.settle();
+    assert(r.sent.size() > n && contains(r.sent.back(), "set dv_1.filter.cutoff="));
+    double cutoff = 0.0;
+    for (const auto &st : r.svc->model().strips)
+        for (const auto &d : st.devices)
+            if (d.id == "dv_1")
+                for (const auto &pm : d.params)
+                    if (pm.name == "filter.cutoff") cutoff = pm.value;
+    assert(cutoff < 20000.0 && cutoff > 20.0);
+    // a slot's key: one line; its lamp slides there — caught on its way
+    p.reveal("reverb.on");
+    r.settle();
+    r.click(world(*f, f->keyRect(f->controlIndex("reverb.on"), 1)));
+    r.frame();
+    r.frame();
+    assert(sentLine(r, "set dv_1.reverb.on=on") && f->lightLive("reverb.on") > 0.0 && f->lightLive("reverb.on") < 1.0);
+    r.settle();
+    assert(f->lightLive("reverb.on") == 1.0);
+    // a shell's change turns a rack knob there, eased
+    const double mix0 = f->turnLive("reverb.mix");
+    r.cmd("set dv_1.reverb.mix=0.9");
+    r.frame();
+    r.frame();
+    assert(f->turnLive("reverb.mix") > mix0 && f->turnLive("reverb.mix") < 0.9);
+    r.settle();
+    assert(std::fabs(f->turnLive("reverb.mix") - 0.9) < 1e-9);
+    pass("Pulsar's face is a machine (R-UI-19): hardware between its cheeks under its nameplate, in a window 1100+ wide; the analog synth stays flat; a knob dragged and a rack key clicked are one line each; a lamp and a shell's change caught mid-tween");
+}
+
 static void test_an_instruments_face_is_an_analog_panel()
 {
     // R-UI-12 in Solaris's window: modules titled by the registry, knobs and switches, screens; every value eased; the
@@ -8142,6 +8199,7 @@ int main(int argc, char **argv)
     RUN(test_browser_tabs_and_sample_drag);
     RUN(test_instrument_drop_and_clip_drag);
     RUN(test_an_instruments_face_is_an_analog_panel);
+    RUN(test_pulsars_face_is_a_machine);
     RUN(test_a_lane_is_an_instruments_track);
     RUN(test_midi_clips_are_made_looped_moved_and_listed);
     RUN(test_ruler_seek_keys_and_selection);

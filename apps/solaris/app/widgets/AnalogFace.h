@@ -55,6 +55,25 @@ namespace solaris_ui
         static constexpr int kMaxCols = 4;
         static constexpr double kTurnPx = 195.0;    // u(60): a drag this far is the whole turn; Shift is 5× finer
         enum class Screen { None, Wave, Filter, Envelope };
+        /** R-UI-19: how the face is DRAWN. `Flat` is the Arstro panel every instrument has (R-UI-12). `Hardware` is
+         *  Pulsar's: the same modules, knobs and switches — the same layout rules, gestures and command lines — drawn
+         *  as a machine seen from the front in parallel projection, lit from above: an anodised plate between two
+         *  wooden cheeks, a nameplate, each module a raised plate held by four screws, a knob a knurled cap standing
+         *  on a skirt and casting a shadow, its value an LED arc, a switch a row of keys that light, a screen glass
+         *  set into the plate. Set before `build`. */
+        enum class Skin { Flat, Hardware };
+        Skin skin = Skin::Flat;
+        std::string brand;                          // the nameplate's word (the instrument's label), Hardware only
+        static constexpr double kCheekW = 22.75;    // u(7): a wooden cheek
+        static constexpr double kBrandH = 42.25;    // u(13): the nameplate's strip
+        bool hardware() const { return skin == Skin::Hardware; }
+        // … and its controls are a size larger, as a machine's are: there is a cap, a skirt and a scale to draw
+        double dial() const { return hardware() ? 45.5 : kDial; }     // u(14)
+        double cellW() const { return hardware() ? 68.25 : kCellW; }  // u(21)
+        double cellH() const { return hardware() ? 84.5 : kCellH; }   // u(26)
+        int maxCols() const { return hardware() ? 5 : kMaxCols; }     // nine knobs in two rows, so the face stays low
+        double sideInset() const { return kPad + (hardware() ? kCheekW : 0.0); }  // the modules' left and right margin
+        double topInset() const { return kPad + (hardware() ? kBrandH : 0.0); }   // … and where the first row begins
 
         explicit AnalogFace(DevicePanel &owner);
         void build(const solaris::DeviceModel &d);
@@ -128,6 +147,12 @@ namespace solaris_ui
         void paintKnob(artboard::IRenderTarget &t, const Control &c, int i, const artboard::Rect &cell) const;
         void paintSwitch(artboard::IRenderTarget &t, const Control &c, int i, const artboard::Rect &cell) const;
         void paintScreen(artboard::IRenderTarget &t, const Section &s, int si, const artboard::Rect &r) const;
+        // the Hardware skin (R-UI-19)
+        void paintChassis(artboard::IRenderTarget &t) const;
+        void paintPlate(artboard::IRenderTarget &t, const Section &s, const artboard::Rect &box) const;
+        void paintKnobHardware(artboard::IRenderTarget &t, const Control &c, int i, const artboard::Rect &cell) const;
+        void paintSwitchHardware(artboard::IRenderTarget &t, const Control &c, int i, const artboard::Rect &cell) const;
+        void paintGlass(artboard::IRenderTarget &t, const artboard::Rect &r) const;
         void send(const Control &c, const std::string &value) const;
 
         DevicePanel &mOwner;

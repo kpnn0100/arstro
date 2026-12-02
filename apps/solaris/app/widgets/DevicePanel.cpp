@@ -195,6 +195,11 @@ namespace solaris_ui
         {
             // R-UI-12: an instrument's face — the same generated parameters, as a hardware panel
             mFace = std::make_shared<AnalogFace>(*this);
+            if (d.type == "pulsar") // R-UI-19: Pulsar is drawn as the machine it is named after
+            {
+                mFace->skin = AnalogFace::Skin::Hardware;
+                mFace->brand = d.label;
+            }
             mFace->build(d);
             addChild(mFace);
             mBody->visible = false;
@@ -480,7 +485,7 @@ namespace solaris_ui
         if (mFace)
         {
             const int i = mFace->controlIndex(param);
-            if (i >= 0) mScroll.reveal(mFace->contentTop(i), AnalogFace::kCellH);
+            if (i >= 0) mScroll.reveal(mFace->contentTop(i), mFace->cellH());
             return;
         }
         for (const auto &r : mBody->rows)

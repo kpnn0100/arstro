@@ -1,0 +1,23 @@
+arstro-preset = 1
+type = pulsar
+name = TR 808 Sub
+; festival trap: the 808 — a sine with a five-semitone thump in 18 ms, driven, no glide, a long tail
+osc1.wave = sine
+osc1.octave = -1
+osc1.level = 1.0
+osc2.level = 0.0
+filter.mode = off
+penv.amount = 5.0
+penv.decay = 18.0
+amp.attack = 0.0
+amp.decay = 1600.0
+amp.sustain = 0.55
+amp.release = 200.0
+voice.mode = mono
+voice.phase = reset
+voice.drift = 0.0
+dist.on = on
+dist.drive = 4.5
+dist.tone = 2600.0
+dist.level = -5.0
+volume = -8.0
