@@ -152,6 +152,7 @@ A line is `<verb…> <positional…> [--flag value]…`; chain lines with ` : ` 
 | `plugins scan` | Find the VST3 plugins where this machine keeps them (R-VST-6: SOLARIS_VST3_PATH, else ~/.vst3, /usr/lib/vst3, /usr/local/lib/vst3) — each bundle read in a process of its own, so one that crashes loses only itself (said). Prints each found and each problem; the list is the machine's, kept. | R-VST-6 |
 | `plugins list` | The VST3 plugins the last scan found (R-VST-6). | R-VST-6 |
 | `device reload <dv>` | Start a plugin device's process again — after a crash or an overrun took it offline — from its last state (R-VST-6). Not an edit. Prints `playing`, or `offline: <why>`. | R-VST-6 |
+| `device draw <dv> [--data <base64 16-bit mono>] [--rate <Hz>] [--root <note>]` | Give a device that plays a sound (Drum Factory) a sound DRAWN in its window (R-INST-15): `--data` the samples, 16-bit little-endian mono in base64 (DSP util/SampleText.h), `--rate` theirs (default the song's), `--root` the note it is tuned to. Kept as a WAV beside the song (`<song>-<dv>-drawn-<k>.wav`, never overwritten) and set as the device's sample — ONE edit, so undo gives the sound before. The song must have been saved once. | R-INST-15 |
 | `map add <cc> <address>` | Bind a MIDI control — `<n>` (0–127, on any channel) or `<ch>/<n>` (on channel 1–16) — to a number a formula can drive (R-CTRL-1): moved, it sets it over its travel (a gain by the fader law, a device parameter by its taper). One address per control. The machine's setting (`map.<cc>` in its file), not an edit. | R-CTRL-1 |
 | `map remove <cc>` | Forget a MIDI control's mapping (R-CTRL-1). | R-CTRL-1 |
 | `map list` | Every MIDI mapping: `<cc> <address>`, `(inert)` where the open song has no such address (R-CTRL-1). | R-CTRL-1 |
@@ -1243,6 +1244,20 @@ The analog synth's voice — two supersaw oscillators, a sub, noise, the ladder 
 | `lfo3.p7y` | -1.0 … 1.0 | 0.0 |
 | `lfo3.p8x` | 0.0 … 1.0 | 1.0 |
 | `lfo3.p8y` | -1.0 … 1.0 | 0.0 |
+
+### `drumfactory` — Drum Factory (instrument)
+
+A drum you draw: one sample — drawn by hand, edited, or rendered from a kick recipe — tuned to a root note and played resampled from it, so it sits in the song's key; a fade-out applied as it plays; eight voices.
+
+| parameter | range | default |
+|---|---|---|
+| `root` | 12.0 … 96.0 | 33.0 |
+| `tune` | -100.0 … 100.0 ct | 0.0 ct |
+| `fade.start` | 0.0 … 4000.0 ms | 0.0 ms |
+| `fade.length` | 0.0 … 4000.0 ms | 0.0 ms |
+| `fade.shape` | smooth · linear · fast · slow | smooth |
+| `volume` | -60.0 … 6.0 dB | -6.0 dB |
+| `velocity` | 0.0 … 1.0 | 0.5 |
 
 ### `piano` — Piano (instrument)
 

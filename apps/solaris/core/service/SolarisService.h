@@ -129,6 +129,9 @@ namespace solaris
         bool auditionCommand(const Command &c, std::string &err);
         bool previewCommand(const Command &c, std::string &err);  // R-ROLL-7: `note preview`
         const std::string &output() const { return mOutput; }
+        /** R-INST-15: the sound a device that plays one holds now, mono, and its rate — its sample file decoded (at the
+         *  song's rate), or, with none, the device's own (Drum Factory's first kick). What its window draws. */
+        bool deviceSample(const std::string &dv, std::vector<float> &mono, double &rate);
         void subscribe(std::function<void(const Event &)> sink) { mSinks.push_back(std::move(sink)); }
         /** The open document (null on Home) — for tests and the host's title bar. */
         const Project *project() const { return mOpen ? &mProject : nullptr; }
@@ -267,6 +270,7 @@ namespace solaris
         void prunePlugins();             // connections of devices no longer in the song
         void capturePluginStates();      // each playing plugin's state into its node (before the song is written)
         bool pluginReload(const Command &c, std::string &err);
+        bool deviceDraw(const Command &c, std::string &err); // R-INST-15
         DeviceModel pluginFacts(const DeviceNode &d, DeviceModel m);
         bool pluginEditor(const Command &c, std::string &err);
         /** What the plugins said on their own (`pump`): their editors' edits become `set` lines — applied when no

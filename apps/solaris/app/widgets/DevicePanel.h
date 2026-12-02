@@ -42,6 +42,8 @@ namespace solaris_ui
     class ParamBody;
     class ParamIds;
     class AnalogFace;
+    class DrumFactoryEditor;
+    class SolarisDrumAccess;
 
     class DevicePanel : public artboard::Segment
     {
@@ -124,6 +126,9 @@ namespace solaris_ui
         std::function<void(const std::string &current, artboard::Point world, std::function<void(const std::string &)> done)> onRename;
         std::function<void(const std::string &patternId)> onOpenPattern;
         std::function<void(const std::string &text)> onCopy;    // the host's clipboard (R-UI-11)
+        /** R-INST-15: the sound a device holds, from the host (Drum Factory's face draws and edits it). */
+        std::function<bool(const std::string &device, std::vector<float> &mono, double &rate)> readSample;
+        DrumFactoryEditor *drum() const { return mDrum.get(); }  // R-UI-24: Drum Factory's face, in the list's place
         std::function<double()> idsAmount;                      // View › Show IDs, eased by the screen (R-UI-11)
         double idsShown() const { return idsAmount ? idsAmount() : 0.0; }
 
@@ -134,6 +139,7 @@ namespace solaris_ui
 
     private:
         friend class ParamBody;
+        friend class SolarisDrumAccess;
         const solaris::DeviceModel *model() const;
         void build(const solaris::DeviceModel &d);
         void openParamMenu(int row, artboard::Point world);
@@ -145,6 +151,8 @@ namespace solaris_ui
         std::shared_ptr<ParamBody> mBody;
         std::shared_ptr<ParamIds> mIds;     // over the rows: each row's address, faded in by Show IDs
         std::shared_ptr<AnalogFace> mFace;  // an instrument's face, in the rows' place (R-UI-12)
+        std::shared_ptr<SolarisDrumAccess> mDrumAccess;
+        std::shared_ptr<DrumFactoryEditor> mDrum; // R-UI-24
         artboard::AnimatedProperty mBypass{0.0};
         bool mBypassInit = false, mBypassLast = false;
         interstellar_v1::EasedScroll mScroll;

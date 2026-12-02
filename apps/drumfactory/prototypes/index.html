@@ -81,7 +81,7 @@ footer{color:var(--dim);font-size:11px;padding:0 18px 16px;max-width:1500px;marg
         <button class="btn tool" data-t="fade">Fade out</button><select class="sel fshape" title="the fade's curve"><option value="smooth">smooth</option><option value="linear">linear</option><option value="fast">fast</option><option value="slow">slow</option></select><button class="btn" data-a="nofade">No fade</button>
         <button class="btn" data-a="norm">Normalize</button><button class="btn" data-a="reset">Back to the preset</button>
         <span class="kv">guide <select class="sel guide" title="lines one cycle of this note apart, to draw against"></select></span></div>
-      <span class="kv" style="margin-left:auto">zoom <input type="range" class="zoom" min="1" max="60" value="8" style="vertical-align:middle;accent-color:var(--acc)"> at <input type="range" class="pos" min="0" max="1000" value="0" style="vertical-align:middle;accent-color:var(--acc)"></span></div>
+      <span class="kv" style="margin-left:auto">Ctrl+wheel zoom · Ctrl+drag move · zoom <input type="range" class="zoom" min="1" max="60" value="8" style="vertical-align:middle;accent-color:var(--acc)"> at <input type="range" class="pos" min="0" max="1000" value="0" style="vertical-align:middle;accent-color:var(--acc)"></span></div>
     <div class="grid" style="grid-template-columns:200px 1fr">
       <div class="cell" style="grid-row:span 3"><p class="ttl">KICKS</p><div class="list presets"></div></div>
       <div class="cell"><p class="ttl">DRAW THE WAVE — the ruler above names every cycle; the ghost lines show one cycle of the note under the pointer<span class="cyc"></span></p>
@@ -189,9 +189,14 @@ function App(el,opt){
     g.strokeStyle=css("--acc");g.lineWidth=1.4;g.beginPath();const step=Math.max(1,(b-a)/w/2);for(let i=a;i<b;i+=step){const v=yb[Math.floor(i)]||0,x=X(i),yy=mid-v*amp;i===a?g.moveTo(x,yy):g.lineTo(x,yy)}g.stroke();g.lineWidth=1;
     if(opt.draw&&(b-a)/w<.25){g.fillStyle=css("--acc2");for(let i=a;i<b&&i<yb.length;i++)g.fillRect(X(i)-1.5,mid-yb[i]*amp-1.5,3,3)} // the samples themselves, when they are far enough apart
     const first=cs[0],lastc=cs[cs.length-1];$(".cyc").textContent=cs.length?`${cs.length} cycles · ${name(first.note)} → ${name(lastc.note)}`:(opt.draw&&custom?"nothing drawn yet — a cycle is counted each time the wave rises through the middle line":"");wave._geo={a,b,w,mid,amp,top}}
-  wave.onpointerdown=e=>{if(!opt.draw){hit();return}wave.setPointerCapture(e.pointerId);if(!custom)custom=Float32Array.from(y);wave._last=null;edit(e)};
-  wave.onpointermove=e=>{if(!opt.draw)return;const r=wave.getBoundingClientRect(),G=wave._geo;hover=Math.round(G.a+(e.clientX-r.left)/G.w*(G.b-G.a));if(e.buttons)edit(e);else drawWave()};
-  wave.onpointerup=()=>{if(opt.draw){wave._last=null;hit()}};wave.onpointerleave=()=>{hover=-1;if(opt.draw)drawWave()};
+  // the view: Ctrl+wheel zooms at the pointer, the wheel moves along, Ctrl+drag drags the sound with the hand
+  const setView=(a,span)=>{const n=buf().length;zoom=Math.max(1,Math.min(400,n/Math.max(64,span)));const sp=Math.max(64,Math.round(n/zoom));pos=n>sp?Math.max(0,Math.min(1000,a/(n-sp)*1000)):0;const zi=$(".zoom"),pi=$(".pos");if(zi){zi.max=400;zi.value=zoom;pi.value=pos}drawWave();drawMini();drawPlane()};
+  let panning=null;
+  wave.addEventListener("wheel",e=>{if(!opt.draw)return;e.preventDefault();const r=wave.getBoundingClientRect(),G=wave._geo,fx=(e.clientX-r.left)/G.w,at=G.a+fx*(G.b-G.a),span=G.b-G.a;
+    if(e.ctrlKey){const ns=span*(e.deltaY<0?0.8:1.25);setView(at-fx*ns,ns)}else setView(G.a+Math.sign(e.deltaY||e.deltaX)*span*0.12,span)},{passive:false});
+  wave.onpointerdown=e=>{if(!opt.draw){hit();return}wave.setPointerCapture(e.pointerId);if(e.ctrlKey){panning={x:e.clientX,a:wave._geo.a,span:wave._geo.b-wave._geo.a};return}if(!custom)custom=Float32Array.from(y);wave._last=null;edit(e)};
+  wave.onpointermove=e=>{if(!opt.draw)return;const r=wave.getBoundingClientRect(),G=wave._geo;if(panning){setView(panning.a-(e.clientX-panning.x)/G.w*panning.span,panning.span);return}hover=Math.round(G.a+(e.clientX-r.left)/G.w*(G.b-G.a));if(e.buttons)edit(e);else drawWave()};
+  wave.onpointerup=()=>{if(panning){panning=null;return}if(opt.draw){wave._last=null;hit()}};wave.onpointerleave=()=>{hover=-1;if(opt.draw)drawWave()};
   function edit(e){const r=wave.getBoundingClientRect(),G=wave._geo,i=Math.max(0,Math.min(custom.length-1,Math.round(G.a+(e.clientX-r.left)/G.w*(G.b-G.a)))),v=Math.max(-1,Math.min(1,(G.mid-(e.clientY-r.top))/G.amp)),L=wave._last||{i,v};
     const lo=Math.min(i,L.i),hi=Math.max(i,L.i);
     if(tool==="fade"){if(!wave._last)fade.from=i;fade.a=Math.min(fade.from,i);fade.b=Math.max(fade.from,i);wave._last={i,v};drawWave();drawMini();return}

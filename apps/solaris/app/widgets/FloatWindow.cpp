@@ -1,4 +1,5 @@
 #include "FloatWindow.h"
+#include "DrumFactoryEditor.h"
 #include "DevicePanel.h"
 #include "PianoRoll.h"
 #include "AutomationPanel.h"
@@ -221,17 +222,20 @@ namespace solaris_ui
             panel->onOpenPattern = [this](const std::string &pt) { openRoll(pt); };
             panel->onCopy = [this](const std::string &text) { if (onCopy) onCopy(text); };
             panel->idsAmount = [this] { return idsAmount ? idsAmount() : 0.0; };
+            panel->readSample = [this](const std::string &d, std::vector<float> &mono, double &rate) { return deviceSample && deviceSample(d, mono, rate); };
             panel->bind(mModel, mInteracting);
             // an instrument's window opens wide enough for its face's modules, three a row (R-UI-12); an effect's list is narrow
-            bool instrument = false, machine = false;
+            bool instrument = false, machine = false, drum = false;
             for (const auto &s : mModel.strips)
                 for (const auto &d : s.devices)
                     if (d.id == dv)
                     {
                         instrument = d.instrument && panel->analogFace;
                         machine = instrument && d.type == "pulsar"; // R-UI-19: a hardware face is larger — it opens with room for it
+                        drum = d.type == "drumfactory";              // R-UI-24: a designed face, its own size
                     }
-            w = machine ? &place(std::make_shared<FloatWindow>(key, panel), 1172.0, 760.0)
+            w = drum ? &place(std::make_shared<FloatWindow>(key, panel), DrumFactoryEditor::kWidth + 2.0, DrumFactoryEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
+              : machine ? &place(std::make_shared<FloatWindow>(key, panel), 1172.0, 760.0)
               : instrument ? &place(std::make_shared<FloatWindow>(key, panel), 820.0, 580.0) : &place(std::make_shared<FloatWindow>(key, panel), 390.0, 520.0);
         }
         w->open();

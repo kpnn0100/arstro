@@ -82,7 +82,7 @@ namespace
     int usage()
     {
         std::printf(
-            "pulsar — the analog synth\n\n"
+            "pulsar — Pulsar by arstro, the analog synth\n\n"
             "  pulsar                                   the window: play it (keys A … L and W … P, Z / X the octave, , / . the presets)\n"
             "  pulsar render --out <file.wav> [--preset <file.slpreset>] [--set <name>=<value>]…\n"
             "                [--notes 57,60,64] [--hold <s>] [--seconds <s>] [--bpm <n>]\n"
@@ -342,7 +342,7 @@ namespace
         w.app.stepPreset(1); // it opens on its first preset: a sound worth hearing at the first key
 
         w.window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-        gtk_window_set_title(GTK_WINDOW(w.window), "Pulsar");
+        gtk_window_set_title(GTK_WINDOW(w.window), "Pulsar by arstro");
         gtk_window_set_default_size(GTK_WINDOW(w.window), (int)w.app.width(), (int)w.app.height());
         gtk_window_set_resizable(GTK_WINDOW(w.window), FALSE); // a designed face: one size (Solaris R-UI-22)
         w.area = gtk_drawing_area_new();

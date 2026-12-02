@@ -11,6 +11,7 @@
 #include "../../widgets/AutomationPanel.h"
 #include "../../widgets/SettingsSheet.h"
 #include "../../widgets/DevicePanel.h"
+#include "../../widgets/DrumFactoryEditor.h"
 #include "../../widgets/LoudnessPanel.h"
 #include "../../widgets/VideoPanel.h"
 #include "../../widgets/ParamMenu.h"
@@ -521,6 +522,46 @@ static void test_midi_clips_are_made_looped_moved_and_listed()
     r.settle();
     assert(sentLine(r, "pattern delete pt_5"));
     pass("MIDI clips: a double-click on a track makes one there (its menu too); an end dragged is the pointer's, one `set .length` on release, a shell's eases; moved onto another track it plays through it; the Song tab lists the MIDI, New MIDI grows in, a pattern dropped on a track or below plays through the right instrument, unplayed off a track says so, a double-click opens its roll (R-CLIP-6…8, R-BROWSE-4)");
+}
+
+static void test_drum_factorys_window_draws_through_the_grammar()
+{
+    // R-INST-15, R-UI-24 in Solaris's window: Drum Factory's own face; the sound it draws is the service's; a kick
+    // clicked is ONE `device draw` line, kept as a file beside the song, undone as one; Ctrl+wheel zooms there too
+    using arstro::solaris_ui::DrumFactoryEditor;
+    sltest::Rig r("ui-drum", 1440, 900);
+    r.cmd("project new " + r.song("Drums") + ".slp --bpm 120");
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4"); // ch_2, dv_1
+    r.settle();
+    auto &wl = r.app->project().windows();
+    wl.openDevice("dv_1");
+    r.settle();
+    auto *p = wl.devicePanel("dv_1");
+    DrumFactoryEditor *d = p ? p->drum() : nullptr;
+    assert(d && d->working().size() == 43200 && d->root() == 33);   // the device's own first kick, 0.9 s at 48 kHz, on A1
+    assert(wl.window("dev:dv_1")->width.value() >= DrumFactoryEditor::kWidth);
+    const size_t n0 = r.sent.size();
+    r.click(world(*d, d->kickRect(1)));
+    r.settle();
+    int draws = 0;
+    for (size_t k = n0; k < r.sent.size(); ++k) draws += r.sent[k].rfind("device draw dv_1 --data ", 0) == 0 ? 1 : 0;
+    std::string file;
+    for (const auto &st : r.svc->model().strips)
+        for (const auto &dv : st.devices)
+            if (dv.id == "dv_1") file = dv.sample;
+    assert(draws == 1 && file.find("Drums-dv_1-drawn-1.wav") != std::string::npos);
+    assert(d->root() == 36 && d->working().size() == 15840);        // Punchy House, 330 ms, on C2 — read back from its file
+    // one undo: the sound and the root it came with, both back
+    r.cmd("undo");
+    r.settle();
+    assert(d->root() == 33 && d->working().size() == 43200 && d->waveAmount() == 1.0);
+    // Ctrl+wheel through the App zooms at the pointer; the wheel alone moves along
+    const artboard::Rect w = world(*d, d->waveRect());
+    const double span = d->viewSpan();
+    r.app->wheel(w.x + w.w * 0.5, w.y + 40.0, 2.0, true, false, false);
+    r.frame();
+    assert(std::fabs(d->viewSpan() - span / 1.5625) < 1e-6);
+    pass("Drum Factory in Solaris (R-INST-15, R-UI-24): its own face; the device's sound drawn; a kick clicked is ONE `device draw` line kept beside the song and read back; one undo restores sound and root; Ctrl+wheel zooms");
 }
 
 static void test_pulsars_face_is_a_machine()
@@ -8233,6 +8274,7 @@ int main(int argc, char **argv)
     RUN(test_browser_tabs_and_sample_drag);
     RUN(test_instrument_drop_and_clip_drag);
     RUN(test_an_instruments_face_is_an_analog_panel);
+    RUN(test_drum_factorys_window_draws_through_the_grammar);
     RUN(test_pulsars_face_is_a_machine);
     RUN(test_a_lane_is_an_instruments_track);
     RUN(test_midi_clips_are_made_looped_moved_and_listed);

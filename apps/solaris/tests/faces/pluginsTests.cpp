@@ -98,7 +98,7 @@ int main()
     for (const auto &p : found)
     {
         std::printf("    found %s %s \"%s\" (%s)\n", p.id.c_str(), p.kind.c_str(), p.name.c_str(), p.vendor.c_str());
-        synth |= p.name == "Arstro Pulsar" && p.kind == "instrument" && p.id.size() == 32 && p.path.find("ArstroPulsar.vst3") != std::string::npos;
+        synth |= p.name == "Pulsar by arstro" && p.kind == "instrument" && p.id.size() == 32 && p.path.find("ArstroPulsar.vst3") != std::string::npos;
     }
     for (const auto &x : problems) std::printf("    problem %s\n", x.c_str());
     assert(found.size() == 1 && synth);
@@ -119,7 +119,7 @@ int main()
     std::stringstream ss;
     ss << f.rdbuf();
     const std::string out = ss.str();
-    assert(out.find("instrument\tArstro Pulsar (Arstro)") != std::string::npos && out.find("problem: Crash.vst3") != std::string::npos);
+    assert(out.find("instrument\tPulsar by arstro (arstro)") != std::string::npos && out.find("problem: Crash.vst3") != std::string::npos);
     assert(fs::exists(list));
 
     // one instance PLAYED out of process: Basic Synth, a note in, sound out; its state out and back; then the helper
@@ -143,7 +143,7 @@ int main()
         // N26: its own editor wants a display — none here (DISPLAY is cleared before any helper starts): refused, and it
         // plays on
         err.clear();
-        const bool shown = p->openEditor("Arstro Pulsar — test", err);
+        const bool shown = p->openEditor("Pulsar by arstro — test", err);
         assert(!shown && err == "there is no display to open it on" && !p->editorOpen() && !p->offline());
         assert(play(*p, 4, ok) > 0.01 && ok);
         const pid_t pid = helperPid();
@@ -205,7 +205,7 @@ int main()
     };
     const std::string notes = "notes add pt_1 \"A4@0:1 C5@1:1:90 E5@2:1.5 A3@0:3:70\"\n";
     assert(run("project new native.slp --bpm 120\nclip add --instrument pulsar --at 0 --length 4\n" + notes + "render --out native.wav --to 4 --bits 32f\nproject save\n"));
-    assert(run("project new plugged.slp --bpm 120\nclip add --plugin \"Arstro Pulsar\" --at 0 --length 4\n" + notes + "render --out plugged.wav --to 4 --bits 32f\nproject save\n"));
+    assert(run("project new plugged.slp --bpm 120\nclip add --plugin \"Pulsar by arstro\" --at 0 --length 4\n" + notes + "render --out plugged.wav --to 4 --bits 32f\nproject save\n"));
     const auto native = samples("native.wav"), plugged = samples("plugged.wav");
     double worst = 0, peak = 0;
     for (size_t i = 0; i < native.size() && i < plugged.size(); ++i)

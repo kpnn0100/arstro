@@ -14,6 +14,40 @@ namespace solaris_ui
     using namespace artboard;
     namespace textfit = interstellar_v1::textfit;
 
+    namespace
+    {
+        /** R-UI-24: Drum Factory's face over the plugin's parameters and its sound — a value by its registry name, an
+         *  edit the host's (begin, perform, end), a drawn sound the controller's (and its root, one more edit). */
+        class PluginDrumAccess : public DrumAccess
+        {
+        public:
+            PluginDrumAccess(const DeviceType &t, ParamAccess &a) : mT(t), mA(a) {}
+            double value(const std::string &p) const override { const int i = mT.paramIndex(p); return i >= 0 ? mA.value(i) : 0.0; }
+            void set(const std::string &p, double v) override
+            {
+                const int i = mT.paramIndex(p);
+                if (i < 0) return;
+                mA.begin(i);
+                mA.perform(i, v);
+                mA.end(i);
+            }
+            const std::vector<float> &sample() const override { const auto *s = mA.sample(); return s ? *s : mEmpty; }
+            double sampleRate() const override { return mA.sampleRate(); }
+            int sampleRevision() const override { return mA.sampleRevision(); }
+            void commit(const std::vector<float> &mono, double rate, int root) override
+            {
+                mA.setSample(mono, rate);
+                if ((int)std::lround(value("root")) != root) set("root", root);
+            }
+            void play(int pitch, int velocity) override { mA.play(pitch, velocity); }
+
+        private:
+            const DeviceType &mT;
+            ParamAccess &mA;
+            std::vector<float> mEmpty;
+        };
+    }
+
     InstrumentEditor::InstrumentEditor(const DeviceType &type, ParamAccess &access) : mType(type), mAccess(access)
     {
         // the suite's typeface is IN the binary (design rule §2.3) and the accent is Solaris's teal (R-UI-2):
@@ -34,12 +68,21 @@ namespace solaris_ui
             mPads->onPick = [this](const std::string &prefix) { mPanel->revealGroup(prefix); };
             mRoot->addChild(mPads);
         }
+        if (type.name == "drumfactory" && access.sample())
+        {
+            // R-UI-24: a drum drawn by hand has its own face — in the panel's place
+            mDrumAccess = std::make_unique<PluginDrumAccess>(type, access);
+            mDrum = std::make_shared<DrumFactoryEditor>(*mDrumAccess);
+            mPanel->visible = false;
+            mRoot->addChild(mDrum);
+        }
         mRecognizer.setSink([this](const Gesture &g) { mRoot->onGesture(g); });
         refresh();
     }
 
     void InstrumentEditor::preferredSize(double &w, double &h)
     {
+        if (mDrum) { w = DrumFactoryEditor::kWidth; h = DrumFactoryEditor::kHeight; return; } // a designed face: one size
         mPanel->advance(0.0); // built from the model the constructor bound
         if (AnalogFace *f = mPanel->face())
         {
@@ -266,9 +309,10 @@ namespace solaris_ui
         }
     }
 
-    void InstrumentEditor::wheel(double x, double y, double notches, double timeMs)
+    void InstrumentEditor::wheel(double x, double y, double notches, double timeMs, bool ctrl)
     {
         RawPointer rp{};
+        rp.ctrl = ctrl;
         rp.kind = RawPointer::Kind::Scroll;
         rp.pos = Point{x, y};
         rp.timeMs = timeMs;
@@ -297,6 +341,12 @@ namespace solaris_ui
         mPanel->width.set(mW);
         mPanel->height.set(mH);
         mPanel->layout();
+        if (mDrum)
+        {
+            // its own size, centred in a larger window: the window's size never moves a control (R-UI-24)
+            mDrum->x.set(std::max(0.0, std::floor((mW - DrumFactoryEditor::kWidth) * 0.5)));
+            mDrum->y.set(std::max(0.0, std::floor((mH - DrumFactoryEditor::kHeight) * 0.5)));
+        }
         mRoot->advance(nowMs);
         mPanel->layout(); // rows built this frame are placed this frame
         mRoot->render(t);

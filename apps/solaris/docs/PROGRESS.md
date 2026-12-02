@@ -17,6 +17,14 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-02, Drum Factory (R-INST-15, R-UI-24, R-VST-11; DSP REQ-drumfactory-1…6, REQ-vst-11).**
+- `[x]` the engine, its twelve kicks (each on its root), the VST3 "Drum Factory by arstro", its face in the plugin and
+  in Solaris's window, `device draw`; Pulsar renamed "Pulsar by arstro". Whole tree green; frames looked at.
+- `[!]` UNVERIFIED: either plugin's editor in a real host window; Solaris's window by hand (drawing with a mouse has
+  only been the tests' pointer); every sound by ear.
+- `[ ]` Not built: Drum Factory as an application of its own (Pulsar has one); a kit of pads; loading an audio file
+  into Drum Factory's face (Solaris's `set <dv>.sample=<file>` does load one — the face then shows and edits it).
+
 **2026-12-02, only Pulsar is a plugin (R-VST-10; DSP REQ-vst-9, -10).** `[x]` Basic Synth and Drum Machine no longer
 built or installed as VST3; hosting tests moved to Pulsar; the plugin reports its latency. Next plugin: **Drum
 Factory** (`apps/drumfactory` — requirements and prototype designs first; nothing built).

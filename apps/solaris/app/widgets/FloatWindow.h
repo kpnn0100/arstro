@@ -143,6 +143,7 @@ namespace solaris_ui
         std::function<double()> idsAmount;                      // View › Show IDs, eased by the screen
         /** R-VIDEO-1: the host's decoder — the frame showing `t` seconds into `file`, fitted to a box. */
         std::function<bool(const std::string &file, double t, int boxW, int boxH, VideoImage &out)> videoFrame;
+        std::function<bool(const std::string &device, std::vector<float> &mono, double &rate)> deviceSample; // R-INST-15
 
     protected:
         bool hitTestSelf(const artboard::Point &) const override { return false; } // only the windows take input

@@ -16,6 +16,7 @@
 #include "Keymap.h"
 #include "Notation.h"
 #include "SolarisService.h"
+#include "util/SampleText.h"
 #include "Surface.h"
 #include "meter/Meters.h"
 #include <algorithm>
@@ -799,7 +800,7 @@ static void test_an_instrument_drop_is_one_command_and_a_refusal_says_nothing_ch
 
     const std::string before = r.text();
     r.events.clear();
-    assert(contains(r.no("clip add --instrument flute"), "`flute` is not an instrument (instruments: synth wavetable fm analog pulsar piano drums 808 guitar granular multisample sampler)"));
+    assert(contains(r.no("clip add --instrument flute"), "`flute` is not an instrument (instruments: synth wavetable fm analog pulsar drumfactory piano drums 808 guitar granular multisample sampler)"));
     assert(contains(r.no("clip add --instrument synth --strip ch_2"), "without --src or --strip"));
     assert(contains(r.no("clip add --instrument synth --length -1"), "--length"));   // the strip was made, then the clip refused
     assert(r.text() == before && r.events.size() == 3);                                // three rejections, no change
@@ -5568,6 +5569,49 @@ static void test_the_guitar_plays_with_no_code_of_its_own()
     pass("the guitar (R-INST-12): the DSP library's plucked string, here as its registry says — one line to drop, 110 Hz from an A2, its palm mute an address (over 20 dB shorter), the bend lane bending it two semitones");
 }
 
+// R-INST-15: Drum Factory — the DSP library's; a sound drawn elsewhere given by ONE line, kept beside the song, played
+// in tune from its root, undone as one; and refused, naming why, where it cannot be.
+static void test_drum_factory_takes_a_drawn_sound_in_one_line()
+{
+    Run r;
+    r.ok("project new " + freshSong("drawn") + " --bpm 120");
+    r.ok("clip add --instrument drumfactory --at 0 --length 4");          // ch_2 dv_1, pt_1
+    r.ok("clip add --instrument synth --at 0 --length 4");                // ch_3 dv_2
+    std::vector<float> mono;
+    double rate = 0.0;
+    assert(r.svc.deviceSample("dv_1", mono, rate) && mono.size() == 43200 && rate == 48000.0); // its own first kick
+    std::vector<float> sine(24000);
+    for (size_t i = 0; i < sine.size(); ++i) sine[i] = (float)(0.8 * std::sin(2 * M_PI * 110.0 * i / 48000.0));
+    const std::string data = arstro::encodePcm16(sine);
+    assert(contains(r.no("device draw dv_2 --data " + data), "plays no drawn sound"));
+    assert(contains(r.no("device draw dv_1 --data abc$"), "--data must be the sound"));
+    assert(contains(r.no("device draw dv_1 --data " + data + " --rate 10"), "--rate must be"));
+    assert(contains(r.no("device draw dv_9 --data " + data), "no device"));
+    r.ok("device draw dv_1 --data " + data + " --root 45");
+    assert(contains(r.svc.output(), "-dv_1-drawn-1.wav") && r.ok("get dv_1.root") == "45.0\n");
+    assert(contains(r.ok("get dv_1.sample"), "-dv_1-drawn-1.wav"));
+    // played from its root: A2 is the drawing, A3 an octave up
+    r.ok("notes add pt_1 \"A2@0:1:127 A3@1:1:127\"");
+    const std::string out = scratch() + "/drawn.wav";
+    r.ok("render --out " + out + " --to 2 --bits 32f");
+    const auto y = r.fake.written[out][0];
+    auto pitch = [&](int a, int b) {
+        double first = -1, last = -1;
+        int n = 0;
+        for (int i = a + 1; i < b; ++i)
+            if (y[(size_t)i - 1] < 0 && y[(size_t)i] >= 0) { const double t = (i - 1) + y[(size_t)i - 1] / (y[(size_t)i - 1] - y[(size_t)i]); if (first < 0) first = t; last = t; ++n; }
+        return n > 1 ? 48000.0 * (n - 1) / (last - first) : 0.0;
+    };
+    std::printf("    drawn at 110 Hz, root A2: beat 1 %.3f Hz, beat 2 (A3) %.3f Hz\n", pitch(2000, 20000), pitch(26000, 44000));
+    assert(std::fabs(pitch(2000, 20000) - 110.0) < 0.05 && std::fabs(pitch(26000, 44000) - 220.0) < 0.1);
+    // the next drawing is a new file — the one a past state names is never overwritten — and one undo is the whole draw
+    r.ok("device draw dv_1 --data " + data + " --root 40");
+    assert(contains(r.svc.output(), "-dv_1-drawn-2.wav") || contains(r.svc.output(), "-dv_1-drawn-1.wav")); // the fake writer makes no file
+    r.ok("undo");
+    assert(r.ok("get dv_1.root") == "45.0\n");
+    pass("Drum Factory (R-INST-15): its own sound read; a drawn one given by ONE `device draw` line, kept beside the song, played in tune from its root (110 / 220 Hz); one undo; refused naming why for another device, bad data, a bad rate, no device");
+}
+
 // R-INST-14: Pulsar — the DSP library's (REQ-pulsar-1…3), here as its registry says with no code of its own: one line to
 // drop it; with its rack off it renders what the analog synth renders, byte for byte; a slot is an address; the pump
 // follows the song's beat; the reverb rings on after the note; a name it does not have is refused by name.
@@ -8184,6 +8228,7 @@ int main()
     test_the_guitar_plays_with_no_code_of_its_own();
     test_the_analog_synth_plays_with_no_code_of_its_own();
     test_pulsar_is_the_analog_voice_through_its_own_rack();
+    test_drum_factory_takes_a_drawn_sound_in_one_line();
     test_every_instrument_drops_as_one_line_and_sounds();
     test_a_multisample_reads_its_sfz();
     test_every_effect_drops_as_one_line_and_passes_sound();

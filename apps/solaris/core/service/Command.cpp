@@ -495,6 +495,11 @@ namespace solaris
             {K::DeviceReload, "device reload", "<dv>", 1, 1, {},
              "Start a plugin device's process again — after a crash or an overrun took it offline — from its last state "
              "(R-VST-6). Not an edit. Prints `playing`, or `offline: <why>`.", "R-VST-6"},
+            {K::DeviceDraw, "device draw", "<dv>", 1, 1, {"data=<base64 16-bit mono>", "rate=<Hz>", "root=<note>"},
+             "Give a device that plays a sound (Drum Factory) a sound DRAWN in its window (R-INST-15): `--data` the samples, "
+             "16-bit little-endian mono in base64 (DSP util/SampleText.h), `--rate` theirs (default the song's), `--root` the "
+             "note it is tuned to. Kept as a WAV beside the song (`<song>-<dv>-drawn-<k>.wav`, never overwritten) and set as "
+             "the device's sample — ONE edit, so undo gives the sound before. The song must have been saved once.", "R-INST-15"},
             {K::MapAdd, "map add", "<cc> <address>", 2, 2, {},
              "Bind a MIDI control — `<n>` (0–127, on any channel) or `<ch>/<n>` (on channel 1–16) — to a number a formula can "
              "drive (R-CTRL-1): moved, it sets it over its travel (a gain by the fader law, a device parameter by its taper). One "

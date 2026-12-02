@@ -5,7 +5,7 @@ Pulsar is one instrument in three places:
 | where | what it is |
 |---|---|
 | **this application** (`pulsar`) | the synth on its own: its hardware face, a keybed, presets, sound through the sound server, a MIDI keyboard |
-| **a VST3 plugin** (`ArstroPulsar.vst3`) | the same instrument and the same face inside any VST3 host |
+| **a VST3 plugin** (`ArstroPulsar.vst3`, listed as "Pulsar by arstro") | the same instrument and the same face inside any VST3 host |
 | **Solaris** (`clip add --instrument pulsar`) | the same instrument on a strip of the DAW, every parameter an address |
 
 All three play the DSP library's registry device `pulsar`:

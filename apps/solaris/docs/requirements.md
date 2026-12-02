@@ -4603,3 +4603,40 @@ renders, to 1e-6 — which needed the plugin to report its 15 samples of latency
 that build a `synth` or `drums` controller directly (`plugins/tests/editorTests.cpp`) remain: they test the generated
 face over those registry types, which Solaris still shows. Removed from this machine: `~/.vst3/ArstroBasicSynth.vst3`,
 `~/.vst3/ArstroDrumMachine.vst3`.
+
+### DR-INST-15 Drum Factory (R-INST-15)
+The sound is the DSP library's `drumfactory` (`instrument/DrumFactory.*`, registry `DrumFactoryDevice`); here,
+nothing of its sound. `device draw` (`core/service/Command.cpp` row; `SolarisService::deviceDraw`): `decodePcm16`
+(DSP `util/SampleText.h`), `mHost.writeWav` to `<song dir>/<song stem>-<dv>-drawn-<k>.wav` (k the first free), then
+`setAddress(<dv>.sample)` and `setAddress(<dv>.root)` — their `params.changed` events held until the line lands (D-1);
+prints the file as stored. `SolarisService::deviceSample` (public): `pcmFor(d.sample)` made mono at the song's rate, or
+a fresh device's `sampleData`. Tests: `test_drum_factory_takes_a_drawn_sound_in_one_line` (`core/tests/serviceTests.cpp`:
+the device's own kick read, 43 200 samples; four refusals by name; a 110 Hz drawing with root A2 renders 110.000 Hz at
+A2 and 220.000 at A3; one undo); the refusal list of `clip add --instrument flute` names `drumfactory`. From a shell:
+`device draw dv_1 --data … --root 45` → `song-dv_1-drawn-1.wav`, rendered at 109.997 / 220.004 Hz.
+
+### DR-UI-24 Drum Factory's face (R-UI-24)
+`app/widgets/DrumFactoryEditor.*`: `DrumAccess` (value / set by parameter name, sample / sampleRate / sampleRevision,
+`commit(mono, rate, root)`, play) — the plugin's `PluginDrumAccess` (`plugins/InstrumentEditor.cpp`: an edit is
+begin/perform/end, a sound the controller's `setSample` and a `root` edit) and Solaris's `SolarisDrumAccess`
+(`widgets/DevicePanel.cpp`: `set` lines, one `device draw` line, `note preview`, the sound through the panel's
+`readSample` ← `WindowLayer::deviceSample` ← `App` ← `AppHooks::deviceSample` ← the service). The working copy
+(`working()`) takes every step; `commitWork` at the release; a new revision from outside is `pull`ed and fades in
+(`waveAmount()`). Cycles: rising zero crossings more than 20 samples apart; `drawnRoot` the median of the last six.
+`retune` resamples each cycle linearly to `round(fs / f(note))` samples and moves the fade with the sound. View:
+`zoomAt` keeps the sample under the pointer (`wheel(local, notches, ctrl)`: ×1.25 a notch); Ctrl+Down in the wave,
+the lane or the strip pans; `clampView`. Window: `WindowLayer::openDevice` sizes a `drumfactory` window to the face;
+`DevicePanel::layout` centres it under the header. Plugin: `InstrumentEditor` puts the face in the panel's place and
+asks for its size; `X11View` passes Ctrl with the wheel. Tests: `test_drum_factorys_editor_draws_in_tune`
+(`plugins/tests/editorTests.cpp`: a kick clicked is the host's sound and root 36; Ctrl+wheel ×1.5625 with the sample
+under the pointer kept; Ctrl+drag 100 px moves 100/900 of the span and edits nothing; a pencil stroke is one edit; the
+fade tool's drag sets 100 / 150 ms; New blank gives the guide C2; a shaky drawing 39.9 cents off is 0.3 cents after
+Snap all to notes) and `test_drum_factorys_window_draws_through_the_grammar` (`app/tests/ui/uiTests.cpp`: a kick
+clicked is ONE `device draw` line, read back from its file; one undo restores sound and root; Ctrl+wheel through the
+App). Frames `plugin-editor-drumfactory*.png` looked at.
+
+### DR-VST-11 Drum Factory by arstro (R-VST-11)
+`core/DigitalSignalProcessing/apps/vst3`: `arstro_vst3_drumfactory` (factory kind 4, "Drum Factory by arstro",
+`kInstrumentDrum`); Pulsar's name "Pulsar by arstro"; vendor "arstro"; `stateText` / `readSample` / `takeSample`;
+message `arstro.sample`; `vst3_install` copies both. `apps/solaris/plugins/CMakeLists.txt` compiles the editor into
+both. Tests: `vst3_validate_drumfactory`, `vst3_equivalence` (0 of 96 000 differ with a drawn sound in the state).

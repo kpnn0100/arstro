@@ -58,6 +58,10 @@ namespace
         void perform(int i, double v) override { performed.emplace_back(i, v); inner.perform(i, v); }
         void end(int i) override { inner.end(i); }
         void play(int pitch, int velocity) override { played.emplace_back(pitch, velocity); inner.play(pitch, velocity); }
+        const std::vector<float> *sample() const override { return inner.sample(); }
+        double sampleRate() const override { return inner.sampleRate(); }
+        int sampleRevision() const override { return inner.sampleRevision(); }
+        void setSample(const std::vector<float> &mono, double rate) override { inner.setSample(mono, rate); }
         arstro::solaris_ui::ParamAccess &inner;
         std::vector<std::pair<int, double>> performed;
         std::vector<std::pair<int, int>> played;
@@ -632,8 +636,93 @@ namespace
         pass("Pulsar's editor: 40 modules on four pages, the first a DESIGNED layout a wider window does not move; Env 1…3 a stack with a tab each; LFO 1's badge dragged onto the cutoff takes a matrix slot (one edit of three values), its dot sets the amount and clears it; a tab fades its page in; the rack in the signal's order; a selector stepped and dragged (R-INST-14, R-UI-20, R-UI-21, R-UI-22)");
     }
 
+    void test_drum_factorys_editor_draws_in_tune()
+    {
+        // R-UI-24: Drum Factory's plugin editor is its own face — the wave drawn with tools, the tone curve that retunes
+        // it, the kicks to start from; the view moved by Ctrl+wheel and Ctrl+drag; every change the host's edit
+        using arstro::solaris_ui::DrumFactoryEditor;
+        Rig r("drumfactory");
+        r.settle();
+        DrumFactoryEditor *d = r.editor.drum();
+        assert(d && r.editor.width() == DrumFactoryEditor::kWidth && r.editor.height() == DrumFactoryEditor::kHeight);
+        const double rate = r.controller.sampleRate();
+        assert(rate > 0.0 && r.controller.sample().size() == (size_t)std::lround(0.9 * rate) && d->root() == 33); // the first kick, on A1
+        assert(d->cycles().size() > 20 && d->drawnRoot(0) == 33);
+        r.write("plugin-editor-drumfactory");
+        // a kick clicked: rendered, given to the host as the sound, its root with it
+        const int rev0 = r.controller.sampleRevision();
+        const artboard::Rect k1 = d->kickRect(1);
+        r.click(k1.x + k1.w * 0.5, k1.y + k1.h * 0.5);
+        r.settle();
+        assert(r.controller.sampleRevision() == rev0 + 1 && r.controller.sample().size() == (size_t)std::lround(0.33 * rate));
+        assert(r.controller.plainValue(r.index("root")) == 36.0 && d->root() == 36 && d->drawnRoot(0) == 36);
+        // Ctrl+wheel zooms AT the pointer: the sample under it stays under it
+        const artboard::Rect w = d->waveRect();
+        const double px = w.x + w.w * 0.3, under = d->sampleAt(px), span0 = d->viewSpan();
+        r.editor.wheel(px, w.y + 50.0, 2.0, r.now, true);
+        r.frame();
+        assert(std::fabs(d->viewSpan() - span0 / 1.5625) < 1e-6 && std::fabs(d->sampleAt(px) - under) < 1e-6);
+        // the wheel alone moves along; Ctrl+drag drags the sound with the hand — neither edits it
+        const double a0 = d->viewStart();
+        r.editor.wheel(px, w.y + 50.0, -1.0, r.now, false);
+        r.frame();
+        assert(d->viewStart() > a0);
+        const int rev1 = r.controller.sampleRevision();
+        const double a1 = d->viewStart();
+        r.editor.pointer(1, px, w.y + 60.0, 0, r.now, false, true);
+        r.editor.pointer(0, px, w.y + 60.0, 0, r.now, false, true);
+        r.frame();
+        for (int k = 1; k <= 5; ++k) { r.editor.pointer(1, px - 20.0 * k, w.y + 60.0, 0, r.now, false, true); r.frame(); }
+        r.editor.pointer(2, px - 100.0, w.y + 60.0, 0, r.now, false, true);
+        r.frame();
+        assert(std::fabs(d->viewStart() - (a1 + 100.0 / w.w * d->viewSpan())) < 1e-6 && r.controller.sampleRevision() == rev1);
+        // the pencil: a stroke across the wave is drawn, and given to the host at the release — one edit
+        const double sx = w.x + 100.0, sy = w.y + 40.0;
+        const float before = r.controller.sample()[(size_t)std::lround(d->sampleAt(sx + 60.0))];
+        r.drag(sx, sy, sx + 120.0, 6);
+        r.settle();
+        assert(r.controller.sampleRevision() == rev1 + 1);
+        const float after = r.controller.sample()[(size_t)std::lround(d->sampleAt(sx + 60.0))];
+        assert(std::fabs(after - before) > 0.05 && after > 0.5); // where the pencil went: up near the top
+        // the fade tool: a stretch dragged across is the device's fade — its start and length, in the sound's ms
+        r.click(d->toolRect("fade").x + 10.0, d->toolRect("fade").y + 10.0);
+        assert(d->tool() == DrumFactoryEditor::Tool::Fade);
+        d->wheel(artboard::Point{w.x, w.y}, -40.0, true); // all the way out
+        r.frame();
+        const double fx0 = d->xOfSample(0.1 * rate), fx1 = d->xOfSample(0.25 * rate);
+        r.drag(fx0, w.y + 120.0, fx1, 5);
+        r.settle();
+        const double fs = r.controller.plainValue(r.index("fade.start")), fl = r.controller.plainValue(r.index("fade.length"));
+        assert(std::fabs(fs - 100.0) < 2.0 && std::fabs(fl - 150.0) < 3.0);
+        r.write("plugin-editor-drumfactory-fade");
+        // from scratch: New blank, a guide — then a hand's rough sine, and Snap all to notes puts every cycle on a line
+        r.click(d->toolRect("blank").x + 10.0, d->toolRect("blank").y + 10.0);
+        r.settle();
+        assert(d->guide() == 36 && d->cycles().empty() && r.controller.plainValue(r.index("fade.length")) == 0.0);
+        std::vector<float> rough((size_t)std::lround(0.3 * rate));
+        double ph = 0.0;
+        for (size_t i = 0; i < rough.size(); ++i)
+        {
+            ph += 65.4 * std::pow(2.0, (0.4 * std::sin((double)i / 900.0)) / 12.0) / rate; // a shaky hand around C2, ±40 cents
+            rough[i] = (float)(0.8 * std::sin(2.0 * M_PI * ph));
+        }
+        r.controller.setSample(rough, rate);
+        r.settle();
+        double worst0 = 0.0;
+        for (const auto &c : d->cycles()) worst0 = std::max(worst0, std::fabs(c.note - std::round(c.note)));
+        r.click(d->toolRect("snap").x + 10.0, d->toolRect("snap").y + 10.0);
+        r.settle();
+        double worst1 = 0.0;
+        for (const auto &c : d->cycles()) worst1 = std::max(worst1, std::fabs(c.note - std::round(c.note)));
+        std::printf("    a shaky hand: %d cycles, the worst %.1f cents off a note; after Snap all to notes %.1f cents\n", (int)d->cycles().size(), 100.0 * worst0, 100.0 * worst1);
+        assert(worst0 > 0.25 && worst1 < 0.04 && d->drawnRoot(0) == 36);
+        r.write("plugin-editor-drumfactory-snapped");
+        pass("Drum Factory's editor: its own face at its own size; a kick clicked is the host's sound and root; Ctrl+wheel zooms at the pointer, the wheel moves along, Ctrl+drag drags — none an edit; a pencil stroke is one; the fade tool sets fade.start / fade.length; New blank gives a guide; Snap all to notes puts a shaky drawing within 4 cents of its lines (R-UI-24)");
+    }
+
 int main()
 {
+    test_drum_factorys_editor_draws_in_tune();
     test_pulsars_editor_is_the_machine();
     test_the_synth_editor_is_the_registry_in_the_arstro_look();
     test_a_drag_is_the_hosts_edit_with_the_shared_mapping();

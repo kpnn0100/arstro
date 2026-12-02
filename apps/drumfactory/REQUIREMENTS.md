@@ -1,6 +1,6 @@
 # Drum Factory — requirements (intent)
 
-**Status: rung 0 — a brief and prototype designs. Nothing is built.** Ids are stable: never renumbered, never reused.
+**Status: built as a plugin and as a Solaris instrument (2026-12-02); no application of its own yet.** Ids are stable: never renumbered, never reused.
 
 **The brief** (user, 2026-12-02): *"now come to next plugin 'Drum factory' where user can draw their own sample or
 edit existing sample — need some basic preset for all kind of kick so that user can modify from that — the goal of
@@ -31,7 +31,7 @@ make me some prototype designs on local host first."*
   from the samples, so it can be changed or removed.
   The root a key plays from is the note the drawn wave's last cycles are on.
 
-## F-CORE — what the plugin is for (from the brief; to be detailed after the choice)
+## F-CORE — what the plugin is for — ✅ BUILT (DSP REQ-drumfactory-1…6; Solaris R-INST-15, R-UI-24, R-VST-11)
 
 - **F-CORE-1 Make a drum sample** by drawing it or by editing one that exists (a preset, later a file).
 - **F-CORE-2 Know the note being drawn**: the wave carries a guide to the standard notes — which note each cycle is,
@@ -41,10 +41,15 @@ make me some prototype designs on local host first."*
 - **F-CORE-4 Start from a kick**: presets for every kind of kick (long 808, punchy house, short trap, techno, hard,
   sub drop, snappy, soft …), each a starting point to modify.
 - **F-CORE-5 Arstro's design**, and one instrument in three places as Pulsar is: a VST3 plugin, an application, an
-  instrument in Solaris.
+  instrument in Solaris. (**AMENDED (user, 2026-12-02: "make the plugin for me name Drum Factory by arstro … add
+  pulsar and drum factory to solaris"):** built as the plugin "Drum Factory by arstro" and as Solaris's instrument;
+  the application is not built yet.)
+- **F-CORE-6 The view** (user, 2026-12-02): Ctrl+wheel zooms at the pointer, Ctrl+drag drags the position — in the
+  face and in the prototype.
 
 ## Open questions the prototypes exist to answer
 
 1. ~~Drawn, shaped by curves, or both?~~ — answered by F-PROTO-3: drawn, and repaired by its tone curve.
-2. One sound at a time, or a kit of pads?
-3. What "edit existing sample" must mean first: a preset's curves, a drawn wave, or an audio file brought in?
+2. One sound at a time, or a kit of pads? — **built as one sound** (the chosen prototype B is one); a kit is not built.
+3. What "edit existing sample" must mean first? — a kick preset or a drawn wave, in the face; an audio file can be given
+   in Solaris (`set <dv>.sample=<file>`) and then edited in the face; the face itself has no file picker yet.

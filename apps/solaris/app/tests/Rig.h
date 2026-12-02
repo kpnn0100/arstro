@@ -123,7 +123,12 @@ namespace sltest
                 out.samples[(size_t)i * 2] = out.samples[(size_t)i * 2 + 1] = (float)(0.4 * std::sin(i * 0.05));
             return true;
         };
-        h.writeWav = [](const std::string &, const std::vector<std::vector<float>> &, int, int, std::string &) { return true; };
+        h.writeWav = [](const std::string &path, const std::vector<std::vector<float>> &ch, int, int, std::string &) {
+            // R-INST-15: a sound drawn in a window is kept by its name, so the decoder gives it back as written
+            const std::string name = fs::path(path).filename().string();
+            if (name.find("-drawn-") != std::string::npos && !ch.empty()) rigSounds()[name] = ch[0];
+            return true;
+        };
         // R-VIDEO-1: a picture is any .mp4/.mov/.mkv — ten seconds, 640×360 at 25 frames a second
         h.probeVideo = [](const std::string &path, arstro::solaris::VideoInfo &vi, std::string &err) {
             const auto ext = fs::path(path).extension().string();
@@ -301,6 +306,7 @@ namespace sltest
             svc = std::make_unique<SolarisService>(fakeHost(dir, audio));
             arstro::solaris_ui::AppHooks hooks;
             hooks.model = [this]() -> const arstro::solaris::AppModel & { return svc->model(); };
+            hooks.deviceSample = [this](const std::string &dv, std::vector<float> &mono, double &rate) { return svc->deviceSample(dv, mono, rate); }; // R-INST-15
             hooks.dispatch = [this](const std::string &line, std::string &err) {
                 sent.push_back(line);
                 return svc->dispatchText(line, err);

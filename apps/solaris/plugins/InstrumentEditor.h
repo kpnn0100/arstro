@@ -18,6 +18,7 @@
  */
 #pragma once
 #include "widgets/DevicePanel.h"
+#include "widgets/DrumFactoryEditor.h"
 #include "input/GestureRecognizer.h"
 #include "device/Device.h"
 #include <map>
@@ -40,6 +41,11 @@ namespace solaris_ui
         virtual void end(int index) = 0;
         /** A key heard through the plugin (a pad clicked) — velocity 0 is its note-off. */
         virtual void play(int pitch, int velocity) { (void)pitch; (void)velocity; }
+        /** R-VST-11: the sound a type that holds one holds (Drum Factory) — nullptr for the rest — and a drawn one given. */
+        virtual const std::vector<float> *sample() const { return nullptr; }
+        virtual double sampleRate() const { return 0.0; }
+        virtual int sampleRevision() const { return 0; }
+        virtual void setSample(const std::vector<float> &mono, double rate) { (void)mono; (void)rate; }
     };
 
     /** A kit's pads (R-VST-7, Drum Machine): one per key the registry names, in its order. A press plays the
@@ -103,13 +109,15 @@ namespace solaris_ui
 
         /** kind 0 press, 1 move, 2 release; button 0 left, 2 right — as Solaris's App takes them. */
         void pointer(int kind, double x, double y, int button, double timeMs, bool shift = false, bool ctrl = false);
-        void wheel(double x, double y, double notches, double timeMs);
+        void wheel(double x, double y, double notches, double timeMs, bool ctrl = false); // Ctrl: Drum Factory's zoom (R-UI-24)
         /** One frame: the host's values in, the panel advanced, laid out and drawn. */
         void render(artboard::IRenderTarget &t, double nowMs);
 
         DevicePanel &panel() { return *mPanel; }
         /** A kit's pads, over the panel (nullptr for a melodic instrument). */
         PadGrid *pads() { return mPads.get(); }
+        /** R-UI-24: Drum Factory's own face, in the panel's place (nullptr for every other type). */
+        DrumFactoryEditor *drum() { return mDrum.get(); }
         const solaris::AppModel &model() const { return mModel; }
         const DeviceType &type() const { return mType; }
 
@@ -123,6 +131,8 @@ namespace solaris_ui
         std::shared_ptr<artboard::Segment> mRoot;
         std::shared_ptr<DevicePanel> mPanel;
         std::shared_ptr<PadGrid> mPads;
+        std::unique_ptr<DrumAccess> mDrumAccess;
+        std::shared_ptr<DrumFactoryEditor> mDrum;
         artboard::GestureRecognizer mRecognizer;
         solaris::AppModel mModel;
         std::vector<double> mShown;     // the values the model was built from

@@ -150,7 +150,7 @@ namespace vst3
                     {
                     case ButtonPress:
                         if (e.xbutton.button == 4 || e.xbutton.button == 5)
-                            mEditor.wheel(e.xbutton.x, e.xbutton.y, e.xbutton.button == 4 ? 1.0 : -1.0, now);
+                            mEditor.wheel(e.xbutton.x, e.xbutton.y, e.xbutton.button == 4 ? 1.0 : -1.0, now, (e.xbutton.state & ControlMask) != 0);
                         else if (e.xbutton.button == 1 || e.xbutton.button == 3)
                             mEditor.pointer(0, e.xbutton.x, e.xbutton.y, e.xbutton.button == 3 ? 2 : 0, now, (e.xbutton.state & ShiftMask) != 0,
                                             (e.xbutton.state & ControlMask) != 0);

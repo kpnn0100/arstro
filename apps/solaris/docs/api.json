@@ -1441,6 +1441,18 @@
       "requirement": "R-VST-6"
     },
     {
+      "verb": "device draw",
+      "usage": "device draw <dv> [--data <base64 16-bit mono>] [--rate <Hz>] [--root <note>]",
+      "args": "<dv>",
+      "flags": [
+        "data=<base64 16-bit mono>",
+        "rate=<Hz>",
+        "root=<note>"
+      ],
+      "summary": "Give a device that plays a sound (Drum Factory) a sound DRAWN in its window (R-INST-15): `--data` the samples, 16-bit little-endian mono in base64 (DSP util/SampleText.h), `--rate` theirs (default the song's), `--root` the note it is tuned to. Kept as a WAV beside the song (`<song>-<dv>-drawn-<k>.wav`, never overwritten) and set as the device's sample — ONE edit, so undo gives the sound before. The song must have been saved once.",
+      "requirement": "R-INST-15"
+    },
+    {
       "verb": "map add",
       "usage": "map add <cc> <address>",
       "args": "<cc> <address>",
@@ -9683,6 +9695,86 @@
           "min": -1.0,
           "max": 1.0,
           "default": 0.0,
+          "integer": false,
+          "log": false
+        }
+      ]
+    },
+    {
+      "type": "drumfactory",
+      "label": "Drum Factory",
+      "kind": "instrument",
+      "summary": "A drum you draw: one sample — drawn by hand, edited, or rendered from a kick recipe — tuned to a root note and played resampled from it, so it sits in the song's key; a fade-out applied as it plays; eight voices.",
+      "params": [
+        {
+          "name": "root",
+          "label": "Root",
+          "unit": "",
+          "min": 12.0,
+          "max": 96.0,
+          "default": 33.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "tune",
+          "label": "Tune",
+          "unit": "ct",
+          "min": -100.0,
+          "max": 100.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "fade.start",
+          "label": "Fade Start",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 4000.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "fade.length",
+          "label": "Fade Length",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 4000.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "fade.shape",
+          "label": "Fade Shape",
+          "unit": "",
+          "choices": [
+            "smooth",
+            "linear",
+            "fast",
+            "slow"
+          ],
+          "default": "smooth"
+        },
+        {
+          "name": "volume",
+          "label": "Volume",
+          "unit": "dB",
+          "min": -60.0,
+          "max": 6.0,
+          "default": -6.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "velocity",
+          "label": "Velocity",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.5,
           "integer": false,
           "log": false
         }

@@ -131,6 +131,9 @@ namespace solaris_ui
         mProject->onNotice = [this](const std::string &s) { showToast(s); };
         mProject->onCopy = [this](const std::string &text) { copy(text); };
         mProject->windows().onRollOpened = [this] { mRollKeys = true; }; // R-ROLL-8 (D-25): a roll opened takes the keys
+        mProject->windows().deviceSample = [this](const std::string &dv, std::vector<float> &mono, double &rate) { // R-INST-15
+            return mHooks.deviceSample && mHooks.deviceSample(dv, mono, rate);
+        };
         mProject->windows().videoFrame = [this](const std::string &file, double t, int bw, int bh, VideoImage &out) { // R-VIDEO-1
             return onVideoFrame && onVideoFrame(file, t, bw, bh, out);
         };

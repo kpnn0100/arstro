@@ -1,4 +1,6 @@
 #include "DevicePanel.h"
+#include "DrumFactoryEditor.h"
+#include "../../../../core/DigitalSignalProcessing/src/util/SampleText.h" // the one codec (DSP REQ-drumfactory-6)
 #include "FaceLayouts.h"
 #include "AnalogFace.h"
 #include "ParamMenu.h"
@@ -190,8 +192,71 @@ namespace solaris_ui
         return nullptr;
     }
 
+    /** R-UI-24: Drum Factory's face over Solaris's grammar — a value the model's, an edit one `set` line, a drawn sound
+     *  ONE `device draw` line (kept as a file beside the song: undo gives the sound before), a key `note preview`. The
+     *  sound is the host's decode of the device's sample; its revision moves when the model names another file. */
+    class SolarisDrumAccess : public DrumAccess
+    {
+    public:
+        explicit SolarisDrumAccess(DevicePanel &p) : mP(p) {}
+        double value(const std::string &param) const override
+        {
+            if (const auto *d = mP.model())
+                for (const auto &pm : d->params)
+                    if (pm.name == param) return pm.value;
+            return 0.0;
+        }
+        void set(const std::string &param, double v) override
+        {
+            if (mP.onCommand) mP.onCommand("set " + mP.mDevice + "." + param + "=" + storeText(v, false));
+        }
+        const std::vector<float> &sample() const override { refresh(); return mSample; }
+        double sampleRate() const override { refresh(); return mRate; }
+        int sampleRevision() const override { refresh(); return mRevision; }
+        void commit(const std::vector<float> &mono, double rate, int root) override
+        {
+            if (!mP.onCommand) return;
+            char r[32];
+            std::snprintf(r, sizeof r, "%.0f", rate);
+            mP.onCommand("device draw " + mP.mDevice + " --data " + encodePcm16(mono) + " --rate " + r + " --root " + std::to_string(root));
+        }
+        void play(int pitch, int velocity) override
+        {
+            if (mP.onCommand && !mP.mStrip.empty()) mP.onCommand("note preview " + mP.mStrip + " " + std::to_string(pitch) + " --vel " + std::to_string(std::max(1, velocity)));
+        }
+
+    private:
+        void refresh() const
+        {
+            const auto *d = mP.model();
+            const std::string file = d ? d->sample : std::string();
+            if (mRead && file == mFile) return;
+            mRead = true;
+            mFile = file;
+            mSample.clear();
+            if (mP.readSample) mP.readSample(mP.mDevice, mSample, mRate);
+            ++mRevision;
+        }
+        DevicePanel &mP;
+        mutable std::vector<float> mSample;
+        mutable double mRate = 48000.0;
+        mutable std::string mFile;
+        mutable bool mRead = false;
+        mutable int mRevision = 0;
+    };
+
     void DevicePanel::build(const solaris::DeviceModel &d)
     {
+        if (d.type == "drumfactory" && analogFace)
+        {
+            // R-UI-24: a drum drawn by hand has its own face — in the list's place
+            mDrumAccess = std::make_shared<SolarisDrumAccess>(*this);
+            mDrum = std::make_shared<DrumFactoryEditor>(*mDrumAccess);
+            addChild(mDrum);
+            mBody->visible = false;
+            mBuilt = true;
+            return;
+        }
         if (d.instrument && analogFace && d.plugin.empty()) // a plugin's face is its own editor (N26): here, its list
         {
             // R-UI-12: an instrument's face — the same generated parameters, as a hardware panel
@@ -296,6 +361,13 @@ namespace solaris_ui
     {
         const double W = width.value(), H = height.value();
         const double bodyH = std::max(0.0, H - bodyTop());
+        if (mDrum)
+        {
+            // its own size, centred: the window's size never moves a control (R-UI-24)
+            mDrum->x.set(std::max(0.0, std::floor((W - DrumFactoryEditor::kWidth) * 0.5)));
+            mDrum->y.set(bodyTop());
+            return;
+        }
         if (mFace)
         {
             // the face flows its modules into the width; the panel scrolls it (R6)

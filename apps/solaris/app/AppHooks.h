@@ -13,6 +13,7 @@
 #include "AppModel.h"
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace arstro
 {
@@ -22,6 +23,9 @@ namespace solaris_ui
     {
         std::function<const solaris::AppModel &()> model;
         std::function<bool(const std::string &commandLine, std::string &err)> dispatch;
+        /** R-INST-15: the sound a device that plays one holds (Drum Factory's window draws it) — the service's
+         *  `deviceSample`. Unset: such a window shows no sound. */
+        std::function<bool(const std::string &device, std::vector<float> &mono, double &rate)> deviceSample;
     };
 }
 }

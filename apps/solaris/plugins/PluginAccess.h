@@ -21,6 +21,10 @@ namespace solaris_ui
         void perform(int i, double v) override { mC.editPerform(i, v); }
         void end(int i) override { mC.editEnd(i); }
         void play(int pitch, int velocity) override { mC.playNote(pitch, velocity); } // a pad: through the processor (REQ-vst-7)
+        const std::vector<float> *sample() const override { return mC.type().takesSample ? &mC.sample() : nullptr; }
+        double sampleRate() const override { return mC.sampleRate(); }
+        int sampleRevision() const override { return mC.sampleRevision(); }
+        void setSample(const std::vector<float> &mono, double rate) override { mC.setSample(mono, rate); } // REQ-vst-11
 
     private:
         vst3::Controller &mC;

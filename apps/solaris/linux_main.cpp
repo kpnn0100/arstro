@@ -384,6 +384,7 @@ int main(int argc, char **argv)
     AppHooks hooks;
     hooks.model = [a]() -> const solaris::AppModel & { return a->svc.model(); };
     hooks.dispatch = [a](const std::string &line, std::string &err) { return a->svc.dispatchText(line, err); };
+    hooks.deviceSample = [a](const std::string &dv, std::vector<float> &mono, double &rate) { return a->svc.deviceSample(dv, mono, rate); }; // R-INST-15
     a->app = std::make_unique<App>(hooks, (double)kW, (double)kH);
     // R-RENDER-4: the host hears the service's events; a render written is said in the window (the app links no service)
     a->svc.subscribe([a](const solaris::Event &e) {

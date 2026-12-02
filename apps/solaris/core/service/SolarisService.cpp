@@ -1,4 +1,5 @@
 #include "SolarisService.h"
+#include "util/SampleText.h"
 #include "Versions.h"
 #include "Bindings.h"
 #include "ApiDoc.h"
@@ -264,6 +265,9 @@ namespace solaris
             break;
         case K::DeviceEditor:
             ok = pluginEditor(c, err);
+            break;
+        case K::DeviceDraw:
+            ok = deviceDraw(c, err);
             break;
         case K::MapAdd: case K::MapRemove: case K::MapList: case K::MapLearn:
             ok = mapCommand(c, err);
@@ -636,6 +640,60 @@ namespace solaris
         if (!f) return false;
         text.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
         return true;
+    }
+
+    bool SolarisService::deviceDraw(const Command &c, std::string &err)
+    {
+        // R-INST-15: a sound drawn in a window — kept as a file beside the song, then the device's sample (one edit)
+        const std::string dv = c.args[0];
+        DeviceNode *d = mProject.device(dv);
+        if (!d) { err = "no device `" + dv + "`"; return false; }
+        const DeviceType *t = DeviceRegistry::find(d->type);
+        if (!t || !t->takesSample || t->takesDefinition) { err = dv + " (" + d->type + ") plays no drawn sound — only a device like drumfactory does"; return false; }
+        if (mPath.empty()) { err = "save the song first: a drawn sound is kept as a file beside it"; return false; }
+        if (!mHost.writeWav) { err = "this build cannot write audio files"; return false; }
+        std::vector<float> mono;
+        if (!c.has("data") || !decodePcm16(c.flag("data"), mono) || mono.empty()) { err = "--data must be the sound: 16-bit mono in base64"; return false; }
+        double rate = mProject.header.sampleRate;
+        if (c.has("rate") && !(std::istringstream(c.flag("rate")) >> rate && rate >= 8000.0 && rate <= 384000.0)) { err = "--rate must be 8000 … 384000"; return false; }
+        const fs::path song(mPath);
+        std::string path;
+        for (int k = 1; path.empty() || fs::exists(path); ++k) // never over a file a past version still names
+            path = (song.parent_path() / (song.stem().string() + "-" + dv + "-drawn-" + std::to_string(k) + ".wav")).string();
+        if (!mHost.writeWav(path, {mono}, (int)std::lround(rate), 16, err)) return false;
+        std::string stored;
+        if (!setAddress(dv + ".sample", path, stored, err)) return false;
+        mPending.push_back(Event(Event::Kind::ParamsChanged).with("address", dv + ".sample").with("value", stored)); // held until it lands (D-1)
+        if (c.has("root"))
+        {
+            if (!setAddress(dv + ".root", c.flag("root"), stored, err)) return false;
+            mPending.push_back(Event(Event::Kind::ParamsChanged).with("address", dv + ".root").with("value", stored));
+        }
+        mOutput = relativePath(path) + "\n"; // what it was kept as
+        return true;
+    }
+
+    bool SolarisService::deviceSample(const std::string &dv, std::vector<float> &mono, double &rate)
+    {
+        DeviceNode *d = mProject.device(dv);
+        const DeviceType *t = d ? DeviceRegistry::find(d->type) : nullptr;
+        if (!t || !t->takesSample) return false;
+        if (!d->sample.empty())
+        {
+            auto pcm = pcmFor(d->sample);
+            if (!pcm || pcm->frames <= 0) return false;
+            mono.resize((size_t)pcm->frames);
+            for (long long i = 0; i < pcm->frames; ++i)
+            {
+                double s = 0.0;
+                for (int ch = 0; ch < pcm->channels; ++ch) s += pcm->at(i, ch);
+                mono[(size_t)i] = (float)(s / std::max(1, pcm->channels));
+            }
+            rate = mPcmRate;
+            return true;
+        }
+        auto fresh = DeviceRegistry::create(d->type); // none given: the device's own sound
+        return fresh && fresh->sampleData(mono, rate);
     }
 
     std::shared_ptr<const engine::Pcm> SolarisService::pcmFor(const std::string &src)

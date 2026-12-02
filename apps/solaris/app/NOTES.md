@@ -369,3 +369,10 @@ with `set <dv>.sample=<file.sfz>` — a browser drop of an .sfz onto the device 
   aim. Use `tabRect`, `stepRect`, `isSelector`, `isPower`; a lamp key's `keyRect(i, 0 or 1)` is the one key.
 - **A choice's name with a space is sent quoted** (D-31) — assert the quoted line.
 - **`pulsar shot --page k`** renders a page of the real face without a display — the quickest look at a layout change.
+
+## Drum Factory's face (R-UI-24)
+- A press in the wave is a drawing step; **Ctrl+press is a pan**, Ctrl+wheel a zoom at the pointer — tests use
+  `editor.pointer(..., ctrl=true)` / `App::wheel(..., ctrl=true)`.
+- A drawing reaches the song only at the release: ONE `device draw` line (the working copy is the editor's until
+  then). `waveAmount()` < 1 means a sound replaced from outside is fading in.
+- The embedded face has no ◀ ▶ glyphs: the steps are drawn as triangles.

@@ -66,7 +66,7 @@ dsp."*
 - **R-DSP-5 Splitting at note events is the host's job.** A device renders whole blocks; the engine
   splits a block at every note event so a note starts on its exact sample (was SR-TIME-3).
 
-## R-INST — instruments — ✅ IMPLEMENTED (DR-INST-1, DR-INST-2; played through Solaris's engine, DR-ENG-1) — 5 ✅ (the piano, DR-INST-5) — 1 amended ✅ (stereo unison, DR-INST-1) — 2 amended ✅ (crash and ride, DR-INST-2) — 12 ✅ (the guitar, DR-INST-12) — 14 ✅ (Pulsar, DR-INST-14)
+## R-INST — instruments — ✅ IMPLEMENTED (DR-INST-1, DR-INST-2; played through Solaris's engine, DR-ENG-1) — 5 ✅ (the piano, DR-INST-5) — 1 amended ✅ (stereo unison, DR-INST-1) — 2 amended ✅ (crash and ride, DR-INST-2) — 12 ✅ (the guitar, DR-INST-12) — 14 ✅ (Pulsar, DR-INST-14) — 15 ✅ (Drum Factory, DR-INST-15)
 
 The user's request (2026-10-08): *"make me some basic instruments: Drum Machine, Basic Synth with 2
 OSC."*
@@ -115,6 +115,15 @@ OSC."*
   **Its window** is the generated face (R-UI-12), which must draw what this synth is: the unison's voices fanned in the
   oscillator's screen, the pulse at its width, the LADDER's response (four poles, its resonance) by its mode, a
   filter switched off as a flat line. The Basic Synth stays, for songs that use it.
+- **R-INST-15 Drum Factory — a drum drawn by hand, played in tune** ✅ (DR-INST-15) (user request, 2026-12-02: *"make
+  the plugin for me name Drum Factory by arstro … add pulsar and drum factory to solaris"*). The DSP library's
+  `drumfactory` (REQ-drumfactory-1…6) is an instrument here with no engine code of its own (R-DSP-2): `clip add
+  --instrument drumfactory`; its parameters addresses; its sound the device's own first kick until given one. A sound
+  drawn in its window reaches the song as ONE command, `device draw <dv> --data <base64 16-bit mono> [--rate]
+  [--root]`: kept as a WAV beside the song (`<song>-<dv>-drawn-<k>.wav`, never over a file a past state names) and set
+  as the device's `sample` with its root — one undo step gives back the sound and the root before. Refused, naming
+  why, for a device that plays no drawn sound, data that is not a sound, a rate outside 8 … 384 kHz, an unsaved song.
+  `SolarisService::deviceSample` gives a window the sound a device holds (its file decoded, or the device's own).
 - **R-INST-14 Pulsar — the analog voice through its own rack, the DSP library's** ✅ (DR-INST-14) (user request,
   2026-12-02: *"now make pulsa like an analog synth with cool 2.5d UI like a real synth … i want a professional vst3
   synth that can use for most of the case, focus on future bass, dubstep, melodic dubstep, festival trap, then add that
@@ -864,7 +873,7 @@ the object it belongs to, shows it on the timeline, and that property will use a
   note is deleted. A note value chosen in the Length menu (R-ROLL-10) still sets the length. Until a note is selected: the
   last length, velocity 100, chance 1. The view's, not a command.
 
-## R-VST — VST3 — ✅ BUILT 1–5 (user request, 2026-10-09; replaces R-INST-4's VST3 half; DR-VST-1; 6 reserved) — 7, 8 ✅ (the plugins' own editor — the shared panel, Drum Machine's pads — DR-VST-7) — 9 ✅ (Pulsar as a plugin, DR-VST-9) — 10 ✅ (only Pulsar, DR-VST-10)
+## R-VST — VST3 — ✅ BUILT 1–5 (user request, 2026-10-09; replaces R-INST-4's VST3 half; DR-VST-1; 6 reserved) — 7, 8 ✅ (the plugins' own editor — the shared panel, Drum Machine's pads — DR-VST-7) — 9 ✅ (Pulsar as a plugin, DR-VST-9) — 10 ✅ (only Pulsar, DR-VST-10) — 11 ✅ (Drum Factory by arstro; names, DR-VST-11)
 
 The user: *"need to sync with current workflow of other apps that use VST3 (because this will use
 VST3 later) — install the VST3 SDK and adapt Basic Synth and Drum Machine to VST3."* No app in the
@@ -906,6 +915,11 @@ controller, normalised parameters and saved state.
   rendered headless at its size and looked at; a slider dragged makes `performEdit` with the shared
   mapping's value; a host change is caught mid-tween; a pad click reaches the processor as a note; and
   the editor runs embedded in a real VST3 host window on X11 (the SDK's editor host, L5).
+- **R-VST-11 Drum Factory by arstro, and the plugins named by their maker** (user, 2026-12-02: *"make the plugin for
+  me name Drum Factory by arstro, pulsar need also name by arstro"*). `ArstroDrumFactory.vst3`, "Drum Factory by arstro"
+  (DSP REQ-drumfactory-5, REQ-vst-11), its editor R-UI-24, its drawn sound in its state; Pulsar listed as "Pulsar by
+  arstro"; vendor "arstro". **AMENDS R-VST-10** ("Pulsar is the only plugin") — there are two, each made from scratch
+  as asked. A host keeps finding Pulsar by its unchanged class id.
 - **R-VST-10 Pulsar is the only plugin** (user request, 2026-12-02: *"now remove all other plugin beside pulsar — we
   will now start to make every plugin from scratch"*). Basic Synth and Drum Machine are no longer plugins (DSP
   REQ-vst-9): not built, not installed, their editors not compiled. **AMENDS R-VST-2, -5, -7, -8** where they name
@@ -1660,7 +1674,7 @@ a process is the host's (law 12).
   returning); the growl talking (**detailed while building it, G2:** a syllable a sixteenth, open and shut in turn — its
   mouth cycling every eighth); the field; the range.
 
-## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19) — 20 ✅ (pages, selectors, lamp keys, DR-UI-20) — 21 ✅ (the Neon face, DR-UI-21) — 22 ✅ (a designed layout, modulation by hand, DR-UI-22) — 23 ✅ (the demo's face, a drawn LFO, tabs dragged, DR-UI-23)
+## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19) — 20 ✅ (pages, selectors, lamp keys, DR-UI-20) — 21 ✅ (the Neon face, DR-UI-21) — 22 ✅ (a designed layout, modulation by hand, DR-UI-22) — 23 ✅ (the demo's face, a drawn LFO, tabs dragged, DR-UI-23) — 24 ✅ (Drum Factory's face, DR-UI-24)
 
 - **R-UI-1 Two screens, as Interstellar:** Home (R-HOME) and the Project view.
 - **R-UI-2 The accent is orange, `#DD5A0C`, the only forked token.**
@@ -1948,6 +1962,19 @@ a process is the host's (law 12).
   still shows its group; a tab not shown can be dragged too.
   (d) **The wheels** (the application): the pitch wheel is the hand's while held and springs home eased; the mod
   wheel stays where it is left. Tempo: − and =; the octave: Z and X; presets: the nameplate's steps, or , and . .
+- **R-UI-24 Drum Factory's face: draw a drum, keep it in tune** (user, 2026-12-02, choosing direction B of the
+  prototypes in `apps/drumfactory/prototypes` and adding: *"need to have option to draw from scratch and user can modify
+  the tone curve, so that bad drawing got a way to fix to snap to the tone, also fadeout mechanic"*, then *"ctrl scroll
+  should zoom, and ctrl drag should drag the position"*). `DrumFactoryEditor`, the Arstro look, ONE size (1120 × 720,
+  centred in a larger window — the window's size never moves a control), the same face in the plugin's editor and in
+  Solaris's window: the WAVE drawn with a tool (Pencil, Smooth, Level, Fade out — the fade the device's `fade.*`, kept
+  apart from the samples; its shape a key), a ruler naming every cycle by its note and cents, a GUIDE note's lines to
+  draw against, ghost lines of the nearest notes at the pointer; the TONE CURVE — every cycle's note on a lane ruled a
+  line a note: a cycle dragged onto a line (Alt: between) or Snap all to notes / Even out / Tail to one note RETUNES
+  the wave (each cycle resampled to its note's length); the KICKS (the library's twelve) and New blank; the root and the
+  guide stepped; tune, volume, velocity; a keybed (C1 … C3) that plays it from its root. **The view: Ctrl+wheel zooms at
+  the pointer, the wheel moves along, Ctrl+drag or the overview strip drags it** — none of them an edit. Every drawing
+  step is the working copy; the release is ONE edit (Solaris: one `device draw` line; a plugin: its host's edits).
 
 ## R-NFR — non-functional — 📋 SPECIFIED
 
