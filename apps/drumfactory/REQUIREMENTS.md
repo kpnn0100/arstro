@@ -8,7 +8,7 @@ this is for user making their own sample that fit project and play the sample at
 guide for standard note so that user know what note they are drawing — this plugin will follow arstro theme design —
 make me some prototype designs on local host first."*
 
-## F-PROTO — prototypes before anything else — 🚧 SHOWN, awaiting the user's choice
+## F-PROTO — prototypes before anything else — 🚧 direction chosen (B, F-PROTO-3); the build not started
 
 - **F-PROTO-1** Before any engine or plugin code: interactive prototype designs, served on this machine only
   (`prototypes/`, `python3 -m http.server` on 127.0.0.1 — never published), in the Arstro look (the suite's dark
@@ -16,6 +16,20 @@ make me some prototype designs on local host first."*
 - **F-PROTO-2** A prototype must let the brief be FELT, not read: a kick is drawn or edited, heard, and played at
   other notes; the note guide is on the wave. What a prototype does in the browser is a sketch of behaviour, not the
   engine: the sound of the plugin will be the DSP library's (Solaris law 1).
+
+- **F-PROTO-3 The direction is B, Draw — with three additions** (user, 2026-12-02, on the prototypes: *"Draw seem to
+  work but need to have option to draw from scratch and user can modify the tone curve, so that bad drawing got a way
+  to fix to snap to the tone, also fadeout mechanic for user"*). **Answers open question 1:** the wave is drawn; the
+  curve is how a drawing is REPAIRED, not how a kick is first made. Shown in prototype B:
+  (a) **From scratch**: New blank gives silence to draw into, with a GUIDE NOTE — a line every cycle of that note — to
+  draw against.
+  (b) **The tone curve**: under the wave, the note of every cycle that was drawn, on a lane with a line a note; a
+  cycle dragged (or many swept across) is put on a note line and the wave is RE-TIMED to match — each cycle
+  resampled to its note's length; Snap all to notes, Even out (a shaky curve steadied), Tail to one note (the kick's
+  body held on its root). A drawing 48 cents off came out within 1 cent of its lines.
+  (c) **Fade out**: a stretch dragged across dies away along a chosen curve (smooth, linear, fast, slow); kept apart
+  from the samples, so it can be changed or removed.
+  The root a key plays from is the note the drawn wave's last cycles are on.
 
 ## F-CORE — what the plugin is for (from the brief; to be detailed after the choice)
 
@@ -31,7 +45,6 @@ make me some prototype designs on local host first."*
 
 ## Open questions the prototypes exist to answer
 
-1. Is a kick DRAWN as a wave (samples under the pencil), SHAPED by curves (a pitch curve over note lines, a level
-   curve), or both — and which is the first screen?
+1. ~~Drawn, shaped by curves, or both?~~ — answered by F-PROTO-3: drawn, and repaired by its tone curve.
 2. One sound at a time, or a kit of pads?
 3. What "edit existing sample" must mean first: a preset's curves, a drawn wave, or an audio file brought in?

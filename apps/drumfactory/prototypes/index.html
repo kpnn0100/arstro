@@ -77,14 +77,18 @@ footer{color:var(--dim);font-size:11px;padding:0 18px 16px;max-width:1500px;marg
   <!-- B: draw -->
   <section class="app" id="B">
     <div class="bar"><span class="brand">DRUM <i>FACTORY</i></span><select class="sel preset"></select><button class="btn pri play">▶ Play</button>
-      <div class="tools"><button class="btn tool on" data-t="pencil">Pencil</button><button class="btn tool" data-t="smooth">Smooth</button><button class="btn tool" data-t="level">Level</button>
-        <button class="btn" data-a="norm">Normalize</button><button class="btn" data-a="reset">Back to the preset</button></div>
+      <div class="tools"><button class="btn" data-a="blank">New blank</button><button class="btn tool on" data-t="pencil">Pencil</button><button class="btn tool" data-t="smooth">Smooth</button><button class="btn tool" data-t="level">Level</button>
+        <button class="btn tool" data-t="fade">Fade out</button><select class="sel fshape" title="the fade's curve"><option value="smooth">smooth</option><option value="linear">linear</option><option value="fast">fast</option><option value="slow">slow</option></select><button class="btn" data-a="nofade">No fade</button>
+        <button class="btn" data-a="norm">Normalize</button><button class="btn" data-a="reset">Back to the preset</button>
+        <span class="kv">guide <select class="sel guide" title="lines one cycle of this note apart, to draw against"></select></span></div>
       <span class="kv" style="margin-left:auto">zoom <input type="range" class="zoom" min="1" max="60" value="8" style="vertical-align:middle;accent-color:var(--acc)"> at <input type="range" class="pos" min="0" max="1000" value="0" style="vertical-align:middle;accent-color:var(--acc)"></span></div>
     <div class="grid" style="grid-template-columns:200px 1fr">
-      <div class="cell" style="grid-row:span 2"><p class="ttl">KICKS</p><div class="list presets"></div></div>
+      <div class="cell" style="grid-row:span 3"><p class="ttl">KICKS</p><div class="list presets"></div></div>
       <div class="cell"><p class="ttl">DRAW THE WAVE — the ruler above names every cycle; the ghost lines show one cycle of the note under the pointer<span class="cyc"></span></p>
-        <canvas class="wave" height="330"></canvas><p class="hint" style="margin:8px 0 0">Pencil: draw samples. Smooth: rub out the edges. Level: drag up or down to make a stretch louder or quieter. The whole sample is the strip underneath.</p></div>
-      <div class="cell"><canvas class="mini" height="56"></canvas></div>
+        <canvas class="wave" height="280"></canvas><p class="hint" style="margin:8px 0 0">Pencil: draw samples. Smooth: rub out the edges. Level: drag up or down to make a stretch louder or quieter. Fade out: drag across the stretch that should die away. New blank: draw from nothing — pick a guide note and its lines show where each cycle should end.</p></div>
+      <div class="cell"><p class="ttl">TONE CURVE — the note of every cycle you drew. Drag a cycle (or sweep across many) to put it on a note line: the wave is re-timed to match<span class="tools"><button class="btn" data-a="snap">Snap all to notes</button><button class="btn" data-a="even">Even out</button><button class="btn" data-a="root">Tail to one note</button></span></p>
+        <canvas class="plane" height="170"></canvas></div>
+      <div class="cell" style="grid-column:2"><canvas class="mini" height="56"></canvas></div>
     </div>
     <div class="cell" style="border-top:1px solid var(--line)"><p class="ttl">PLAY IT AT ANY NOTE<span class="kv">root <b class="rootv"></b></span></p><div class="keys"></div></div>
   </section>
@@ -136,11 +140,22 @@ function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
 function App(el,opt){
-  const kit=opt.kit?PRESETS.slice(0,8).map(clone):[clone(PRESETS[0])];let cur=0,y=render(kit[0]),custom=null,tool="pencil",zoom=8,pos=0,hover=-1,downKey=null;
+  const kit=opt.kit?PRESETS.slice(0,8).map(clone):[clone(PRESETS[0])];let cur=0,y=render(kit[0]),custom=null,tool="pencil",zoom=8,pos=0,hover=-1,downKey=null,fade={a:null,b:null,shape:"smooth",from:0},guide=0;
   const K=()=>kit[cur], root=()=>Math.round(K().pitch[K().pitch.length-1][1]), buf=()=>custom||y;
   const $=s=>el.querySelector(s),$$=s=>[...el.querySelectorAll(s)];
-  function setPreset(i){kit[cur]=clone(PRESETS[i]);custom=null;refresh();hit()}
-  function hit(key){play(buf(),root(),key??root())}
+  function setPreset(i){kit[cur]=clone(PRESETS[i]);custom=null;fade.a=fade.b=null;refresh();hit()}
+  // what is heard: the wave, through its fade (the fade is kept apart from the samples, so it can be changed or removed)
+  const FADE={linear:x=>x,smooth:x=>x*x*(3-2*x),fast:x=>x*x*x,slow:x=>1-Math.pow(1-x,3)};
+  function out(){const s=buf();if(!opt.draw||fade.a==null||fade.b<=fade.a)return s;const o=Float32Array.from(s),f=FADE[fade.shape];for(let i=fade.a;i<o.length;i++)o[i]*=i>=fade.b?0:f(1-(i-fade.a)/(fade.b-fade.a));return o}
+  // the root of a drawn wave is the note its last cycles are on
+  const drawnRoot=()=>{if(!custom)return null;const cs=cycles(custom);if(!cs.length)return guide||null;const tail=cs.slice(-Math.min(6,cs.length)).map(c=>c.note).sort((a,b)=>a-b);return Math.round(tail[tail.length>>1])};
+  function hit(key){const r=opt.draw&&drawnRoot()!=null?drawnRoot():root();play(out(),r,key??r)}
+  // re-time the wave so each cycle is the length of its target note (a cycle with no target keeps its own)
+  function retune(target){const src=custom,cs=cycles(src);if(!cs.length)return;const parts=[src.subarray(0,cs[0].a)];let n=cs[0].a;
+    cs.forEach((c,k)=>{const want=target(c,k),len0=c.b-c.a,len1=want==null?len0:Math.max(8,Math.round(SR/hz(want))),seg=new Float32Array(len1);
+      for(let i=0;i<len1;i++){const x=i*len0/len1,j=Math.floor(x),f=x-j;seg[i]=src[c.a+j]*(1-f)+(src[Math.min(c.a+j+1,src.length-1)])*f}parts.push(seg);n+=len1});
+    const tail=src.subarray(cs[cs.length-1].b);parts.push(tail);n+=tail.length;const o=new Float32Array(n);let at=0;parts.forEach(p=>{o.set(p,at);at+=p.length});
+    if(fade.a!=null){const r=n/src.length;fade.a=Math.round(fade.a*r);fade.b=Math.round(fade.b*r)}custom=o}
   // presets
   const sel=$(".preset");if(sel){PRESETS.forEach((p,i)=>sel.add(new Option(p.name,i)));sel.onchange=()=>setPreset(+sel.value)}
   const list=$(".presets");if(list)PRESETS.forEach((p,i)=>{const b=document.createElement("button");b.innerHTML=`${p.name}<small>${p.tag}</small>`;b.onclick=()=>{setPreset(i);if(sel)sel.value=i};list.append(b)});
@@ -156,32 +171,61 @@ function App(el,opt){
   // the wave, with its note guide
   const wave=$(".wave");
   function view(){const n=buf().length;if(!opt.draw)return[0,n];const span=Math.max(64,Math.round(n/zoom));const a=Math.round((n-span)*pos/1000);return[a,a+span]}
-  function drawWave(){const{g,w,h}=fit(wave),yb=buf(),[a,b]=view(),top=opt.draw?26:18,mid=top+(h-top)/2,amp=(h-top)/2-6,cs=cycles(yb);
+  function drawWave(){const{g,w,h}=fit(wave),yb=out(),[a,b]=view(),top=opt.draw?26:18,mid=top+(h-top)/2,amp=(h-top)/2-6,cs=cycles(buf());
     g.clearRect(0,0,w,h);g.font="10px "+css("--mono");g.textBaseline="middle";
     const X=i=>(i-a)/(b-a)*w;
     // the ruler: every cycle a band in its note's colour, named when there is room
     cs.forEach((c,k)=>{const x0=X(c.a),x1=X(c.b);if(x1<0||x0>w)return;g.fillStyle=hue(c.note);g.globalAlpha=k%2?.55:.8;g.fillRect(x0,0,Math.max(1,x1-x0-1),top-6);g.globalAlpha=.09;g.fillRect(x0,top,x1-x0,h-top);g.globalAlpha=1;
       if(x1-x0>26){const cents=Math.round((c.note-Math.round(c.note))*100);g.fillStyle="#0c0c0d";g.fillText(name(c.note)+(x1-x0>62?` ${cents>=0?"+":""}${cents}`:""),x0+4,(top-6)/2+.5)}});
     g.strokeStyle=css("--line");g.beginPath();g.moveTo(0,mid);g.lineTo(w,mid);g.stroke();
+    // the guide note: a line every cycle of it, from the start — what to draw against on a blank wave
+    if(opt.draw&&guide){const len=SR/hz(guide);if(len/(b-a)*w>5){g.strokeStyle="#2c2c30";g.fillStyle=css("--dim");for(let k=Math.ceil(a/len);k*len<b;k++){const x=X(k*len);g.beginPath();g.moveTo(x,top);g.lineTo(x,h);g.stroke()}g.fillText("guide "+name(guide)+" · "+hz(guide).toFixed(1)+" Hz",6,top+9)}}
+    // the fade: the stretch it covers, and its curve
+    if(opt.draw&&fade.a!=null&&fade.b>fade.a){const x0=X(fade.a),x1=X(fade.b);g.fillStyle="#dd5a0c14";g.fillRect(x0,top,Math.max(0,w-x0),h-top);g.strokeStyle=css("--acc2");g.setLineDash([5,4]);g.beginPath();g.moveTo(x0,top);g.lineTo(x0,h);g.moveTo(x1,top);g.lineTo(x1,h);g.stroke();g.setLineDash([]);
+      g.beginPath();for(let k=0;k<=40;k++){const t=k/40,xx=x0+(x1-x0)*t,yy=top+4+(1-FADE[fade.shape](1-t))*(mid-top-8);k?g.lineTo(xx,yy):g.moveTo(xx,yy)}g.stroke();g.fillStyle=css("--acc2");g.fillText("fade out · "+Math.round((fade.b-fade.a)/SR*1000)+" ms",x0+5,h-9)}
     // one cycle of the note under the pointer, as ghost lines: how wide that note is HERE
     if(opt.draw&&hover>=0){const c=cs.find(c=>hover>=c.a&&hover<c.b);const n0=Math.round(c?c.note:noteOf(60));[n0-1,n0,n0+1].forEach((n,j)=>{const len=SR/hz(n),x0=X(hover),x1=X(hover+len);g.strokeStyle=j===1?css("--acc2"):css("--dim");g.setLineDash([3,3]);g.beginPath();g.moveTo(x1,top);g.lineTo(x1,h);g.stroke();g.setLineDash([]);g.fillStyle=j===1?css("--acc2"):css("--mut");g.fillText(name(n),x1+3,h-8-(j*11))});
       g.strokeStyle=css("--mut");g.beginPath();g.moveTo(X(hover),top);g.lineTo(X(hover),h);g.stroke()}
     g.strokeStyle=css("--acc");g.lineWidth=1.4;g.beginPath();const step=Math.max(1,(b-a)/w/2);for(let i=a;i<b;i+=step){const v=yb[Math.floor(i)]||0,x=X(i),yy=mid-v*amp;i===a?g.moveTo(x,yy):g.lineTo(x,yy)}g.stroke();g.lineWidth=1;
-    if(opt.draw&&(b-a)/w<.25){g.fillStyle=css("--acc2");for(let i=a;i<b;i++)g.fillRect(X(i)-1.5,mid-yb[i]*amp-1.5,3,3)} // the samples themselves, when they are far enough apart
-    const first=cs[0],lastc=cs[cs.length-1];$(".cyc").textContent=cs.length?`${cs.length} cycles · ${name(first.note)} → ${name(lastc.note)}`:"";wave._geo={a,b,w,mid,amp,top}}
+    if(opt.draw&&(b-a)/w<.25){g.fillStyle=css("--acc2");for(let i=a;i<b&&i<yb.length;i++)g.fillRect(X(i)-1.5,mid-yb[i]*amp-1.5,3,3)} // the samples themselves, when they are far enough apart
+    const first=cs[0],lastc=cs[cs.length-1];$(".cyc").textContent=cs.length?`${cs.length} cycles · ${name(first.note)} → ${name(lastc.note)}`:(opt.draw&&custom?"nothing drawn yet — a cycle is counted each time the wave rises through the middle line":"");wave._geo={a,b,w,mid,amp,top}}
   wave.onpointerdown=e=>{if(!opt.draw){hit();return}wave.setPointerCapture(e.pointerId);if(!custom)custom=Float32Array.from(y);wave._last=null;edit(e)};
   wave.onpointermove=e=>{if(!opt.draw)return;const r=wave.getBoundingClientRect(),G=wave._geo;hover=Math.round(G.a+(e.clientX-r.left)/G.w*(G.b-G.a));if(e.buttons)edit(e);else drawWave()};
   wave.onpointerup=()=>{if(opt.draw){wave._last=null;hit()}};wave.onpointerleave=()=>{hover=-1;if(opt.draw)drawWave()};
   function edit(e){const r=wave.getBoundingClientRect(),G=wave._geo,i=Math.max(0,Math.min(custom.length-1,Math.round(G.a+(e.clientX-r.left)/G.w*(G.b-G.a)))),v=Math.max(-1,Math.min(1,(G.mid-(e.clientY-r.top))/G.amp)),L=wave._last||{i,v};
     const lo=Math.min(i,L.i),hi=Math.max(i,L.i);
+    if(tool==="fade"){if(!wave._last)fade.from=i;fade.a=Math.min(fade.from,i);fade.b=Math.max(fade.from,i);wave._last={i,v};drawWave();drawMini();return}
     if(tool==="pencil")for(let k=lo;k<=hi;k++){const t=hi===lo?1:(k-L.i)/(i-L.i);custom[k]=L.v+(v-L.v)*t}
     else if(tool==="smooth")for(let pass=0;pass<3;pass++)for(let k=Math.max(1,lo-12);k<Math.min(custom.length-1,hi+12);k++)custom[k]=(custom[k-1]+2*custom[k]+custom[k+1])/4;
     else{const gain=1+(L.v-v)*-1.2;for(let k=Math.max(0,lo-200);k<Math.min(custom.length,hi+200);k++)custom[k]=Math.max(-1,Math.min(1,custom[k]*gain))}
-    wave._last={i,v};drawWave();drawMini()}
+    wave._last={i,v};drawWave();drawMini();drawPlane()}
   $$(".tool").forEach(b=>b.onclick=()=>{tool=b.dataset.t;$$(".tool").forEach(x=>x.classList.toggle("on",x===b))});
-  $$("[data-a]").forEach(b=>b.onclick=()=>{if(b.dataset.a==="reset")custom=null;else{const s=custom||(custom=Float32Array.from(y));let m=0;s.forEach(v=>m=Math.max(m,Math.abs(v)));if(m>0)for(let i=0;i<s.length;i++)s[i]*=.95/m}refresh();hit()});
-  const zi=$(".zoom"),pi=$(".pos");if(zi){zi.oninput=()=>{zoom=+zi.value;drawWave();drawMini()};pi.oninput=()=>{pos=+pi.value;drawWave();drawMini()}}
-  const mini=$(".mini");function drawMini(){if(!mini)return;const{g,w,h}=fit(mini),yb=buf(),[a,b]=view();g.clearRect(0,0,w,h);g.fillStyle="#2a1708";g.fillRect(a/yb.length*w,0,(b-a)/yb.length*w,h);g.strokeStyle=css("--acc");g.strokeRect(a/yb.length*w+.5,.5,(b-a)/yb.length*w-1,h-1);
+  $$("[data-a]").forEach(b=>b.onclick=()=>{const act=b.dataset.a;
+    if(act==="reset"){custom=null;fade.a=fade.b=null}
+    else if(act==="blank"){custom=new Float32Array(Math.round(SR*.45));fade.a=fade.b=null;if(!guide){guide=33;const gs=$(".guide");if(gs)gs.value=33}} // silence to draw into, with a guide to draw against
+    else if(act==="nofade"){fade.a=fade.b=null}
+    else{if(!custom)custom=Float32Array.from(y);
+      if(act==="norm"){let m=0;custom.forEach(v=>m=Math.max(m,Math.abs(v)));if(m>0)for(let i=0;i<custom.length;i++)custom[i]*=.95/m}
+      else if(act==="snap")retune(c=>Math.round(c.note));                                   // every cycle onto the nearest note line
+      else if(act==="even"){const cs=cycles(custom).map(c=>c.note);retune((c,k)=>(cs[Math.max(0,k-1)]+2*cs[k]+cs[Math.min(cs.length-1,k+1)])/4)} // a shaky hand's curve, steadied
+      else if(act==="root"){const cs=cycles(custom),r=drawnRoot(),from=Math.floor(cs.length*.35);retune((c,k)=>k>=from?r:null)}}   // the body of the kick held on one note
+    refresh();hit()});
+  const fs=$(".fshape");if(fs)fs.onchange=()=>{fade.shape=fs.value;drawWave();drawMini();hit()};
+  const gs=$(".guide");if(gs){gs.add(new Option("off",0));for(let n=24;n<=48;n++)gs.add(new Option(name(n)+" · "+hz(n).toFixed(0)+" Hz",n));gs.onchange=()=>{guide=+gs.value;drawWave()}}
+  // the tone curve: the note of each cycle, over the same stretch of time as the wave above it
+  const plane=$(".plane");let pdown=false;
+  function drawPlane(){if(!plane)return;const{g,w,h}=fit(plane),yb=buf(),[a,b]=view(),cs=cycles(yb);g.clearRect(0,0,w,h);g.font="10px "+css("--mono");g.textBaseline="middle";
+    let lo=24,hi=60;if(cs.length){lo=Math.max(12,Math.floor(Math.min(...cs.map(c=>c.note)))-3);hi=Math.min(108,Math.ceil(Math.max(...cs.map(c=>c.note)))+3);if(hi-lo<14){hi=lo+14}}
+    const X=i=>(i-a)/(b-a)*w,Y=n=>h-8-(n-lo)/(hi-lo)*(h-16);plane._geo={a,b,w,h,lo,hi};
+    for(let n=lo;n<=hi;n++){const nat=![1,3,6,8,10].includes(((n%12)+12)%12),c=((n%12)+12)%12===0;g.strokeStyle=c?"#3a3a3e":nat?"#1f1f22":"#151517";g.beginPath();g.moveTo(30,Y(n));g.lineTo(w,Y(n));g.stroke();if(c||(hi-lo<20&&nat)){g.fillStyle=css("--mut");g.fillText(name(n),3,Y(n))}}
+    cs.forEach(c=>{const x0=X(c.a),x1=X(c.b);if(x1<30||x0>w)return;const off=Math.abs(c.note-Math.round(c.note));g.strokeStyle=hue(c.note);g.lineWidth=off<.06?3:2;g.globalAlpha=off<.06?1:.75;g.beginPath();g.moveTo(Math.max(30,x0),Y(c.note));g.lineTo(x1-1,Y(c.note));g.stroke();
+      if(off>=.06){g.globalAlpha=.35;g.setLineDash([2,3]);g.beginPath();g.moveTo((x0+x1)/2,Y(c.note));g.lineTo((x0+x1)/2,Y(Math.round(c.note)));g.stroke();g.setLineDash([])}g.globalAlpha=1;g.lineWidth=1}); // off a line: a thread to the line it is nearest
+    if(!cs.length){g.fillStyle=css("--dim");g.fillText("draw a few cycles above and their notes appear here",40,h/2)}}
+  function tune(e){const G=plane._geo,r=plane.getBoundingClientRect(),i=Math.round(G.a+(e.clientX-r.left)/G.w*(G.b-G.a)),n=G.lo+(G.h-8-(e.clientY-r.top))/(G.h-16)*(G.hi-G.lo),want=e.altKey?n:Math.round(n);
+    if(!custom)custom=Float32Array.from(y);const hitc=cycles(custom).findIndex(c=>i>=c.a&&i<c.b);if(hitc<0)return;retune((c,k)=>k===hitc?want:null);drawWave();drawMini();drawPlane()}
+  if(plane){plane.onpointerdown=e=>{pdown=true;plane.setPointerCapture(e.pointerId);tune(e)};plane.onpointermove=e=>{if(pdown)tune(e)};plane.onpointerup=()=>{if(pdown){pdown=false;refresh();hit()}}}
+  const zi=$(".zoom"),pi=$(".pos");if(zi){zi.oninput=()=>{zoom=+zi.value;drawWave();drawMini();drawPlane()};pi.oninput=()=>{pos=+pi.value;drawWave();drawMini();drawPlane()}}
+  const mini=$(".mini");function drawMini(){if(!mini)return;const{g,w,h}=fit(mini),yb=out(),[a,b]=view();g.clearRect(0,0,w,h);g.fillStyle="#2a1708";g.fillRect(a/yb.length*w,0,(b-a)/yb.length*w,h);g.strokeStyle=css("--acc");g.strokeRect(a/yb.length*w+.5,.5,(b-a)/yb.length*w-1,h-1);
     g.strokeStyle=css("--mut");g.beginPath();for(let x=0;x<w;x++){const i=Math.floor(x/w*yb.length);let m=0;for(let k=i;k<i+yb.length/w;k++)m=Math.max(m,Math.abs(yb[k]||0));g.moveTo(x+.5,h/2-m*h/2+2);g.lineTo(x+.5,h/2+m*h/2-2)}g.stroke()}
   // the curve lanes: points you drag; the pitch lane has a line a note
   function lane(cv,key,lo,hi,isPitch){if(!cv)return()=>{};let drag=-1;const padL=isPitch?34:6;
@@ -201,20 +245,24 @@ function App(el,opt){
     cv.ondblclick=e=>{const p=at(e),pts=K()[key],i=near(p);if(i>0&&i<pts.length-1)pts.splice(i,1);else if(i<0){const k=pts.findIndex(q=>q[0]>p.t);pts.splice(k<0?pts.length-1:k,0,[Math.round(p.t),isPitch?Math.round(p.v):+p.v.toFixed(3)])}custom=null;refresh();hit()};
     return draw}
   const drawPitch=lane($(".pitch"),"pitch",24,84,true),drawAmp=lane($(".amp"),"amp",0,1,false);
-  function refresh(light){y=render(K());drawWave();drawMini();drawPitch();drawAmp();if(light)return;drawPads();
-    $$(".rootv").forEach(x=>x.textContent=`${name(root())} · ${hz(root()).toFixed(1)} Hz`);const lv=$(".lenv");if(lv)lv.textContent=K().len+" ms";const pv=$(".pv");if(pv)pv.textContent=`${name(K().pitch[0][1])} → ${name(root())}`;const pd=$(".padv");if(pd)pd.textContent=`${cur+1} · ${K().name}`;
-    $$(".keys div").forEach(d=>d.classList.toggle("root",+d.dataset.n===root()));$$(".shape input").forEach(i=>{i.value=K()[i.dataset.k];i.parentNode.querySelector("s").textContent=i.dataset.k==="len"?K().len+" ms":Math.round(K()[i.dataset.k]*100)+" %"});
+  function refresh(light){y=render(K());drawWave();drawMini();drawPlane();drawPitch();drawAmp();if(light)return;drawPads();
+    const rr=opt.draw&&drawnRoot()!=null?drawnRoot():root();
+    $$(".rootv").forEach(x=>x.textContent=`${name(rr)} · ${hz(rr).toFixed(1)} Hz`);const lv=$(".lenv");if(lv)lv.textContent=K().len+" ms";const pv=$(".pv");if(pv)pv.textContent=`${name(K().pitch[0][1])} → ${name(root())}`;const pd=$(".padv");if(pd)pd.textContent=`${cur+1} · ${K().name}`;
+    $$(".keys div").forEach(d=>d.classList.toggle("root",+d.dataset.n===rr));$$(".shape input").forEach(i=>{i.value=K()[i.dataset.k];i.parentNode.querySelector("s").textContent=i.dataset.k==="len"?K().len+" ms":Math.round(K()[i.dataset.k]*100)+" %"});
     $$(".presets button").forEach((b,i)=>b.classList.toggle("on",PRESETS[i].name===K().name))}
-  this.refresh=refresh;this.key=semi=>hit(Math.floor(root()/12)*12+semi);refresh()}
+  this.refresh=refresh;this.key=semi=>{const r=opt.draw&&drawnRoot()!=null?drawnRoot():root();hit(Math.floor(r/12)*12+semi)};
+  // for looking at the prototype without a hand on it: ?demo draws a rough kick from blank and shows the tools at work
+  this.demo=()=>{custom=new Float32Array(Math.round(SR*.4));guide=33;let ph=0;for(let i=0;i<custom.length;i++){const t=i/SR;ph+=hz(33+26*Math.exp(-t*38)+1.3*Math.sin(t*61))/SR;custom[i]=Math.sin(2*Math.PI*ph)*(.9-.5*t)}
+    fade.a=Math.round(custom.length*.6);fade.b=custom.length-200;zoom=3;const gs=$(".guide");if(gs)gs.value=33;if(location.search==="?demo-snap")retune(c=>Math.round(c.note));refresh()};refresh()}
 
 const DESIGNS={A:["A · Curves","<b>A — shape it with curves.</b> You never draw samples: you draw where the PITCH falls, on a lane ruled with a line for every note (so a kick that must land on F ends on the F line), and how the LEVEL falls. The sample is the result, each of its cycles named. Fastest to get a kick in tune; least like drawing a wave."],
- B:["B · Draw","<b>B — draw the wave itself.</b> One big wave you draw into with a pencil, zoomed until the samples are dots. The ruler along the top names every cycle by its note and how many cents off it is, and dashed ghost lines show how wide one cycle of the nearby notes would be from where the pointer is — so you can see what note you are drawing before you finish the cycle. Closest to the brief’s words; slowest for a whole kick."],
+ B:["B · Draw","<b>B — draw the wave itself (the direction chosen).</b> Draw into a kick, or start from <b>New blank</b> with a guide note’s lines to draw against. The ruler names every cycle by its note and cents. Under the wave is the <b>tone curve</b>: the note of each cycle you drew — drag a cycle onto a note line, sweep across many, or <b>Snap all to notes</b>, and the wave is re-timed so a rough drawing lands in tune. <b>Fade out</b>: drag across the stretch that should die away, and pick its curve."],
  C:["C · Kit","<b>C — a kit of pads.</b> Eight pads, each its own sample with its own root; the pad chosen is edited with the same pitch and level curves as A, in a tighter layout, and the wave is tinted by the note it is on. For building a whole drum set in one plugin."]};
 const apps={},tabs=document.getElementById("tabs");let shown="A";
 function show(k){shown=k;document.querySelectorAll(".app").forEach(a=>a.classList.toggle("on",a.id===k));[...tabs.children].forEach(b=>b.classList.toggle("on",b.dataset.k===k));document.getElementById("blurb").innerHTML=DESIGNS[k][1];
   if(!apps[k])apps[k]=new App(document.getElementById(k),{draw:k==="B",kit:k==="C"});else apps[k].refresh()}
 Object.keys(DESIGNS).forEach(k=>{const b=document.createElement("button");b.textContent=DESIGNS[k][0].toUpperCase();b.dataset.k=k;b.onclick=()=>show(k);tabs.append(b)});
-show(DESIGNS[location.hash.slice(1)]?location.hash.slice(1):"A"); // #A, #B, #C open a design directly
+show(DESIGNS[location.hash.slice(1)]?location.hash.slice(1):"B");if(location.search.startsWith("?demo")&&apps.B)apps.B.demo(); // #A, #B, #C open a design directly
 addEventListener("resize",()=>apps[shown]&&apps[shown].refresh());
 addEventListener("keydown",e=>{if(e.repeat||e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;const i="awsedftgyhujk".indexOf(e.key.toLowerCase());if(i>=0&&apps[shown])apps[shown].key(i)});
 </script>
