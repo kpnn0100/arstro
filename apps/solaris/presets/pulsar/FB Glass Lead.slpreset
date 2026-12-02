@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Glass Lead
+category = Future Bass
 ; future bass: a lead of its own — a pulse and a saw an octave up, a breath of noise, the filter moving at each note; it slides (legato, 80 ms) and the vibrato comes late
 osc1.wave = pulse
 osc1.width = 0.32

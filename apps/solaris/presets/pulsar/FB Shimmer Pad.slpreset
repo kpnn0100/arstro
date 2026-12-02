@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Shimmer Pad
+category = Future Bass
 ; future bass: a soft verse pad — a wavetable moving slowly through its harmonics over quiet saws, slow to arrive, wide and far away
 osc1.wave = saw
 osc1.unison = 5

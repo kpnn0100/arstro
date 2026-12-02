@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Neon Chords
+category = Future Bass
 ; future bass: a brighter chord saw with slow movement — two supersaws, a wavetable octave, a slow phaser across them, the level falling each eighth; Macro 1 opens the filter, Macro 2 deepens the phaser
 osc1.wave = saw
 osc1.unison = 7

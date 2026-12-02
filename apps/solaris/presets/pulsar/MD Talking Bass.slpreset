@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Talking Bass
+category = Melodic Dubstep
 ; melodic dubstep: a heavy bass that speaks when YOU move it — a folded wavetable over a saw and a square sub, driven, through the vowel filter; Macro 1 moves the wave, Macro 2 the vowel (no LFO: no wobble until you play one)
 osc1.wave = saw
 osc1.octave = -1

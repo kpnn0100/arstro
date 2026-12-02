@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = TR 808 Sub
+category = Trap
 ; festival trap: the 808 — a sine with a five-semitone thump in 18 ms, driven, no glide, a long tail
 osc1.wave = sine
 osc1.octave = -1

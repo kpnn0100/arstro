@@ -88,7 +88,7 @@ namespace pulsar
             if (key == "arstro-preset") { header = true; continue; }
             if (key == "type") { type = val; continue; }
             if (key == "name") { found = val; continue; }
-            if (key == "sample") continue; // a sampler's sound: not this instrument's
+            if (key == "sample" || key == "category") continue; // a sampler's sound; the folder a browser files it under (P-UI-6)
             // whose preset it is comes first: a reverb's `mix` is not "a parameter Pulsar lacks", it is another device's
             if (!type.empty() && type != "pulsar" && type != "analog") break;
             const int i = mType->paramIndex(key);

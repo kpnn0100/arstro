@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Hyper Stack
+category = Melodic Dubstep
 ; melodic dubstep: the drop's wall — two supersaws an octave apart and a wavetable octave above them, squeezed by the multiband, wide, a long hall behind; Macro 1 opens it
 osc1.wave = saw
 osc1.unison = 7

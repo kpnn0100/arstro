@@ -1164,7 +1164,9 @@ a process is the host's (law 12).
   type refused); the user's preset of a name wins over the factory's. `preset list [<type>]` prints them; `preset delete
   <type> <name>` deletes a user's (a factory's refused). A drop is one line: `device add <ch> --type <t> --preset <name>`
   and `clip add --instrument <t> --preset <name>`. Saving and deleting change the machine, not the song (no undo, no
-  unsaved mark). The model publishes `presets[]` (type, name, factory) for the browser.)
+  unsaved mark). The model publishes `presets[]` (type, name, factory) for the browser.) (**AMENDED (Pulsar P-UI-6, user request 2026-12-02):** a preset file may carry a
+  `category = <name>` header line — the folder a browser files it under. Solaris reads past it (as it does `name`);
+  `preset save` does not write one; the Presets menu here is still one list a type.)
 - **R-PRESET-2 Song templates**: `project new <path> --template <name>`; File › Save as Template. (**Detailed while
   building it, N23 — 2026-10-17.** A TEMPLATE is a song kept to start others from: `<folder>/<name>.slp`, in the user's
   templates folder (`$XDG_DATA_HOME/solaris/templates`, `SOLARIS_TEMPLATES` overriding) or the factory's shipped with the

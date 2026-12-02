@@ -68,6 +68,18 @@ the face's knob turns to them.
 The editor has the pointer from a press in it until the release, wherever it goes. Test
 `test_a_knob_of_the_face_moves_the_engine`: the cutoff dragged down, the chorus switched on by its key.
 
+### DP-UI-6 The preset browser (P-UI-6)
+`Preset::category` (`PulsarApp.h`; `Preset::categoryOf(text)` reads the `category = …` line, "User" without one);
+the constructor collects the folders in name order (`mCats`). The face's `onPresetOpen` hook (the name's part of the
+preset bar, Solaris R-UI-23) toggles `openBrowser`, which opens on the playing preset's folder. `browserRect()` (468 ×
+325 under the bar), `categoryRect(k)`, `presetRowRect(row)`, `presetRowName(row)`, `categorySize(k)`. While it is open
+`pointer` gives it every press: a folder → `mCat`; a row → `loadPreset(index)` and shut; outside → shut (a press on the
+name itself only shuts it); `wheel` scrolls the list. `browser()` draws it through `mBrowserFade` (140 ms).
+`PulsarEngine::loadPreset` and Solaris's preset reader (`ServicePresets.cpp`) skip the `category` line. Test
+`test_the_preset_keys_step_through_the_presets` (`tests/appTests.cpp`): ten folders, Dubstep holds twelve, the counts
+sum to all sixty-two; DS Hard Bass picked from its folder is loaded and the face turns to it; a press on a key with
+the browser open shuts it and plays nothing. Frame `pulsar-browser.png` looked at.
+
 ### DP-CLI-1 The shell (P-CLI-1)
 `linux_main.cpp`: `render` (`--out --preset --set --notes --hold --seconds --bpm`; prints the measured peak and
 level), `shot`, `params`, `presets`, `--help`; exit 2 for usage, 3 for a refusal that says what. Run:

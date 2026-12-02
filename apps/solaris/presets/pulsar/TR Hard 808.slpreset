@@ -1,0 +1,25 @@
+arstro-preset = 1
+type = pulsar
+name = TR Hard 808
+category = Trap
+; trap: a harder 808 — the sine and its thump, driven until it speaks on small speakers, a glide between notes
+osc1.wave = sine
+osc1.octave = -1
+osc1.level = 1
+osc2.level = 0
+filter.mode = off
+penv.amount = 7
+penv.decay = 22
+amp.attack = 0
+amp.decay = 1800
+amp.sustain = 0.5
+amp.release = 220
+voice.mode = legato
+voice.glide = 70
+voice.phase = reset
+voice.drift = 0
+dist.on = on
+dist.drive = 9
+dist.tone = 3500
+dist.level = -9
+volume = -8

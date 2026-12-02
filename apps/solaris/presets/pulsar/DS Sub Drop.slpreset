@@ -1,0 +1,23 @@
+arstro-preset = 1
+type = pulsar
+name = DS Sub Drop
+category = Dubstep
+; dubstep: the drop's fall — a sine that drops two octaves over a bar and a half, for the beat before the bass comes in
+osc1.wave = sine
+osc1.level = 1
+osc2.level = 0
+filter.mode = off
+penv.amount = 24
+penv.decay = 1800
+amp.attack = 0
+amp.decay = 2400
+amp.sustain = 0
+amp.release = 300
+voice.mode = mono
+voice.phase = reset
+voice.drift = 0
+dist.on = on
+dist.drive = 3
+dist.tone = 2500
+dist.level = -4
+volume = -8

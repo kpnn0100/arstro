@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Heavy Lead
+category = Melodic Dubstep
 ; melodic dubstep: a heavy lead — two supersaws an octave apart on one sliding voice, a little grit, the multiband, a long hall; it also thickens a chord an octave up
 osc1.wave = saw
 osc1.unison = 7

@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Deep Sub
+category = Melodic Dubstep
 ; melodic dubstep: the sub under the heavy bass — a sine and a square an octave down, nothing above 200 Hz, one voice, no glide
 osc1.wave = sine
 osc1.octave = -2

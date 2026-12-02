@@ -79,6 +79,12 @@ namespace pulsar
     PulsarApp::PulsarApp(PulsarEngine &engine, std::vector<Preset> presets) : mEngine(engine), mPresets(std::move(presets))
     {
         mKeyNote.fill(-1);
+        for (auto &p : mPresets)
+        {
+            if (p.category.empty()) p.category = Preset::categoryOf(p.text);
+            if (std::find(mCats.begin(), mCats.end(), p.category) == mCats.end()) mCats.push_back(p.category);
+        }
+        std::sort(mCats.begin(), mCats.end());
         mAccess = std::make_unique<Access>(*this);
         mEditor = std::make_unique<InstrumentEditor>(engine.type(), *mAccess);
         double w = 0, h = 0;
@@ -90,6 +96,7 @@ namespace pulsar
             // steps, the tempo and the keys' octave after it, the level at the right
             face->presetName = [this] { return mError.empty() ? mPresetName : mError; };
             face->onPresetStep = [this](int dir) { stepPreset(dir); };
+            face->onPresetOpen = [this] { openBrowser(!mBrowser); };
             face->statusText = [this] {
                 char b[48];
                 std::snprintf(b, sizeof b, "%d BPM  \xC2\xB7  C%d", (int)std::lround(mEngine.tempo()), mOctave);
@@ -178,10 +185,16 @@ namespace pulsar
         if (mPresets.empty()) return false;
         const int n = (int)mPresets.size();
         const int next = mPreset < 0 ? (dir > 0 ? 0 : n - 1) : ((mPreset + dir) % n + n) % n;
+        return loadPreset(next);
+    }
+
+    bool PulsarApp::loadPreset(int next)
+    {
+        if (next < 0 || next >= (int)mPresets.size()) return false;
         std::string name, err;
         if (!mEngine.loadPreset(mPresets[(size_t)next].text, name, err))
         {
-            mError = mPresets[(size_t)next].name + ": " + err; // shown on the display; the sound is as it was
+            mError = mPresets[(size_t)next].name + ": " + err; // shown where the name is; the sound is as it was
             return false;
         }
         mError.clear();
@@ -190,9 +203,77 @@ namespace pulsar
         return true;
     }
 
+    // ── the browser (P-UI-6) ──
+    std::vector<int> PulsarApp::inCategory(int k) const
+    {
+        std::vector<int> out;
+        if (k < 0 || k >= categoryCount()) return out;
+        for (int i = 0; i < (int)mPresets.size(); ++i)
+            if (mPresets[(size_t)i].category == mCats[(size_t)k]) out.push_back(i);
+        return out;
+    }
+    int PulsarApp::categorySize(int k) const { return (int)inCategory(k).size(); }
+
+    void PulsarApp::openBrowser(bool open)
+    {
+        mBrowser = open && !mPresets.empty();
+        if (!mBrowser) return;
+        // it opens on the folder of the preset that is playing
+        mListScroll = 0.0;
+        if (mPreset >= 0)
+            for (int k = 0; k < categoryCount(); ++k)
+                if (mCats[(size_t)k] == mPresets[(size_t)mPreset].category) mCat = k;
+    }
+
+    Rect PulsarApp::browserRect() const
+    {
+        const Rect bar = presetKey(0);
+        return Rect{bar.x, bar.bottom() + 6.5, 468.0, 13.0 + 12 * 26.0};
+    }
+    Rect PulsarApp::categoryRect(int k) const
+    {
+        const Rect b = browserRect();
+        return Rect{b.x + 6.5, b.y + 6.5 + k * 26.0, 169.0, 24.0};
+    }
+    Rect PulsarApp::presetRowRect(int row) const
+    {
+        const Rect b = browserRect();
+        return Rect{b.x + 182.0, b.y + 6.5 + row * 26.0 - mListScroll, b.w - 188.5, 24.0};
+    }
+    std::string PulsarApp::presetRowName(int row) const
+    {
+        const auto rows = inCategory(mCat);
+        return row >= 0 && row < (int)rows.size() ? mPresets[(size_t)rows[(size_t)row]].name : std::string();
+    }
+
     void PulsarApp::pointer(int kind, double x, double y, int button, double timeMs, bool shift, bool ctrl)
     {
         mNowMs = timeMs;
+        if (mBrowser)
+        {
+            // the browser has the pointer while it is open: a folder, a preset, or — anywhere else — shut
+            if (kind != 0) return;
+            const Point p{x, y};
+            if (!browserRect().contains(p))
+            {
+                mBrowser = false;
+                if (presetKey(0).contains(p)) return; // the name itself: just shut (not shut-and-open)
+            }
+            else
+            {
+                for (int k = 0; k < categoryCount(); ++k)
+                    if (categoryRect(k).contains(p)) { mCat = k; mListScroll = 0.0; return; }
+                const auto rows = inCategory(mCat);
+                for (int r = 0; r < (int)rows.size(); ++r)
+                    if (presetRowRect(r).contains(p) && presetRowRect(r).y >= browserRect().y)
+                    {
+                        loadPreset(rows[(size_t)r]);
+                        mBrowser = false;
+                        return;
+                    }
+                return;
+            }
+        }
         const bool inDeck = y >= editorH();
         if (kind == 0)
         {
@@ -252,6 +333,13 @@ namespace pulsar
 
     void PulsarApp::wheel(double x, double y, double notches, double timeMs)
     {
+        if (mBrowser)
+        {
+            // the list of a long folder scrolls
+            const double all = categorySize(mCat) * 26.0, room = browserRect().h - 13.0;
+            mListScroll = std::clamp(mListScroll + notches * 52.0, 0.0, std::max(0.0, all - room));
+            return;
+        }
         if (y < editorH()) mEditor->wheel(x, y, notches, timeMs);
     }
 
@@ -286,6 +374,7 @@ namespace pulsar
         mBend.update(nowMs);
         mEditor->render(t, nowMs);
         deck(t, nowMs);
+        browser(t, nowMs);
     }
 
     void PulsarApp::deck(IRenderTarget &t, double nowMs)
@@ -404,6 +493,77 @@ namespace pulsar
         t.setLinearFill(0.0, y0 + 9.5, 0.0, y0 + 20.0, neon::a(neon::bgOuter(), 0.55), neon::a(neon::bgOuter(), 0.0));
         box(t, Rect{kx, y0 + 9.5, kWhites * ww, 10.5});
         t.fillPath();
+    }
+
+    void PulsarApp::browser(IRenderTarget &t, double nowMs)
+    {
+        if (mBrowser != mBrowserLast)
+        {
+            mBrowserFade.animateTo(mBrowser ? 1.0 : 0.0, 140.0, Easing::EaseOutCubic, nowMs); // it arrives and leaves through its opacity
+            mBrowserLast = mBrowser;
+        }
+        mBrowserFade.update(nowMs);
+        const double a = mBrowserFade.value();
+        if (a <= 0.001) return;
+        const Rect b = browserRect();
+        t.pushLayer(a);
+        // a pane of dark glass under the preset's name: folders on the left, the folder's presets on the right
+        rr(t, Rect{b.x - 4.0, b.y - 2.0, b.w + 8.0, b.h + 10.0}, 16.0);
+        t.setFill(neon::a(neon::bgOuter(), 0.55));
+        t.fillPath();
+        rr(t, b, 12.0);
+        t.setFill(neon::a(neon::display(), 0.985));
+        t.fillPath();
+        rr(t, b, 12.0);
+        t.setStroke(neon::a(neon::magenta(), 0.45), 1.0);
+        t.strokePath();
+        line(t, b.x + 178.75, b.y + 9.75, b.x + 178.75, b.bottom() - 9.75, neon::glass(0.1), 1.0);
+        for (int k = 0; k < categoryCount(); ++k)
+        {
+            const Rect r = categoryRect(k);
+            if (r.bottom() > b.bottom()) break;
+            const bool on = k == mCat;
+            if (on)
+            {
+                rr(t, r, 7.0);
+                t.setFill(neon::a(neon::magenta(), 0.24));
+                t.fillPath();
+                rr(t, r, 7.0);
+                t.setStroke(neon::magenta(), 1.0);
+                t.strokePath();
+            }
+            // a folder: its tab and its body
+            const Color fc = on ? neon::magenta() : neon::a(neon::muted(), 0.9);
+            const double fx = r.x + 8.0, fy = r.y + 7.0;
+            t.setFill(fc);
+            t.beginPath(); t.moveTo(fx, fy); t.lineTo(fx + 5.0, fy); t.lineTo(fx + 6.5, fy + 2.0); t.lineTo(fx + 13.0, fy + 2.0); t.lineTo(fx + 13.0, fy + 10.0); t.lineTo(fx, fy + 10.0); t.closePath();
+            t.fillPath();
+            const std::string count = std::to_string(categorySize(k));
+            const double cw = t.measureText(count, 9.0, font::mono());
+            t.setFill(on ? palette::foreground() : neon::a(neon::text(), 0.85));
+            t.drawText(textfit::ellipsize(t, mCats[(size_t)k], r.w - 40.0 - cw, 11.0, font::sansSemiBold()), r.x + 27.0, textfit::baseline(r.y + r.h * 0.5, 11.0), 11.0, font::sansSemiBold());
+            t.setFill(neon::a(neon::muted(), 0.9));
+            t.drawText(count, r.right() - 8.0 - cw, textfit::baseline(r.y + r.h * 0.5, 9.0), 9.0, font::mono());
+        }
+        t.save();
+        t.clipRect(b.x + 180.0, b.y + 5.0, b.w - 184.0, b.h - 10.0);
+        const auto rows = inCategory(mCat);
+        for (int r = 0; r < (int)rows.size(); ++r)
+        {
+            const Rect row = presetRowRect(r);
+            if (row.bottom() < b.y || row.y > b.bottom()) continue;
+            const bool playing = rows[(size_t)r] == mPreset;
+            if (playing)
+            {
+                rr(t, row, 7.0);
+                t.setFill(neon::a(neon::cyan(), 0.14));
+                t.fillPath();
+            }
+            t.setFill(playing ? neon::cyan() : neon::a(neon::text(), 0.9));
+            t.drawText(textfit::ellipsize(t, mPresets[(size_t)rows[(size_t)r]].name, row.w - 16.0, 11.0, font::sans()), row.x + 8.0, textfit::baseline(row.y + row.h * 0.5, 11.0), 11.0, font::sans());
+        }
+        t.restore();
+        t.popLayer();
     }
 }
 }

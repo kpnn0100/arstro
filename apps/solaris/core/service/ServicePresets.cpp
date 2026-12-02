@@ -54,7 +54,7 @@ namespace solaris
                 const std::string k = trim(line.substr(0, eq)), v = trim(line.substr(eq + 1));
                 if (k == "arstro-preset") magic = true;
                 else if (k == "type") type = v;
-                else if (k == "name") continue; // the file's name is the preset's
+                else if (k == "name" || k == "category") continue; // the file's name is the preset's; its category is a browser's (R-PRESET-1, amended)
                 else values.emplace_back(k, v);
             }
             if (!magic || type.empty()) { err = path + " is not a preset (no `arstro-preset` and `type`)"; return false; }

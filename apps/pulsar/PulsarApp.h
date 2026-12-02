@@ -24,6 +24,18 @@ namespace pulsar
     struct Preset
     {
         std::string name, text; // Solaris's preset text (`PulsarEngine::loadPreset`)
+        std::string category;   // its `category = …` line: the folder the browser files it under ("" → "User")
+        /** The `category` a preset's text names; "User" when it names none. */
+        static std::string categoryOf(const std::string &text)
+        {
+            const auto at = text.find("\ncategory");
+            if (at == std::string::npos) return "User";
+            const auto eq = text.find('=', at), end = text.find('\n', at + 1);
+            if (eq == std::string::npos || (end != std::string::npos && eq > end)) return "User";
+            std::string v = text.substr(eq + 1, end == std::string::npos ? std::string::npos : end - eq - 1);
+            const auto a = v.find_first_not_of(" \t\r"), b = v.find_last_not_of(" \t\r");
+            return a == std::string::npos ? "User" : v.substr(a, b - a + 1);
+        }
     };
 
     class PulsarApp
@@ -64,6 +76,19 @@ namespace pulsar
         bool held(int note) const { return note >= 0 && note < 128 && mHeld[(size_t)note] > 0; }
         double pressAmount(int note) const;           // LIVE: a key's travel, eased back up on release
         bool stepPreset(int dir);                     // false: no presets, or the one it stepped to was refused
+        // ── P-UI-6: the preset browser — the name clicked opens a list filed in folders by category ──
+        bool browserOpen() const { return mBrowser; }
+        double browserAmount() const { return mBrowserFade.value(); }   // LIVE: its opacity
+        void openBrowser(bool open);
+        int categoryCount() const { return (int)mCats.size(); }
+        const std::string &categoryName(int k) const { return mCats[(size_t)k]; }
+        int category() const { return mCat; }
+        int categorySize(int k) const;
+        artboard::Rect browserRect() const;
+        artboard::Rect categoryRect(int k) const;
+        artboard::Rect presetRowRect(int row) const;  // the row-th preset of the folder shown (scrolled)
+        std::string presetRowName(int row) const;
+        bool loadPreset(int index);                   // by its place in the whole list
         void setTempo(double bpm) { mEngine.setTempo(bpm); }
 
     private:
@@ -87,6 +112,13 @@ namespace pulsar
         std::array<artboard::AnimatedProperty, kKeys> mPress;
         std::array<bool, kKeys> mPressLast{};
         int mPointerNote = -1;                         // the note the pointer holds on the keybed
+        void browser(artboard::IRenderTarget &t, double nowMs);
+        std::vector<int> inCategory(int k) const;      // the presets of a folder, by index
+        std::vector<std::string> mCats;                // the folders, in name order
+        bool mBrowser = false, mBrowserLast = false;
+        artboard::AnimatedProperty mBrowserFade{0.0};
+        int mCat = 0;
+        double mListScroll = 0.0;
         int mWheel = -1;                               // a wheel in the hand: 0 pitch, 1 mod
         artboard::AnimatedProperty mBend{0.0};         // the pitch wheel: the hand's while held, sprung back to 0 when let go
         double mMod = 0.0;

@@ -964,6 +964,7 @@ namespace solaris_ui
             // the nameplate's preset steps (a host's: R-UI-23)
             if (onPresetStep && presetRect(-1).contains(local)) { onPresetStep(-1); return true; }
             if (onPresetStep && presetRect(1).contains(local)) { onPresetStep(1); return true; }
+            if (onPresetOpen && presetRect(0).contains(local)) { onPresetOpen(); return true; }
             // a switch's key: that choice, one line
             const int i = controlAt(local);
             if (i < 0 || mControls[(size_t)i].knob) return true;

@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Bell Keys
+category = Future Bass
 ; future bass: a pretty bell — a sine with a wavetable's few clean harmonics two octaves up that die first, in tune with itself, a long soft room
 osc1.wave = sine
 osc1.level = 0.85

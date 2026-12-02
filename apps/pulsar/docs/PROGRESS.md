@@ -18,6 +18,12 @@ UNVERIFIED.
 
 ## Done
 
+- `[x]` 2026-12-02 **sixth pass** — a preset browser with category folders (P-UI-6); sixty-two presets in ten genre
+  folders, thirty-two new: wobble and growl basses built on the LFOs, the envelopes and the matrix (DS Wobble Bass,
+  Wobble Triplet, Slow Wub, Yoi Growl, Talking Growl, Reese Growl, Machine Gun, Screech, Metal Bass, Sub Drop), and
+  House, Drum & Bass, Trance, Lo-fi, Hardstyle, Synthwave, more Trap. All load, sound, stay under full scale; NONE
+  heard by the approver.
+
 - `[x]` 2026-12-02 **fifth pass** — the Festival neon board element by element (Solaris R-UI-23): the preset and the
   level in the face's header, no title strip, two wheels and the keybed under it; an LFO curve drawn by hand
   (`custom`); an Env or LFO TAB dragged onto a knob. Keys: − / = tempo, Z / X octave, , / . presets.

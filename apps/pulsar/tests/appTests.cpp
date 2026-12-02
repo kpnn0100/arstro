@@ -188,20 +188,58 @@ namespace
     {
         Rig r;
         r.settle();
-        assert(r.app.preset() == -1 && r.app.presetName() == "Init");
+        const int all = (int)presets().size();
+        assert(r.app.preset() == -1 && r.app.presetName() == "Init" && all >= 60);
         assert(r.app.presetKey(1).w > 0.0 && r.app.presetKey(1).y < r.app.editor().height()); // in the face's nameplate
-        r.click(r.app.presetKey(1));
-        assert(r.app.preset() == 0 && r.app.presetName() == "DS Hard Bass");     // the first by name
+        // P-UI-6: the name clicked opens the browser — it arrives through its opacity (caught on the way)
+        const auto bar = r.app.presetKey(0);
+        const artboard::Rect name{bar.x + 40.0, bar.y, bar.w - 80.0, bar.h};
+        r.click(name);
+        r.frame();
+        r.frame();
+        assert(r.app.browserOpen() && r.app.browserAmount() > 0.0 && r.app.browserAmount() < 1.0);
+        r.settle();
+        assert(r.app.browserAmount() == 1.0);
+        // its folders: every category a preset names, in name order, each with its count; together, every preset
+        assert(r.app.categoryCount() == 10 && r.app.categoryName(0) == "Drum & Bass" && r.app.categoryName(9) == "Trap");
+        int sum = 0, dub = -1;
+        for (int k = 0; k < r.app.categoryCount(); ++k)
+        {
+            sum += r.app.categorySize(k);
+            if (r.app.categoryName(k) == "Dubstep") dub = k;
+        }
+        assert(sum == all && dub >= 0 && r.app.categorySize(dub) == 12);
+        // a folder clicked shows its presets; one of them clicked is loaded, and the browser shuts
+        r.click(r.app.categoryRect(dub));
+        assert(r.app.category() == dub && r.app.browserOpen());
+        int row = -1;
+        for (int k = 0; k < r.app.categorySize(dub); ++k)
+            if (r.app.presetRowName(k) == "DS Hard Bass") row = k;
+        assert(row >= 0);
+        r.frame();
+        r.write("pulsar-browser");
+        r.click(r.app.presetRowRect(row));
+        assert(!r.app.browserOpen() && r.app.presetName() == "DS Hard Bass" && r.app.lastError().empty());
         assert(r.engine.value("dist.on") == 1.0 && r.engine.value("voice.mode") == 1.0);
         r.settle();
+        assert(r.app.browserAmount() == 0.0);
         // the face shows it: the knob turned to the preset's value (the face reads the engine)
         auto *face = r.app.editor().panel().face();
         assert(std::fabs(face->turnTarget("filter.res") - 0.22) < 1e-9 && face->lightLive("dist.on") == 1.0);
-        r.write("pulsar-preset");
-        r.click(r.app.presetKey(-1));
-        assert(r.app.preset() == (int)presets().size() - 1);                     // round the end
-        assert(r.app.key('.', true) && r.app.preset() == 0);
-        pass("the preset keys (and , .) step through the shipped presets, round the ends; the engine takes each and the face turns to it (P-UI-4)");
+        // opened again it is on that preset's folder; a click anywhere else shuts it and does nothing more
+        r.click(name);
+        r.settle();
+        assert(r.app.browserOpen() && r.app.category() == dub);
+        const int was = r.app.preset();
+        const auto key = r.app.keyRect(60);
+        r.click(artboard::Rect{key.x, key.bottom() - 20.0, key.w, 10.0});
+        assert(!r.app.browserOpen() && r.app.preset() == was && !r.app.held(60));
+        r.settle();
+        // the steps (and , .) still walk the whole list, round its ends
+        r.click(r.app.presetKey(1));
+        assert(r.app.preset() == (was + 1) % all);
+        assert(r.app.key(',', true) && r.app.preset() == was);
+        pass("the preset's name opens a browser of ten category folders (62 presets): a folder, then a preset — loaded, the face turned to it, the browser shut; a click elsewhere shuts it; the steps walk the whole list (P-UI-4, P-UI-6)");
     }
 
     void test_a_knob_of_the_face_moves_the_engine()

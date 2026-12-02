@@ -17,6 +17,10 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-02, Pulsar's sixth pass (Pulsar P-UI-6; R-PRESET-1 amended).** `[x]` a preset's `category` line is read
+past here; sixty-two presets ship for `pulsar` in ten genre folders. `[ ]` Solaris's own Presets menu is still one
+flat list a type — sixty-two rows for Pulsar: a submenu a category is the next step if the user wants it here too.
+
 **2026-12-02, Pulsar's fifth pass (R-UI-23; DSP REQ-pulsar-10).**
 - `[x]` **R-UI-23** the demo's face element by element (lamps, word keys, cyan movers, the preset and meter in the
   nameplate, no header strip, wheels and keybed); an LFO's curve drawn on its screen; a source's tab dragged. DR-UI-23.

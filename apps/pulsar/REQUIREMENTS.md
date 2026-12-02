@@ -37,7 +37,7 @@ mock-up is replaced.
   the DAW. A file with a name or a value Pulsar does not have is refused NAMING it and nothing changes; an analog
   synth's preset loads (its parameters are Pulsar's first). Every preset shipped loads, is heard and does not clip.
 
-## P-UI — the window — ✅ BUILT (DP-UI-1…5) — live window ⚠️ UNVERIFIED
+## P-UI — the window — ✅ BUILT (DP-UI-1…6) — live window ⚠️ UNVERIFIED
 
 - **P-UI-1 The window is the machine**: the face, and under it a deck drawn in the same look, with a display, keys
   and a keybed. (**AMENDED (the user's choice of five, 2026-12-02):** the look is festival neon — Solaris R-UI-21 —
@@ -52,6 +52,16 @@ mock-up is replaced.
 - **P-UI-4 Presets are stepped through** from the deck (and `,` / `.`), round the ends; the display names the one
   loaded, or says in the destructive colour why one was refused.
 - **P-UI-5 The face moves the engine**: a knob dragged, a key clicked — the engine's value, heard at once.
+
+- **P-UI-6 Presets are chosen from folders** (user request, 2026-12-02: *"make preset select section have folder so
+  that user can fast choose by category"*). A preset says its folder in its own text (`category = <name>`, a header
+  line like `name`; one with none is in "User"). The preset's name in the face's header, clicked, opens a browser
+  under it: the folders on the left in name order, each with how many it holds; the presets of the folder shown on
+  the right, the one playing marked. A folder clicked shows its presets; a preset clicked is loaded and the browser
+  shuts; a click anywhere else shuts it and does nothing more. It opens on the folder of the preset that is playing,
+  arrives and leaves through its opacity, and a long folder scrolls with the wheel. The steps beside the name still
+  walk the whole list. The folders shipped are the GENRES asked for: Future Bass, Dubstep, Melodic Dubstep, Trap,
+  House, Drum & Bass, Trance, Lo-fi, Hardstyle, Synthwave — sixty-two presets.
 
 ## P-CLI — with no window — ✅ BUILT (DP-CLI-1)
 

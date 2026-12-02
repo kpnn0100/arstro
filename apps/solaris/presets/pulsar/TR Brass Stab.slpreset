@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = TR Brass Stab
+category = Trap
 ; festival trap: the drop's horn — saws and a pulse, the ladder opening fast and falling back, a short bend up into each hit; wide and loud
 osc1.wave = saw
 osc1.unison = 5

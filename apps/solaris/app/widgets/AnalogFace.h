@@ -149,6 +149,7 @@ namespace solaris_ui
         //    line of status after it, a level meter at the right. Unset: not drawn.
         std::function<std::string()> presetName, statusText;
         std::function<void(int)> onPresetStep;
+        std::function<void()> onPresetOpen;                      // the name clicked: a host's list of presets
         std::function<double()> level;                           // 0 … 1, linear
         artboard::Rect presetRect(int dir) const;                // −1 previous · 0 the whole bar · +1 next
         double switchH() const { return neon() ? 32.5 : kSwitchH; } // Neon's keys carry no caption under them

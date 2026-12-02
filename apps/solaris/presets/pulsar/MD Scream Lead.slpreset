@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Scream Lead
+category = Melodic Dubstep
 ; melodic dubstep: a lead that screams — a synced wavetable over a saw, through a band-pass that Macro 1 sweeps, driven hard, sliding between notes; the vibrato comes late
 osc1.wave = saw
 osc1.unison = 5

@@ -125,7 +125,7 @@ namespace
             for (int i = 0; i < e.paramCount(); ++i) assert(again.value(i) == e.value(i));
             ++n;
         }
-        assert(n >= 30);
+        assert(n >= 60);
         pass("every shipped preset loads by the registry's names, is heard, does not clip with four keys down, and reads back as itself (P-ENG-4)");
     }
 

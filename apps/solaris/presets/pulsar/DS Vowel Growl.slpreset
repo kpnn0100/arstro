@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Vowel Growl
+category = Dubstep
 ; dubstep: a growl — a saw and a narrow pulse through the vowel filter and the distortion; move `vowel.vowel` (automate it, or bind it to a formula) and it talks
 osc1.wave = saw
 osc1.octave = -1

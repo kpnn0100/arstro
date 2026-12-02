@@ -46,7 +46,7 @@ needs the VST3 SDK (`~/sdk/vst3sdk`) and X11. Without them the engine and its te
 | the keybed | click or slide; struck harder toward a key's front |
 | computer keys | `A W S E D F T G Y H U J K O L P` — an octave and a half from the deck's octave; `Z` / `X` the octave |
 | a MIDI keyboard | every ALSA keyboard is connected when the window opens: notes, the pitch wheel, the mod wheel |
-| presets | the ◀ ▶ steps beside the preset's name, or `,` / `.` — the presets Solaris ships for `pulsar` (`apps/solaris/presets/pulsar`), then your own (`~/.local/share/solaris/presets/pulsar`, where Solaris's `preset save` writes) |
+| presets | click the preset's name for the browser (folders by genre); or the ◀ ▶ steps beside it, or `,` / `.` — the presets Solaris ships for `pulsar` (`apps/solaris/presets/pulsar`), then your own (`~/.local/share/solaris/presets/pulsar`, where Solaris's `preset save` writes) |
 | tempo | `-` and `=` — the LFO's and the Pump's beat (shown beside the preset) |
 | an LFO's shape | pick one, or double-click its display and draw: drag a point, double-click to add or remove one |
 | the wheels | pitch (springs back) and modulation, left of the keys |

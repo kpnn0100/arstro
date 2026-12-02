@@ -1,6 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Vocal Chop
+category = Future Bass
 ; future bass: a bright saw through the vowel filter — it sings the verse softly; slide between notes
 osc1.wave = saw
 osc1.unison = 3
