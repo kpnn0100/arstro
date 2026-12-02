@@ -1,5 +1,6 @@
 #include "PulsarApp.h"
 #include "Theme.h"
+#include "widgets/AnalogFace.h"
 #include "../interstellar/app/widgets/TextFit.h"
 #include <algorithm>
 #include <cmath>
@@ -81,8 +82,22 @@ namespace pulsar
         mAccess = std::make_unique<Access>(*this);
         mEditor = std::make_unique<InstrumentEditor>(engine.type(), *mAccess);
         double w = 0, h = 0;
-        preferredSize(w, h);
+        preferredSize(w, h); // (this builds the face)
         setSize(w, h);
+        if (auto *face = mEditor->panel().face())
+        {
+            // the face's nameplate carries what an instrument on its own needs (Solaris R-UI-23): the preset between two
+            // steps, the tempo and the keys' octave after it, the level at the right
+            face->presetName = [this] { return mError.empty() ? mPresetName : mError; };
+            face->onPresetStep = [this](int dir) { stepPreset(dir); };
+            face->statusText = [this] {
+                char b[48];
+                std::snprintf(b, sizeof b, "%d BPM  \xC2\xB7  C%d", (int)std::lround(mEngine.tempo()), mOctave);
+                return std::string(b);
+            };
+            face->level = [this] { return mMeter.value(); };
+        }
+
     }
 
     PulsarApp::~PulsarApp() = default;
@@ -100,13 +115,25 @@ namespace pulsar
         mEditor->setSize(mW, mH - kDeckH);
     }
 
-    double PulsarApp::keysX() const { return kCheek + kPanelW; }
-    double PulsarApp::whiteW() const { return std::max(4.0, (mW - kCheek - kPad - keysX()) / kWhites); }
+    // the strip is the face's width (its design's), centred as the face is
+    double PulsarApp::keysX() const { return mEditor->panel().face()->originX() + kCheek + kPad + kPanelW; }
+    double PulsarApp::whiteW() const
+    {
+        const auto *face = mEditor->panel().face();
+        const double right = face->originX() + (face->designWidth > 0.0 ? face->designWidth : mW) - kCheek - kPad;
+        return std::max(4.0, (right - keysX()) / kWhites);
+    }
+
+    Rect PulsarApp::wheelRect(int which) const
+    {
+        const double x0 = mEditor->panel().face()->originX() + kCheek + kPad;
+        return Rect{x0 + 14.0 + which * 66.0, editorH() + 16.25, 56.0, kDeckH - 16.25 - kPad - 6.5};
+    }
 
     Rect PulsarApp::keyRect(int note) const
     {
         if (note < kFirstNote || note >= kFirstNote + kKeys) return Rect{};
-        const double top = editorH() + 16.25, h = kDeckH - 16.25 - kPad, ww = whiteW();
+        const double top = editorH() + 9.75, h = kDeckH - 9.75 - kPad, ww = whiteW();
         if (!isBlack(note)) return Rect{keysX() + whiteIndex(note) * ww, top, ww, h};
         const double bw = ww * 0.62;
         return Rect{keysX() + (whiteIndex(note) + 1) * ww - bw * 0.5, top, bw, h * 0.62};
@@ -120,10 +147,14 @@ namespace pulsar
         return -1;
     }
 
-    // the deck's six keys, two a row: previous / next beside each readout
-    Rect PulsarApp::presetKey(int dir) const { return Rect{kCheek + kPad + (dir < 0 ? 0.0 : 29.25), editorH() + 78.0, 26.0, 22.75}; }
-    Rect PulsarApp::tempoKey(int dir) const { return Rect{kCheek + kPad + 71.5 + (dir < 0 ? 0.0 : 29.25), editorH() + 78.0, 26.0, 22.75}; }
-    Rect PulsarApp::octaveKey(int dir) const { return Rect{kCheek + kPad + 143.0 + (dir < 0 ? 0.0 : 29.25), editorH() + 78.0, 26.0, 22.75}; }
+    Rect PulsarApp::presetKey(int dir) const
+    {
+        const auto *face = mEditor->panel().face();
+        Rect r = face->presetRect(dir);
+        r.x += face->x.value();
+        r.y += face->y.value();
+        return r;
+    }
 
     double PulsarApp::pressAmount(int note) const
     {
@@ -169,17 +200,9 @@ namespace pulsar
             if (inDeck && button == 0)
             {
                 const Point p{x, y};
-                mDeckPress = presetKey(-1).contains(p) ? 1 : presetKey(1).contains(p) ? 2 : tempoKey(-1).contains(p) ? 3
-                           : tempoKey(1).contains(p) ? 4 : octaveKey(-1).contains(p) ? 5 : octaveKey(1).contains(p) ? 6 : 0;
-                switch (mDeckPress)
+                mWheel = wheelRect(0).contains(p) ? 0 : wheelRect(1).contains(p) ? 1 : -1;
+                if (mWheel < 0)
                 {
-                case 1: stepPreset(-1); break;
-                case 2: stepPreset(1); break;
-                case 3: mEngine.setTempo(mEngine.tempo() - (shift ? 10.0 : 1.0)); break;
-                case 4: mEngine.setTempo(mEngine.tempo() + (shift ? 10.0 : 1.0)); break;
-                case 5: mOctave = std::max(1, mOctave - 1); break;
-                case 6: mOctave = std::min(7, mOctave + 1); break;
-                default:
                     mPointerNote = keyAt(x, y);
                     if (mPointerNote >= 0)
                     {
@@ -189,6 +212,14 @@ namespace pulsar
                     }
                 }
             }
+        }
+        if (mWheel >= 0 && kind != 2)
+        {
+            // a wheel is the hand's while held: the top is all the way up
+            const Rect r = wheelRect(mWheel);
+            const double up = std::clamp((r.bottom() - y) / std::max(1.0, r.h), 0.0, 1.0);
+            if (mWheel == 0) { mBend.set(2.0 * up - 1.0); mEngine.bend(mBend.value()); }
+            else { mMod = up; mEngine.mod(mMod); }
         }
         else if (kind == 1 && mPointerNote >= 0)
         {
@@ -205,11 +236,17 @@ namespace pulsar
         {
             if (mPointerNote >= 0) release(mPointerNote);
             mPointerNote = -1;
-            mDeckPress = 0;
+            if (mWheel == 0)
+            {
+                // the pitch wheel springs home (the mod wheel stays where it was left)
+                mBend.animateTo(0.0, 140.0, Easing::EaseOutCubic, timeMs);
+                mEngine.bend(0.0);
+            }
+            mWheel = -1;
         }
         // the face has the pointer from a press in it until the release, wherever the pointer goes (a knob's drag
         // may run over the deck); a move with no button down goes to whichever it is over, for the hover
-        if (mInEditor || (kind == 1 && !inDeck && mPointerNote < 0 && mDeckPress == 0)) mEditor->pointer(kind, x, y, button, timeMs, shift, ctrl);
+        if (mInEditor || (kind == 1 && !inDeck && mPointerNote < 0 && mWheel < 0)) mEditor->pointer(kind, x, y, button, timeMs, shift, ctrl);
         if (kind == 2) mInEditor = false;
     }
 
@@ -224,8 +261,9 @@ namespace pulsar
         if (ch < 0 || ch > 127) return false;
         if (down && (ch == 'z' || ch == 'x')) { mOctave = std::clamp(mOctave + (ch == 'z' ? -1 : 1), 1, 7); return true; }
         if (down && (ch == ',' || ch == '.')) { stepPreset(ch == ',' ? -1 : 1); return true; }
+        if (down && (ch == '-' || ch == '=')) { mEngine.setTempo(mEngine.tempo() + (ch == '-' ? -1.0 : 1.0)); return true; }
         const int semi = semitoneOf(ch);
-        if (semi < 0) return ch == 'z' || ch == 'x' || ch == ',' || ch == '.';
+        if (semi < 0) return ch == 'z' || ch == 'x' || ch == ',' || ch == '.' || ch == '-' || ch == '=';
         if (down)
         {
             if (mKeyNote[(size_t)ch] >= 0) return true; // the keyboard's own repeat: still the one press
@@ -243,6 +281,9 @@ namespace pulsar
     void PulsarApp::render(IRenderTarget &t, double nowMs)
     {
         mNowMs = nowMs;
+        mMeter.animateTo(mEngine.level(), 60.0, Easing::EaseOutCubic, nowMs);
+        mMeter.update(nowMs);
+        mBend.update(nowMs);
         mEditor->render(t, nowMs);
         deck(t, nowMs);
     }
@@ -269,95 +310,44 @@ namespace pulsar
             t.fillPath();
         }
 
-        // ── the display: dark glass edged with light, the preset's name in it ──
-        const Rect lcd{kCheek + kPad, y0 + 13.0, kPanelW - 2.0 * kPad - 3.25, 52.0};
-        rr(t, Rect{lcd.x - 2.0, lcd.y - 2.0, lcd.w + 4.0, lcd.h + 4.0}, 10.0);
-        t.setFill(neon::a(neon::magenta(), 0.08));
+        // ── the wheels: pitch (it springs home) and modulation, in a pane of glass — as on the demo ──
+        const double ox = mEditor->panel().face()->originX();
+        const Rect pane{ox + kCheek + kPad, y0 + 9.75, 150.0, H - 9.75 - kPad};
+        rr(t, pane, 12.0);
+        t.setFill(neon::glass(0.045));
         t.fillPath();
-        rr(t, lcd, 8.0);
-        t.setFill(neon::display());
-        t.fillPath();
-        rr(t, lcd, 8.0);
-        t.setStroke(neon::a(neon::magenta(), 0.32), 1.0);
+        rr(t, pane, 12.0);
+        t.setStroke(neon::glass(0.13), 1.0);
         t.strokePath();
-        char head[48];
-        if (mPreset >= 0) std::snprintf(head, sizeof head, "PRESET %02d/%02d", mPreset + 1, (int)mPresets.size());
-        else std::snprintf(head, sizeof head, "PRESET --/%02d", (int)mPresets.size());
-        t.setFill(neon::a(neon::magenta(), 0.8));
-        t.drawText(head, lcd.x + 9.0, lcd.y + 17.0, 9.0, font::mono(), 0.9);
-        const bool bad = !mError.empty();
-        const std::string name = textfit::ellipsize(t, bad ? mError : mPresetName, lcd.w - 18.0, 14.0, font::sansSemiBold());
-        t.setFill(bad ? palette::destructive() : neon::cyan());
-        t.drawText(name, lcd.x + 9.0, lcd.y + 38.0, 14.0, font::sansSemiBold());
-        // the level: eight lamps along the display's top, eased toward what the engine last heard — cyan rising to magenta
-        mMeter.animateTo(mEngine.level(), 60.0, Easing::EaseOutCubic, nowMs);
-        mMeter.update(nowMs);
-        const double db = 20.0 * std::log10(std::max(1e-5, mMeter.value()));
-        for (int k = 0; k < 8; ++k)
+        for (int wv = 0; wv < 2; ++wv)
         {
-            const double at = -42.0 + 6.0 * k; // −42 … 0 dBFS
-            const double on = std::clamp((db - at) / 6.0 + 1.0, 0.0, 1.0);
-            const Color lamp = k == 7 ? palette::destructive() : lerpColor(neon::cyan(), neon::magenta(), k / 6.0);
-            rr(t, Rect{lcd.right() - 9.0 - (8 - k) * 9.0, lcd.y + 9.5, 7.0, 3.0}, 1.5);
-            t.setFill(lerpColor(neon::glass(0.08), lamp, on));
+            const Rect r = wheelRect(wv);
+            const double v = wv == 0 ? 0.5 + 0.5 * mBend.value() : mMod; // 0 … 1 up the track
+            t.setLinearFill(0.0, r.y, 0.0, r.bottom(), neon::a(neon::cyan(), 0.2), neon::a(neon::magenta(), 0.2));
+            rr(t, r, 5.0);
+            t.fillPath();
+            rr(t, r, 5.0);
+            t.setStroke(neon::glass(mWheel == wv ? 0.4 : 0.16), 1.0);
+            t.strokePath();
+            // where it is: a bar of light across the track
+            const double gy = r.bottom() - 5.0 - v * (r.h - 10.0);
+            rr(t, Rect{r.x + 3.0, gy - 5.0, r.w - 6.0, 10.0}, 4.0);
+            t.setFill(neon::a(wv == 0 ? neon::cyan() : neon::magenta(), 0.25));
+            t.fillPath();
+            rr(t, Rect{r.x + 5.0, gy - 1.5, r.w - 10.0, 3.0}, 1.5);
+            t.setFill(wv == 0 ? neon::cyan() : neon::magenta());
             t.fillPath();
         }
-
-        // ── six glass keys, and what each pair moves printed under it ──
-        char bpm[24], oct[16];
-        std::snprintf(bpm, sizeof bpm, "%d BPM", (int)std::lround(mEngine.tempo()));
-        std::snprintf(oct, sizeof oct, "OCT C%d", mOctave);
-        const struct { Rect minus, plus; const char *label; int id; } pairs[3] = {
-            {presetKey(-1), presetKey(1), "PRESET", 1}, {tempoKey(-1), tempoKey(1), bpm, 3}, {octaveKey(-1), octaveKey(1), oct, 5}};
-        for (const auto &pr : pairs)
-        {
-            t.setFill(neon::a(neon::text(), 0.72));
-            t.drawText(pr.label, pr.minus.x, pr.minus.bottom() + 13.0, 8.0, font::sansSemiBold(), 0.14 * 8.0);
-            for (int d = 0; d < 2; ++d)
-            {
-                const Rect k = d == 0 ? pr.minus : pr.plus;
-                const bool down = mDeckPress == pr.id + d;
-                if (down)
-                {
-                    rr(t, Rect{k.x - 2.5, k.y - 2.5, k.w + 5.0, k.h + 5.0}, 10.0);
-                    t.setFill(neon::a(neon::magenta(), 0.2));
-                    t.fillPath();
-                }
-                rr(t, k, 7.0);
-                t.setFill(down ? neon::a(neon::magenta(), 0.3) : neon::glass(0.06));
-                t.fillPath();
-                rr(t, k, 7.0);
-                t.setStroke(down ? neon::magenta() : neon::glass(0.18), 1.0);
-                t.strokePath();
-                const double cx = k.x + k.w * 0.5, cy = k.y + k.h * 0.5;
-                const Color ink = down ? palette::foreground() : neon::a(neon::text(), 0.85);
-                if (pr.id == 1) // previous / next: a triangle
-                {
-                    const double s = d == 0 ? -1.0 : 1.0;
-                    t.setFill(ink);
-                    t.beginPath(); t.moveTo(cx + 3.5 * s, cy); t.lineTo(cx - 2.5 * s, cy - 4.0); t.lineTo(cx - 2.5 * s, cy + 4.0); t.closePath();
-                    t.fillPath();
-                }
-                else // less / more: a minus, a plus
-                {
-                    line(t, cx - 3.5, cy, cx + 3.5, cy, ink, 1.6);
-                    if (d == 1) line(t, cx, cy - 3.5, cx, cy + 3.5, ink, 1.6);
-                }
-            }
-        }
-        const std::string voices = std::to_string(mEngine.voices()) + (mEngine.voices() == 1 ? " VOICE" : " VOICES");
-        t.setFill(neon::a(neon::muted(), 0.8));
-        t.drawText(voices, kCheek + kPad, y0 + H - kPad - 1.0, 8.0, font::sansSemiBold(), 0.14 * 8.0);
 
         // ── the keybed: seen from above and a little in front — a key's top, and its front face under it; a key
         //    held has travelled down, so less of its front shows, and it fills with the panel's light ──
         const double kx = keysX(), ww = whiteW();
-        const Rect bed{kx - 3.25, y0 + 9.75, kWhites * ww + 6.5, H - 9.75 - kPad + 3.25};
+        const Rect bed{kx - 3.25, y0 + 6.5, kWhites * ww + 6.5, H - 6.5 - kPad + 3.25};
         rr(t, bed, 8.0);
         t.setFill(neon::display());
         t.fillPath();
         t.setLinearFill(kx, 0.0, kx + kWhites * ww, 0.0, neon::magenta(), neon::cyan()); // the strip of light along the key slip
-        box(t, Rect{kx, y0 + 12.5, kWhites * ww, 3.0});
+        box(t, Rect{kx, y0 + 6.5, kWhites * ww, 3.0});
         t.fillPath();
         for (int n = kFirstNote; n < kFirstNote + kKeys; ++n)
         {
@@ -411,8 +401,8 @@ namespace pulsar
             line(t, top.x + 1.0, top.bottom() - 0.5, top.right() - 1.0, top.bottom() - 0.5, neon::glass(0.22 - 0.1 * p), 1.0);
         }
         // the slip's shade over the keys' far end
-        t.setLinearFill(0.0, y0 + 15.5, 0.0, y0 + 26.0, neon::a(neon::bgOuter(), 0.55), neon::a(neon::bgOuter(), 0.0));
-        box(t, Rect{kx, y0 + 15.5, kWhites * ww, 10.5});
+        t.setLinearFill(0.0, y0 + 9.5, 0.0, y0 + 20.0, neon::a(neon::bgOuter(), 0.55), neon::a(neon::bgOuter(), 0.0));
+        box(t, Rect{kx, y0 + 9.5, kWhites * ww, 10.5});
         t.fillPath();
     }
 }

@@ -755,6 +755,7 @@ namespace solaris_ui
         const double W = width.value();
         const solaris::DeviceModel *d = model();
         if (!d) return;
+        if (!songControls && bare) return; // R-UI-23: the face is the whole window
         if (!songControls)
         {
             // a plugin's own editor (R-VST-7): the instrument named as a window title, the suite's mark at the right

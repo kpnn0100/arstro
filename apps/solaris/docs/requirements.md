@@ -4575,3 +4575,21 @@ lfo 1 → filter.cutoff × 0.5, the cutoff's own value untouched; the dot up 30 
 slot 2; the dot double-clicked: slot 1 cleared), `test_pulsars_face_is_a_machine` (Env 1's badge onto the resonance in
 Solaris is the ONE line `set dv_1.mod1.source="env 1" dv_1.mod1.dest=filter.res dv_1.mod1.amount=0.5`). Frames
 `main.png`, `plugin-editor-pulsar-drag.png`, `-moved.png` looked at.
+
+### DR-UI-23 The demo's face, a drawn LFO, tabs dragged (R-UI-23)
+`app/widgets/AnalogFace.cpp`, Neon: `paintPlate` draws the lamp before a title (`paintPower` draws a switchable
+module's, at the same place — its cell, `placeInside`); `keyWord` gives a key its word, `shortLabel` a knob's label
+in a cell under 62 px; `switchH()` is 32.5 (no caption); a knob's light is cyan when its section is a source or the
+macros; the nameplate draws `presetName` between `presetRect(±1)`, `statusText` and `level` when a host sets them
+(`onPresetStep` on a click). `DevicePanel::bare` (with `songControls` off): `headerH()` 0 — set by `InstrumentEditor`
+for `pulsar`. **The curve**: a control whose name ends `points` or `p<k>x|y` is `curve` — counted in no grid, given no
+cell; `customCurve`, `curvePoints`, `curvePoint`, `curveHandleRect(section, k)`, `screenRect`; the screen draws
+`monotoneCurve` (the DSP library's header, included) over one cycle and a handle a point; Down on a handle then
+drag → `set <dv>.<lfo>.pKx=… <dv>.<lfo>.pKy=…` (x clamped between its neighbours, three decimals); a double-click →
+`sendCurve` (`points=` and every point) or `shape=custom`. **Dragging**: `sourceRect(section)` IS `stackTabRect(section)`.
+**The application** (`apps/pulsar/PulsarApp.cpp`): the hooks wired after the face is built; `wheelRect(0|1)`,
+`wheelValue`; `deck()` draws the wheels' pane and the keybed; `kDeckH` 104. Tests: `test_pulsars_editor_is_the_machine`
+(a double-click makes LFO 1 custom — the host's edit, shape 6; a handle dragged moves p2 between its neighbours; a
+double-click on the curve: five points in order; on a handle: four; the points have no cell; the tab dragged onto the
+cutoff as before), `pulsar_app` (the preset step is in the nameplate; the pitch wheel caught springing home; the mod
+wheel stays). Frames `demo.png` and `plugin-editor-pulsar-curve.png` looked at beside the board.

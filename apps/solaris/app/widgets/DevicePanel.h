@@ -102,7 +102,11 @@ namespace solaris_ui
         /** Room under the header an embedder fills (a kit's pads in a plugin's editor, R-VST-7); the rows begin
          *  below it. Opt-in, default 0: Solaris's windows lay out exactly as before. */
         double band = 0.0;
-        double bodyTop() const { return kHeaderH + band + mOffline.value() * kOfflineH + readingsH(); } // the bands push the rows
+        /** R-UI-23: no header at all — a designed instrument in a window of its own, whose face carries its name.
+         *  Opt-in, default off; only with `songControls` off. */
+        bool bare = false;
+        double headerH() const { return bare && !songControls ? 0.0 : kHeaderH; }
+        double bodyTop() const { return headerH() + band + mOffline.value() * kOfflineH + readingsH(); } // the bands push the rows
         /** R-FX-17 (Round 12): a device that MEASURES (its type's readings — a tuner) shows them in a band under the
          *  header — the note large, a needle for the cents easing to each reading, the rest small; drawn from the model
          *  only. Its height is the type's: a type's readings never change. */

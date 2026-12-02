@@ -4,6 +4,7 @@
 #include "ParamFormat.h"
 #include "ParamMenu.h"
 #include "../../../interstellar/app/widgets/TextFit.h"
+#include "../../../../core/DigitalSignalProcessing/src/functional/MonotoneCurve.h" // the LFO's own curve: the function the engine plays
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -119,6 +120,32 @@ namespace solaris_ui
         }
     }
 
+    namespace
+    {
+        /** A choice's word on a Neon key (R-UI-23): short capitals, as a panel prints them. */
+        std::string keyWord(const std::string &choice)
+        {
+            static const std::pair<const char *, const char *> known[] = {
+                {"triangle", "TRI"}, {"square", "SQR"}, {"lowpass 24", "LP24"}, {"lowpass 12", "LP12"}, {"bandpass 12", "BP"}, {"highpass 12", "HP"},
+                {"lowpass", "LP"}, {"bandpass", "BP"}, {"highpass", "HP"}, {"legato", "LEG"}, {"random", "RND"}};
+            const std::string n = lower(choice);
+            for (const auto &k : known)
+                if (n == k.first) return k.second;
+            return upper(choice);
+        }
+        /** … and a knob's label where its cell is narrow: the registry's word, shortened the way a panel shortens it. */
+        std::string shortLabel(const std::string &label, double room)
+        {
+            if (room >= 62.0) return label;
+            static const std::pair<const char *, const char *> known[] = {
+                {"Pulse Width", "Width"}, {"Semitone", "Semi"}, {"Resonance", "Res"}, {"Envelope", "Env"}, {"Env to Position", "Env Pos"}, {"Key Track", "Key"},
+                {"Velocity", "Vel"}, {"Bend Range", "Bend"}, {"Position", "Pos"}};
+            for (const auto &k : known)
+                if (label == k.first) return k.second;
+            return label;
+        }
+    }
+
     double AnalogFace::responseDb(const std::string &mode, double w, double res)
     {
         // the analog synth's ladder (DSP AnalogSynth (A10)–(A14)): four poles and a feedback k = 4.4·res —
@@ -193,6 +220,12 @@ namespace solaris_ui
                     c.selector = hardware() && (int)p.choices.size() > kSelectorOver;
                     c.power = hardware() && !prefix.empty() && p.name == prefix + ".on" && p.choices.size() == 2 && lower(p.choices[0]) == "off" && lower(p.choices[1]) == "on";
                     if (c.power) --s.switches; // it sits in the title: no row of its own (the count below adds it back)
+                    {
+                        // R-UI-23: `points`, `p1x`, `p1y` … are an LFO's curve, edited on its screen
+                        const std::string tail = suffixOf(p.name);
+                        c.curve = hardware() && (tail == "points" || (tail.size() == 3 && tail[0] == 'p' && std::isdigit((unsigned char)tail[1]) && (tail[2] == 'x' || tail[2] == 'y')));
+                        if (c.curve) --s.knobs;
+                    }
                     s.controls.push_back((int)mControls.size());
                     (c.knob ? s.knobs : s.switches)++;
                     mControls.push_back(std::move(c));
@@ -244,7 +277,7 @@ namespace solaris_ui
             for (int i : s.controls)
                 if (mControls[(size_t)i].power) inner = std::max(inner, 1.3 * cellW()); // room for its title beside its lamp key
             s.naturalW = inner + 2.0 * kPad;
-            s.naturalH = kTitleH + (s.screen != Screen::None ? kScreenH + kGap : 0.0) + s.switches * kSwitchH + s.rows * cellH() + kPad;
+            s.naturalH = kTitleH + (s.screen != Screen::None ? kScreenH + kGap : 0.0) + s.switches * switchH() + s.rows * cellH() + kPad;
         }
         // R-UI-22: which groups are the matrix's sources (by their titles), and what it may move
         const int src = controlIndex("mod1.source"), dst = controlIndex("mod1.dest");
@@ -277,14 +310,68 @@ namespace solaris_ui
         const Section &s = mSections[(size_t)section];
         if (s.stack < 0 || (pageCount() > 0 && s.page != mPage)) return Rect{};
         const Rect b = mStackBox[(size_t)s.stack];
-        return Rect{b.x + kPad + s.stackIndex * 45.5, b.y - scroll + 3.25, 42.25, kTitleH - 3.25};
+        return Rect{b.x + kPad + (neon() ? 16.25 : 0.0) + s.stackIndex * 45.5, b.y - scroll + 3.25, 42.25, kTitleH - 3.25};
     }
 
-    Rect AnalogFace::sourceRect(int section) const
+    Rect AnalogFace::screenRect(int section) const
     {
         const Section &s = mSections[(size_t)section];
-        if (s.source < 0 || s.hidden) return Rect{};
-        return Rect{s.box.right() - kPad - 32.5, s.box.y - scroll + (kTitleH - 16.25) * 0.5 + 1.0, 32.5, 16.25};
+        if (s.hidden || s.screen == Screen::None) return Rect{};
+        return Rect{s.box.x + kPad, s.box.y - scroll + kTitleH, s.box.w - 2.0 * kPad, s.screenH};
+    }
+
+    Rect AnalogFace::curveInner(int section) const
+    {
+        const Rect r = screenRect(section);
+        return Rect{r.x + 4.0, r.y + 5.0, r.w - 8.0, r.h - 10.0};
+    }
+
+    bool AnalogFace::customCurve(int section) const
+    {
+        const Section &s = mSections[(size_t)section];
+        if (s.screen != Screen::Lfo) return false;
+        const int sh = find(s.prefix, "shape", section);
+        return sh >= 0 && mControls[(size_t)sh].choice < (int)mControls[(size_t)sh].spec.choices.size() &&
+               mControls[(size_t)sh].spec.choices[(size_t)mControls[(size_t)sh].choice] == "custom";
+    }
+
+    int AnalogFace::curvePoints(int section) const
+    {
+        const int c = find(mSections[(size_t)section].prefix, "points", section);
+        return c >= 0 ? std::clamp((int)std::lround(mControls[(size_t)c].spec.value), 2, 8) : 0;
+    }
+
+    Point AnalogFace::curvePoint(int section, int k) const
+    {
+        const std::string &pre = mSections[(size_t)section].prefix, q = "p" + std::to_string(k + 1);
+        const int cx = find(pre, (q + "x").c_str(), section), cy = find(pre, (q + "y").c_str(), section);
+        return cx >= 0 && cy >= 0 ? Point{mControls[(size_t)cx].spec.value, mControls[(size_t)cy].spec.value} : Point{};
+    }
+
+    Rect AnalogFace::curveHandleRect(int section, int k) const
+    {
+        if (!customCurve(section) || k < 0 || k >= curvePoints(section)) return Rect{};
+        const Rect in = curveInner(section);
+        const Point p = curvePoint(section, k);
+        return Rect{in.x + p.x * in.w - 7.0, in.y + in.h * 0.5 - p.y * (in.h * 0.5 - 2.0) - 7.0, 14.0, 14.0};
+    }
+
+    void AnalogFace::sendCurve(int section, const std::vector<Point> &pts) const
+    {
+        // the whole curve in ONE line: the count, then each point
+        if (!mOwner.onCommand) return;
+        const std::string pre = mOwner.device() + "." + mSections[(size_t)section].prefix + ".";
+        std::string line = "set " + pre + "points=" + std::to_string(pts.size());
+        for (size_t k = 0; k < pts.size(); ++k)
+            line += " " + pre + "p" + std::to_string(k + 1) + "x=" + storeText(pts[k].x, false) + " " + pre + "p" + std::to_string(k + 1) + "y=" + storeText(pts[k].y, false);
+        mOwner.onCommand(line);
+    }
+
+    Rect AnalogFace::presetRect(int dir) const
+    {
+        if (!neon() || !presetName) return Rect{};
+        const Rect bar{mOriginX + sideInset() + 286.0, kPad + 5.0 - scroll, 214.5, 26.0};
+        return dir < 0 ? Rect{bar.x, bar.y, 26.0, bar.h} : dir > 0 ? Rect{bar.right() - 26.0, bar.y, 26.0, bar.h} : bar;
     }
 
     Rect AnalogFace::modDotRect(int i) const
@@ -397,19 +484,20 @@ namespace solaris_ui
             {
                 // a narrow module's key is its lamp alone, so its title still fits beside it
                 const double pw = s.box.w < 2.0 * cellW() ? kPowerNarrowW : kPowerW;
-                mControls[(size_t)ci].cell = Rect{s.box.right() - kPad - 9.75 - pw, s.box.y + (kTitleH - 16.25) * 0.5 + 1.0, pw, 16.25};
+                mControls[(size_t)ci].cell = neon() ? Rect{s.box.x + kPad - 3.25, s.box.y + (kTitleH - 16.25) * 0.5 + 1.0, 16.25, 16.25} // Neon: the lamp before the title IS the switch
+                                                    : Rect{s.box.right() - kPad - 9.75 - pw, s.box.y + (kTitleH - 16.25) * 0.5 + 1.0, pw, 16.25};
             }
             else if (!mControls[(size_t)ci].knob)
             {
-                mControls[(size_t)ci].cell = Rect{innerX, cy, innerW, kSwitchH};
-                cy += kSwitchH;
+                mControls[(size_t)ci].cell = Rect{innerX, cy, innerW, switchH()};
+                cy += switchH();
             }
         const double gridH = s.rows * cellH(), room = s.box.bottom() - kPad - cy;
         cy += std::max(0.0, (room - gridH) * 0.5);
         const double cw = s.cols > 0 ? innerW / s.cols : innerW;
         int n = 0;
         for (int ci : s.controls)
-            if (mControls[(size_t)ci].knob)
+            if (mControls[(size_t)ci].knob && !mControls[(size_t)ci].curve)
             {
                 mControls[(size_t)ci].cell = Rect{innerX + (n % s.cols) * cw, cy + (n / s.cols) * cellH(), cw, cellH()};
                 ++n;
@@ -749,6 +837,7 @@ namespace solaris_ui
                     mPress = -1;
                     return true;
                 }
+            // a source's tab: pressed, it may be dragged onto a knob (a click still shows its group) — R-UI-23
             for (int si = 0; si < sectionCount(); ++si)
                 if (mSections[(size_t)si].source >= 0 && sourceRect(si).contains(local))
                 {
@@ -756,6 +845,19 @@ namespace solaris_ui
                     mPress = -1;
                     return true;
                 }
+            // a point of an LFO's own curve
+            mCurveSec = mCurvePt = -1;
+            for (int si = 0; si < sectionCount(); ++si)
+                if (!mSections[(size_t)si].hidden && customCurve(si))
+                    for (int k = 0; k < curvePoints(si); ++k)
+                        if (curveHandleRect(si, k).contains(local))
+                        {
+                            mCurveSec = si;
+                            mCurvePt = k;
+                            mSent.clear();
+                            mPress = -1;
+                            return true;
+                        }
             const int i = controlAt(local);
             mPress = i >= 0 && (mControls[(size_t)i].knob || mControls[(size_t)i].selector) && !mControls[(size_t)i].bound ? i : -1; // a bound knob is its formula's
             if (mPress >= 0)
@@ -785,9 +887,26 @@ namespace solaris_ui
                 }
                 return true;
             }
+            if (mCurveSec >= 0)
+            {
+                // a handle in the hand: where the pointer is, between its neighbours — its x and y, one line a step
+                const Rect in = curveInner(mCurveSec);
+                const int n = curvePoints(mCurveSec);
+                const double lo = mCurvePt > 0 ? curvePoint(mCurveSec, mCurvePt - 1).x : 0.0, hi = mCurvePt < n - 1 ? curvePoint(mCurveSec, mCurvePt + 1).x : 1.0;
+                const double x = std::round(std::clamp((local.x - in.x) / std::max(1.0, in.w), lo, hi) * 1000.0) / 1000.0;
+                const double y = std::round(std::clamp((in.y + in.h * 0.5 - local.y) / std::max(1.0, in.h * 0.5 - 2.0), -1.0, 1.0) * 1000.0) / 1000.0;
+                const std::string pre = mOwner.device() + "." + mSections[(size_t)mCurveSec].prefix + ".p" + std::to_string(mCurvePt + 1);
+                const std::string line = "set " + pre + "x=" + storeText(x, false) + " " + pre + "y=" + storeText(y, false);
+                if (line != mSent && mOwner.onCommand)
+                {
+                    mSent = line;
+                    mOwner.onCommand(line);
+                }
+                return true;
+            }
             if (mSrcDrag >= 0)
             {
-                // a badge in the hand: it follows the pointer, and the knob under it — if the matrix may move it — is the target
+                // a tab in the hand: it follows the pointer, and the knob under it — if the matrix may move it — is the target
                 mSrcPos = local;
                 mSrcTarget = -1;
                 const int k = controlAt(local);
@@ -826,7 +945,7 @@ namespace solaris_ui
         case Gesture::Type::Up:
         case Gesture::Type::Drop:
             if (mSrcDrag >= 0 && mSrcTarget >= 0) assign(mSrcDrag, mSrcTarget); // let go over a knob: it is moved by that source
-            mSrcDrag = mSrcPress = mSrcTarget = mModDrag = -1;
+            mSrcDrag = mSrcPress = mSrcTarget = mModDrag = mCurveSec = mCurvePt = -1;
             mDrag = -1;
             mPress = -1;
             return true;
@@ -842,8 +961,9 @@ namespace solaris_ui
                     setStackTab(mSections[(size_t)si].stack, mSections[(size_t)si].stackIndex);
                     return true;
                 }
-            for (int si = 0; si < sectionCount(); ++si)
-                if (mSections[(size_t)si].source >= 0 && sourceRect(si).contains(local)) return true; // a badge is dragged, not clicked
+            // the nameplate's preset steps (a host's: R-UI-23)
+            if (onPresetStep && presetRect(-1).contains(local)) { onPresetStep(-1); return true; }
+            if (onPresetStep && presetRect(1).contains(local)) { onPresetStep(1); return true; }
             // a switch's key: that choice, one line
             const int i = controlAt(local);
             if (i < 0 || mControls[(size_t)i].knob) return true;
@@ -875,6 +995,41 @@ namespace solaris_ui
                     if (mOwner.onCommand) mOwner.onCommand("set " + m + ".source=none " + m + ".dest=none " + m + ".amount=0.0");
                     return true;
                 }
+            // R-UI-23: an LFO's screen — make it custom; on a handle, take the point away; on the curve, put one there
+            for (int si = 0; si < sectionCount(); ++si)
+            {
+                const Section &sec = mSections[(size_t)si];
+                if (sec.hidden || sec.screen != Screen::Lfo || !screenRect(si).contains(local)) continue;
+                if (!customCurve(si))
+                {
+                    const int sh = find(sec.prefix, "shape", si);
+                    const auto &names = mControls[(size_t)sh].spec.choices;
+                    if (std::find(names.begin(), names.end(), "custom") != names.end()) send(mControls[(size_t)sh], "custom");
+                    return true;
+                }
+                std::vector<Point> pts;
+                for (int k = 0; k < curvePoints(si); ++k) pts.push_back(curvePoint(si, k));
+                int hit = -1;
+                for (int k = 0; k < (int)pts.size(); ++k)
+                    if (curveHandleRect(si, k).contains(local)) hit = k;
+                const Rect in = curveInner(si);
+                if (hit >= 0)
+                {
+                    if (pts.size() <= 2) return true; // a curve is two points at least
+                    pts.erase(pts.begin() + hit);
+                }
+                else
+                {
+                    if (pts.size() >= 8) return true;
+                    Point np{std::round(std::clamp((local.x - in.x) / std::max(1.0, in.w), 0.0, 1.0) * 1000.0) / 1000.0,
+                             std::round(std::clamp((in.y + in.h * 0.5 - local.y) / std::max(1.0, in.h * 0.5 - 2.0), -1.0, 1.0) * 1000.0) / 1000.0};
+                    size_t at = 0;
+                    while (at < pts.size() && pts[at].x <= np.x) ++at;
+                    pts.insert(pts.begin() + (long)at, np);
+                }
+                sendCurve(si, pts);
+                return true;
+            }
             const int i = controlAt(local);
             if (i >= 0 && mControls[(size_t)i].knob && !mControls[(size_t)i].bound)
                 send(mControls[(size_t)i], storeText(mControls[(size_t)i].spec.def, mControls[(size_t)i].spec.integer)); // the default
@@ -1129,6 +1284,35 @@ namespace solaris_ui
                 static const double steps[4] = {0.55, -0.7, 0.15, -0.3}; // random: what one might be
                 return steps[(int)(p * 2.0) % 4];
             };
+            if (customCurve(si))
+            {
+                // its own curve: ONE cycle, the engine's function through its points, and a handle a point
+                const int n = curvePoints(si);
+                double xs[8], ys[8];
+                for (int k = 0; k < n; ++k)
+                {
+                    const Point q = curvePoint(si, k);
+                    xs[k] = k > 0 ? std::max(xs[k - 1], q.x) : q.x;
+                    ys[k] = q.y;
+                }
+                std::vector<Point> line;
+                for (int k = 0; k <= 120; ++k)
+                {
+                    const double p = k / 120.0, v = std::clamp(monotoneCurve(xs, ys, n, p), -1.0, 1.0);
+                    line.push_back(Point{in.x + in.w * p, in.y + in.h * 0.5 - v * (in.h * 0.5 - 2.0)});
+                }
+                curve(line, true);
+                t.restore(); // the handles may sit on the screen's edge: outside its clip
+                for (int k = 0; k < n; ++k)
+                {
+                    const Rect h = curveHandleRect(si, k);
+                    const bool held = si == mCurveSec && k == mCurvePt;
+                    const double hx = h.x + 7.0, hy = h.y + 7.0;
+                    drawCircle(t, hx, hy, held ? 6.5 : 5.0, Paint::filled(trace(held ? 0.4 : 0.22)));
+                    drawCircle(t, hx, hy, held ? 4.0 : 3.2, Paint::filledStroked(neon() ? neon::display() : surface::screenBg(), trace(), 1.6));
+                }
+                return;
+            }
             std::vector<Point> pts;
             const int steps = 96;
             for (int k = 0; k <= steps; ++k)
@@ -1195,6 +1379,7 @@ namespace solaris_ui
             for (int i : s.controls)
             {
                 const Control &c = mControls[(size_t)i];
+                if (c.curve) continue; // an LFO's points: on its screen
                 const Rect cell = controlRect(i);
                 if (cell.bottom() < 0.0 || cell.y > H) continue;
                 if (c.knob) hw ? paintKnobHardware(t, c, i, cell) : paintKnob(t, c, i, cell);
@@ -1331,19 +1516,49 @@ namespace solaris_ui
                 t.setLinearFill(x + nw + 6.5, 0.0, x + nw + 46.0, 0.0, neon::magenta(), neon::cyan());
                 roundPath(t, Rect{x + nw + 6.5, base - 8.0, 39.0, 3.0}, 1.5);
                 t.fillPath();
-                const std::string what = solaris_strings::upper(::arstro::solaris_ui::shown(say("Analog polyphonic synthesizer")));
+                const std::string what = "ANALOG \xC2\xB7 WAVETABLE"; // what the instrument is: its name's second line, not a sentence to translate
                 t.setFill(neon::a(neon::muted(), 0.9));
                 t.drawText(what, x + nw + 55.0, base - 3.5, 8.0, font::sansSemiBold(), 0.18 * 8.0);
-                const double lx = mOriginX + (mLayoutW > 0.0 ? mLayoutW : W) - sideInset() - 9.75, ly = base - 6.5;
-                t.setRadialFill(lx, ly, 12.0, neon::a(neon::magenta(), 0.6), neon::a(neon::magenta(), 0.0));
-                discPath(t, lx, ly, 12.0);
-                t.fillPath();
-                discPath(t, lx, ly, 3.0);
-                t.setFill(lerpColor(neon::magenta(), palette::foreground(), 0.5));
-                t.fillPath();
-                const std::string maker = "arstro";
-                t.setFill(neon::a(neon::muted(), 0.8));
-                t.drawText(maker, lx - 13.0 - t.measureText(maker, 10.0, font::sansSemiBold()), base - 3.0, 10.0, font::sansSemiBold());
+                if (presetName)
+                {
+                    // the preset: dark glass edged in light, its name, a step either side (a host's — R-UI-23)
+                    const Rect bar = presetRect(0);
+                    roundPath(t, bar, 8.0);
+                    t.setFill(neon::display());
+                    t.fillPath();
+                    roundPath(t, bar, 8.0);
+                    t.setStroke(neon::glass(0.16), 1.0);
+                    t.strokePath();
+                    for (int dir = -1; dir <= 1; dir += 2)
+                    {
+                        const Rect st = presetRect(dir);
+                        const double ax = st.x + st.w * 0.5, ay = st.y + st.h * 0.5;
+                        t.setFill(neon::a(neon::muted(), 0.95));
+                        t.beginPath(); t.moveTo(ax + 3.2 * dir, ay); t.lineTo(ax - 2.4 * dir, ay - 4.0); t.lineTo(ax - 2.4 * dir, ay + 4.0); t.closePath();
+                        t.fillPath();
+                    }
+                    const std::string pn = textfit::ellipsize(t, presetName(), bar.w - 60.0, 12.0, font::mono());
+                    t.setFill(neon::magenta());
+                    t.drawText(pn, bar.x + 30.0, textfit::baseline(bar.y + bar.h * 0.5, 12.0), 12.0, font::mono());
+                    if (statusText)
+                    {
+                        t.setFill(neon::a(neon::muted(), 0.85));
+                        t.drawText(statusText(), bar.right() + 13.0, textfit::baseline(bar.y + bar.h * 0.5, 9.0), 9.0, font::mono());
+                    }
+                }
+                if (level)
+                {
+                    // the level: eight bars at the far right, lit from the left as it rises (−42 … 0 dBFS, 6 dB a bar)
+                    const double db = 20.0 * std::log10(std::max(1e-5, level()));
+                    const double right = mOriginX + (mLayoutW > 0.0 ? mLayoutW : W) - sideInset();
+                    for (int k = 0; k < 8; ++k)
+                    {
+                        const double on = std::clamp((db - (-42.0 + 6.0 * k)) / 6.0 + 1.0, 0.0, 1.0);
+                        roundPath(t, Rect{right - (8 - k) * 7.0, base - 14.0, 5.0, 14.0}, 1.0);
+                        t.setFill(lerpColor(neon::a(neon::magenta(), 0.18), k == 7 ? palette::destructive() : neon::magenta(), on));
+                        t.fillPath();
+                    }
+                }
             }
             return;
         }
@@ -1429,29 +1644,16 @@ namespace solaris_ui
             t.strokePath();
             const double ty = box.y + kTitleH * 0.5 + 1.0;
             const int self = (int)(&s - mSections.data());
-            if (s.source >= 0)
+            if (!power)
             {
-                // R-UI-22: its badge — take it and drop it on a knob. Four dots (a grip) and the light it gives
-                const Rect b = sourceRect(self);
-                const bool held = mSrcDrag == self;
-                roundPath(t, Rect{b.x - 2.0, b.y - 2.0, b.w + 4.0, b.h + 4.0}, 10.0);
-                t.setFill(neon::a(neon::cyan(), held ? 0.28 : 0.1));
+                // the lamp before every module's name (one with a switch draws its own: `paintPower`)
+                const double lx = box.x + kPad + 4.5;
+                t.setRadialFill(lx, ty, 7.0, neon::a(neon::magenta(), 0.5), neon::a(neon::magenta(), 0.0));
+                discPath(t, lx, ty, 7.0);
                 t.fillPath();
-                roundPath(t, b, 8.0);
-                t.setFill(neon::a(neon::cyan(), held ? 0.35 : 0.14));
+                discPath(t, lx, ty, 3.0);
+                t.setFill(neon::magenta());
                 t.fillPath();
-                roundPath(t, b, 8.0);
-                t.setStroke(neon::a(neon::cyan(), 0.8), 1.0);
-                t.strokePath();
-                for (int gx = 0; gx < 2; ++gx)
-                    for (int gy = 0; gy < 2; ++gy)
-                    {
-                        discPath(t, b.x + 7.0 + gx * 3.6, b.y + b.h * 0.5 - 1.8 + gy * 3.6, 1.0);
-                        t.setFill(neon::cyan());
-                        t.fillPath();
-                    }
-                t.setFill(palette::foreground());
-                t.drawText("MOD", b.x + 14.5, textfit::baseline(b.y + b.h * 0.5, 7.5), 7.5, font::sansSemiBold(), 0.06 * 7.5);
             }
             if (s.stack >= 0)
             {
@@ -1475,8 +1677,7 @@ namespace solaris_ui
                 }
                 return;
             }
-            const double left = box.x + kPad + 3.25,
-                         right = box.right() - kPad - 3.25 - (power ? (box.w < 2.0 * cellW() ? kPowerNarrowW : kPowerW) + 6.5 : 0.0) - (s.source >= 0 ? 39.0 : 0.0);
+            const double left = box.x + kPad + 16.25, right = box.right() - kPad - 3.25;
             const std::string title = textfit::ellipsize(t, solaris_strings::upper(::arstro::solaris_ui::shown(s.title)), right - left, 9.0, font::sansSemiBold());
             t.setFill(power && !on ? neon::a(neon::muted(), 0.9) : neon::title()); // a module switched off says so in its name
             t.drawText(title, left, textfit::baseline(ty, 9.0), 9.0, font::sansSemiBold(), 0.16 * 9.0);
@@ -1533,7 +1734,11 @@ namespace solaris_ui
             double origin = 0.0;
             if (c.spec.min < 0.0 && c.spec.max > 0.0) origin = toUnit(c.spec, 0.0);
             const double from = kArc0 + kArcSpan * std::min(origin, turn), to = kArc0 + kArcSpan * std::max(origin, turn);
-            const Color lightC = lerpColor(neon::magenta(), neon::cyan(), std::max(lit, active ? 1.0 : 0.0));
+            // a knob of a module that MOVES things (an LFO, an envelope, the macros) is cyan; of one that makes or shapes
+            // the sound, magenta — and each leans to the other while it is in the hand or was the last change
+            const Section &own = mSections[(size_t)c.section];
+            const bool mover = own.source >= 0 || own.prefix == "macro";
+            const Color lightC = lerpColor(mover ? neon::cyan() : neon::magenta(), mover ? neon::magenta() : neon::cyan(), std::max(lit, active ? 1.0 : 0.0));
             const double glow = c.bound ? 0.5 : 1.0;
             arc(t, cx, cy, r, kArc0, kArc0 + kArcSpan, neon::glass(0.11), 2.5);
             arc(t, cx, cy, r, from, to, neon::a(lightC, 0.16 * glow), 11.0);
@@ -1568,7 +1773,7 @@ namespace solaris_ui
             t.setFill(lerpColor(lightC, palette::foreground(), 0.45));
             t.fillPath();
             const double ly = cell.y + 3.25 + dial() + 13.0;
-            const std::string label = textfit::ellipsize(t, c.spec.label, cell.w - 4.0, 10.0, font::sans());
+            const std::string label = textfit::ellipsize(t, shortLabel(c.spec.label, cell.w), cell.w - 2.0, 10.0, font::sans());
             t.setFill(lerpColor(neon::a(neon::text(), 0.78), palette::foreground(), std::max(hv, active ? 1.0 : 0.0)));
             t.drawText(label, cx - t.measureText(label, 10.0, font::sans()) * 0.5, ly, 10.0, font::sans());
             const std::string value = textfit::ellipsize(t, c.bound ? bindingText(c.spec.formula) : formatValue(c.spec, fromUnit(c.spec, turn)), cell.w - 4.0, 9.0, font::mono());
@@ -1667,20 +1872,11 @@ namespace solaris_ui
                 roundPath(t, kr, 7.0);
                 t.setStroke(lerpColor(neon::glass(0.16), neon::magenta(), on), 1.0);
                 t.strokePath();
-                const Rect inner{kr.x + 6.5, kr.y + 5.5, kr.w - 13.0, kr.h - 11.0};
-                const bool words = n == 2 && lower(c.spec.choices[0]) == "off" && lower(c.spec.choices[1]) == "on";
-                if (words || !drawGlyph(t, c.spec.choices[(size_t)k], inner, lerpColor(neon::muted(), neon::cyan(), on)))
-                {
-                    const std::string s = textfit::ellipsize(t, c.spec.choices[(size_t)k], kr.w - 4.0, 9.0, font::sans());
-                    t.setFill(lerpColor(neon::muted(), palette::foreground(), on));
-                    t.drawText(s, kr.x + (kr.w - t.measureText(s, 9.0, font::sans())) * 0.5, textfit::baseline(kr.y + kr.h * 0.5, 9.0), 9.0, font::sans());
-                }
+                // a word, as the panel prints it (R-UI-23): SAW · PULSE · TRI · SINE, LP24 · LP12 · BP · HP
+                const std::string word = textfit::ellipsize(t, keyWord(c.spec.choices[(size_t)k]), kr.w - 4.0, 8.5, font::sansSemiBold());
+                t.setFill(lerpColor(neon::muted(), palette::foreground(), on));
+                t.drawText(word, kr.x + (kr.w - t.measureText(word, 8.5, font::sansSemiBold())) * 0.5, textfit::baseline(kr.y + kr.h * 0.5, 8.5), 8.5, font::sansSemiBold());
             }
-            const Rect first = keyRect(i, 0);
-            const std::string chosen = c.choice >= 0 && c.choice < n ? c.spec.choices[(size_t)c.choice] : std::string();
-            const std::string label = textfit::ellipsize(t, c.spec.label + " \xC2\xB7 " + chosen, cell.w, 10.0, font::sans());
-            t.setFill(neon::a(neon::text(), 0.78 + 0.22 * hv));
-            t.drawText(label, cell.x + (cell.w - t.measureText(label, 10.0, font::sans())) * 0.5, first.bottom() + 13.0, 10.0, font::sans());
             return;
         }
         for (int k = 0; k < n; ++k)
@@ -1847,10 +2043,7 @@ namespace solaris_ui
             const std::string text = textfit::ellipsize(t, c.bound ? bindingText(c.spec.formula) : chosen, b.w - 2.0 * kStepW - 4.0, 10.0, font::mono());
             t.setFill(neon::a(neon::cyan(), arrived));
             t.drawText(text, b.x + (b.w - t.measureText(text, 10.0, font::mono())) * 0.5, textfit::baseline(b.y + b.h * 0.5, 10.0), 10.0, font::mono());
-            const std::string label = textfit::ellipsize(t, c.spec.label, cell.w, 10.0, font::sans());
-            t.setFill(neon::a(neon::text(), 0.78 + 0.22 * hv));
-            t.drawText(label, cell.x + (cell.w - t.measureText(label, 10.0, font::sans())) * 0.5, b.bottom() + 13.0, 10.0, font::sans());
-            return;
+            return; // no caption: what it shows says what it is
         }
         // a small display set into the plate, a step either side
         if (lit > 0.001) drawRoundedRect(t, Rect{b.x - 2.0, b.y - 2.0, b.w + 4.0, b.h + 4.0}, 5.0, Paint::stroked(palette::primaryAlpha(0.5 * lit), 1.5));
@@ -1890,27 +2083,19 @@ namespace solaris_ui
     {
         if (neon())
         {
+            // the lamp before the module's name IS its switch: lit while it is on, a ring while it is off
             const double on = std::clamp(c.light.value(), 0.0, 1.0), hv = mHover.amount(i);
+            const double lx = cell.x + 7.75, ly = cell.y + cell.h * 0.5;
             if (on > 0.001)
             {
-                roundPath(t, Rect{cell.x - 2.5, cell.y - 2.5, cell.w + 5.0, cell.h + 5.0}, 10.0);
-                t.setFill(neon::a(neon::magenta(), 0.16 * on));
+                t.setRadialFill(lx, ly, 8.0, neon::a(neon::magenta(), 0.55 * on), neon::a(neon::magenta(), 0.0));
+                discPath(t, lx, ly, 8.0);
                 t.fillPath();
             }
-            roundPath(t, cell, 8.0);
-            t.setFill(lerpColor(neon::glass(0.05 + 0.04 * hv), neon::a(neon::magenta(), 0.26), on));
+            discPath(t, lx, ly, 3.4);
+            t.setFill(lerpColor(neon::glass(0.08 + 0.1 * hv), neon::magenta(), on));
             t.fillPath();
-            roundPath(t, cell, 8.0);
-            t.setStroke(lerpColor(neon::glass(0.18), neon::magenta(), on), 1.0);
-            t.strokePath();
-            const double lx = cell.w < kPowerW ? cell.x + cell.w * 0.5 : cell.x + 7.5, ly = cell.y + cell.h * 0.5;
-            discPath(t, lx, ly, 2.4);
-            t.setFill(lerpColor(neon::glass(0.25), lerpColor(neon::magenta(), palette::foreground(), 0.5), on));
-            t.fillPath();
-            if (cell.w < kPowerW) return;
-            const std::string word = solaris_strings::upper(c.spec.choices[(size_t)c.choice]);
-            t.setFill(lerpColor(neon::muted(), palette::foreground(), on));
-            t.drawText(word, cell.x + 13.5, textfit::baseline(ly, 8.0), 8.0, font::sansSemiBold(), 0.08 * 8.0);
+            drawCircle(t, lx, ly, 3.4, Paint::stroked(lerpColor(neon::a(neon::muted(), 0.9), neon::magenta(), on), 1.0));
             return;
         }
         // the module's own switch: a small key in its title whose lamp is the module's state

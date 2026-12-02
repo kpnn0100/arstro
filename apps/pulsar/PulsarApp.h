@@ -29,8 +29,8 @@ namespace pulsar
     class PulsarApp
     {
     public:
-        static constexpr double kDeckH = 149.5;   // u(46): the deck under the face
-        static constexpr double kPanelW = 247.0;  // u(76): its display and keys, left of the keybed
+        static constexpr double kDeckH = 104.0;   // u(32): the strip under the face — two wheels and the keybed
+        static constexpr double kPanelW = 156.5;  // the wheels' box and the gap after it, left of the keybed
         static constexpr int kFirstNote = 36;     // C2 at the keybed's left
         static constexpr int kKeys = 49;          // four octaves and the C over them
         static constexpr int kWhites = 29;
@@ -54,9 +54,9 @@ namespace pulsar
         // ── what a test aims at and reads ──
         solaris_ui::InstrumentEditor &editor() { return *mEditor; }
         artboard::Rect keyRect(int note) const;       // a key of the keybed, in the window
-        artboard::Rect presetKey(int dir) const;      // −1 previous, +1 next
-        artboard::Rect tempoKey(int dir) const;
-        artboard::Rect octaveKey(int dir) const;
+        artboard::Rect presetKey(int dir) const;      // −1 previous, +1 next: the steps of the face's preset bar
+        artboard::Rect wheelRect(int which) const;    // 0 the pitch wheel, 1 the mod wheel
+        double wheelValue(int which) const { return which == 0 ? mBend.value() : mMod; } // LIVE: −1 … 1, 0 … 1
         int preset() const { return mPreset; }        // −1: none loaded (the instrument's defaults)
         const std::string &presetName() const { return mPresetName; }
         const std::string &lastError() const { return mError; }
@@ -87,10 +87,12 @@ namespace pulsar
         std::array<artboard::AnimatedProperty, kKeys> mPress;
         std::array<bool, kKeys> mPressLast{};
         int mPointerNote = -1;                         // the note the pointer holds on the keybed
-        int mDeckPress = 0;                            // a deck key held: 1 … 6, lit while down
+        int mWheel = -1;                               // a wheel in the hand: 0 pitch, 1 mod
+        artboard::AnimatedProperty mBend{0.0};         // the pitch wheel: the hand's while held, sprung back to 0 when let go
+        double mMod = 0.0;
         bool mInEditor = false;
         std::array<int, 128> mKeyNote;                 // a computer key's note while it is down (−1: up)
-        artboard::AnimatedProperty mMeter{0.0};
+        artboard::AnimatedProperty mMeter{0.0};        // the nameplate's level, eased toward what the engine last heard
     };
 }
 }

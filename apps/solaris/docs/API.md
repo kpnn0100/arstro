@@ -1143,10 +1143,10 @@ The analog synth's voice — two supersaw oscillators, a sub, noise, the ladder 
 | `wt.cutoff` | 20.0 … 20000.0 Hz | 20000.0 Hz |
 | `wt.res` | 0.0 … 1.0 | 0.0 |
 | `wt.env` | -8.0 … 8.0 oct | 0.0 oct |
-| `lfo1.shape` | sine · triangle · saw down · saw up · square · random | sine |
+| `lfo1.shape` | sine · triangle · saw down · saw up · square · random · custom | sine |
 | `lfo1.rate` | 0.01 … 30.0 Hz | 2.0 Hz |
 | `lfo1.sync` | free · 4 bars · 2 bars · 1/1 · 1/2 · 1/4 · 1/8 · 1/16 · 1/32 · 1/2D · 1/4D · 1/8D · 1/16D · 1/2T · 1/4T · 1/8T · 1/16T | free |
-| `lfo2.shape` | sine · triangle · saw down · saw up · square · random | sine |
+| `lfo2.shape` | sine · triangle · saw down · saw up · square · random · custom | sine |
 | `lfo2.rate` | 0.01 … 30.0 Hz | 0.25 Hz |
 | `lfo2.sync` | free · 4 bars · 2 bars · 1/1 · 1/2 · 1/4 · 1/8 · 1/16 · 1/32 · 1/2D · 1/4D · 1/8D · 1/16D · 1/2T · 1/4T · 1/8T · 1/16T | free |
 | `macro.1` | 0.0 … 1.0 | 0.0 |
@@ -1177,7 +1177,7 @@ The analog synth's voice — two supersaw oscillators, a sub, noise, the ladder 
 | `mod8.source` | none · lfo 1 · lfo 2 · macro 1 · macro 2 · macro 3 · macro 4 · mod wheel · lfo 3 · env 1 · env 2 · env 3 | none |
 | `mod8.dest` | none · osc1.fine · osc1.level · osc1.width · osc1.detune · osc1.blend · osc1.spread · osc2.fine · osc2.level · osc2.width · osc2.detune · osc2.blend · osc2.spread · sub.level · sub.noise · filter.cutoff · filter.res · filter.drive · filter.env · filter.keytrack · filter.velocity · fenv.attack · fenv.decay · fenv.sustain · fenv.release · amp.attack · amp.decay · amp.sustain · amp.release · penv.amount · penv.decay · lfo.rate · lfo.fade · lfo.pitch · lfo.cutoff · lfo.amp · lfo.width · voice.glide · voice.drift · vibrato.depth · vibrato.rate · velocity · dist.drive · dist.tone · dist.level · vowel.vowel · vowel.resonance · vowel.mix · comp.threshold · comp.ratio · comp.gain · pump.depth · chorus.rate · chorus.depth · chorus.mix · delay.time · delay.feedback · delay.tone · delay.mix · reverb.size · reverb.decay · reverb.highcut · reverb.mix · crush.rate · crush.mix · fxfilter.cutoff · fxfilter.res · fxfilter.mix · phaser.rate · phaser.depth · phaser.feedback · phaser.mix · flanger.rate · flanger.depth · flanger.feedback · flanger.mix · width.width · wt.position · wt.posenv · wt.fine · wt.level · wt.detune · wt.spread · wt.cutoff · wt.res · wt.env · lfo1.rate · lfo2.rate | none |
 | `mod8.amount` | -1.0 … 1.0 | 0.0 |
-| `lfo3.shape` | sine · triangle · saw down · saw up · square · random | sine |
+| `lfo3.shape` | sine · triangle · saw down · saw up · square · random · custom | sine |
 | `lfo3.rate` | 0.01 … 30.0 Hz | 0.5 Hz |
 | `lfo3.sync` | free · 4 bars · 2 bars · 1/1 · 1/2 · 1/4 · 1/8 · 1/16 · 1/32 · 1/2D · 1/4D · 1/8D · 1/16D · 1/2T · 1/4T · 1/8T · 1/16T | free |
 | `env1.attack` | 0.0 … 10000.0 ms | 5.0 ms |
@@ -1192,6 +1192,57 @@ The analog synth's voice — two supersaw oscillators, a sub, noise, the ladder 
 | `env3.decay` | 0.0 … 10000.0 ms | 300.0 ms |
 | `env3.sustain` | 0.0 … 1.0 | 0.0 |
 | `env3.release` | 0.0 … 10000.0 ms | 200.0 ms |
+| `lfo1.points` | 2.0 … 8.0 | 4.0 |
+| `lfo1.p1x` | 0.0 … 1.0 | 0.0 |
+| `lfo1.p1y` | -1.0 … 1.0 | 0.0 |
+| `lfo1.p2x` | 0.0 … 1.0 | 0.25 |
+| `lfo1.p2y` | -1.0 … 1.0 | 1.0 |
+| `lfo1.p3x` | 0.0 … 1.0 | 0.75 |
+| `lfo1.p3y` | -1.0 … 1.0 | -1.0 |
+| `lfo1.p4x` | 0.0 … 1.0 | 1.0 |
+| `lfo1.p4y` | -1.0 … 1.0 | 0.0 |
+| `lfo1.p5x` | 0.0 … 1.0 | 1.0 |
+| `lfo1.p5y` | -1.0 … 1.0 | 0.0 |
+| `lfo1.p6x` | 0.0 … 1.0 | 1.0 |
+| `lfo1.p6y` | -1.0 … 1.0 | 0.0 |
+| `lfo1.p7x` | 0.0 … 1.0 | 1.0 |
+| `lfo1.p7y` | -1.0 … 1.0 | 0.0 |
+| `lfo1.p8x` | 0.0 … 1.0 | 1.0 |
+| `lfo1.p8y` | -1.0 … 1.0 | 0.0 |
+| `lfo2.points` | 2.0 … 8.0 | 4.0 |
+| `lfo2.p1x` | 0.0 … 1.0 | 0.0 |
+| `lfo2.p1y` | -1.0 … 1.0 | 0.0 |
+| `lfo2.p2x` | 0.0 … 1.0 | 0.25 |
+| `lfo2.p2y` | -1.0 … 1.0 | 1.0 |
+| `lfo2.p3x` | 0.0 … 1.0 | 0.75 |
+| `lfo2.p3y` | -1.0 … 1.0 | -1.0 |
+| `lfo2.p4x` | 0.0 … 1.0 | 1.0 |
+| `lfo2.p4y` | -1.0 … 1.0 | 0.0 |
+| `lfo2.p5x` | 0.0 … 1.0 | 1.0 |
+| `lfo2.p5y` | -1.0 … 1.0 | 0.0 |
+| `lfo2.p6x` | 0.0 … 1.0 | 1.0 |
+| `lfo2.p6y` | -1.0 … 1.0 | 0.0 |
+| `lfo2.p7x` | 0.0 … 1.0 | 1.0 |
+| `lfo2.p7y` | -1.0 … 1.0 | 0.0 |
+| `lfo2.p8x` | 0.0 … 1.0 | 1.0 |
+| `lfo2.p8y` | -1.0 … 1.0 | 0.0 |
+| `lfo3.points` | 2.0 … 8.0 | 4.0 |
+| `lfo3.p1x` | 0.0 … 1.0 | 0.0 |
+| `lfo3.p1y` | -1.0 … 1.0 | 0.0 |
+| `lfo3.p2x` | 0.0 … 1.0 | 0.25 |
+| `lfo3.p2y` | -1.0 … 1.0 | 1.0 |
+| `lfo3.p3x` | 0.0 … 1.0 | 0.75 |
+| `lfo3.p3y` | -1.0 … 1.0 | -1.0 |
+| `lfo3.p4x` | 0.0 … 1.0 | 1.0 |
+| `lfo3.p4y` | -1.0 … 1.0 | 0.0 |
+| `lfo3.p5x` | 0.0 … 1.0 | 1.0 |
+| `lfo3.p5y` | -1.0 … 1.0 | 0.0 |
+| `lfo3.p6x` | 0.0 … 1.0 | 1.0 |
+| `lfo3.p6y` | -1.0 … 1.0 | 0.0 |
+| `lfo3.p7x` | 0.0 … 1.0 | 1.0 |
+| `lfo3.p7y` | -1.0 … 1.0 | 0.0 |
+| `lfo3.p8x` | 0.0 … 1.0 | 1.0 |
+| `lfo3.p8y` | -1.0 … 1.0 | 0.0 |
 
 ### `piano` — Piano (instrument)
 

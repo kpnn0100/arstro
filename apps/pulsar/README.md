@@ -16,7 +16,7 @@ All three play the DSP library's registry device `pulsar`:
 - **a rack of thirteen effects**, each with a switch, in this order: Distortion · Crusher · Vowel · FX Filter ·
   Multiband · Pump · Phaser · Flanger · Chorus · Delay · Reverb · Tone · Width;
 - **a modulation matrix** — eight slots; sources LFO 1 … 3, Env 1 … 3, Macro 1 … 4 and the mod wheel; a destination is
-  any continuous parameter. **Drag a source's MOD badge onto a knob** to connect them; the knob's cyan dot is the
+  any continuous parameter. **Drag an Env or LFO tab onto a knob** to connect them; the knob's cyan dot is the
   amount (drag it; double-click to disconnect).
 
 The face has four pages — **Main · Voice · Matrix · FX** — in a fixed design; the window is one size. No sound lives in this directory. The face is Solaris's generated instrument panel in its Hardware
@@ -46,8 +46,10 @@ needs the VST3 SDK (`~/sdk/vst3sdk`) and X11. Without them the engine and its te
 | the keybed | click or slide; struck harder toward a key's front |
 | computer keys | `A W S E D F T G Y H U J K O L P` — an octave and a half from the deck's octave; `Z` / `X` the octave |
 | a MIDI keyboard | every ALSA keyboard is connected when the window opens: notes, the pitch wheel, the mod wheel |
-| presets | the deck's ◀ ▶ keys, or `,` / `.` — the presets Solaris ships for `pulsar` (`apps/solaris/presets/pulsar`), then your own (`~/.local/share/solaris/presets/pulsar`, where Solaris's `preset save` writes) |
-| tempo | the deck's − + keys (Shift: by ten) — the LFO's and the Pump's beat |
+| presets | the ◀ ▶ steps beside the preset's name, or `,` / `.` — the presets Solaris ships for `pulsar` (`apps/solaris/presets/pulsar`), then your own (`~/.local/share/solaris/presets/pulsar`, where Solaris's `preset save` writes) |
+| tempo | `-` and `=` — the LFO's and the Pump's beat (shown beside the preset) |
+| an LFO's shape | pick one, or double-click its display and draw: drag a point, double-click to add or remove one |
+| the wheels | pitch (springs back) and modulation, left of the keys |
 | a knob | drag up / down (Shift: finer), double-click for its default; a switch: click a key |
 
 ## From a shell (no window)

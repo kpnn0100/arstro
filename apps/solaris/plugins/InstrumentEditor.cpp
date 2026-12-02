@@ -24,6 +24,7 @@ namespace solaris_ui
         mRoot = std::make_shared<Segment>();
         mPanel = std::make_shared<DevicePanel>(kDevice);
         mPanel->songControls = false;
+        mPanel->bare = type.name == "pulsar"; // R-UI-23: a designed face names itself
         mPanel->onCommand = [this](const std::string &line) { return command(line); };
         mRoot->addChild(mPanel);
         if (!type.noteNames.empty())
@@ -43,7 +44,7 @@ namespace solaris_ui
         if (AnalogFace *f = mPanel->face())
         {
             w = f->hardware() ? kMachineWidth : kFaceWidth;
-            h = DevicePanel::kHeaderH + (mPads ? mPads->contentHeight() : 0.0) + f->tallestPage(w); // R-UI-20: no page scrolls
+            h = mPanel->headerH() + (mPads ? mPads->contentHeight() : 0.0) + f->tallestPage(w); // R-UI-20: no page scrolls
             if (f->hardware()) h = std::min(h, kMachineHeight);
             return;
         }

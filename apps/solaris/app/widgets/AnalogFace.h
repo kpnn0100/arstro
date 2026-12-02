@@ -27,6 +27,7 @@
 #include "../Theme.h"
 #include "AppModel.h"
 #include "../../../cosmo/widgets/HoverFade.h"
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -133,7 +134,24 @@ namespace solaris_ui
         static constexpr double kModAmount = 0.5;                // what a drop starts a slot at
         static constexpr double kModPx = 120.0;                  // a dot dragged this far is the whole amount
         int sourceOf(int section) const { return mSections[(size_t)section].source; } // its index in `mod1.source`; −1: not one
-        artboard::Rect sourceRect(int section) const;
+        /** What is dragged: a source's own TAB in its stack (R-UI-23 — the badge of R-UI-22 is gone). */
+        artboard::Rect sourceRect(int section) const { return mSections[(size_t)section].source >= 0 ? stackTabRect(section) : artboard::Rect{}; }
+        // ── R-UI-23: an LFO's own curve. With its shape "custom" the LFO's screen IS an editor: its points (the
+        //    registry's `<lfo>.points`, `.p1x`, `.p1y` … — never knobs) are handles; a handle dragged is ONE `set` line
+        //    of its x and y a step; a double-click on the curve adds a point, on a handle removes it (one line: the
+        //    count and every point that moved); a double-click on a screen of another shape makes it custom.
+        artboard::Rect screenRect(int section) const;            // a module's screen (empty: none, or hidden)
+        bool customCurve(int section) const;                     // an LFO whose shape is "custom"
+        int curvePoints(int section) const;
+        artboard::Point curvePoint(int section, int k) const;    // its k-th point: x 0 … 1, y −1 … 1
+        artboard::Rect curveHandleRect(int section, int k) const;
+        // ── R-UI-23: what a host of the face may put in the nameplate (Neon): a preset's name between two steps, a
+        //    line of status after it, a level meter at the right. Unset: not drawn.
+        std::function<std::string()> presetName, statusText;
+        std::function<void(int)> onPresetStep;
+        std::function<double()> level;                           // 0 … 1, linear
+        artboard::Rect presetRect(int dir) const;                // −1 previous · 0 the whole bar · +1 next
+        double switchH() const { return neon() ? 32.5 : kSwitchH; } // Neon's keys carry no caption under them
         artboard::Rect modDotRect(int i) const;                  // empty when nothing moves the knob
         int modSlotOf(const std::string &param) const;           // 1 … 8, the first slot moving it; 0: none
         double modAmountOf(const std::string &param) const;      // the sum of its slots' amounts
@@ -181,6 +199,7 @@ namespace solaris_ui
             int section = 0;
             bool knob = true;                       // a number; else a switch (a choice)
             bool selector = false;                  // … or, of many choices, a selector (R-UI-20)
+            bool curve = false;                     // R-UI-23: a point of an LFO's curve — drawn on its screen, never a knob
             int modSlot = 0;                        // R-UI-22: the first matrix slot moving it (1 … 8), 0: none
             double modAmount = 0.0;                 // … and its slots' amounts, summed
             bool power = false;                     // … or a module's own off / on (`<group>.on`): a lamp key in its title (R-UI-20)
@@ -243,6 +262,9 @@ namespace solaris_ui
         std::vector<std::string> mDestNames;        // the matrix's destinations (`mod1.dest`'s choices)
         double mOriginX = 0.0, mLayoutW = 0.0;
         int mSrcPress = -1, mSrcDrag = -1, mSrcTarget = -1, mModDrag = -1;
+        int mCurveSec = -1, mCurvePt = -1;          // R-UI-23: a handle in the hand
+        artboard::Rect curveInner(int section) const;
+        void sendCurve(int section, const std::vector<artboard::Point> &pts) const;
         artboard::Point mSrcPos{};
         double mModStart = 0.0;
         std::vector<std::string> mPages;            // R-UI-20

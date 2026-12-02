@@ -163,13 +163,25 @@ namespace
         assert(r.app.key('w', true) && r.app.held(73));                           // W is C#5 now
         r.app.key('w', false);
         assert(!r.app.key('q', true));                                            // not Pulsar's
-        // the deck's octave keys do the same
-        r.click(r.app.octaveKey(-1));
-        assert(r.app.octave() == 4);
-        // the tempo keys move the engine's tempo: one a click
-        r.click(r.app.tempoKey(1));
-        assert(r.engine.tempo() == 141.0);
-        pass("the computer's keys play from the deck's octave, a key releases the note it started, Z / X and the deck's keys move the octave, the tempo keys the tempo (P-UI-3)");
+        assert(r.app.key('z', true) && r.app.octave() == 4);
+        // − and = move the engine's tempo, one a press
+        assert(r.app.key('=', true) && r.engine.tempo() == 141.0 && r.app.key('-', true) && r.engine.tempo() == 140.0);
+        // the wheels: the pitch wheel is the hand's while held and springs home (caught on its way); the mod wheel stays
+        const auto pw = r.app.wheelRect(0), mw = r.app.wheelRect(1);
+        r.app.pointer(0, pw.x + pw.w * 0.5, pw.y + 2.0, 0, r.now);
+        r.frame();
+        assert(r.app.wheelValue(0) > 0.9);
+        r.app.pointer(2, pw.x + pw.w * 0.5, pw.y + 2.0, 0, r.now);
+        r.frame();
+        r.frame();
+        assert(r.app.wheelValue(0) > 0.0 && r.app.wheelValue(0) < 0.9);
+        r.settle();
+        assert(r.app.wheelValue(0) == 0.0);
+        r.app.pointer(0, mw.x + mw.w * 0.5, mw.y + mw.h * 0.5, 0, r.now);
+        r.app.pointer(2, mw.x + mw.w * 0.5, mw.y + mw.h * 0.5, 0, r.now);
+        r.settle();
+        assert(std::fabs(r.app.wheelValue(1) - 0.5) < 0.02);
+        pass("the computer's keys play from the octave, a key releases the note it started, Z / X move the octave, − / = the tempo; the pitch wheel springs home eased, the mod wheel stays (P-UI-3)");
     }
 
     void test_the_preset_keys_step_through_the_presets()
@@ -177,6 +189,7 @@ namespace
         Rig r;
         r.settle();
         assert(r.app.preset() == -1 && r.app.presetName() == "Init");
+        assert(r.app.presetKey(1).w > 0.0 && r.app.presetKey(1).y < r.app.editor().height()); // in the face's nameplate
         r.click(r.app.presetKey(1));
         assert(r.app.preset() == 0 && r.app.presetName() == "DS Hard Bass");     // the first by name
         assert(r.engine.value("dist.on") == 1.0 && r.engine.value("voice.mode") == 1.0);

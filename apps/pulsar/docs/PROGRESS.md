@@ -18,6 +18,10 @@ UNVERIFIED.
 
 ## Done
 
+- `[x]` 2026-12-02 **fifth pass** — the Festival neon board element by element (Solaris R-UI-23): the preset and the
+  level in the face's header, no title strip, two wheels and the keybed under it; an LFO curve drawn by hand
+  (`custom`); an Env or LFO TAB dragged onto a knob. Keys: − / = tempo, Z / X octave, , / . presets.
+
 - `[x]` 2026-12-02 **fourth pass** — the mock-up's Main page as a fixed design (the window is not resizable), Env 1…3
   and LFO 1…3 in tabbed modules, modulation by dragging a badge onto a knob, minimal tabs (Solaris R-UI-22; DSP
   REQ-pulsar-9). `pulsar shot --page 0…3`: Main, Voice, Matrix, FX.

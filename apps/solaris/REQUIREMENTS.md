@@ -1652,7 +1652,7 @@ a process is the host's (law 12).
   returning); the growl talking (**detailed while building it, G2:** a syllable a sixteenth, open and shut in turn — its
   mouth cycling every eighth); the field; the range.
 
-## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19) — 20 ✅ (pages, selectors, lamp keys, DR-UI-20) — 21 ✅ (the Neon face, DR-UI-21) — 22 ✅ (a designed layout, modulation by hand, DR-UI-22)
+## R-UI — the screens — 🚧 IN PROGRESS (1, 2, 3, 5, 6, 7 ✅ DR-UI-1/3/5/6/7/8/9 — 3 without the version chip, X1; 4 partly: the Artboard move is T1) — 10 ✅ (the grid, DR-UI-10), 11 ✅ (ids shown and copied, DR-UI-11) — 12 ✅ (the analog face, DR-UI-12) — 13 ✅ (the tempo set in the song bar, DR-UI-13) — 14 ✅ (the resize cursor, DR-UI-14) — 19 ✅ (the Hardware face, DR-UI-19) — 20 ✅ (pages, selectors, lamp keys, DR-UI-20) — 21 ✅ (the Neon face, DR-UI-21) — 22 ✅ (a designed layout, modulation by hand, DR-UI-22) — 23 ✅ (the demo's face, a drawn LFO, tabs dragged, DR-UI-23)
 
 - **R-UI-1 Two screens, as Interstellar:** Home (R-HOME) and the Project view.
 - **R-UI-2 The accent is orange, `#DD5A0C`, the only forked token.**
@@ -1913,6 +1913,33 @@ a process is the host's (law 12).
   (d) **Minimal tabs**: a page is a word, the one shown white, ONE short line of light sliding under the row; a
   stack's tabs the same. No pills, no keys. **AMENDS R-UI-20 (a)** (five pages chosen by key-like tabs → four pages —
   Main, Voice, Matrix, FX — chosen by words) and R-UI-19's metrics for the Neon skin (a 39 px ring, no skirt to draw).
+- **R-UI-23 Pulsar's face is the demo's; an LFO is drawn; a tab is what is dragged** (user, 2026-12-02: *"LFO should
+  be able to custom draw curve like curve in cosmo, drag and drop should be drag and drop directly the env tab or lfo
+  tab item remove mod button"*, and: *"the UI is still far off from the scene you show me, i need it to be exactly
+  100% the demo"* — the Festival neon board of `apps/pulsar/docs/face-options.html`).
+  (a) **The demo, element by element** (Neon skin): a lamp before every module's name — for a module with a switch
+  the lamp IS the switch (lit: on; a ring: off), no key at the right; a switch's keys carry WORDS (SAW · PULSE · TRI ·
+  SINE; LP24 · LP12 · BP · HP · OFF), never glyphs, and neither keys nor selectors a caption under them; the knobs of
+  a module that MOVES things (the envelopes, the LFOs, the macros) are cyan, of one that makes or shapes the sound
+  magenta; a knob's label is shortened where its cell is narrow (Semi, Width, Res, Env, Key, Vel, Bend, Pos); the
+  nameplate reads PULSAR · "ANALOG · WAVETABLE", then — where a host gives them — the preset between two steps, a
+  line of status, and a level meter of eight bars at the right; no maker's name, no lamp. In its own window (the
+  application, the plugin) the panel has NO header strip. Under the face the application shows two wheels in a pane
+  of glass and the keybed across the rest — no display, no keys.
+  **Where the demo cannot be met, and why:** it is a drawing of five knobs a module; the instrument has nine on an
+  oscillator and twelve on the wavetable, and every parameter stays reachable (R-UI-5), so those modules carry more
+  rows than the board; its typeface (a condensed display face) is not one the suite embeds (design rule §2.3: the
+  typeface is in the binary), so the text is Roboto; and its page tabs were the pills the user then called "too lame"
+  — they stay the minimal words of R-UI-22 (d).
+  (b) **An LFO's own curve** (REQ-pulsar-10): with its shape `custom` the LFO's screen is an editor — its points are
+  handles on the engine's own curve; a handle dragged is ONE `set` line of its x and y a step, kept between its
+  neighbours; a double-click on the curve adds a point (eight at most), on a handle removes it (two at least) — one
+  line each, the count and every point; a double-click on the screen of another shape makes it custom. The points
+  are never knobs.
+  (c) **A source's TAB is what is dragged** onto a knob (AMENDS R-UI-22 (c): the MOD badge is gone); a click on it
+  still shows its group; a tab not shown can be dragged too.
+  (d) **The wheels** (the application): the pitch wheel is the hand's while held and springs home eased; the mod
+  wheel stays where it is left. Tempo: − and =; the octave: Z and X; presets: the nameplate's steps, or , and . .
 
 ## R-NFR — non-functional — 📋 SPECIFIED
 

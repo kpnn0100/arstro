@@ -7868,7 +7868,8 @@
             "saw down",
             "saw up",
             "square",
-            "random"
+            "random",
+            "custom"
           ],
           "default": "sine"
         },
@@ -7917,7 +7918,8 @@
             "saw down",
             "saw up",
             "square",
-            "random"
+            "random",
+            "custom"
           ],
           "default": "sine"
         },
@@ -9014,7 +9016,8 @@
             "saw down",
             "saw up",
             "square",
-            "random"
+            "random",
+            "custom"
           ],
           "default": "sine"
         },
@@ -9172,6 +9175,516 @@
           "default": 200.0,
           "integer": false,
           "log": true
+        },
+        {
+          "name": "lfo1.points",
+          "label": "Points",
+          "unit": "",
+          "min": 2.0,
+          "max": 8.0,
+          "default": 4.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "lfo1.p1x",
+          "label": "Point 1 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p1y",
+          "label": "Point 1 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p2x",
+          "label": "Point 2 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.25,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p2y",
+          "label": "Point 2 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p3x",
+          "label": "Point 3 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.75,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p3y",
+          "label": "Point 3 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": -1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p4x",
+          "label": "Point 4 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p4y",
+          "label": "Point 4 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p5x",
+          "label": "Point 5 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p5y",
+          "label": "Point 5 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p6x",
+          "label": "Point 6 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p6y",
+          "label": "Point 6 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p7x",
+          "label": "Point 7 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p7y",
+          "label": "Point 7 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p8x",
+          "label": "Point 8 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo1.p8y",
+          "label": "Point 8 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.points",
+          "label": "Points",
+          "unit": "",
+          "min": 2.0,
+          "max": 8.0,
+          "default": 4.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "lfo2.p1x",
+          "label": "Point 1 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p1y",
+          "label": "Point 1 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p2x",
+          "label": "Point 2 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.25,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p2y",
+          "label": "Point 2 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p3x",
+          "label": "Point 3 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.75,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p3y",
+          "label": "Point 3 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": -1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p4x",
+          "label": "Point 4 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p4y",
+          "label": "Point 4 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p5x",
+          "label": "Point 5 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p5y",
+          "label": "Point 5 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p6x",
+          "label": "Point 6 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p6y",
+          "label": "Point 6 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p7x",
+          "label": "Point 7 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p7y",
+          "label": "Point 7 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p8x",
+          "label": "Point 8 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo2.p8y",
+          "label": "Point 8 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.points",
+          "label": "Points",
+          "unit": "",
+          "min": 2.0,
+          "max": 8.0,
+          "default": 4.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "lfo3.p1x",
+          "label": "Point 1 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p1y",
+          "label": "Point 1 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p2x",
+          "label": "Point 2 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.25,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p2y",
+          "label": "Point 2 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p3x",
+          "label": "Point 3 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.75,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p3y",
+          "label": "Point 3 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": -1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p4x",
+          "label": "Point 4 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p4y",
+          "label": "Point 4 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p5x",
+          "label": "Point 5 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p5y",
+          "label": "Point 5 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p6x",
+          "label": "Point 6 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p6y",
+          "label": "Point 6 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p7x",
+          "label": "Point 7 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p7y",
+          "label": "Point 7 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p8x",
+          "label": "Point 8 X",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "lfo3.p8y",
+          "label": "Point 8 Y",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
         }
       ]
     },

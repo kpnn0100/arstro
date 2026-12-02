@@ -491,7 +491,47 @@ namespace
             r.settle();
             assert(f->sectionRect(e2).w > 0.0 && f->sectionRect(e1).w <= 0.0 && f->sectionRect(e2).x == 269.0);
         }
-        // modulation by hand: LFO 1's badge dragged onto the cutoff takes the first free slot — source, destination, amount
+        // R-UI-23: an LFO's own curve, drawn on its screen
+        {
+            const int l1 = section("lfo1");
+            auto at = [&](double fx, double fy, double &x, double &y) {
+                const artboard::Rect sc = f->screenRect(l1);
+                x = f->x.value() + sc.x + sc.w * fx;
+                y = f->y.value() + sc.y + sc.h * fy;
+            };
+            double x = 0, y = 0;
+            at(0.5, 0.5, x, y);
+            assert(!f->customCurve(l1) && f->curveHandleRect(l1, 0).w <= 0.0);
+            r.click(x, y); r.click(x, y);                                        // a double-click: it is custom now
+            r.settle();
+            assert(f->customCurve(l1) && r.controller.plainValue(r.index("lfo1.shape")) == 6.0 && f->curvePoints(l1) == 4);
+            // a handle dragged: that point's x and y — between its neighbours
+            const artboard::Rect h1 = f->curveHandleRect(l1, 1);
+            const double hx = f->x.value() + h1.x + 7.0, hy = f->y.value() + h1.y + 7.0;
+            r.editor.pointer(1, hx, hy, 0, r.now);
+            r.editor.pointer(0, hx, hy, 0, r.now);
+            r.frame();
+            for (int k = 1; k <= 5; ++k) { r.editor.pointer(1, hx + 6.0 * k, hy + 4.0 * k, 0, r.now); r.frame(); }
+            r.editor.pointer(2, hx + 30.0, hy + 20.0, 0, r.now);
+            r.settle();
+            const double px = r.controller.plainValue(r.index("lfo1.p2x")), py = r.controller.plainValue(r.index("lfo1.p2y"));
+            assert(px > 0.25 && px < 0.75 && py < 1.0 && py > -1.0);
+            assert(std::fabs(f->curvePoint(l1, 1).x - px) < 1e-9);
+            // a double-click on the curve away from a handle: a point more, in order; on a handle: it is gone
+            at(0.9, 0.3, x, y);
+            r.click(x, y); r.click(x, y);
+            r.settle();
+            assert(f->curvePoints(l1) == 5 && r.controller.plainValue(r.index("lfo1.points")) == 5.0);
+            assert(std::fabs(r.controller.plainValue(r.index("lfo1.p4x")) - f->curvePoint(l1, 3).x) < 1e-9 && f->curvePoint(l1, 3).x > f->curvePoint(l1, 2).x && f->curvePoint(l1, 4).x == 1.0);
+            r.write("plugin-editor-pulsar-curve");
+            const artboard::Rect h3 = f->curveHandleRect(l1, 3);
+            r.click(f->x.value() + h3.x + 7.0, f->y.value() + h3.y + 7.0); r.click(f->x.value() + h3.x + 7.0, f->y.value() + h3.y + 7.0);
+            r.settle();
+            assert(f->curvePoints(l1) == 4 && f->curvePoint(l1, 3).x == 1.0);
+            // its points are never knobs: no cell
+            assert(f->controlRect(f->controlIndex("lfo1.p1x")).w <= 0.0 && f->controlRect(f->controlIndex("lfo1.points")).w <= 0.0);
+        }
+        // modulation by hand: LFO 1's own TAB dragged onto the cutoff (R-UI-23: no badge) takes the first free slot — source, destination, amount
         {
             const int l1 = section("lfo1"), cut = f->controlIndex("filter.cutoff");
             assert(f->sourceOf(l1) == 1 && f->sourceOf(section("env2")) == 10 && f->sourceOf(section("osc1")) == -1);
@@ -548,7 +588,7 @@ namespace
         for (int k = 0; k < f->sectionCount(); ++k)
             if (f->sectionRect(k).w > 0.0) fx.push_back(f->sectionTitle(k));
         assert(fx.size() == 13 && fx.front() == "Distortion" && fx[1] == "Crusher" && fx[11] == "Tone" && fx.back() == "Width");
-        assert(f->isPower(f->controlIndex("reverb.on")) && f->dialRect(f->controlIndex("reverb.on")).w == Face::kPowerW);
+        assert(f->isPower(f->controlIndex("reverb.on")) && f->dialRect(f->controlIndex("reverb.on")).w == 16.25); // Neon: the lamp before the title
         // a selector: a choice of many is a display with a step either side — one click, one edit, the next choice
         {
             const int rate = r.index("pump.rate"), ci = f->controlIndex("pump.rate");

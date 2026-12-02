@@ -17,6 +17,12 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-02, Pulsar's fifth pass (R-UI-23; DSP REQ-pulsar-10).**
+- `[x]` **R-UI-23** the demo's face element by element (lamps, word keys, cyan movers, the preset and meter in the
+  nameplate, no header strip, wheels and keybed); an LFO's curve drawn on its screen; a source's tab dragged. DR-UI-23.
+- `[!]` "Exactly 100 % the demo" is NOT met in three named places (R-UI-23 (a)): more knobs than the drawing, Roboto
+  not the drawing's typeface, minimal tabs by the user's own earlier word. The user has not yet seen this build.
+
 **2026-12-02, Pulsar's fourth pass (R-UI-22; DSP REQ-pulsar-9).**
 - `[x]` **R-UI-22** the designed Main page (the mock-up's), fixed whatever the window; Env 1…3 and LFO 1…3 as stacks;
   a source's badge dragged onto a knob; the knob's dot; minimal tabs. DR-UI-22.
