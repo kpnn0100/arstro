@@ -1,6 +1,6 @@
 /*
  *  R-VST-6 — other makers' plugins found, for real: the host's scan runs `solaris-plughost --scan` on each bundle in a
- *  folder holding this build's own plugins (Basic Synth, Drum Machine) and a module that aborts when loaded. The two are
+ *  folder holding this build's own plugin (Pulsar — R-VST-10) and a module that aborts when loaded. It is
  *  found, as instruments, by their class ids; the crash costs only its own bundle, said by name; and `solaris-cc plugins
  *  scan` prints the same. Never the user's folders.
  */
@@ -84,7 +84,7 @@ int main()
     const fs::path dir = fs::temp_directory_path() / ("solaris-plugins-test-" + std::to_string((long)getpid()));
     fs::remove_all(dir);
     fs::create_directories(dir / "Crash.vst3" / "Contents" / "x86_64-linux");
-    for (const char *b : {"ArstroBasicSynth.vst3", "ArstroDrumMachine.vst3"})
+    for (const char *b : {"ArstroPulsar.vst3"}) // R-VST-10: the one plugin this build makes
         fs::copy(fs::path(ARSTRO_VST3_DIR) / b, dir / b, fs::copy_options::recursive);
     fs::copy_file(SOLARIS_CRASH_MODULE, dir / "Crash.vst3" / "Contents" / "x86_64-linux" / "Crash.so");
     setenv("SOLARIS_PLUGHOST", SOLARIS_PLUGHOST_BIN, 1);
@@ -94,15 +94,14 @@ int main()
     std::string err;
     const bool scanned = solaris_host::scanPlugins({dir.string()}, found, problems, err); // never inside an assert
     assert(scanned);
-    bool synth = false, drums = false;
+    bool synth = false;
     for (const auto &p : found)
     {
         std::printf("    found %s %s \"%s\" (%s)\n", p.id.c_str(), p.kind.c_str(), p.name.c_str(), p.vendor.c_str());
-        synth |= p.name == "Arstro Basic Synth" && p.kind == "instrument" && p.id.size() == 32 && p.path.find("ArstroBasicSynth.vst3") != std::string::npos;
-        drums |= p.name.find("Drum Machine") != std::string::npos && p.kind == "instrument";
+        synth |= p.name == "Arstro Pulsar" && p.kind == "instrument" && p.id.size() == 32 && p.path.find("ArstroPulsar.vst3") != std::string::npos;
     }
     for (const auto &x : problems) std::printf("    problem %s\n", x.c_str());
-    assert(found.size() == 2 && synth && drums);
+    assert(found.size() == 1 && synth);
     assert(problems.size() == 1 && problems[0].find("Crash.vst3: the plugin crashed while being read") == 0);
 
     // the same through solaris-cc — its list the machine's, here a scratch file
@@ -120,19 +119,19 @@ int main()
     std::stringstream ss;
     ss << f.rdbuf();
     const std::string out = ss.str();
-    assert(out.find("instrument\tArstro Basic Synth (Arstro)") != std::string::npos && out.find("problem: Crash.vst3") != std::string::npos);
+    assert(out.find("instrument\tArstro Pulsar (Arstro)") != std::string::npos && out.find("problem: Crash.vst3") != std::string::npos);
     assert(fs::exists(list));
 
     // one instance PLAYED out of process: Basic Synth, a note in, sound out; its state out and back; then the helper
     // killed (offline, why), frozen (an overrun, offline) — and a bundle that is not there refused at load
-    const std::string bundle = (dir / "ArstroBasicSynth.vst3").string(), uid = "9FEB6596B6B044A4A46AC1C4145CD7D7";
+    const std::string bundle = (dir / "ArstroPulsar.vst3").string(), uid = "8E07A5BA6087428B8AE5F8BD4CE3DF1A";
     {
         auto p = solaris_host::loadPlugin(bundle, uid, 48000, 512, err);
         assert(p && err.empty());
         assert(p->isInstrument() && !p->params().empty() && !p->offline());
         bool ok = false;
         const double rms = play(*p, 40, ok);
-        std::printf("    Basic Synth out of process: %zu parameters, RMS %.4f\n", p->params().size(), rms);
+        std::printf("    Pulsar out of process: %zu parameters, RMS %.4f\n", p->params().size(), rms);
         assert(ok && rms > 0.01);
         std::string st, st2;
         const bool got = p->getState(st, err);
@@ -144,7 +143,7 @@ int main()
         // N26: its own editor wants a display — none here (DISPLAY is cleared before any helper starts): refused, and it
         // plays on
         err.clear();
-        const bool shown = p->openEditor("Arstro Basic Synth — test", err);
+        const bool shown = p->openEditor("Arstro Pulsar — test", err);
         assert(!shown && err == "there is no display to open it on" && !p->editorOpen() && !p->offline());
         assert(play(*p, 4, ok) > 0.01 && ok);
         const pid_t pid = helperPid();
@@ -205,8 +204,8 @@ int main()
         return pcm.samples;
     };
     const std::string notes = "notes add pt_1 \"A4@0:1 C5@1:1:90 E5@2:1.5 A3@0:3:70\"\n";
-    assert(run("project new native.slp --bpm 120\nclip add --instrument synth --at 0 --length 4\n" + notes + "render --out native.wav --to 4 --bits 32f\nproject save\n"));
-    assert(run("project new plugged.slp --bpm 120\nclip add --plugin \"Arstro Basic Synth\" --at 0 --length 4\n" + notes + "render --out plugged.wav --to 4 --bits 32f\nproject save\n"));
+    assert(run("project new native.slp --bpm 120\nclip add --instrument pulsar --at 0 --length 4\n" + notes + "render --out native.wav --to 4 --bits 32f\nproject save\n"));
+    assert(run("project new plugged.slp --bpm 120\nclip add --plugin \"Arstro Pulsar\" --at 0 --length 4\n" + notes + "render --out plugged.wav --to 4 --bits 32f\nproject save\n"));
     const auto native = samples("native.wav"), plugged = samples("plugged.wav");
     double worst = 0, peak = 0;
     for (size_t i = 0; i < native.size() && i < plugged.size(); ++i)
@@ -214,7 +213,7 @@ int main()
         worst = std::max(worst, (double)std::fabs(native[i] - plugged[i]));
         peak = std::max(peak, (double)std::fabs(native[i]));
     }
-    std::printf("    Basic Synth as a plugin vs the native synth: peak %.3f, the largest difference %.3g\n", peak, worst);
+    std::printf("    Pulsar as a plugin vs the native instrument: peak %.3f, the largest difference %.3g\n", peak, worst);
     assert(native.size() == plugged.size() && peak > 0.1 && worst < 1e-6);
     assert(run("project open plugged.slp\nset dv_1.p0=0.6\nrender --out set.wav --to 4 --bits 32f\nproject save\n"));
     {

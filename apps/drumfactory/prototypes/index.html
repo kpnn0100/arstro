@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drum Factory — prototypes</title>
+<style>
+/* Arstro: near-black surfaces, hairline borders, Roboto, one accent (Solaris's orange). No network: system fonts only. */
+:root{--bg:#0c0c0d;--panel:#121213;--card:#161617;--line:#262628;--line2:#1d1d1f;--fg:#e4e4e7;--mut:#8a8a90;--dim:#5a5a60;
+  --acc:#dd5a0c;--acc2:#f08a3c;--ok:#4caf7a;--screen:#070708;--sans:Roboto,"Segoe UI",system-ui,sans-serif;--mono:"Roboto Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:13px/1.4 var(--sans);display:flex;flex-direction:column;min-height:100%}
+header{display:flex;align-items:center;gap:18px;padding:10px 18px;border-bottom:1px solid var(--line)}
+header h1{font-size:15px;font-weight:500;margin:0;letter-spacing:.02em}
+header h1 b{color:var(--acc);font-weight:500}
+header .tabs{display:flex;gap:22px;margin-left:18px}
+header .tabs button{background:none;border:0;color:var(--mut);font:500 12px var(--sans);letter-spacing:.08em;padding:8px 0;cursor:pointer;border-bottom:2px solid transparent}
+header .tabs button.on{color:var(--fg);border-bottom-color:var(--acc)}
+header .note{margin-left:auto;color:var(--mut);font-size:12px}
+main{flex:1;padding:16px 18px 22px;display:flex;flex-direction:column;gap:12px;max-width:1500px;width:100%;margin:0 auto}
+.blurb{color:var(--mut);max-width:92ch}
+.blurb b{color:var(--fg);font-weight:500}
+.app{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;display:none}
+.app.on{display:block}
+.bar{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--card)}
+.brand{font-weight:500;letter-spacing:.06em}.brand i{font-style:normal;color:var(--acc)}
+.sel{background:var(--screen);border:1px solid var(--line);color:var(--fg);font:12px var(--mono);padding:5px 8px;border-radius:4px}
+.btn{background:var(--card);border:1px solid var(--line);color:var(--fg);font:12px var(--sans);padding:5px 11px;border-radius:4px;cursor:pointer}
+.btn:hover{border-color:#3a3a3e}.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.on{border-color:var(--acc);color:var(--acc2)}
+.kv{color:var(--mut);font:11px var(--mono)}.kv b{color:var(--fg);font-weight:400}
+.grid{display:grid;gap:1px;background:var(--line)}
+.cell{background:var(--panel);padding:10px 12px;min-width:0}
+.ttl{font-size:10px;font-weight:500;letter-spacing:.16em;color:var(--mut);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.ttl span{letter-spacing:0;font:11px var(--mono);color:var(--acc2)}
+canvas{display:block;width:100%;background:var(--screen);border:1px solid var(--line2);border-radius:4px;touch-action:none}
+.list{display:flex;flex-direction:column;gap:2px}
+.list button{all:unset;cursor:pointer;padding:6px 8px;border-radius:4px;color:var(--fg);font-size:12px;display:flex;justify-content:space-between}
+.list button small{color:var(--dim);font:10px var(--mono)}
+.list button:hover{background:#1c1c1e}.list button.on{background:#2a1708;color:var(--acc2)}
+.knobs{display:flex;gap:14px;flex-wrap:wrap}
+.knob{display:flex;flex-direction:column;align-items:center;gap:3px;width:62px}
+.knob input{width:62px;accent-color:var(--acc)}
+.knob em{font-style:normal;font-size:11px;color:var(--fg)}.knob s{text-decoration:none;font:10px var(--mono);color:var(--mut)}
+.keys{display:flex;height:54px;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden;user-select:none}
+.keys div{flex:1;background:#d9d9dc;display:flex;align-items:flex-end;justify-content:center;font:9px var(--mono);color:#555;padding-bottom:3px;cursor:pointer}
+.keys div.b{background:#1b1b1d;color:#777}.keys div.root{box-shadow:inset 0 -4px 0 var(--acc)}.keys div.dn{background:var(--acc);color:#fff}
+.pads{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pad{aspect-ratio:1.5;background:var(--card);border:1px solid var(--line);border-radius:5px;display:flex;flex-direction:column;justify-content:space-between;padding:7px;cursor:pointer;font-size:11px}
+.pad.on{border-color:var(--acc)}.pad small{color:var(--mut);font:10px var(--mono)}
+.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.hint{color:var(--dim);font-size:11px}
+footer{color:var(--dim);font-size:11px;padding:0 18px 16px;max-width:1500px;margin:0 auto;width:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>Drum Factory</b> · prototype designs</h1>
+  <div class="tabs" id="tabs"></div>
+  <div class="note">local only · 127.0.0.1 · click a wave or press A–K to hear it</div>
+</header>
+<main>
+  <div class="blurb" id="blurb"></div>
+  <!-- A: curves -->
+  <section class="app" id="A">
+    <div class="bar"><span class="brand">DRUM <i>FACTORY</i></span><select class="sel preset"></select><button class="btn pri play">▶ Play</button>
+      <span class="kv">root <b class="rootv"></b></span><span class="kv">length <b class="lenv"></b></span><span class="kv" style="margin-left:auto">drag a point · double-click to add or remove · pitch snaps to notes (Alt: free)</span></div>
+    <div class="grid" style="grid-template-columns:1fr 250px">
+      <div class="cell"><p class="ttl">THE SAMPLE — each cycle named by its note<span class="cyc"></span></p><canvas class="wave" height="150"></canvas></div>
+      <div class="cell" style="grid-row:span 3"><p class="ttl">KICKS</p><div class="list presets"></div>
+        <p class="ttl" style="margin-top:14px">SHAPE</p><div class="knobs shape"></div></div>
+      <div class="cell"><p class="ttl">PITCH — where the note falls, against the note lines<span class="pv"></span></p><canvas class="pitch" height="230"></canvas></div>
+      <div class="cell"><p class="ttl">LEVEL</p><canvas class="amp" height="110"></canvas></div>
+    </div>
+    <div class="cell" style="border-top:1px solid var(--line)"><p class="ttl">PLAY IT AT ANY NOTE — the marked key is the root</p><div class="keys"></div></div>
+  </section>
+  <!-- B: draw -->
+  <section class="app" id="B">
+    <div class="bar"><span class="brand">DRUM <i>FACTORY</i></span><select class="sel preset"></select><button class="btn pri play">▶ Play</button>
+      <div class="tools"><button class="btn tool on" data-t="pencil">Pencil</button><button class="btn tool" data-t="smooth">Smooth</button><button class="btn tool" data-t="level">Level</button>
+        <button class="btn" data-a="norm">Normalize</button><button class="btn" data-a="reset">Back to the preset</button></div>
+      <span class="kv" style="margin-left:auto">zoom <input type="range" class="zoom" min="1" max="60" value="8" style="vertical-align:middle;accent-color:var(--acc)"> at <input type="range" class="pos" min="0" max="1000" value="0" style="vertical-align:middle;accent-color:var(--acc)"></span></div>
+    <div class="grid" style="grid-template-columns:200px 1fr">
+      <div class="cell" style="grid-row:span 2"><p class="ttl">KICKS</p><div class="list presets"></div></div>
+      <div class="cell"><p class="ttl">DRAW THE WAVE — the ruler above names every cycle; the ghost lines show one cycle of the note under the pointer<span class="cyc"></span></p>
+        <canvas class="wave" height="330"></canvas><p class="hint" style="margin:8px 0 0">Pencil: draw samples. Smooth: rub out the edges. Level: drag up or down to make a stretch louder or quieter. The whole sample is the strip underneath.</p></div>
+      <div class="cell"><canvas class="mini" height="56"></canvas></div>
+    </div>
+    <div class="cell" style="border-top:1px solid var(--line)"><p class="ttl">PLAY IT AT ANY NOTE<span class="kv">root <b class="rootv"></b></span></p><div class="keys"></div></div>
+  </section>
+  <!-- C: kit -->
+  <section class="app" id="C">
+    <div class="bar"><span class="brand">DRUM <i>FACTORY</i></span><button class="btn pri play">▶ Play</button><span class="kv">pad <b class="padv"></b></span><span class="kv">root <b class="rootv"></b></span>
+      <span class="kv" style="margin-left:auto">a kit of eight — each pad its own sample and its own root</span></div>
+    <div class="grid" style="grid-template-columns:330px 1fr 220px">
+      <div class="cell" style="grid-row:span 2"><p class="ttl">KIT</p><div class="pads"></div>
+        <p class="ttl" style="margin-top:14px">START FROM</p><div class="list presets"></div></div>
+      <div class="cell"><p class="ttl">THE SAMPLE — coloured by the note it is on<span class="cyc"></span></p><canvas class="wave" height="170"></canvas></div>
+      <div class="cell" style="grid-row:span 2"><p class="ttl">SHAPE</p><div class="knobs shape"></div>
+        <p class="ttl" style="margin-top:14px">LEVEL</p><canvas class="amp" height="90"></canvas></div>
+      <div class="cell"><p class="ttl">PITCH<span class="pv"></span></p><canvas class="pitch" height="190"></canvas></div>
+    </div>
+    <div class="cell" style="border-top:1px solid var(--line)"><p class="ttl">PLAY THE PAD AT ANY NOTE</p><div class="keys"></div></div>
+  </section>
+</main>
+<footer>These are sketches of behaviour in a browser, not the instrument: the sound of the plugin will be made by the DSP library. Tell me which layout (A, B, C or a mix) to build.</footer>
+
+<script>
+const SR=48000, NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const hz=n=>440*Math.pow(2,(n-69)/12), noteOf=f=>69+12*Math.log2(f/440), name=n=>NAMES[((Math.round(n)%12)+12)%12]+(Math.floor(Math.round(n)/12)-1);
+// kicks: pitch (ms, MIDI note), level (ms, 0…1), length ms, click, drive, tone (harmonics)
+const PRESETS=[
+ {name:"808 Long",tag:"trap",len:900,pitch:[[0,60],[18,41],[70,33],[900,33]],amp:[[0,0],[2,1],[260,.75],[900,0]],click:.15,drive:.35,tone:.05},
+ {name:"Punchy House",tag:"house",len:330,pitch:[[0,69],[10,52],[45,40],[330,36]],amp:[[0,0],[1,1],[90,.6],[330,0]],click:.45,drive:.2,tone:.1},
+ {name:"Trap Short",tag:"trap",len:260,pitch:[[0,62],[14,43],[60,36],[260,36]],amp:[[0,0],[1,1],[70,.7],[260,0]],click:.25,drive:.45,tone:.05},
+ {name:"Techno Rumble",tag:"techno",len:480,pitch:[[0,65],[12,47],[80,38],[480,35]],amp:[[0,0],[1,1],[60,.55],[220,.5],[480,0]],click:.3,drive:.55,tone:.2},
+ {name:"Hardstyle",tag:"hard",len:420,pitch:[[0,84],[30,58],[120,43],[420,41]],amp:[[0,0],[1,1],[200,.9],[420,0]],click:.5,drive:.95,tone:.35},
+ {name:"Dubstep Thump",tag:"dubstep",len:380,pitch:[[0,72],[8,50],[50,41],[380,38]],amp:[[0,0],[1,1],[110,.65],[380,0]],click:.55,drive:.4,tone:.12},
+ {name:"Sub Drop",tag:"fx",len:1400,pitch:[[0,57],[400,45],[1400,26]],amp:[[0,0],[30,1],[900,.7],[1400,0]],click:0,drive:.15,tone:0},
+ {name:"DnB Snap",tag:"dnb",len:220,pitch:[[0,76],[6,55],[30,45],[220,41]],amp:[[0,0],[1,1],[50,.55],[220,0]],click:.7,drive:.3,tone:.18},
+ {name:"Acoustic Felt",tag:"live",len:300,pitch:[[0,58],[9,47],[40,41],[300,40]],amp:[[0,0],[2,1],[45,.45],[300,0]],click:.6,drive:.05,tone:.3},
+ {name:"Lo-fi Soft",tag:"lofi",len:360,pitch:[[0,55],[20,43],[90,38],[360,37]],amp:[[0,0],[6,1],[120,.6],[360,0]],click:.08,drive:.1,tone:.02}];
+const clone=o=>JSON.parse(JSON.stringify(o));
+const lin=(pts,t)=>{if(t<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(t<=pts[i][0]){const a=pts[i-1],b=pts[i];return a[1]+(b[1]-a[1])*(t-a[0])/Math.max(1e-6,b[0]-a[0])}return pts[pts.length-1][1]};
+function render(k){const n=Math.round(k.len*SR/1000),y=new Float32Array(n);let ph=0,seed=1;const g=1+k.drive*7,norm=Math.tanh(g);
+  for(let i=0;i<n;i++){const t=i*1000/SR;ph+=hz(lin(k.pitch,t))/SR;const p=2*Math.PI*ph;
+    let s=Math.sin(p)+k.tone*(.5*Math.sin(2*p)+.33*Math.sin(3*p));seed=(seed*16807)%2147483647;
+    s+= k.click*(seed/1073741823.5-1)*Math.exp(-t/2.5)*1.2; s*=lin(k.amp,t); y[i]=Math.tanh(s*g)/norm*.9}
+  return y}
+// the cycles of a wave: each rising zero crossing to the next — its length is its note
+function cycles(y){const out=[];let last=-1;for(let i=1;i<y.length;i++)if(y[i-1]<0&&y[i]>=0){if(last>=0&&i-last>20)out.push({a:last,b:i,note:noteOf(SR/(i-last))});last=i}return out}
+const hue=n=>`hsl(${((Math.round(n)%12)+12)%12*30+18} 70% 55%)`;
+let ctx;const audio=()=>ctx||(ctx=new (window.AudioContext||window.webkitAudioContext)());
+function play(y,root,key){const c=audio(),b=c.createBuffer(1,y.length,SR);b.copyToChannel(y,0);const s=c.createBufferSource();s.buffer=b;s.playbackRate.value=Math.pow(2,(key-root)/12);s.connect(c.destination);s.start()}
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(cv.getAttribute("height")*d);const g=cv.getContext("2d");g.setTransform(d,0,0,d,0,0);return{g,w:r.width,h:+cv.getAttribute("height")}}
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function App(el,opt){
+  const kit=opt.kit?PRESETS.slice(0,8).map(clone):[clone(PRESETS[0])];let cur=0,y=render(kit[0]),custom=null,tool="pencil",zoom=8,pos=0,hover=-1,downKey=null;
+  const K=()=>kit[cur], root=()=>Math.round(K().pitch[K().pitch.length-1][1]), buf=()=>custom||y;
+  const $=s=>el.querySelector(s),$$=s=>[...el.querySelectorAll(s)];
+  function setPreset(i){kit[cur]=clone(PRESETS[i]);custom=null;refresh();hit()}
+  function hit(key){play(buf(),root(),key??root())}
+  // presets
+  const sel=$(".preset");if(sel){PRESETS.forEach((p,i)=>sel.add(new Option(p.name,i)));sel.onchange=()=>setPreset(+sel.value)}
+  const list=$(".presets");if(list)PRESETS.forEach((p,i)=>{const b=document.createElement("button");b.innerHTML=`${p.name}<small>${p.tag}</small>`;b.onclick=()=>{setPreset(i);if(sel)sel.value=i};list.append(b)});
+  $(".play").onclick=()=>hit();
+  // pads (C)
+  const pads=$(".pads");function drawPads(){if(!pads)return;pads.innerHTML="";kit.forEach((k,i)=>{const d=document.createElement("div");d.className="pad"+(i===cur?" on":"");d.innerHTML=`<span>${i+1} · ${k.name}</span><small>${name(Math.round(k.pitch[k.pitch.length-1][1]))} · ${k.len} ms</small>`;d.onclick=()=>{cur=i;custom=null;refresh();hit()};pads.append(d)})}
+  // knobs
+  const shape=$(".shape");if(shape)[["click","Click",0,1],["drive","Drive",0,1],["tone","Tone",0,.6],["len","Length",120,1500]].forEach(([k,l,a,b])=>{const d=document.createElement("label");d.className="knob";d.innerHTML=`<em>${l}</em><input type="range" min="${a}" max="${b}" step="${k==="len"?10:.01}"><s></s>`;const inp=d.querySelector("input");inp.dataset.k=k;
+    inp.oninput=()=>{const v=+inp.value,kk=K();if(k==="len"){const r=v/kk.len;kk.pitch.forEach(p=>p[0]=Math.round(p[0]*r));kk.amp.forEach(p=>p[0]=Math.round(p[0]*r));kk.len=v}else kk[k]=v;custom=null;refresh()};inp.onchange=()=>hit();shape.append(d)});
+  // keys: two octaves from C1; computer keys A…K play the root's octave
+  const keys=$(".keys");const KEY0=24;for(let n=KEY0;n<KEY0+25;n++){const d=document.createElement("div");d.dataset.n=n;if([1,3,6,8,10].includes(n%12))d.className="b";if(n%12===0)d.textContent=name(n);
+    d.onpointerdown=()=>{d.classList.add("dn");hit(n)};d.onpointerup=d.onpointerleave=()=>d.classList.remove("dn");keys.append(d)}
+  // the wave, with its note guide
+  const wave=$(".wave");
+  function view(){const n=buf().length;if(!opt.draw)return[0,n];const span=Math.max(64,Math.round(n/zoom));const a=Math.round((n-span)*pos/1000);return[a,a+span]}
+  function drawWave(){const{g,w,h}=fit(wave),yb=buf(),[a,b]=view(),top=opt.draw?26:18,mid=top+(h-top)/2,amp=(h-top)/2-6,cs=cycles(yb);
+    g.clearRect(0,0,w,h);g.font="10px "+css("--mono");g.textBaseline="middle";
+    const X=i=>(i-a)/(b-a)*w;
+    // the ruler: every cycle a band in its note's colour, named when there is room
+    cs.forEach((c,k)=>{const x0=X(c.a),x1=X(c.b);if(x1<0||x0>w)return;g.fillStyle=hue(c.note);g.globalAlpha=k%2?.55:.8;g.fillRect(x0,0,Math.max(1,x1-x0-1),top-6);g.globalAlpha=.09;g.fillRect(x0,top,x1-x0,h-top);g.globalAlpha=1;
+      if(x1-x0>26){const cents=Math.round((c.note-Math.round(c.note))*100);g.fillStyle="#0c0c0d";g.fillText(name(c.note)+(x1-x0>62?` ${cents>=0?"+":""}${cents}`:""),x0+4,(top-6)/2+.5)}});
+    g.strokeStyle=css("--line");g.beginPath();g.moveTo(0,mid);g.lineTo(w,mid);g.stroke();
+    // one cycle of the note under the pointer, as ghost lines: how wide that note is HERE
+    if(opt.draw&&hover>=0){const c=cs.find(c=>hover>=c.a&&hover<c.b);const n0=Math.round(c?c.note:noteOf(60));[n0-1,n0,n0+1].forEach((n,j)=>{const len=SR/hz(n),x0=X(hover),x1=X(hover+len);g.strokeStyle=j===1?css("--acc2"):css("--dim");g.setLineDash([3,3]);g.beginPath();g.moveTo(x1,top);g.lineTo(x1,h);g.stroke();g.setLineDash([]);g.fillStyle=j===1?css("--acc2"):css("--mut");g.fillText(name(n),x1+3,h-8-(j*11))});
+      g.strokeStyle=css("--mut");g.beginPath();g.moveTo(X(hover),top);g.lineTo(X(hover),h);g.stroke()}
+    g.strokeStyle=css("--acc");g.lineWidth=1.4;g.beginPath();const step=Math.max(1,(b-a)/w/2);for(let i=a;i<b;i+=step){const v=yb[Math.floor(i)]||0,x=X(i),yy=mid-v*amp;i===a?g.moveTo(x,yy):g.lineTo(x,yy)}g.stroke();g.lineWidth=1;
+    if(opt.draw&&(b-a)/w<.25){g.fillStyle=css("--acc2");for(let i=a;i<b;i++)g.fillRect(X(i)-1.5,mid-yb[i]*amp-1.5,3,3)} // the samples themselves, when they are far enough apart
+    const first=cs[0],lastc=cs[cs.length-1];$(".cyc").textContent=cs.length?`${cs.length} cycles · ${name(first.note)} → ${name(lastc.note)}`:"";wave._geo={a,b,w,mid,amp,top}}
+  wave.onpointerdown=e=>{if(!opt.draw){hit();return}wave.setPointerCapture(e.pointerId);if(!custom)custom=Float32Array.from(y);wave._last=null;edit(e)};
+  wave.onpointermove=e=>{if(!opt.draw)return;const r=wave.getBoundingClientRect(),G=wave._geo;hover=Math.round(G.a+(e.clientX-r.left)/G.w*(G.b-G.a));if(e.buttons)edit(e);else drawWave()};
+  wave.onpointerup=()=>{if(opt.draw){wave._last=null;hit()}};wave.onpointerleave=()=>{hover=-1;if(opt.draw)drawWave()};
+  function edit(e){const r=wave.getBoundingClientRect(),G=wave._geo,i=Math.max(0,Math.min(custom.length-1,Math.round(G.a+(e.clientX-r.left)/G.w*(G.b-G.a)))),v=Math.max(-1,Math.min(1,(G.mid-(e.clientY-r.top))/G.amp)),L=wave._last||{i,v};
+    const lo=Math.min(i,L.i),hi=Math.max(i,L.i);
+    if(tool==="pencil")for(let k=lo;k<=hi;k++){const t=hi===lo?1:(k-L.i)/(i-L.i);custom[k]=L.v+(v-L.v)*t}
+    else if(tool==="smooth")for(let pass=0;pass<3;pass++)for(let k=Math.max(1,lo-12);k<Math.min(custom.length-1,hi+12);k++)custom[k]=(custom[k-1]+2*custom[k]+custom[k+1])/4;
+    else{const gain=1+(L.v-v)*-1.2;for(let k=Math.max(0,lo-200);k<Math.min(custom.length,hi+200);k++)custom[k]=Math.max(-1,Math.min(1,custom[k]*gain))}
+    wave._last={i,v};drawWave();drawMini()}
+  $$(".tool").forEach(b=>b.onclick=()=>{tool=b.dataset.t;$$(".tool").forEach(x=>x.classList.toggle("on",x===b))});
+  $$("[data-a]").forEach(b=>b.onclick=()=>{if(b.dataset.a==="reset")custom=null;else{const s=custom||(custom=Float32Array.from(y));let m=0;s.forEach(v=>m=Math.max(m,Math.abs(v)));if(m>0)for(let i=0;i<s.length;i++)s[i]*=.95/m}refresh();hit()});
+  const zi=$(".zoom"),pi=$(".pos");if(zi){zi.oninput=()=>{zoom=+zi.value;drawWave();drawMini()};pi.oninput=()=>{pos=+pi.value;drawWave();drawMini()}}
+  const mini=$(".mini");function drawMini(){if(!mini)return;const{g,w,h}=fit(mini),yb=buf(),[a,b]=view();g.clearRect(0,0,w,h);g.fillStyle="#2a1708";g.fillRect(a/yb.length*w,0,(b-a)/yb.length*w,h);g.strokeStyle=css("--acc");g.strokeRect(a/yb.length*w+.5,.5,(b-a)/yb.length*w-1,h-1);
+    g.strokeStyle=css("--mut");g.beginPath();for(let x=0;x<w;x++){const i=Math.floor(x/w*yb.length);let m=0;for(let k=i;k<i+yb.length/w;k++)m=Math.max(m,Math.abs(yb[k]||0));g.moveTo(x+.5,h/2-m*h/2+2);g.lineTo(x+.5,h/2+m*h/2-2)}g.stroke()}
+  // the curve lanes: points you drag; the pitch lane has a line a note
+  function lane(cv,key,lo,hi,isPitch){if(!cv)return()=>{};let drag=-1;const padL=isPitch?34:6;
+    const geo=()=>{const r=cv.getBoundingClientRect();return{w:r.width,h:+cv.getAttribute("height")}};
+    const X=(t,w)=>padL+t/K().len*(w-padL-6),Y=(v,h)=>h-6-(v-lo)/(hi-lo)*(h-12);
+    function draw(){const{g,w,h}=fit(cv),pts=K()[key];g.clearRect(0,0,w,h);g.font="10px "+css("--mono");g.textBaseline="middle";
+      if(isPitch)for(let n=lo;n<=hi;n++){const yy=Y(n,h),c=n%12===0,nat=![1,3,6,8,10].includes(n%12);g.strokeStyle=c?"#3a3a3e":nat?"#1f1f22":"#161618";g.beginPath();g.moveTo(padL,yy);g.lineTo(w-6,yy);g.stroke();if(c||n===root()){g.fillStyle=n===root()?css("--acc2"):css("--mut");g.fillText(name(n),4,yy)}}
+      else{g.strokeStyle=css("--line2");[.25,.5,.75].forEach(v=>{g.beginPath();g.moveTo(padL,Y(v,h));g.lineTo(w-6,Y(v,h));g.stroke()})}
+      if(isPitch){g.strokeStyle=css("--acc");g.globalAlpha=.35;g.setLineDash([4,4]);g.beginPath();g.moveTo(padL,Y(root(),h));g.lineTo(w-6,Y(root(),h));g.stroke();g.setLineDash([]);g.globalAlpha=1}
+      g.strokeStyle=css("--acc");g.lineWidth=1.6;g.beginPath();pts.forEach((p,i)=>{const x=X(p[0],w),yy=Y(p[1],h);i?g.lineTo(x,yy):g.moveTo(x,yy)});g.stroke();g.lineWidth=1;
+      pts.forEach((p,i)=>{g.fillStyle=i===drag?css("--acc2"):css("--screen");g.strokeStyle=css("--acc");g.beginPath();g.arc(X(p[0],w),Y(p[1],h),4.5,0,7);g.fill();g.stroke();if(isPitch){g.fillStyle=css("--fg");g.fillText(name(p[1]),X(p[0],w)+8,Y(p[1],h)-9)}})}
+    const at=e=>{const r=cv.getBoundingClientRect(),{w,h}=geo();return{t:Math.max(0,Math.min(K().len,(e.clientX-r.left-padL)/(w-padL-6)*K().len)),v:Math.max(lo,Math.min(hi,lo+(h-6-(e.clientY-r.top))/(h-12)*(hi-lo))),x:e.clientX-r.left,y:e.clientY-r.top}};
+    const near=p=>{const{w,h}=geo();return K()[key].findIndex(q=>Math.hypot(X(q[0],w)-p.x,Y(q[1],h)-p.y)<10)};
+    cv.onpointerdown=e=>{drag=near(at(e));if(drag>=0)cv.setPointerCapture(e.pointerId);draw()};
+    cv.onpointermove=e=>{if(drag<0)return;const p=at(e),pts=K()[key];let t=Math.round(p.t),v=isPitch&&!e.altKey?Math.round(p.v):p.v;if(drag===0)t=0;else if(drag===pts.length-1)t=K().len;else t=Math.max(pts[drag-1][0]+1,Math.min(pts[drag+1][0]-1,t));pts[drag]=[t,+v.toFixed(3)];custom=null;refresh(true)};
+    cv.onpointerup=()=>{if(drag>=0){drag=-1;draw();hit()}};
+    cv.ondblclick=e=>{const p=at(e),pts=K()[key],i=near(p);if(i>0&&i<pts.length-1)pts.splice(i,1);else if(i<0){const k=pts.findIndex(q=>q[0]>p.t);pts.splice(k<0?pts.length-1:k,0,[Math.round(p.t),isPitch?Math.round(p.v):+p.v.toFixed(3)])}custom=null;refresh();hit()};
+    return draw}
+  const drawPitch=lane($(".pitch"),"pitch",24,84,true),drawAmp=lane($(".amp"),"amp",0,1,false);
+  function refresh(light){y=render(K());drawWave();drawMini();drawPitch();drawAmp();if(light)return;drawPads();
+    $$(".rootv").forEach(x=>x.textContent=`${name(root())} · ${hz(root()).toFixed(1)} Hz`);const lv=$(".lenv");if(lv)lv.textContent=K().len+" ms";const pv=$(".pv");if(pv)pv.textContent=`${name(K().pitch[0][1])} → ${name(root())}`;const pd=$(".padv");if(pd)pd.textContent=`${cur+1} · ${K().name}`;
+    $$(".keys div").forEach(d=>d.classList.toggle("root",+d.dataset.n===root()));$$(".shape input").forEach(i=>{i.value=K()[i.dataset.k];i.parentNode.querySelector("s").textContent=i.dataset.k==="len"?K().len+" ms":Math.round(K()[i.dataset.k]*100)+" %"});
+    $$(".presets button").forEach((b,i)=>b.classList.toggle("on",PRESETS[i].name===K().name))}
+  this.refresh=refresh;this.key=semi=>hit(Math.floor(root()/12)*12+semi);refresh()}
+
+const DESIGNS={A:["A · Curves","<b>A — shape it with curves.</b> You never draw samples: you draw where the PITCH falls, on a lane ruled with a line for every note (so a kick that must land on F ends on the F line), and how the LEVEL falls. The sample is the result, each of its cycles named. Fastest to get a kick in tune; least like drawing a wave."],
+ B:["B · Draw","<b>B — draw the wave itself.</b> One big wave you draw into with a pencil, zoomed until the samples are dots. The ruler along the top names every cycle by its note and how many cents off it is, and dashed ghost lines show how wide one cycle of the nearby notes would be from where the pointer is — so you can see what note you are drawing before you finish the cycle. Closest to the brief’s words; slowest for a whole kick."],
+ C:["C · Kit","<b>C — a kit of pads.</b> Eight pads, each its own sample with its own root; the pad chosen is edited with the same pitch and level curves as A, in a tighter layout, and the wave is tinted by the note it is on. For building a whole drum set in one plugin."]};
+const apps={},tabs=document.getElementById("tabs");let shown="A";
+function show(k){shown=k;document.querySelectorAll(".app").forEach(a=>a.classList.toggle("on",a.id===k));[...tabs.children].forEach(b=>b.classList.toggle("on",b.dataset.k===k));document.getElementById("blurb").innerHTML=DESIGNS[k][1];
+  if(!apps[k])apps[k]=new App(document.getElementById(k),{draw:k==="B",kit:k==="C"});else apps[k].refresh()}
+Object.keys(DESIGNS).forEach(k=>{const b=document.createElement("button");b.textContent=DESIGNS[k][0].toUpperCase();b.dataset.k=k;b.onclick=()=>show(k);tabs.append(b)});
+show(DESIGNS[location.hash.slice(1)]?location.hash.slice(1):"A"); // #A, #B, #C open a design directly
+addEventListener("resize",()=>apps[shown]&&apps[shown].refresh());
+addEventListener("keydown",e=>{if(e.repeat||e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;const i="awsedftgyhujk".indexOf(e.key.toLowerCase());if(i>=0&&apps[shown])apps[shown].key(i)});
+</script>
+</body>
+</html>

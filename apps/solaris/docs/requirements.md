@@ -4593,3 +4593,13 @@ drag → `set <dv>.<lfo>.pKx=… <dv>.<lfo>.pKy=…` (x clamped between its neig
 double-click on the curve: five points in order; on a handle: four; the points have no cell; the tab dragged onto the
 cutoff as before), `pulsar_app` (the preset step is in the nameplate; the pitch wheel caught springing home; the mod
 wheel stays). Frames `demo.png` and `plugin-editor-pulsar-curve.png` looked at beside the board.
+
+### DR-VST-10 Only Pulsar (R-VST-10)
+`core/DigitalSignalProcessing/apps/vst3/CMakeLists.txt` builds `arstro_vst3_pulsar` alone; `factory.cpp` keeps kind 3
+and lists the retired ids; `apps/solaris/plugins/CMakeLists.txt` compiles the editor into that one target.
+`tests/faces/pluginsTests.cpp` scans, loads out of process, kills, freezes and plays `ArstroPulsar.vst3` (class
+8E07A5BA6087428B8AE5F8BD4CE3DF1A): found as an instrument; as a plugin in a song it renders what the native `pulsar`
+renders, to 1e-6 — which needed the plugin to report its 15 samples of latency (DSP REQ-vst-10). The editor tests
+that build a `synth` or `drums` controller directly (`plugins/tests/editorTests.cpp`) remain: they test the generated
+face over those registry types, which Solaris still shows. Removed from this machine: `~/.vst3/ArstroBasicSynth.vst3`,
+`~/.vst3/ArstroDrumMachine.vst3`.

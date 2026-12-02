@@ -5,7 +5,7 @@
 # which that repo does not carry — so the umbrella compiles it INTO them here, through the one seam the
 # DSP repo leaves (its Editor.h: `createView` → `createEditor` when ARSTRO_VST3_EDITOR is defined). Built
 # from the DSP repo alone the plugins offer no editor and a host draws its generic parameter view.
-if(NOT TARGET arstro_vst3_synth OR NOT TARGET solaris_app)
+if(NOT TARGET arstro_vst3_pulsar OR NOT TARGET solaris_app)
   message(STATUS "solaris plugins: no editor (needs the VST3 plugins, ARSTRO_DSP_VST3=ON, and solaris_app)")
   return()
 endif()
@@ -26,7 +26,7 @@ target_include_directories(solaris_instrument_editor PUBLIC ${CMAKE_CURRENT_SOUR
 target_link_libraries(solaris_instrument_editor PUBLIC solaris_app arstro_dsp)
 set_target_properties(solaris_instrument_editor solaris_app artboard_core solaris_strings PROPERTIES POSITION_INDEPENDENT_CODE ON) # solaris_strings: the panel's words (R-ACCESS-2; the plugin draws in English — no setting reaches it)
 
-foreach(plugin arstro_vst3_synth arstro_vst3_drums arstro_vst3_pulsar) # Pulsar: R-INST-14
+foreach(plugin arstro_vst3_pulsar) # the one plugin (R-VST-10): Pulsar
   target_sources(${plugin} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/X11View.cpp)
   target_compile_definitions(${plugin} PRIVATE ARSTRO_VST3_EDITOR=1)
   target_include_directories(${plugin} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${SL_VST3_DIR} ${X11_INCLUDE_DIR})

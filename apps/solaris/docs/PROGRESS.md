@@ -17,6 +17,10 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-02, only Pulsar is a plugin (R-VST-10; DSP REQ-vst-9, -10).** `[x]` Basic Synth and Drum Machine no longer
+built or installed as VST3; hosting tests moved to Pulsar; the plugin reports its latency. Next plugin: **Drum
+Factory** (`apps/drumfactory` — requirements and prototype designs first; nothing built).
+
 **2026-12-02, Pulsar's sixth pass (Pulsar P-UI-6; R-PRESET-1 amended).** `[x]` a preset's `category` line is read
 past here; sixty-two presets ship for `pulsar` in ten genre folders. `[ ]` Solaris's own Presets menu is still one
 flat list a type — sixty-two rows for Pulsar: a submenu a category is the next step if the user wants it here too.

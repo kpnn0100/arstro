@@ -864,7 +864,7 @@ the object it belongs to, shows it on the timeline, and that property will use a
   note is deleted. A note value chosen in the Length menu (R-ROLL-10) still sets the length. Until a note is selected: the
   last length, velocity 100, chance 1. The view's, not a command.
 
-## R-VST — VST3 — ✅ BUILT 1–5 (user request, 2026-10-09; replaces R-INST-4's VST3 half; DR-VST-1; 6 reserved) — 7, 8 ✅ (the plugins' own editor — the shared panel, Drum Machine's pads — DR-VST-7) — 9 ✅ (Pulsar as a plugin, DR-VST-9)
+## R-VST — VST3 — ✅ BUILT 1–5 (user request, 2026-10-09; replaces R-INST-4's VST3 half; DR-VST-1; 6 reserved) — 7, 8 ✅ (the plugins' own editor — the shared panel, Drum Machine's pads — DR-VST-7) — 9 ✅ (Pulsar as a plugin, DR-VST-9) — 10 ✅ (only Pulsar, DR-VST-10)
 
 The user: *"need to sync with current workflow of other apps that use VST3 (because this will use
 VST3 later) — install the VST3 SDK and adapt Basic Synth and Drum Machine to VST3."* No app in the
@@ -906,6 +906,12 @@ controller, normalised parameters and saved state.
   rendered headless at its size and looked at; a slider dragged makes `performEdit` with the shared
   mapping's value; a host change is caught mid-tween; a pad click reaches the processor as a note; and
   the editor runs embedded in a real VST3 host window on X11 (the SDK's editor host, L5).
+- **R-VST-10 Pulsar is the only plugin** (user request, 2026-12-02: *"now remove all other plugin beside pulsar — we
+  will now start to make every plugin from scratch"*). Basic Synth and Drum Machine are no longer plugins (DSP
+  REQ-vst-9): not built, not installed, their editors not compiled. **AMENDS R-VST-2, -5, -7, -8** where they name
+  the two. In Solaris nothing a song plays changed — `synth` and `drums` are still instruments here; what is gone is
+  their life outside it. The tests of hosting other makers' plugins (R-VST-6) use this build's Pulsar as the plugin
+  under test. Each plugin from here on is made as Pulsar was: its own requirements, its own designed face.
 - **R-VST-9 Pulsar is a VST3 instrument with its own editor** (user request, 2026-12-02, with R-INST-14).
   `ArstroPulsar.vst3` — the DSP library's wrapper around its `pulsar` (REQ-pulsar-4), parameters the registry's
   (R-VST-3), state as text (R-VST-4), the host's tempo and position reaching its LFO and pump (REQ-vst-8) — with
