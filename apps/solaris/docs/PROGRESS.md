@@ -11,7 +11,7 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-12-03 — only Pulsar and Drum Factory: every other instrument and effect deleted (R-INST-16).*
+*Last updated: 2026-12-03 — only Pulsar and Drum Factory (R-INST-16); the roll's selection edits; Pulsar's window the standalone's (R-UI-25).*
 
 ---
 
@@ -22,9 +22,13 @@ instrument fully, and the effects too. The DSP registry offers the two; Solaris'
 (`strip duck`, `clip slice --kit` gone), templates, presets and tests follow; the demo songs and the Prelude are deleted.
 Whole tree green (DISPLAY unset: `solaris_equivalence` skips — never run it on `:1`). Unverified: the metronome's new tick
 by ear. Not done: the lab skills' scripts (`arstro.solaris.sound.design`, `.compose.melody`) still name removed types.
-NEXT (the user's list, same day): the piano roll (multi-select edits, Ctrl+wheel on a lane, note-length lines, a delete
-that plays nothing), the timeline (an instrument's header opens its panel; the panel loses its piano-roll tab), Solaris
-showing the standalone Pulsar and Drum Factory faces exactly (one source), Pulsar's Init / Save / Save As.
+
+**2026-12-03, the user's list (same day).** `[x]` The roll edits a selection together, Ctrl+wheel on its lanes, length lines
+on the stems, a delete is silent (R-ROLL-15, -16; R-ROLL-7 amended); a track's header opens its instrument (R-LANE-5); no
+"Piano Roll" in the instrument window (R-ROLL-1 amended). `[x]` Pulsar's window in Solaris is the standalone's own code —
+`PulsarDeck` (R-UI-25); Init / Save / Save As, Init never overwritten (R-PRESET-4; Pulsar P-UI-8). `[!]` Unverified by hand
+in a live window; the held key in Solaris is a preview (one at a time, a fade at release) — a live note path is NEXT if
+the user wants the keybed to play chords there. Drum Factory: no standalone app exists (plugin + Solaris share its face).
 
 **2026-12-02, Drum Factory (R-INST-15, R-UI-24, R-VST-11; DSP REQ-drumfactory-1…6, REQ-vst-11).**
 - `[x]` the engine, its twelve kicks (each on its root), the VST3 "Drum Factory by arstro", its face in the plugin and
