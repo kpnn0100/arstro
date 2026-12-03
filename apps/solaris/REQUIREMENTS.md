@@ -335,6 +335,13 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
   should show delete option to delete that instrument"*): an instrument track's header menu ends, under a rule, with Delete
   Instrument — `strip delete <ch> --with-clips` (its rack and its clips with it), ONE line, one undo. The mixer card's menu
   offers the same for an instrument strip (its "Delete Strip" was refused while clips played through it).
+- **R-LANE-7 An instrument is duplicated from its menu** ✅ (DR-LANE-7) (user request, 2026-12-03: *"need option to
+  duplicate instrument"*). A track's header menu and the mixer card's offer Duplicate Instrument, over Delete: ONE line,
+  `strip duplicate <ch> [--name <text>] [--with-clips]` — a second instrument strip on the same mixer (level, pan,
+  output, colour; named "<name> 2"; never soloed or frozen), a rack of its own with every device and value, its sends,
+  and a track of its own right under the first one's. The menu copies no clips (a sound to vary); `--with-clips` copies
+  them onto the new track, a note clip's copy playing the same pattern (linked, R-CLIP-3). Formulas and automation are
+  not copied. Only an instrument strip: any other kind is refused by name.
 - **R-CLIP-1 An audio clip** plays a span of a file: `at` (beats), source `in`/`out` (seconds — a
   file has no tempo), gain, fade in/out, loop to fill a length (was SR-CLIP-1/2).
 - **R-CLIP-2 A note clip** plays a **pattern** — a named list of notes (pitch, start, length,
@@ -364,7 +371,8 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
   original shows at full strength and the dragged copy carries a "+", both eased in and out as Shift is pressed and
   let go (a drag without it still moves). A MIDI clip's copy plays the same pattern — linked (R-CLIP-3); dropped on
   an instrument's track it plays through that instrument (R-CLIP-8), and an audio copy is refused there as a move
-  is. The copy is selected, where the pointer left it.
+  is. The copy is selected, where the pointer left it. **AMENDED (user request, 2026-12-03, as R-ROLL-12): Shift seen at
+  any moment of the drag makes it a copy; letting Shift go does not turn it back into a move.**
 - **R-CLIP-10 Ctrl+C / Ctrl+V copy and paste a clip** (same request: *"same with ctrl C and V"*). Ctrl+C copies the
   selected clip (the window's clipboard — nothing is sent); Ctrl+V pastes a duplicate of it on its own lane AT THE
   TIME BAR — ONE `clip duplicate <ac> --at <b>` — and selects it; Ctrl+V again, the time bar not moved, lands right
@@ -657,6 +665,14 @@ R-VER, applied to an arrangement:
   queues; xruns are counted (was SR-NFR-3).
 - **R-PLAY-3 Meters** on every strip and the master: peak and RMS per channel, a held peak, a clip
   latch — the numbers in the model, not only drawn.
+- **R-PLAY-4 A note edit while playing keeps what sounds** ✅ (DR-PLAY-4) (user request, 2026-12-03: *"when add a note
+  during playing, don't mute the playing, just don't play the note sound"*). An edit that changes only WHICH notes and
+  wheels play — a note added, moved, removed, a lane point, a pattern's length, a note clip's length; by a command or by
+  undo — reaches the playing engine as notes only: its devices go on, so no ringing voice is cut and no reverb or
+  delay tail is lost (before, every such edit replaced the engine, and the song fell silent until the next note). A note
+  still held open by the new notes rings on to its new end; one the edit removed is let go; a note placed around the
+  position is NOT struck — it is heard the next time its start is played. Any other structural edit still replaces the
+  engine (R-PLAY-1). A song using the session grid keeps the old way (its cells play patterns too).
 
 ## R-AUTO — automation and parameter formulas — ✅ IMPLEMENTED (user request, 2026-10-09; DR-AUTO-1…5, made from a window: DR-UI-5) — 10 ✅ (bezier, DR-AUTO-6), 11 ✅ (its window, DR-AUTO-7) — 12, 13 ❌ WITHDRAWN (2026-10-19, replaced by 14) — 14 ✅ automation clips (Round 23, DR-AUTO-9)
 
@@ -798,7 +814,7 @@ the object it belongs to, shows it on the timeline, and that property will use a
   out of the layer — and its content lays itself out at the new size (a roll shows more rows, a face
   reflows its modules). The view's, like its place (R-WIN-4): not saved, not a command.
 
-## R-ROLL — the piano roll — ✅ BUILT (user request, 2026-10-09; DR-ROLL-1) — 6 ✅ (play from the roll, DR-ROLL-6) — 7 ✅ (a note heard when made, DR-ROLL-7) — 8 ✅ (the selection, DR-ROLL-8) — 9 ✅ (the pattern grows, DR-ROLL-9) — 10 ✅ (the length chosen, DR-ROLL-10) — 11 ✅ (the note tools, DR-ROLL-11) — 12 ✅ (Shift-drag copies notes, DR-ROLL-12) — 14 ✅ (a new note takes the last selected one's attributes, DR-ROLL-14) — 13 ✅ (Alt+wheel, DR-ROLL-13)
+## R-ROLL — the piano roll — ✅ BUILT (user request, 2026-10-09; DR-ROLL-1) — 6 ✅ (play from the roll, DR-ROLL-6) — 7 ✅ (a note heard when made, DR-ROLL-7) — 8 ✅ (the selection, DR-ROLL-8) — 9 ✅ (the pattern grows, DR-ROLL-9) — 10 ✅ (the length chosen, DR-ROLL-10) — 11 ✅ (the note tools, DR-ROLL-11) — 12 ✅ (Shift-drag copies notes, DR-ROLL-12) — 17 ✅ (the right button erases, DR-ROLL-17) — 14 ✅ (a new note takes the last selected one's attributes, DR-ROLL-14) — 13 ✅ (Alt+wheel, DR-ROLL-13)
 
 - **R-ROLL-1 A piano-roll WINDOW per pattern** (R-WIN's frame), opened by double-clicking a note clip **AMENDED (user request 2026-12-03: "in instrument panel please remove tab piano roll … piano roll should be independent from instrument and can edit independently, only play sound of which it belong to"): the instrument's window has no "Piano Roll" — a roll opens from its clip (or the Song tab); it sounds through the strip it plays on.**
   or from its instrument's window: keys on the left (C named with its octave; a drum machine's keys
@@ -827,11 +843,19 @@ the object it belongs to, shows it on the timeline, and that property will use a
   song's play). The
   roll draws the playhead where its clip is heard and keeps it in view while playing, eased. A pattern on no
   track has nothing to sound through: its ▶ is dimmed and says so.
+  **AMENDED (user request, 2026-12-03: *"don't auto loop the midi"*):** the roll's play no longer loops. ▶ is
+  `transport play --clip <ac>`: from the clip's start, the whole song sounding, going on PAST the clip's end until
+  stopped; the song's own loop waits meanwhile (a clip outside it would be thrown back into it) and returns at the stop.
+  A loop key beside ▶ — the view's, off when a roll opens — makes ▶ send `--loop`: the clip's span looped, following its
+  edits, as before. `transport.playClip` names the clip a play began at (looped or not), `transport.loopClip` only a
+  looped one.
 - **R-ROLL-7 A note is heard when it is made** (user request, 2026-10-15: *"when create a note, play **AMENDED (user request 2026-12-03: "when remove note, don't play audio"): a note pressed is heard when it is dragged, or 260 ms later when no second click comes — so a double-click that deletes it, or a right-click, is silent.**
   sound"*). A click that adds a note, a drag that takes a note into a new pitch row (each row it enters) and
   a press on the roll's keys play that pitch through the clip's track — its instrument and its rack, at its
   fader and pan, as it will sound in the song — on a stream of its own, so it is heard whether the song plays
-  or not. Never in a render, never an edit, never in undo. One command, `note preview <ch> <pitch> [--vel]
+  or not. **AMENDED (user request, 2026-12-03: *"when add a note during playing … just don't play the note sound"*):
+  while the song plays a note made or moved is NOT previewed — it lands, and is heard when its start is played
+  (R-PLAY-4); a key of the roll's keyboard pressed still sounds.** Never in a render, never an edit, never in undo. One command, `note preview <ch> <pitch> [--vel]
   [--length]`. A preview started while another rings takes over with a short fade, never a click.
 
 - **R-ROLL-8 A selection, and what is done to it** (U-2, R-SVC-11): a click on a note selects it (Shift+click
@@ -866,7 +890,10 @@ the object it belongs to, shows it on the timeline, and that property will use a
   landing on a note replaces it, as a paste does). While Shift is held the originals show at their places at full
   strength and a "+" rides on the note in hand, eased in and out as Shift is pressed and let go; without it the drag
   still moves (R-ROLL-2, R-ROLL-8). The copies are the selection, where the pointer left them. Ctrl+C / Ctrl+V copy
-  and paste as before (R-ROLL-8).
+  and paste as before (R-ROLL-8). **AMENDED (user request, 2026-12-03: *"when hold shift for copying, don't need to hold
+  for effect, 1 shift is enough so if user release the shift, it still treat as duplicate"*): Shift seen at ANY moment
+  of the drag — at the press, part-way, at the release — makes it a copy, and it stays one when Shift is let go; the
+  "+" eases in and stays. A drag in which Shift was never down moves.**
 - **R-ROLL-13 Alt+wheel changes the selection's value in the lane shown** (user request, 2026-10-20: *"when alt
   scroll, lower the selected param of note (vel, bend, mod, ..)"*). With notes selected — or, with none, the note
   under the pointer — Alt+wheel over the roll raises (up) or lowers (down) what the lane below shows, for those
@@ -899,6 +926,12 @@ the object it belongs to, shows it on the timeline, and that property will use a
   the length of the note by adding a thin line till next note on the top of the level"*): on the Vel and Chance lanes, a
   thin line runs from each stem's top for its note's length, stopping where the next note begins.
 
+- **R-ROLL-17 The right button erases what it passes** ✅ (DR-ROLL-17) (user request, 2026-12-03: *"when use right click
+  drag and drop on piano roll, delete every note it come throught"*). On the note grid the right button is an eraser:
+  the note under the press and every note the pointer's path crosses while it is held (the straight line between two
+  reports of it, so a fast hand misses none) fade as they are swept and go when it is let go — ONE `notes delete`
+  (`note delete` for one), one undo, however many; nothing is previewed. A right click with no travel still removes
+  the one note under it (R-ROLL-2); over nothing, nothing.
 ## R-VST — VST3 — ✅ BUILT 1–5 (user request, 2026-10-09; replaces R-INST-4's VST3 half; DR-VST-1; 6 reserved) — 7, 8 ✅ (the plugins' own editor — the shared panel, Drum Machine's pads — DR-VST-7) — 9 ✅ (Pulsar as a plugin, DR-VST-9) — 10 ✅ (only Pulsar, DR-VST-10) — 11 ✅ (Drum Factory by arstro; names, DR-VST-11)
 
 The user: *"need to sync with current workflow of other apps that use VST3 (because this will use

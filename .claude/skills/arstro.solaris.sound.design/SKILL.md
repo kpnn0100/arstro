@@ -1,6 +1,6 @@
 ---
 name: arstro.solaris.sound.design
-description: Sound design in Solaris — how a track SOUNDS — built on the analog synth (registry `analog`, a virtual-analog polysynth with the JP-8000's supersaw unison, a ladder filter, analog envelopes) and judged by ear in the Sound Lab. Use it whenever a sound is about to be designed, chosen or judged — a synth patch (supersaw, bass, reese, pluck, lead, pad, vocal chop, riser), drums and percussion, a mix balance, a drop — before writing any demo track's sounds (`apps/solaris/demo/*/make_script.py`), when the user asks for better sound, "sound design", "make it sound professional / clean / energetic / like Illenium, San Holo, Martin Garrix", a future bass song to rate, or how to make a patch on the analog synth, and on `/arstro.solaris.sound.design` — even when sound is a small part of a bigger task. It holds the method, the patch guide for the analog synth (references/analog-patches.md), the research (references/research.md), the song generator with its levelling pass and measures (scripts/futurebass.py), the Sound Lab launcher (scripts/lab.py), and the approver's ledger (taste.md).
+description: Sound design in Solaris — how a track SOUNDS — on its two instruments, Pulsar (registry `pulsar`: a virtual-analog voice with supersaw unison, a wavetable layer, thirteen effect sections, three LFOs, three envelopes and a modulation matrix) and Drum Factory (`drumfactory`: one drawn or recipe drum per strip), judged by ear in the Sound Lab. Use it whenever a sound is about to be designed, chosen, changed or judged — "make the bass heavier", "brighter", "more punch", "add a wobble", "more reverb", "make it wider", a synth patch (supersaw, bass, reese, pluck, lead, pad, vocal chop, riser), drums, a mix balance, a drop — including when you are the agent inside the Solaris window driving the song through the `solaris_*` MCP tools: references/where-to-edit.md maps the user's words to the exact address to `set`. Also before writing any demo track's sounds, when the user asks for better sound, "sound design", "make it sound professional / clean / energetic / like Illenium, San Holo, Martin Garrix", and on `/arstro.solaris.sound.design` — even when sound is a small part of a bigger task. It holds the method, the where-to-edit map (references/where-to-edit.md), the older patch guide and research (references/analog-patches.md, research.md), the Sound Lab scripts (scripts/), and the approver's ledger (taste.md).
 ---
 
 # arstro.solaris.sound.design
@@ -19,6 +19,21 @@ law 1): a sound the devices cannot make is a DSP task (`arstro.dsp.implement`), 
 first version of this skill spent a month turning knobs on a synth that could not do the job. If three honest tries at
 a patch do not get there, say the INSTRUMENT is the limit, and fix the instrument.
 
+## Where to edit — read this before touching a sound (2026-12-03)
+
+**Solaris now has two instruments and no separate effects** (R-INST-16): **Pulsar** and **Drum Factory**. Everything
+this file says below about the `analog` synth is true of Pulsar's voice (it is that synth inside Pulsar — the same
+parameter names, `osc1.*`, `filter.*`, `amp.*` …); what it says about the Drum Machine, FM, the piano, the guitar, the
+Sampler and `strip duck` is HISTORY — those are gone. A kick ducking a bass is now Pulsar's own `pump.*` section.
+
+**`references/where-to-edit.md` is the map**: the signal path, a table from what the user says ("heavier", "brighter",
+"wobble", "more space", "tighter kick") to the address to `set` and which way, every parameter group, recipes checked
+against the grammar, and — for code changes — which file owns what. When the user prompts about a sound, find the row,
+find the ids with `ls` / `show <dv>`, make the smallest change, say what you changed.
+
+The lab scripts in `scripts/` were written for the removed instruments and are NOT yet converted: do not run them
+expecting a render — ask the user before rewriting one.
+
 ## Inside Solaris — when the app itself started you
 
 If the environment variable `SOLARIS_CONTROL` is set, you are the user's agent inside the Solaris window:
@@ -26,6 +41,7 @@ If the environment variable `SOLARIS_CONTROL` is set, you are the user's agent i
   `project new`, write into the skill folder, or render a batch;
 - the user judges in their own window. Make ONE proposal, say what you made and where, let them play it; `undo` if
   they dislike it;
+- **open `references/where-to-edit.md` first**: it tells you which address a request means;
 - the method and the patch guide below still apply. You cannot hear: check with `show <id>` and
   `render --out <file.wav> --measure`, and say what you measured.
 
@@ -101,6 +117,8 @@ script beside `futurebass.py` (as `dubstep.py` is, built on `drops.py`'s approve
 
 ## References
 
+- `references/where-to-edit.md` — **the user's words → the address to set**, Pulsar's sections, Drum Factory, recipes,
+  and which source file owns what.
 - `references/analog-patches.md` — the analog synth's controls in a sound designer's terms, and every patch.
 - `references/research.md` — what the synth and the genre were learned from, with sources.
 - `taste.md` — the approver's verdicts and the lessons; read first.

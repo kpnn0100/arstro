@@ -17,6 +17,12 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-03 (third list).** `[x]` a note edit while playing keeps what sounds (R-PLAY-4); `[x]` Shift once makes a drag a
+copy, notes and clips (R-ROLL-12, R-CLIP-9 amended); `[x]` Duplicate Instrument, `strip duplicate` (R-LANE-7); `[x]` the
+right button erases what it passes in the roll (R-ROLL-17); `[x]` the roll's play no longer loops unless its loop key is
+lit (R-ROLL-6 amended). `[x]` the sound-design skill has `references/where-to-edit.md`. `[ ]` ASKED: whether "don't auto
+loop the midi" also meant a clip dragged longer than its pattern repeating it (R-CLIP-2) — not changed. Nothing tried by hand.
+
 **2026-12-03 (later), the user's second list.** `[x]` Drum Factory: 157 recipes in nine kinds, the list by kind (R-UI-27; DSP
 REQ-drumfactory-7). `[x]` Pulsar: 181 presets in seven feature folders (Pulsar P-PRESET-2); its window short (672) and of
 one size (R-UI-26); Delete Instrument on a track's menu (R-LANE-6). `[x]` Pulsar's compact layout — the user picked B without the piano; built

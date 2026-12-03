@@ -403,7 +403,8 @@ namespace solaris
             {"transport.punchFrom", "number", "R-REC-1: beats — a recording keeps only from here … (the session's)"},
             {"transport.punchTo", "number", "… to here; equal to punchFrom = all of it"},
             {"transport.cue", "number", "beats: where the time bar was last put (a seek, or a play's --from / --clip; never a plain play) — `transport stop --return` goes back there (R-TIME-7)"},
-            {"transport.loopClip", "string", "the clip the loop follows (`transport play --clip`, the piano roll's play); '' = the song's own loop"},
+            {"transport.loopClip", "string", "the clip the loop follows (`transport play --clip <ac> --loop`); '' = the song's own loop"},
+            {"transport.playClip", "string", "the clip the play began at (`transport play --clip`, the piano roll's play — looped or not); '' = the song's play"},
             {"transport.latencyMs", "number", "the clock device's", false},
             {"transport.device", "string", "the clock device ('' = the system default)"},
             {"transport.masterPeak", "number[]", "L/R peaks of the last played block", false},
@@ -906,7 +907,7 @@ namespace solaris
         Json tr = Json::object();
         tr.set("playing", m.transport.playing);
         if (!stable) tr.set("position", m.transport.position).set("tempo", m.transport.tempo).set("tempoId", m.transport.tempoId);
-        tr.set("loopFrom", m.transport.loopFrom).set("loopTo", m.transport.loopTo).set("loopClip", m.transport.loopClip).set("cue", m.transport.cue)
+        tr.set("loopFrom", m.transport.loopFrom).set("loopTo", m.transport.loopTo).set("loopClip", m.transport.loopClip).set("playClip", m.transport.playClip).set("cue", m.transport.cue)
             .set("punchFrom", m.transport.punchFrom).set("punchTo", m.transport.punchTo);
         if (!stable) tr.set("latencyMs", m.transport.latencyMs);
         tr.set("device", m.transport.device).set("mono", m.transport.mono);

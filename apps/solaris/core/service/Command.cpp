@@ -88,6 +88,11 @@ namespace solaris
             {K::StripDelete, "strip delete", "<ch>", 1, 1, {"with-clips"},
              "Delete a strip and its rack. Refused while clips (or slots of the session grid) play through it or strips "
              "route to it, unless --with-clips (its clips and slots go too).", "R-MIX-1"},
+            {K::StripDuplicate, "strip duplicate", "<ch>", 1, 1, {"name=<text>", "with-clips"},
+             "A second instrument like this one: the strip (its level, pan, output, colour), its whole rack with every "
+             "value, and its sends — on the same mixer; a track of its own under the first one's when that has a track. "
+             "--with-clips copies its clips onto it too (a note clip's copy plays the same pattern — linked, R-CLIP-3). "
+             "Formulas and automation are not copied. Prints the new strip's id.", "R-LANE-7"},
             {K::StripMove, "strip move", "<ch>", 1, 1, {"mixer=<mx>", "order=<n>"},
              "Move a strip to another mixer (at its end) and/or to position --order <n> on it (0 = first); its mixer's "
              "strips renumber in their new order, as `mixer move` renumbers mixers. Refused if a route would point backward.", "R-MIX-3"},
@@ -513,12 +518,15 @@ namespace solaris
              "--close, close it. What is turned there reaches the song as `set <dv>.p<id>`. Not an edit. Prints `open` or `closed`.", "R-VST-6"},
             {K::RecentsRemove, "recents remove", "<path>", 1, 1, {}, "Take a song off Home's recent list (the file is untouched).", "R-HOME-1"},
 
-            {K::TransportPlay, "transport play", "", 0, 0, {"from=<beats>", "clip=<ac>"},
+            {K::TransportPlay, "transport play", "", 0, 0, {"from=<beats>", "clip=<ac>", "loop"},
              "Play on the clock device (settings output), from --from or where the transport stands. Edits while "
              "playing are heard: a gain, a pan, a mute, a solo, a device parameter at once; anything structural by a "
-             "new engine swapped in at the same position. --clip plays that clip's span looped, the whole song "
-             "sounding there (the piano roll's play, R-ROLL-6): it follows the clip as it is edited, and the song's "
-             "own loop comes back at `transport stop`, a plain `transport play` or a `transport loop`.", "R-PLAY-1"},
+             "new engine swapped in at the same position — but an edit of notes only (a note, a lane point, a pattern's "
+             "length) reaches the playing engine as notes: what sounds rings on, and a note placed around the position "
+             "is not struck (R-PLAY-4). --clip plays from that clip's start, the whole song sounding there and going on "
+             "past its end (the piano roll's play, R-ROLL-6); with --loop its span loops and follows the clip as it is "
+             "edited. Either way the song's own loop waits, and comes back at `transport stop`, a plain `transport "
+             "play` or a `transport loop`.", "R-PLAY-1"},
             {K::TransportStop, "transport stop", "", 0, 0, {"return"},
              "Stop; the transport stays where it was heard — or, with --return, goes back to the cue: where the time bar "
              "was last put (a seek, or a play's --from or --clip; `transport.cue`). A plain stop's place is temporary: "

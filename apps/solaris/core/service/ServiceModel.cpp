@@ -102,7 +102,8 @@ namespace solaris
         mModel.transport.loopTo = mLoopTo;
         mModel.transport.punchFrom = mPunchFrom; // R-REC-1
         mModel.transport.punchTo = mPunchTo;
-        mModel.transport.loopClip = mClipLoop;
+        mModel.transport.loopClip = mClipLooped ? mClipLoop : std::string();
+        mModel.transport.playClip = mClipLoop;
         mModel.transport.cue = mCue;
         if (!mModel.transport.playing) mModel.transport.position = mPosition;
         tempoAt(mModel.transport.position, mModel.transport.tempo, mModel.transport.tempoId); // R-TEMPO-1

@@ -341,6 +341,14 @@ namespace solaris
         void dropBindingsOf(const std::set<std::string> &nodes);         // the formulas driving these nodes go
         void liveUpdate(const Command &c);            // after an edit while playing: live messages or an engine swap
         bool buildLive(std::unique_ptr<engine::Engine> &out, std::string &err);
+        /** R-PLAY-4: the song as text with everything that only decides WHICH notes and wheels play left out (a pattern's
+         *  notes, points and length; a note clip's length). Two songs of one shape differ only in those. */
+        static std::string liveShape(Project p);
+    public:
+        int noteSwaps() const { return mNoteSwaps; }  // R-PLAY-4: edits that reached the playing engine as notes only
+    private:
+        std::string mLiveShape;                       // … of the song the playing engine was built from
+        int mNoteSwaps = 0;                           // … how many edits reached it as notes only (a test reads it)
         void stopPlayer();
         void endClipLoop();                           // R-ROLL-6: the song's loop back
         void followClipLoop();                        // … the looped clip moved, resized or gone
@@ -470,6 +478,7 @@ namespace solaris
         int latencyOf(const DeviceNode &d);
         double mPosition = 0, mLoopFrom = 0, mLoopTo = 0;             // beats
         double mCue = 0;                                              // R-TIME-7: where the user last put the time bar (a seek, or where play began)
+        bool mClipLooped = false;                                     // … and whether its span loops (--loop)
         std::string mClipLoop;                                        // R-ROLL-6: the clip `transport play --clip` loops ('' = the song's loop)
         double mSongLoopFrom = 0, mSongLoopTo = 0;                    // … and the song's loop, given back when it ends
     };

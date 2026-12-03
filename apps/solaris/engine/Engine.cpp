@@ -554,6 +554,39 @@ namespace engine
         evalBinds(mPos, true); // a jump has no value to ramp from
     }
 
+    bool Engine::swapNotes(NoteLists &lists)
+    {
+        if (lists.notes.size() != mStrips.size() || lists.controls.size() != mStrips.size()) return false;
+        for (size_t i = 0; i < mStrips.size(); ++i)
+        {
+            auto &st = *mStrips[i];
+            auto &d = mGraph.strips[i];
+            const bool inst = d.kind == Strip::Instrument && !st.rack.empty();
+            // which keys are down, by the events played so far: the old list's, then the new one's
+            int was[128] = {0}, now[128] = {0};
+            auto held = [](const std::vector<NoteEvent> &notes, size_t upTo, int *keys) {
+                for (size_t k = 0; k < upTo && k < notes.size(); ++k)
+                {
+                    const int n = notes[k].note;
+                    if (n < 0 || n > 127) continue;
+                    if (notes[k].on) ++keys[n];
+                    else if (keys[n] > 0) --keys[n];
+                }
+            };
+            if (inst) held(d.notes, st.nextEvent, was);
+            d.notes.swap(lists.notes[i]);
+            d.controls.swap(lists.controls[i]);
+            st.nextEvent = (size_t)(std::lower_bound(d.notes.begin(), d.notes.end(), mPos, [](const NoteEvent &e, long long p) { return e.at < p; }) - d.notes.begin());
+            st.nextControl = (size_t)(std::lower_bound(d.controls.begin(), d.controls.end(), mPos, [](const ControlEvent &e, long long p) { return e.at < p; }) - d.controls.begin());
+            if (!inst || st.session) continue; // (the session's strip plays its slot: the arrangement's notes pass unheard)
+            held(d.notes, st.nextEvent, now);
+            for (int n = 0; n < 128; ++n)
+                if (was[n] > 0 && now[n] == 0) st.rack[0]->noteOff(n); // its note is gone, or ended before here: let go
+        }
+        mGraph.end = lists.end;
+        return true;
+    }
+
     void Engine::liveNote(int strip, int pitch, int velocity)
     {
         if (strip < 0 || strip >= (int)mStrips.size() || mGraph.strips[(size_t)strip].kind != Strip::Instrument) return;

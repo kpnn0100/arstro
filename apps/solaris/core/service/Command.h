@@ -31,7 +31,7 @@ namespace solaris
             ProjectNew, ProjectOpen, ProjectSave, ProjectClose, ProjectRecover, ProjectDiscardRecovery,
             Set, Get,
             MixerAdd, MixerDelete, MixerMove,
-            StripAdd, StripDelete, StripMove, StripRelink, StripArm, Route,
+            StripAdd, StripDelete, StripDuplicate, StripMove, StripRelink, StripArm, Route,
             StripFreeze, StripUnfreeze, StripBounce,         // R-PERF-3
             SendAdd, SendDelete,
             DeviceAdd, DeviceRemove, DeviceMove,

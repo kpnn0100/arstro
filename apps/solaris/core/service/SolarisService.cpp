@@ -213,7 +213,7 @@ namespace solaris
             if (ok) mOutput = v + "\n";
             break;
         }
-        case K::MixerAdd: case K::MixerDelete: case K::MixerMove: case K::StripAdd: case K::StripDelete:
+        case K::MixerAdd: case K::MixerDelete: case K::MixerMove: case K::StripAdd: case K::StripDelete: case K::StripDuplicate:
         case K::StripMove: case K::StripRelink: case K::Route: case K::SendAdd: case K::SendDelete: case K::DeviceAdd:
         case K::DeviceRemove: case K::DeviceMove: case K::LaneAdd: case K::LaneDelete: case K::LaneMove:
             ok = mixCommand(c, err);

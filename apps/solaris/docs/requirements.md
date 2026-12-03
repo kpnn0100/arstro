@@ -4716,3 +4716,35 @@ in `WindowLayer::openDevice`; `InstrumentEditor::fixedSize`, `X11View` `canResiz
 the kind shown, empty otherwise or when scrolled out; `wheel` over the list scrolls it. Test: plugins/tests/editorTests
 `test_drum_factorys_list_shows_a_kind_at_a_time` (the steps wrap, the wheel brings the last kick, a snare clicked is a
 snare: thousands of zero crossings a second). Frame looked at (the Snare list).
+
+### DR-PLAY-4 A note edit while playing (R-PLAY-4, 2026-12-03)
+
+`engine/MixGraph.h` `NoteLists` (every strip's notes and wheels, the song's end); `Engine::swapNotes` (`engine/Engine.cpp`:
+the lists swapped in place — no allocation — `nextEvent` / `nextControl` found again at the position, and a key the old
+events held down that the new ones do not is given its note-off). `Player::Live::Notes` (`core/Player.cpp` `apply`; the old
+lists go back through `mRetiredNotes`, freed by `collect`). `SolarisService::liveUpdate` (`ServiceTransport.cpp`): before a
+swap, `liveShape(mProject) == mLiveShape` — the song as text with patterns' notes, points, length and scale and note
+clips' lengths left out — and the same strips: compile, send the lists; `mLiveShape` is taken in `buildLive` (empty when a
+strip has session slots). `noteSwaps()` counts them. Test: serviceTests `test_a_note_edit_while_playing_keeps_what_sounds`
+— the same song played twice, one edited as it plays: sample for sample the same until the added note's start, different
+there; a note removed while it sounds decays to silence; undo and a pattern's length are note edits; a clip moved or a
+strip added are not. Mutant seen red: the notes-only path switched off.
+
+### DR-ROLL-6 amended, DR-ROLL-7 amended, DR-ROLL-12 amended, DR-ROLL-17, DR-LANE-7 (2026-12-03)
+
+- R-ROLL-6: `transport play --clip <ac> [--loop]` (`Command.cpp`; `ServiceTransport.cpp` `mClipLooped`): without `--loop`
+  the position goes to the clip's start and NO loop runs (the song's saved, back at `endClipLoop`); `followClipLoop` only
+  when looped. `AppModel` `transport.playClip`. `PianoRoll::loopRect` / `loopPlay` (the key beside ▶), `togglePlay`.
+  Tests: serviceTests `test_a_clip_plays_looped_and_gives_the_songs_loop_back` (both ways; `--loop` alone refused),
+  uiTests `test_the_roll_plays_its_clip`.
+- R-ROLL-7: `PianoRoll::previewEdit` — nothing while `mPlaying`; the keys' `preview` unchanged.
+- R-ROLL-12 / R-CLIP-9: `PianoRoll` `mCopyHeld` latches at any Drag step with Shift and is read at the release;
+  `Timeline` `mCopyLatch`. Tests: uiTests `test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last` (Shift let go
+  before the drop; Shift only part-way) and the clip-copy test's last block.
+- R-ROLL-17: `PianoRoll` `Drag::Erase` on a right-button Down in the grid; `sweep(from, to)` collects into `mErase`
+  (drawn at 0.18 through the note's eased alpha); the release sends one line; `mSwallowRight` keeps the RightClick that
+  follows — and the app's `contextClick` — from deleting again. Test: uiTests
+  `test_the_right_button_erases_what_it_passes_and_an_edit_is_silent_while_playing`.
+- R-LANE-7: `K::StripDuplicate` (`ServiceEdit.cpp`); `Timeline` lane menu and `MixerDock` strip menu "Duplicate
+  Instrument". Tests: serviceTests `test_an_instrument_is_duplicated`, uiTests
+  `test_an_instrument_is_duplicated_from_its_menu`.

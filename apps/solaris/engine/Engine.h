@@ -114,6 +114,12 @@ namespace engine
         long long position() const { return mPos; }
         /** Jump: every instrument goes silent and its state clears; effect tails ring on. */
         void seek(long long sample);
+        /** R-PLAY-4: take another set of notes and wheels while playing (`lists` leaves holding the old ones, for
+         *  the caller to free off the audio thread). No allocation. Every device keeps its state: a note sounding that the
+         *  new lists still hold open rings on to its (new) end; one they no longer hold is let go now; a note they
+         *  add around the position is NOT struck — it is heard the next time its start is played. False (nothing done)
+         *  when the lists are not this graph's shape. */
+        bool swapNotes(NoteLists &lists);
 
         /** Render `frames` from the current position into `out` and advance. */
         void render(int frames, PortBuffers &out);

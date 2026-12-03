@@ -80,6 +80,17 @@ namespace engine
         bool on = true;
     };
 
+    struct ControlEvent;
+    /** R-PLAY-4: what a graph PLAYS on its instruments, apart from what it is — every strip's notes and wheels, and the
+     *  song's end. An edit that changes only these (a note added, moved, removed; a pattern's length; a note clip's) is
+     *  handed to a running engine with `Engine::swapNotes`: its devices go on sounding — no voice cut, no tail lost. */
+    struct NoteLists
+    {
+        std::vector<std::vector<NoteEvent>> notes;       // one per strip of the graph, as `Strip::notes`
+        std::vector<std::vector<ControlEvent>> controls; // … as `Strip::controls`
+        long long end = 0;                               // … as `MixGraph::end`
+    };
+
     /** The engine's control period: bindings evaluated, and a lane's ramp stepped, at every multiple of it. */
     inline constexpr int kControlSamples = 64;
 

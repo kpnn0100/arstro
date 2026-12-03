@@ -87,8 +87,14 @@ namespace solaris_ui
         const std::string &clip() const { return mClip; }  // as resolved ('' = the pattern is on no track)
         /** ▶ / ■ — the roll's play (also Space with the roll in front). False: nothing to play. */
         bool togglePlay();
-        bool looping() const { return mLooping; }           // its clip is the one the transport loops
+        bool looping() const { return mLooping; }           // its clip is the one the transport plays from (R-ROLL-6)
         artboard::Rect playRect() const;
+        /** R-ROLL-6 amended ("don't auto loop the midi"): the roll's play goes on into the song; this key — the view's,
+         *  off when a roll opens — makes it loop its clip instead. */
+        artboard::Rect loopRect() const;
+        bool loopPlay() const { return mLoopPlay; }
+        /** R-ROLL-17: the notes a right-button drag has passed over, going when it is let go. */
+        int erasing() const { return (int)mErase.size(); }
         double playheadBeat() const { return mHeadBeat; }   // in the pattern (−1: not heard here)
         double playheadAlpha() const { return mHeadAlpha.value(); } // LIVE
         artboard::Rect keyRect(int pitch) const;            // a key on the left (R-ROLL-7: pressed, it sounds)
@@ -191,7 +197,7 @@ namespace solaris_ui
             double chanceLast = -1.0;
             bool placed = false, gone = false, instant = false;
         };
-        enum class Drag { None, Move, Resize, Velocity, End, Keys, MoveSel, Box, Expr, Chance };
+        enum class Drag { None, Move, Resize, Velocity, End, Keys, MoveSel, Box, Expr, Chance, Erase };
         /** R-MIDI-3: a lane point as drawn — keyed by (lane, beat), its value eased, fading in and out. */
         struct ExprLive
         {
@@ -269,6 +275,13 @@ namespace solaris_ui
         std::string mPressKey;
         // R-ROLL-12: Shift held while a note or the selection is dragged — let go, it is copied there
         bool mCopyHeld = false;
+        bool mLoopPlay = false;                     // R-ROLL-6 amended: its play loops its clip (off: it plays on)
+        std::set<std::string> mErase;               // R-ROLL-17: keys swept by the right button
+        artboard::Point mEraseAt{0, 0};             // … where the sweep last was
+        bool mSwallowRight = false;                 // … and the RightClick the recognizer may send after it
+        void sweep(const artboard::Point &from, const artboard::Point &to);
+        /** A note made or moved is heard — unless the song plays (R-ROLL-7 amended 2026-12-03): then it only lands. */
+        void previewEdit(int pitch, int vel, double length) { if (!mPlaying) preview(pitch, vel, length); }
         artboard::AnimatedProperty mCopyAmt{0.0};
         double mCopyLast = 0.0;
         void copyNotes(const std::vector<solaris::NoteModel> &ns, double by, int semi); // ONE `notes add`; the copies selected

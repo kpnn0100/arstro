@@ -53,11 +53,12 @@ namespace solaris
         struct Live
         {
             enum Kind { StripGain, StripPan, StripSilent, MasterGain, DeviceParam, DeviceBypass, Seek, Swap, ClearMeters, StripWidth, StripInvert,
-                        Launch, LaunchBack } kind = Seek; // Launch: `name` the slot's id ("" stops), `sample` where, `value` its phase
+                        Launch, LaunchBack, Notes } kind = Seek; // Launch: `name` the slot's id ("" stops), `sample` where, `value` its phase
             int strip = 0, device = 0;         // strip −1 = the master's rack
             double value = 0;
             char name[48] = {0};               // a device parameter's registry name
             engine::Engine *engine = nullptr;  // Swap: ownership passes to the player
+            engine::NoteLists *notes = nullptr; // Notes (R-PLAY-4): ownership passes to the player; freed by `collect`
             long long sample = 0;              // Seek
             int generation = 0;                // Swap: which build of the song it is (its live values say so)
         };
@@ -234,6 +235,7 @@ namespace solaris
         std::vector<float> mInterleaved;
         LockFreeQueue<Live> mIn{1024};
         LockFreeQueue<engine::Engine *> mRetired{64};
+        LockFreeQueue<engine::NoteLists *> mRetiredNotes{256};
         std::atomic<long long> mRendered{0}, mLoopA{0}, mLoopB{0};
         std::atomic<double> mLatency{0};
         std::atomic<long long> mGraphLatency{0}; // the playing engine's outputLatency (R-MIX-17)

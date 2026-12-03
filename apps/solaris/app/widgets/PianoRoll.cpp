@@ -115,7 +115,7 @@ namespace solaris_ui
         mClipAt = cl ? cl->at : 0.0;
         mClipLen = cl ? cl->length : 0.0;
         mPlaying = m.transport.playing;
-        mLooping = !mClip.empty() && m.transport.loopClip == mClip;
+        mLooping = !mClip.empty() && m.transport.playClip == mClip;
         // where the clip is heard, in the pattern (a clip longer than its pattern loops it)
         mHeadBeat = -1;
         if (mPlaying && cl && m.transport.position >= mClipAt && m.transport.position < mClipAt + mClipLen)
@@ -242,7 +242,8 @@ namespace solaris_ui
     }
 
     Rect PianoRoll::playRect() const { return Rect{space::padX(), 4.875, kPlayW, kToolH - 9.75}; }
-    Rect PianoRoll::snapRect(int i) const { return Rect{playRect().right() + 13.0 + 34.0 + i * (kChipW + 3.25), 4.875, kChipW, kToolH - 9.75}; }
+    Rect PianoRoll::loopRect() const { return Rect{playRect().right() + 3.25, 4.875, kPlayW, kToolH - 9.75}; }
+    Rect PianoRoll::snapRect(int i) const { return Rect{loopRect().right() + 13.0 + 34.0 + i * (kChipW + 3.25), 4.875, kChipW, kToolH - 9.75}; }
 
     Rect PianoRoll::keyRect(int pitch) const { return Rect{0, pitchToY(pitch), kKeysW - 1.0, kNoteH}; }
     double PianoRoll::keyLit(int pitch) const { return pitch == mKeyLitPitch ? mKeyLight.value() : 0.0; }
@@ -285,7 +286,24 @@ namespace solaris_ui
     {
         if (!mPending.on) return;
         mPending.on = false;
-        preview(mPending.pitch, mPending.vel, mPending.length);
+        previewEdit(mPending.pitch, mPending.vel, mPending.length);
+    }
+
+    void PianoRoll::sweep(const Point &from, const Point &to)
+    {
+        // R-ROLL-17: every note the pointer's path crosses — the straight line between two reports of it, so a fast hand
+        // misses none
+        const double x0 = std::min(from.x, to.x), x1 = std::max(from.x, to.x);
+        for (const auto &n : mModel.notes)
+        {
+            const Rect r = noteRect(n.pitch, n.at);
+            if (r.right() < x0 || r.x > x1) continue;
+            bool hit = false;
+            const int steps = std::max(1, (int)std::ceil(std::hypot(to.x - from.x, to.y - from.y) / 2.0));
+            for (int k = 0; k <= steps && !hit; ++k)
+                hit = r.contains(Point{from.x + (to.x - from.x) * k / steps, from.y + (to.y - from.y) * k / steps});
+            if (hit) mErase.insert(key(n.pitch, n.at));
+        }
     }
 
     double PianoRoll::lengthEnd(const solaris::NoteModel &n) const
@@ -606,7 +624,8 @@ namespace solaris_ui
     bool PianoRoll::togglePlay()
     {
         if (mClip.empty()) return false; // on no track: nothing to sound through
-        send(mLooping && mPlaying ? std::string("transport stop --return") : "transport play --clip " + mClip); // ■: back to the clip's start (R-TIME-7)
+        // ■: back to the clip's start (R-TIME-7). ▶: from the clip's start, on into the song — looped only when asked
+        send(mLooping && mPlaying ? std::string("transport stop --return") : "transport play --clip " + mClip + (mLoopPlay ? " --loop" : ""));
         return true;
     }
     Rect PianoRoll::modeRect(int m) const
@@ -691,7 +710,7 @@ namespace solaris_ui
         const bool fadeIn = mEver && !reducedMotion();
         for (auto &l : mNotes)
         {
-            const double want = l.gone ? 0.0 : 1.0;
+            const double want = l.gone ? 0.0 : mErase.count(key(l.n.pitch, l.n.at)) ? 0.18 : 1.0; // R-ROLL-17: swept — going
             if (!l.placed) { l.alpha.set(fadeIn && !l.instant ? 0.0 : 1.0); l.aLast = l.alpha.value(); l.placed = true; }
             if (want != l.aLast)
             {
@@ -853,6 +872,8 @@ namespace solaris_ui
     {
         const Point p = toLocal(world);
         if (mMode != Notes || !gridRect().contains(p)) return false;
+        // R-ROLL-17: the right button's release already took what it swept (the note under a plain click too)
+        if (mSwallowRight || mDrag == Drag::Erase) { mSwallowRight = false; return true; }
         bool edge = false;
         const NoteLive *n = noteAt(p, edge);
         if (!n) return false;
@@ -876,7 +897,7 @@ namespace solaris_ui
             case Drag::Move:
                 mLive.at = snapped(xToBeat(local.x) - mGrabBeat);
                 mLive.pitch = std::clamp(yToPitch(local.y) - (int)mGrabPitch, 0, 127);
-                if (mLive.pitch != mHeardPitch) { mHeardPitch = mLive.pitch; preview(mLive.pitch, mLive.vel, mLive.length); } // each row it enters
+                if (mLive.pitch != mHeardPitch) { mHeardPitch = mLive.pitch; previewEdit(mLive.pitch, mLive.vel, mLive.length); } // each row it enters
                 break;
             case Drag::MoveSel:
             {
@@ -889,7 +910,7 @@ namespace solaris_ui
                 mSelDBeat = std::max(at - mPressNote.at, -lo);
                 mSelDSemi = std::clamp(pitch - mPressNote.pitch, -pmin, 127 - pmax);
                 const int heard = mPressNote.pitch + mSelDSemi;
-                if (heard != mHeardPitch) { mHeardPitch = heard; preview(heard, mPressNote.vel, mPressNote.length); }
+                if (heard != mHeardPitch) { mHeardPitch = heard; previewEdit(heard, mPressNote.vel, mPressNote.length); }
                 break;
             }
             case Drag::Box:
@@ -943,6 +964,7 @@ namespace solaris_ui
             if (chordRect().contains(local)) h = 23;
             if (toolsRect().contains(local)) h = 24;
             if (playRect().contains(local) && !mClip.empty()) h = 30;
+            if (loopRect().contains(local)) h = 31;
             mHover.setHovered(h);
             return true;
         }
@@ -960,6 +982,18 @@ namespace solaris_ui
                 mDrag = Drag::Box;
                 mBoxA = mBoxB = local;
                 mBoxAdd = g.shift;
+                return true;
+            }
+            mErase.clear();
+            mSwallowRight = false;
+            mCopyHeld = false;
+            if (mMode == Notes && grid.contains(local) && g.button == artboard::PointerButton::Right)
+            {
+                // R-ROLL-17 (user request 2026-12-03: "when use right click drag and drop on piano roll, delete every note
+                // it come throught"): the right button is the eraser — the note under it, then every note it passes
+                mDrag = Drag::Erase;
+                mEraseAt = local;
+                sweep(local, local);
                 return true;
             }
             if (mMode == Notes && grid.contains(local))
@@ -1022,7 +1056,10 @@ namespace solaris_ui
         case Gesture::Type::DragStart:
         case Gesture::Type::Drag:
             firePending(); // dragged: no delete — heard now
-            mCopyHeld = g.shift && (mDrag == Drag::Move || mDrag == Drag::MoveSel); // R-ROLL-12: read at every step
+            // R-ROLL-12 amended (2026-12-03: "1 shift is enough"): Shift seen at any step of the drag makes it a copy,
+            // and it stays one when Shift is let go
+            if (g.shift && (mDrag == Drag::Move || mDrag == Drag::MoveSel)) mCopyHeld = true;
+            if (mDrag == Drag::Erase) { sweep(mEraseAt, local); mEraseAt = local; return true; }
             track(local);
             return true;
         case Gesture::Type::Up:
@@ -1037,8 +1074,23 @@ namespace solaris_ui
             }
             const Drag d = mDrag;
             mDrag = Drag::None;
+            const bool copy = (mCopyHeld || g.shift) && (d == Drag::Move || d == Drag::MoveSel); // R-ROLL-12: Shift at any moment of it
             mCopyHeld = false;
-            const bool copy = g.shift && (d == Drag::Move || d == Drag::MoveSel); // R-ROLL-12: as it is when let go
+            if (d == Drag::Erase)
+            {
+                // what was swept goes — ONE line, one undo, however many
+                sweep(mEraseAt, local);
+                std::vector<solaris::NoteModel> gone;
+                for (const auto &n : mModel.notes)
+                    if (mErase.count(key(n.pitch, n.at))) gone.push_back(n);
+                mErase.clear();
+                mSwallowRight = true; // (the RightClick that follows a press with no travel is this same act)
+                mPending.on = false;
+                if (gone.size() == 1) send("note delete " + mPattern + " --pitch " + std::to_string(gone[0].pitch) + " --at " + beats(gone[0].at));
+                else if (!gone.empty() && sendOk("notes delete " + mPattern + " " + tokens(gone)))
+                    for (const auto &n : gone) mSel.erase(key(n.pitch, n.at));
+                return true;
+            }
             const std::string id = mPattern, from = " --pitch " + std::to_string(mPressNote.pitch) + " --at " + beats(mPressNote.at);
             if (d == Drag::MoveSel)
             {
@@ -1128,6 +1180,7 @@ namespace solaris_ui
         {
             if (mSwallowClick) { mSwallowClick = false; return true; } // D-6: the short drag just landed
             if (playRect().contains(local)) { togglePlay(); return true; }
+            if (loopRect().contains(local)) { mLoopPlay = !mLoopPlay; return true; } // R-ROLL-6 amended: the view's
             for (int l = 0; l < kLanes; ++l) // R-MIDI-3: the lane shown — the view's
                 if (laneTabRect(l).contains(local)) { mLane = (Lane)l; return true; }
             if (vel.contains(local) && wheelLane())
@@ -1231,7 +1284,7 @@ namespace solaris_ui
                             send(std::string(on ? "note delete " : "note add ") + mPattern + " --pitch " + std::to_string(pitch) + " --at " + beats(s * 0.25) +
                                  (on ? std::string() : " --length 0.25" + (mModelVel != 100 ? " --vel " + std::to_string(mModelVel) : std::string()) +
                                                            (mModelChance < 1.0 ? " --chance " + beats(mModelChance) : std::string()))); // R-ROLL-14: the step's length
-                            if (!on) preview(pitch, mModelVel, 0.25);
+                            if (!on) previewEdit(pitch, mModelVel, 0.25);
                             return true;
                         }
                 return true;
@@ -1255,7 +1308,7 @@ namespace solaris_ui
                     send("note add " + mPattern + " --chord " + kKeyNames[pitch % 12] + mChord + " --octave " + std::to_string(pitch / 12 - 1) + " --at " + beats(at) +
                          clickAttrs());
                 else send("note add " + mPattern + " --pitch " + std::to_string(pitch) + " --at " + beats(at) + clickAttrs()); // R-ROLL-14: like the last selected
-                preview(pitch, mModelVel, clickLength()); // R-ROLL-7: the note made is heard, as loud as it is made
+                previewEdit(pitch, mModelVel, clickLength()); // R-ROLL-7: the note made is heard, as loud as it is made — not while the song plays
             }
             return true;
         }
@@ -1263,6 +1316,9 @@ namespace solaris_ui
         case Gesture::Type::RightClick:
         {
             mPending.on = false; // a delete: the press is not heard (user request 2026-12-03: "when remove note, don't play audio")
+            // R-ROLL-17: the eraser has it — at its release (whichever of the two the recognizer sends first)
+            if (g.type == Gesture::Type::RightClick && mDrag == Drag::Erase) return true;
+            if (g.type == Gesture::Type::RightClick && mSwallowRight) { mSwallowRight = false; return true; }
             if (vel.contains(local) && wheelLane())
             {
                 // R-MIDI-3: a point double-clicked (or right-clicked): gone — ONE line
@@ -1564,7 +1620,29 @@ namespace solaris_ui
             t.closePath();
             t.fillPath();
         }
-        t.drawText(solaris_strings::upper(tr("Snap")), playRect().right() + 13.0, textfit::baseline(kToolH * 0.5, 8.0), 8.0, font::sansSemiBold(), 0.13 * 8.0);
+        {
+            // R-ROLL-6 amended: loop the clip — off unless asked; an arrow round on itself
+            const Rect r = loopRect();
+            const double hv = mHover.amount(31);
+            drawRoundedRect(t, r, radius::control(), Paint::filled(mLoopPlay ? palette::primary() : lerpColor(palette::secondary(), palette::popover(), hv)));
+            const Color ink = mLoopPlay ? palette::primaryForeground() : palette::mutedForeground();
+            const double cx = r.x + r.w * 0.5, cy = r.y + r.h * 0.5, rad = 4.5;
+            t.setStroke(ink, 1.5);
+            t.beginPath();
+            for (int k = 0; k <= 20; ++k)
+            {
+                const double a = -0.35 * 3.14159265 + (1.7 * 3.14159265) * k / 20.0;
+                if (k == 0) t.moveTo(cx + rad * std::cos(a), cy + rad * std::sin(a));
+                else t.lineTo(cx + rad * std::cos(a), cy + rad * std::sin(a));
+            }
+            t.strokePath();
+            const double ax = cx + rad * std::cos(-0.35 * 3.14159265), ay = cy + rad * std::sin(-0.35 * 3.14159265);
+            t.setFill(ink);
+            t.beginPath(); t.moveTo(ax + 3.2, ay - 2.6); t.lineTo(ax - 2.4, ay - 2.2); t.lineTo(ax + 1.6, ay + 2.6); t.closePath();
+            t.fillPath();
+            t.setFill(palette::mutedForeground());
+        }
+        t.drawText(solaris_strings::upper(tr("Snap")), loopRect().right() + 13.0, textfit::baseline(kToolH * 0.5, 8.0), 8.0, font::sansSemiBold(), 0.13 * 8.0);
         auto chip = [&](const Rect &r, const std::string &words, bool on, int hoverId) {
             const std::string label = textfit::ellipsize(t, words, r.w - 4.0, 10.0, font::sans()); // a longer language fits its chip
             const double hv = mHover.amount(hoverId);

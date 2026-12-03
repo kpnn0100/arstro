@@ -230,7 +230,10 @@ namespace solaris
         // anything still queued (a swap the thread never took) is the service's to free
         Live m;
         while (mIn.pop(m))
+        {
             if (m.kind == Live::Swap) delete m.engine;
+            if (m.kind == Live::Notes) delete m.notes;
+        }
         delete mEng;
         mEng = nullptr;
     }
@@ -246,6 +249,8 @@ namespace solaris
     {
         engine::Engine *e = nullptr;
         while (mRetired.pop(e)) delete e;
+        engine::NoteLists *n = nullptr;
+        while (mRetiredNotes.pop(n)) delete n;
     }
 
     void Player::apply(const Live &m)
@@ -267,6 +272,11 @@ namespace solaris
         case Live::Launch: mEng->launchById(m.strip, m.name, m.sample, (long long)m.value); break; // R-LAUNCH-1
         case Live::LaunchBack: mEng->launchBack(m.strip, m.sample); break;
         case Live::ClearMeters: mClearNow = true; break; // R-METER-2: done in `measure`, after this block renders
+        case Live::Notes:
+            // R-PLAY-4: only what is played changed — the engine, its voices and its tails stay
+            mEng->swapNotes(*m.notes);
+            if (!mRetiredNotes.push(m.notes)) delete m.notes; // (the service is not collecting: a free here, not a leak)
+            break;
         case Live::Swap:
         {
             // A structural edit: the new engine continues from here; the old one goes back to be freed.

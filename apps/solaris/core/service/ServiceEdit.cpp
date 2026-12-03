@@ -258,6 +258,83 @@ namespace solaris
             mOutput = s.id + "\n";
             return true;
         }
+        case K::StripDuplicate:
+        {
+            // R-LANE-7 (user request 2026-12-03: "need option to duplicate instrument"): ONE line, one undo
+            const Strip *from = p.strip(c.arg(0));
+            if (!from) { err = "no strip `" + c.arg(0) + "`"; return false; }
+            if (from->kind != "instrument") { err = from->id + " is a " + from->kind + " strip — `strip duplicate` copies an instrument (R-LANE-7)"; return false; }
+            const std::string src = from->id;
+            Strip s = *from;
+            s.id = p.nextId("ch");
+            s.name = c.flag("name", from->name + " 2");
+            s.solo = false;
+            s.frozen.clear(); // (its own work, not the first one's file)
+            std::vector<int> orders;
+            for (const auto &o : p.strips)
+                if (o.mixer == s.mixer) orders.push_back(o.order);
+            s.order = nextOrder(orders);
+            p.strips.push_back(s);
+            placeBeforeItsTarget(p, s.id);
+            changed("strip.added", s.id);
+            if (const Rack *rk = p.rack(src))
+            {
+                Rack r = *rk;
+                r.track = s.id;
+                p.racks.push_back(r);
+                for (size_t k = 0; k < r.devices.size(); ++k) // (one at a time: each new id is seen by the next)
+                {
+                    const std::string id = p.nextId("dv");
+                    p.rack(s.id)->devices[k].id = id;
+                    changed("device.added", id);
+                }
+            }
+            {
+                std::vector<Send> more;
+                for (const auto &sd : p.sends)
+                    if (sd.from == src) more.push_back(sd);
+                for (auto sd : more)
+                {
+                    sd.id = p.nextId("sd");
+                    sd.from = s.id;
+                    p.sends.push_back(sd);
+                    changed("send.added", sd.id);
+                }
+            }
+            // its track, right under the first one's (R-LANE-3)
+            std::string srcLane, lane;
+            for (const auto &l : p.lanes)
+                if (l.track == src) srcLane = l.id;
+            if (!srcLane.empty())
+            {
+                Lane l = *p.lane(srcLane);
+                const int at = l.order;
+                for (auto &o : p.lanes)
+                    if (o.order > at) ++o.order;
+                l.id = lane = p.nextId("ln");
+                l.track = s.id;
+                l.name.clear(); // it shows its strip's name
+                l.order = at + 1;
+                p.lanes.push_back(l);
+                changed("lane.added", l.id);
+            }
+            if (c.has("with-clips"))
+            {
+                std::vector<Clip> more;
+                for (const auto &cl : p.clips)
+                    if (cl.track == src) more.push_back(cl);
+                for (auto cl : more)
+                {
+                    cl.id = p.nextId("ac");
+                    cl.track = s.id;
+                    if (!lane.empty() && cl.lane == srcLane) cl.lane = lane;
+                    p.clips.push_back(cl);
+                    changed("clip.added", cl.id);
+                }
+            }
+            mOutput = s.id + "\n";
+            return true;
+        }
         case K::StripDelete:
         {
             const std::string id = c.arg(0);

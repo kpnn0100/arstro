@@ -492,6 +492,7 @@ namespace solaris
         double position = 0;                     // beats — what is HEARD (rendered minus the device's latency)
         double loopFrom = 0, loopTo = 0;         // beats; equal = no loop
         double punchFrom = 0, punchTo = 0;       // R-REC-1: beats a recording keeps; equal = all of it (the session's)
+        std::string playClip;                    // the clip `transport play --clip` began at ('' = the song's play) — R-ROLL-6 amended
         std::string loopClip;                    // the clip `transport play --clip` loops ('' = the song's loop) — R-ROLL-6
         double cue = 0;                          // beats: where the time bar was last put; `transport stop --return` goes back there — R-TIME-7
         double tempo = 120;                      // R-TEMPO-1: the tempo where the time bar is (the map's)

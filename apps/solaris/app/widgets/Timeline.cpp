@@ -1244,6 +1244,7 @@ namespace solaris_ui
             if (!mPressClip.empty())
             {
                 mDragging = true;
+                mCopyLatch = false; // R-CLIP-9 amended: Shift seen once in this drag makes it a copy
                 if (!mDragGroup.empty() || mDragGroupClips.empty()) selectClip(mPressClip); // a selection carried stays the selection
             }
             [[fallthrough]];
@@ -1257,7 +1258,8 @@ namespace solaris_ui
             }
             if (mDragging)
             {
-                mDropCopy = g.shift && mDragGroup.empty(); // R-CLIP-9: held, the drop duplicates (a group's drag never copies)
+                mCopyLatch |= g.shift; // R-CLIP-9 amended (2026-12-03): pressed once is enough — let go, it is still a copy
+                mDropCopy = mCopyLatch && mDragGroup.empty(); // … the drop duplicates (a group's drag never copies)
                 mDragBeat = std::max(0.0, snap(xToBeat(local.x) - mGrab));
                 int row = rowAt(local.y);
                 for (const auto &v : mClips)
@@ -1292,7 +1294,7 @@ namespace solaris_ui
                 // R-ARR-3, R-CLIP-11: the group's (or the selection's) clips where they were let go — the pointer was the
                 // animation — then ONE line; a selection let go with Shift held is copied there, the originals staying
                 const double d = groupDelta();
-                const bool copy = g.shift && mDragGroup.empty();
+                const bool copy = (mCopyLatch || g.shift) && mDragGroup.empty();
                 mDragging = false;
                 std::string ids;
                 for (const auto &id : mDragGroupClips) ids += (ids.empty() ? "" : " ") + id;
@@ -1312,7 +1314,7 @@ namespace solaris_ui
             if (mDragging)
             {
                 mDragging = false;
-                mDropCopy = g.shift; // as it is when let go
+                mDropCopy = mCopyLatch || g.shift; // Shift at any moment of the drag
                 std::string send;
                 bool copy = false;
                 for (auto &l : mLive)
@@ -1483,6 +1485,9 @@ namespace solaris_ui
                     // R-LANE-6 (user request 2026-12-03: "right click on instrument should show delete option to delete that
                     // instrument"): the instrument, its rack and its clips — ONE line, one undo
                     items.push_back(cosmo_v2::ContextMenu::Item::sep());
+                    // R-LANE-7 (user request 2026-12-03: "need option to duplicate instrument"): a second one like it —
+                    // its rack and every value, a track of its own under this one — ONE line
+                    items.push_back({say("Duplicate Instrument"), [this, owner] { if (onCommand) onCommand("strip duplicate " + owner); }});
                     items.push_back({say("Delete Instrument"), [this, owner] { if (onCommand) onCommand("strip delete " + owner + " --with-clips"); }});
                 }
                 onMenu(std::move(items), world);

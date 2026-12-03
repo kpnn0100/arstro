@@ -1885,6 +1885,140 @@ static void test_live_playback_is_the_offline_render()
     pass("live playback on the clock device is the offline render, sample for sample, over 4 beats — later by the song's latency, which a render trims (R-PLAY-1, R-MIX-17)");
 }
 
+static void test_an_instrument_is_duplicated()
+{
+    // R-LANE-7: `strip duplicate` — the strip, its rack with every value, its sends, a track under the first one's;
+    // --with-clips its clips too (linked); refusals; one undo
+    Run r;
+    r.ok("project new " + freshSong("dupinst") + " --bpm 120");
+    r.ok("clip add --instrument pulsar --at 0 --length 4");      // ch_2, dv_1, ac_1, pt_1
+    r.ok("clip add --instrument drumfactory --at 0 --length 4"); // ch_3, dv_2, ac_2
+    r.ok("strip add --kind bus --name Verb");                    // ch_4
+    r.ok("send add ch_2 --to ch_4 --gain -9");
+    r.ok("set dv_1.filter.cutoff=700 dv_1.osc1.wave=pulse dv_1.delay.on=on ch_2.gain=-5 ch_2.pan=0.25");
+    const auto lanesBefore = r.svc.model().lanes.size();
+    std::string firstLane;
+    for (const auto &l : r.svc.model().lanes)
+        if (l.strip == "ch_2") firstLane = l.id;
+    assert(!firstLane.empty());
+    const int depth = r.svc.model().undoDepth;
+    const std::string id = r.ok("strip duplicate ch_2");
+    assert(contains(id, "ch_5"));
+    const auto &m = r.svc.model();
+    const arstro::solaris::StripModel *made = nullptr;
+    for (const auto &s : m.strips)
+        if (s.id == "ch_5") made = &s;
+    assert(made && made->kind == "instrument" && made->name == "Pulsar 2" && made->gain == -5.0 && made->pan == 0.25 && m.undoDepth == depth + 1);
+    // its rack: a device of its own, every value the first one's
+    assert(made->devices.size() == 1 && made->devices[0].id == "dv_3" && made->devices[0].type == "pulsar");
+    assert(r.ok("get dv_3.filter.cutoff") == "700.0\n" && r.ok("get dv_3.osc1.wave") == "pulse\n" && r.ok("get dv_3.delay.on") == "on\n");
+    // its send; its track right under the first one's; no clips
+    int order1 = -1, order2 = -1;
+    made = nullptr; // (the model was refreshed by the lines above: found again)
+    for (const auto &s : m.strips)
+        if (s.id == "ch_5") made = &s;
+    assert(made && made->sends.size() == 1 && made->sends[0].to == "ch_4" && made->sends[0].gain == -9.0);
+    for (const auto &l : m.lanes)
+    {
+        if (l.id == firstLane) order1 = l.order;
+        if (l.strip == "ch_5") order2 = l.order;
+    }
+    assert(m.lanes.size() == lanesBefore + 1 && order2 == order1 + 1 && m.clips.size() == 2);
+    for (const auto &a : m.lanes)
+        for (const auto &b : m.lanes) assert(a.id == b.id || a.order != b.order); // every lane still its own place
+    r.ok("set dv_3.filter.cutoff=5000");                         // … its values its own from here
+    assert(r.ok("get dv_1.filter.cutoff") == "700.0\n");
+    r.ok("undo");                                                // (the cutoff)
+    r.ok("undo");                                                // the duplicate: gone whole
+    assert(r.svc.model().strips.size() == 4 && r.svc.model().lanes.size() == lanesBefore && contains(r.no("get dv_3.filter.cutoff"), "dv_3"));
+    // --with-clips: its clips too, on the new track, playing the SAME pattern (linked, R-CLIP-3)
+    r.ok("strip duplicate ch_2 --with-clips --name Lead");
+    const arstro::solaris::ClipModel *copy = nullptr, *first = nullptr;
+    for (const auto &c : r.svc.model().clips)
+    {
+        if (c.track == "ch_5") copy = &c;
+        if (c.id == "ac_1") first = &c;
+    }
+    std::string newLane;
+    for (const auto &l : r.svc.model().lanes)
+        if (l.strip == "ch_5") newLane = l.id;
+    assert(copy && first && copy->pattern == first->pattern && copy->at == first->at && copy->lane == newLane && r.svc.model().clips.size() == 3);
+    for (const auto &s : r.svc.model().strips)
+        if (s.id == "ch_5") assert(s.name == "Lead");
+    // refusals
+    assert(contains(r.no("strip duplicate ch_4"), "is a bus strip"));
+    assert(contains(r.no("strip duplicate ch_99"), "no strip `ch_99`"));
+    // the song with it is a valid file: saved, opened, the same
+    r.ok("project save");
+    pass("`strip duplicate` (R-LANE-7): a second instrument — the strip, a rack of its own with every value, its sends, a track under the first one's; --with-clips its clips on it, linked; a bus refused; one undo");
+}
+
+static void test_a_note_edit_while_playing_keeps_what_sounds()
+{
+    // R-PLAY-4 (user request 2026-12-03: "when add a note during playing, don't mute the playing, just don't play the
+    // note sound"): the same song played twice — once left alone, once edited as it plays
+    auto song = [](Run &r, const char *name) {
+        r.ok("project new " + freshSong(name) + " --bpm 120");
+        r.ok("strip add --kind instrument --instrument pulsar");
+        r.ok("clip add --strip ch_2 --length 16");
+        r.ok("note add pt_1 --pitch 48 --at 0 --length 12"); // one long note: an engine replaced would cut it
+        r.ok("set dv_1.reverb.on=on");
+        r.ok("transport play");
+    };
+    Run a, b;
+    song(a, "noteswap-a");
+    waitFrames(a, 5 * 24000);
+    a.ok("transport stop");
+    song(b, "noteswap-b");
+    waitFrames(b, 24000);          // a beat in …
+    b.ok("note add pt_1 --pitch 72 --at 3 --length 0.5");   // … a note ahead of the position,
+    b.ok("note add pt_1 --pitch 60 --at 0.5 --length 8");   // … and one AROUND it: not struck now
+    assert(b.svc.noteSwaps() == 2);
+    waitFrames(b, 5 * 24000);
+    b.ok("transport stop");        // (the capture is read once its thread is done)
+    const auto &plain = a.fake.capture->sink, &edited = b.fake.capture->sink;
+    assert(plain.size() >= 2 * 5 * 24000 && edited.size() >= 2 * 5 * 24000);
+    // until the new note's start the two are the same samples: the long note rang through both edits, the note placed
+    // around the position made no sound
+    const size_t three = 3 * 24000;
+    for (size_t i = 0; i < 2 * three; ++i)
+    {
+        if (plain[i] != edited[i]) std::printf("    sample %zu: plain %g edited %g\n", i, plain[i], edited[i]);
+        assert(plain[i] == edited[i]);
+    }
+    assert(peakOf(plain, 2 * 24000, 2 * three) > 0.01f);
+    // … and the note ahead is heard when its start comes
+    double diff = 0;
+    for (size_t i = 2 * (three + 2400); i < 2 * (three + 12000); ++i) diff = std::max(diff, (double)std::fabs(plain[i] - edited[i]));
+    assert(diff > 0.01);
+
+    // a note removed while it sounds is let go: its release, then silence (no reverb here: its tail would ring on)
+    Run c;
+    c.ok("project new " + freshSong("noteswap-c") + " --bpm 120");
+    c.ok("strip add --kind instrument --instrument pulsar");
+    c.ok("clip add --strip ch_2 --length 16");
+    c.ok("note add pt_1 --pitch 48 --at 0 --length 12");
+    c.ok("transport play");
+    waitFrames(c, 24000);
+    c.ok("note delete pt_1 --pitch 48 --at 0");
+    assert(c.svc.noteSwaps() == 1);
+    const long long gone = c.fake.capture->frames.load();
+    waitFrames(c, gone + 2 * 24000);
+    // undo is such an edit too (the note is back, and not struck); one that changes the graph still replaces the engine
+    c.ok("undo");
+    assert(c.svc.noteSwaps() == 2);
+    c.ok("set pt_1.length=8");
+    assert(c.svc.noteSwaps() == 3);
+    c.ok("clip move ac_1 --at 1");
+    c.ok("strip add --kind bus");
+    assert(c.svc.noteSwaps() == 3 && c.svc.model().transport.playing);
+    c.ok("transport stop");
+    const auto &let = c.fake.capture->sink;
+    assert(peakOf(let, 0, 2 * 24000) > 0.01f);
+    assert(peakOf(let, 2 * (size_t)(gone + 36000), 2 * (size_t)(gone + 48000)) < 1e-3f);
+    pass("a note added, removed or undone while playing reaches the engine as notes only: what sounds rings on sample for sample, a note placed around the position is not struck, a note ahead is heard at its start, a note removed is let go; a graph edit still replaces the engine (R-PLAY-4)");
+}
+
 static void test_the_metronome_clicks_live_and_never_in_a_render()
 {
     Run r;
@@ -6430,9 +6564,9 @@ static void test_a_clip_plays_looped_and_gives_the_songs_loop_back()
     r.ok("note add pt_1 --pitch 36 --at 0");                    // a kick on the clip's first beat
     r.ok("set dv_1.fade.start=0 dv_1.fade.length=200");         // the 808 faded short: gone before the next beat
     r.ok("transport loop 0 4");                                 // the song's own loop
-    r.ok("transport play --clip ac_1");
+    r.ok("transport play --clip ac_1 --loop");
     const auto &t = r.svc.model().transport;
-    assert(t.loopClip == "ac_1" && t.loopFrom == 8.0 && t.loopTo == 10.0);
+    assert(t.loopClip == "ac_1" && t.playClip == "ac_1" && t.loopFrom == 8.0 && t.loopTo == 10.0);
     waitFrames(r, 3 * 48000 + 1000);                            // three loops of one second
     const auto &v = r.fake.capture->sink;
     for (int k = 0; k < 3; ++k)
@@ -6445,19 +6579,31 @@ static void test_a_clip_plays_looped_and_gives_the_songs_loop_back()
     r.ok("transport stop");
     assert(r.svc.model().transport.loopClip.empty());
     assert(r.svc.model().transport.loopFrom == 0.0 && r.svc.model().transport.loopTo == 4.0); // the song's, back
-    r.ok("transport play --clip ac_1");
+    r.ok("transport play --clip ac_1 --loop");
     r.ok("transport play");                                     // the song's play: the song's loop
     assert(r.svc.model().transport.loopClip.empty() && r.svc.model().transport.loopTo == 4.0);
-    r.ok("transport play --clip ac_1");
+    r.ok("transport play --clip ac_1 --loop");
     r.ok("transport loop 2 3");                                 // a loop set by hand wins, and stays
     r.ok("transport stop");
     assert(r.svc.model().transport.loopFrom == 2.0 && r.svc.model().transport.loopTo == 3.0);
-    r.ok("transport play --clip ac_1");
+    r.ok("transport play --clip ac_1 --loop");
     r.ok("clip delete ac_1");                                   // gone: the song's loop again
     assert(r.svc.model().transport.loopClip.empty() && r.svc.model().transport.loopTo == 3.0);
     r.ok("transport stop");
     assert(contains(r.no("transport play --clip ac_9"), "no clip 'ac_9'"));
-    pass("`transport play --clip` loops the clip's span, follows its edits, and gives the song's loop back (R-ROLL-6)");
+    // R-ROLL-6 amended ("don't auto loop the midi"): without --loop the clip is where the play BEGINS — the kick once,
+    // the song going on past the clip's end; the song's own loop (0 … 3, which the clip is outside) waits, and returns
+    r.ok("clip add --strip ch_2 --pattern pt_1 --at 8 --length 2");
+    const std::string again = r.svc.model().clips.back().id;
+    r.ok("transport play --clip " + again);
+    assert(t.playClip == again && t.loopClip.empty() && t.loopFrom == 0.0 && t.loopTo == 0.0 && t.cue == 8.0);
+    const long long from = r.fake.capture->frames.load();
+    waitFrames(r, from + 3 * 48000);
+    assert(r.svc.model().transport.position > 10.0); // past the clip's end: no loop took it back
+    r.ok("transport stop --return");
+    assert(t.playClip.empty() && t.position == 8.0 && t.loopFrom == 2.0 && t.loopTo == 3.0);
+    assert(contains(r.no("transport play --loop"), "--loop is --clip's"));
+    pass("`transport play --clip --loop` loops the clip's span, follows its edits, and gives the song's loop back; without --loop the play begins at the clip and goes on past it (R-ROLL-6)");
 }
 
 namespace
@@ -7371,6 +7517,8 @@ int main()
     test_autosave_and_recovery();
     test_keys_are_settings();
     test_live_playback_is_the_offline_render();
+    test_an_instrument_is_duplicated();
+    test_a_note_edit_while_playing_keeps_what_sounds();
     test_the_metronome_clicks_live_and_never_in_a_render();
     test_audition_plays_a_sample_outside_the_song();
     test_a_note_preview_is_the_strip_heard_outside_the_song();

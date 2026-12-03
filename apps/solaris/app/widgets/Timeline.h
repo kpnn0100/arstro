@@ -550,6 +550,7 @@ namespace solaris_ui
         std::string mPressClip;
         double mGrab = 0.0;
         bool mDragging = false;
+        bool mCopyLatch = false;                       // … seen at any moment of this drag (amended 2026-12-03)
         bool mDropCopy = false;                        // R-CLIP-9: Shift held — the drop duplicates
         artboard::AnimatedProperty mCopyAmt{0.0};
         double mCopyLast = 0.0;

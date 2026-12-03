@@ -66,6 +66,9 @@ namespace solaris
         auto eng = std::make_unique<engine::Engine>();
         if (!eng->build(cr.graph, err)) return false;
         mLiveStrips = cr.stripIds;
+        mLiveShape = liveShape(mProject);
+        for (const auto &s : cr.graph.strips)
+            if (!s.slots.empty()) mLiveShape.clear(); // R-LAUNCH-1: a session's cells play patterns too — those are the graph's
         mLiveDevices = cr.devices;
         mLiveBinds = cr.bindAddresses;
         // R-FX-17: which device each reading slot is — the engine's own order (strips in order, each rack, the master)
@@ -82,6 +85,20 @@ namespace solaris
         ++mLiveGen; // its live values are told apart from the engine it replaces
         out = std::move(eng);
         return true;
+    }
+
+    std::string SolarisService::liveShape(Project p)
+    {
+        for (auto &pt : p.patterns)
+        {
+            pt.notes.clear();
+            pt.expr.clear();
+            pt.length = 0.0;
+            pt.scale.clear(); // (a lock on what is placed: no sound of its own)
+        }
+        for (auto &cl : p.clips)
+            if (cl.isNotes()) cl.length = 0.0;
+        return serializeProject(p);
     }
 
     int SolarisService::latencyOf(const DeviceNode &d)
@@ -534,26 +551,32 @@ namespace solaris
             }
             if (c.has("clip"))
             {
-                // R-ROLL-6: the roll's play — the clip's span, looped, the song sounding there
+                // R-ROLL-6 (amended 2026-12-03, "don't auto loop the midi"): the roll's play — from the clip's start, the
+                // song sounding there and going on past its end; looped over the clip's span only with --loop. Either
+                // way the song's own loop waits (a clip outside it would be thrown back into it) and returns at the stop.
+                const bool looped = c.has("loop");
                 const Clip *cl = nullptr;
                 for (const auto &k : mProject.clips)
                     if (k.id == c.flag("clip")) cl = &k;
                 if (!cl) { err = "no clip '" + c.flag("clip") + "'"; return false; }
                 const double len = clipLengthBeats(mProject, *cl);
-                if (len <= 0) { err = "clip '" + cl->id + "' has no length to loop"; return false; }
+                if (len <= 0) { err = "clip '" + cl->id + "' has no length to play"; return false; }
                 if (mClipLoop.empty()) { mSongLoopFrom = mLoopFrom; mSongLoopTo = mLoopTo; }
                 mClipLoop = cl->id;
-                mLoopFrom = cl->at;
-                mLoopTo = cl->at + len;
-                if (!c.has("from") || mPosition < mLoopFrom || mPosition >= mLoopTo) mPosition = mLoopFrom;
+                mClipLooped = looped;
+                mLoopFrom = looped ? cl->at : 0.0;
+                mLoopTo = looped ? cl->at + len : 0.0;
+                if (!c.has("from") || mPosition < cl->at || mPosition >= cl->at + len) mPosition = cl->at;
             }
+            else if (c.has("loop")) { err = "--loop is --clip's: `transport loop <from> <to>` sets the song's own"; return false; }
             else endClipLoop(); // the song's play: the song's loop
             // R-TIME-7 (amended): a play that SAYS where it begins puts the time bar there; a plain play starts where it
             // stands — after a stop-here that place is temporary, and the cue stays where the user put the time bar
             if (c.has("from") || c.has("clip")) mCue = mPosition;
             mModel.transport.loopFrom = mLoopFrom;
             mModel.transport.loopTo = mLoopTo;
-            mModel.transport.loopClip = mClipLoop;
+            mModel.transport.loopClip = mClipLooped ? mClipLoop : std::string();
+            mModel.transport.playClip = mClipLoop;
             stopPlayer();
             std::unique_ptr<engine::Engine> eng;
             if (!buildLive(eng, err)) return false;
@@ -770,6 +793,7 @@ namespace solaris
             mModel.transport.loopFrom = mLoopFrom;
             mModel.transport.loopTo = mLoopTo;
             mModel.transport.loopClip.clear();
+            mModel.transport.playClip.clear();
             announce();
             return true;
         }
@@ -782,6 +806,7 @@ namespace solaris
     {
         if (mClipLoop.empty()) return;
         mClipLoop.clear();
+        mClipLooped = false;
         mLoopFrom = mSongLoopFrom;
         mLoopTo = mSongLoopTo;
         if (mPlayer)
@@ -799,6 +824,7 @@ namespace solaris
             if (k.id == mClipLoop) cl = &k;
         const double len = cl ? clipLengthBeats(mProject, *cl) : 0.0;
         if (!cl || len <= 0) { endClipLoop(); return; } // the clip is gone: the song's loop again
+        if (!mClipLooped) return;                       // played from, not looped: nothing to follow
         if (cl->at == mLoopFrom && cl->at + len == mLoopTo) return;
         mLoopFrom = cl->at;
         mLoopTo = cl->at + len;
@@ -929,6 +955,27 @@ namespace solaris
             for (const auto &m : msgs)
                 if (!mPlayer->send(m)) { structural = true; break; } // a full queue: let a swap carry it
             if (!structural) return;
+        }
+        // R-PLAY-4 (user request 2026-12-03: "when add a note during playing, don't mute the playing"): an edit that
+        // changed only which notes and wheels play — a note, a lane point, a pattern's or a note clip's length, by a
+        // command or by undo — hands the running engine the new lists. Its devices go on: no voice cut, no tail lost.
+        if (!mLiveShape.empty() && liveShape(mProject) == mLiveShape)
+        {
+            CompileResult cr = compile(mProject, [this](const std::string &src) { return pcmFor(src); }, [this](const std::string &s, std::string &t, std::string &w) { return textFor(s, t, w); });
+            if (cr.stripIds == mLiveStrips)
+            {
+                auto lists = std::make_unique<engine::NoteLists>();
+                for (auto &s : cr.graph.strips)
+                {
+                    lists->notes.push_back(std::move(s.notes));
+                    lists->controls.push_back(std::move(s.controls));
+                }
+                lists->end = cr.graph.end;
+                Player::Live m;
+                m.kind = Player::Live::Notes;
+                m.notes = lists.get();
+                if (mPlayer->send(m)) { lists.release(); ++mNoteSwaps; return; }
+            }
         }
         std::unique_ptr<engine::Engine> eng;
         std::string err;

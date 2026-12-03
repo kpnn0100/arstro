@@ -1818,6 +1818,22 @@ static void test_clips_are_copied_by_shift_drag_and_ctrl_c_v()
     const size_t before = r.sent.size();
     r.key('V', true);
     assert(r.sent.size() == before && clips() == 6);
+    // R-CLIP-9 amended (the user, 2026-12-03: "1 shift is enough"): Shift seen once in the drag, then let go — still a copy
+    {
+        r.settle();
+        const size_t was = clips();
+        c1 = world(tl, tl.clipRect("ac_1"));
+        const double x5 = origin.x + tl.beatToX(32.0) + 12.0;
+        r.drag(c1.x + 12.0, cy(c1), c1.x + 60.0, cy(c1), 2, false, true);
+        r.app->pointer(1, x5, cy(c1), 0, r.now, false, false);
+        r.frame();
+        r.settle();
+        assert(tl.copyAmount() == 1.0);
+        r.app->pointer(2, x5, cy(c1), 0, r.now, false, false);
+        r.frame();
+        assert(r.sent.back() == "clip duplicate ac_1 --at 32" && clips() == was + 1 && clipOf("ac_1")->at == 0.0);
+        r.settle();
+    }
     pass("Copying clips (R-CLIP-9/10): Shift held at the drop is ONE `clip duplicate --at [--lane]` — the copy look eased, the copy selected where it was let go; without Shift it moves; Ctrl+C / Ctrl+V paste at the time bar, end to end; in a roll Ctrl+V stays the notes'");
 }
 
@@ -2972,11 +2988,13 @@ static void test_the_roll_plays_its_clip()
     r.settle();
     auto &roll = *wl.roll(pt);
     assert(roll.clip() == ac2 && roll.playheadAlpha() == 0.0);
-    // its ▶: ONE line, the clip looped in the song
+    // its ▶: ONE line — from the clip's start, on into the song; NOT looped (R-ROLL-6 amended, the user 2026-12-03:
+    // "don't auto loop the midi"); the song's own loop (0 … 2, which the clip is outside) waits
+    assert(!roll.loopPlay());
     r.click(world(roll, roll.playRect()));
     assert(r.sent.back() == "transport play --clip " + ac2);
     const auto &t = r.svc->model().transport;
-    assert(t.playing && t.loopClip == ac2 && t.loopFrom == 4.0 && t.loopTo == 8.0);
+    assert(t.playing && t.playClip == ac2 && t.loopClip.empty() && t.loopFrom == 0.0 && t.loopTo == 0.0);
     // the playhead fades in where the clip is heard — caught mid-fade, never a snap
     double first = 0.0;
     for (int k = 0; k < 40 && first == 0.0; ++k)
@@ -2993,6 +3011,17 @@ static void test_the_roll_plays_its_clip()
     assert(t.position == 4.0);
     r.settle();
     assert(roll.playheadAlpha() == 0.0 && !roll.looping());
+    // the loop key beside ▶ (the view's): lit, the roll's play loops its clip — the old way, now asked for
+    assert(roll.loopRect().x >= roll.playRect().right() && roll.loopRect().right() <= roll.snapRect(0).x);
+    r.click(world(roll, roll.loopRect()));
+    assert(roll.loopPlay());
+    r.click(world(roll, roll.playRect()));
+    assert(r.sent.back() == "transport play --clip " + ac2 + " --loop" && t.loopClip == ac2 && t.playClip == ac2 && t.loopFrom == 4.0 && t.loopTo == 8.0);
+    r.key(32);
+    assert(t.loopClip.empty() && t.playClip.empty() && t.loopTo == 2.0);
+    r.click(world(roll, roll.loopRect()));
+    assert(!roll.loopPlay());
+    r.settle();
     // stopped, with the roll in front, Space is the roll's ▶
     r.key(32);
     assert(r.sent.back() == "transport play --clip " + ac2);
@@ -3030,7 +3059,7 @@ static void test_the_roll_plays_its_clip()
     r.key(32);
     assert(r.sent.back() == "transport play");
     r.key(32);
-    pass("The roll plays its clip (R-ROLL-6): ▶ is ONE `transport play --clip` for the clip it was opened from, looped in the song; the playhead fades in where it is heard; Space stops whatever plays and, stopped, is the front roll's ▶; the song's loop comes back; a pattern on no track has nothing to play");
+    pass("The roll plays its clip (R-ROLL-6): ▶ is ONE `transport play --clip` for the clip it was opened from, playing on into the song — looped only with the loop key lit; the playhead fades in where it is heard; Space stops whatever plays and, stopped, is the front roll's ▶; the song's loop comes back; a pattern on no track has nothing to play");
 }
 
 static void test_the_roll_sounds_what_is_made()
@@ -3177,19 +3206,36 @@ static void test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last()
     assert(roll.noteAlpha(67, 4.0) == 1.0); // where the pointer left it — not faded in
     r.settle();
     assert(roll.copyAmount() == 0.0);
-    // Shift let go before the drop: it eases back, and the drop moves
+    // R-ROLL-12 amended (the user, 2026-12-03: "1 shift is enough so if user release the shift, it still treat as
+    // duplicate"): Shift let go before the drop — the copy look stays, and the drop is still a copy
     g4 = noteAt(67, 4.0);
     const double dx1 = roll.beatToX(5.0) - roll.beatToX(4.0);
-    r.drag(cx(g4), cy(g4), cx(g4) + dx1, cy(g4), 2, false, true);
+    r.drag(cx(g4), cy(g4), cx(g4) + dx1 * 0.5, cy(g4), 2, false, true);
     r.settle();
     r.app->pointer(1, cx(g4) + dx1, cy(g4), 0, r.now, false, false);
     r.frame();
-    r.frame();
-    assert(roll.copyAmount() > 0.0 && roll.copyAmount() < 1.0);
+    r.settle();
+    assert(roll.copyAmount() == 1.0);
     r.app->pointer(2, cx(g4) + dx1, cy(g4), 0, r.now, false, false);
     r.frame();
-    assert(lastEdit() == "note move " + pt + " --pitch 67 --at 4 --to-pitch 67 --to-at 5" && !note(67, 4.0) && note(67, 5.0));
+    assert(lastEdit() == "notes add " + pt + " \"67@5:1:110\"" && note(67, 4.0) && note(67, 5.0));
     r.settle();
+    assert(roll.copyAmount() == 0.0);
+    // … and Shift pressed only part-way through a drag begun without it makes it one too
+    {
+        const artboard::Rect n5 = noteAt(67, 5.0);
+        const double dx = roll.beatToX(7.0) - roll.beatToX(5.0);
+        r.drag(cx(n5), cy(n5), cx(n5) + dx * 0.5, cy(n5), 2, false, false);
+        assert(roll.copyAmount() == 0.0);
+        r.app->pointer(1, cx(n5) + dx * 0.75, cy(n5), 0, r.now, false, true);
+        r.frame();
+        r.app->pointer(1, cx(n5) + dx, cy(n5), 0, r.now, false, false);
+        r.frame();
+        r.app->pointer(2, cx(n5) + dx, cy(n5), 0, r.now, false, false);
+        r.frame();
+        assert(lastEdit() == "notes add " + pt + " \"67@7:1:110\"" && note(67, 5.0) && note(67, 7.0));
+        r.settle();
+    }
     r.cmd("note move " + pt + " --pitch 67 --at 5 --vel 70"); // the model went with the note moved
     r.settle();
     assert(roll.clickVel() == 70);
@@ -3213,7 +3259,153 @@ static void test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last()
     r.cmd("note move " + pt + " --pitch 62 --at 5 --vel 45");
     r.settle();
     assert(roll.clickVel() == 45);
-    pass("The roll copies by Shift-drag (R-ROLL-12): a note or the selection, ONE `notes add` keeping each copy's length, velocity and chance, the copy look eased with Shift, the copies selected; without Shift it moves. A click makes a note like the note last pressed (R-ROLL-14), following a shell's edit of it, kept once it is gone");
+    pass("The roll copies by Shift-drag (R-ROLL-12): a note or the selection, ONE `notes add` keeping each copy's length, velocity and chance, the copy look eased in with Shift — once seen in a drag it stays a copy, Shift let go or not — the copies selected; without Shift it moves. A click makes a note like the note last pressed (R-ROLL-14), following a shell's edit of it, kept once it is gone");
+}
+
+static void test_an_instrument_is_duplicated_from_its_menu()
+{
+    // R-LANE-7 (user request 2026-12-03: "need option to duplicate instrument"): the track's header menu and the mixer
+    // card's — a second instrument like it, ONE line, one undo
+    sltest::Rig r("ui-dupinst", 1280, 800);
+    r.cmd("project new " + r.song("DupInst") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2, dv_1, ac_1
+    r.cmd("set dv_1.filter.cutoff=900 dv_1.reverb.on=on ch_2.gain=-7");
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");           // ch_3
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    auto &menu = r.app->menu();
+    const int rows = tl.rowCount();
+    const artboard::Rect row = world(tl, tl.rowRect(0));
+    r.click(row.x + 10.0, row.y + 6.0, 2);
+    r.settle();
+    assert(menu.isOpen());
+    int dup = -1, del = -1;
+    for (int i = 0; i < menu.itemCount(); ++i)
+    {
+        if (menu.item(i).label == "Duplicate Instrument") dup = i;
+        if (menu.item(i).label == "Delete Instrument") del = i;
+    }
+    assert(dup >= 0 && del == dup + 1);                                      // beside Delete, over it
+    const int depth = r.svc->model().undoDepth;
+    r.click(menu.itemRect(dup));
+    r.settle();
+    assert(sentLine(r, "strip duplicate ch_2"));
+    const auto &m = r.svc->model();
+    const arstro::solaris::StripModel *made = nullptr, *first = nullptr;
+    for (const auto &s : m.strips)
+    {
+        if (s.id == "ch_2") first = &s;
+        if (s.id == "ch_4") made = &s;
+    }
+    assert(first && made && made->kind == "instrument" && made->name == first->name + " 2" && made->gain == -7.0);
+    assert(made->devices.size() == 1 && made->devices[0].id == "dv_3");                // its rack, every value
+    double cutoff = 0, reverb = 0;
+    for (const auto &pm : made->devices[0].params)
+    {
+        if (pm.name == "filter.cutoff") cutoff = pm.value;
+        if (pm.name == "reverb.on") reverb = pm.value;
+    }
+    assert(cutoff == 900.0 && reverb == 1.0);
+    assert(tl.rowCount() == rows + 1 && m.clips.size() == 2 && m.undoDepth == depth + 1);            // a track of its own; no clips copied
+    r.cmd("undo");
+    r.settle();
+    assert(tl.rowCount() == rows && r.svc->model().strips.size() == m.strips.size());
+    pass("Duplicate Instrument (R-LANE-7): a track's header menu offers it over Delete — ONE `strip duplicate`: the strip, its rack with every value, a track of its own; one undo takes it away");
+}
+
+static void test_the_right_button_erases_what_it_passes_and_an_edit_is_silent_while_playing()
+{
+    // R-ROLL-17 (user request 2026-12-03: "when use right click drag and drop on piano roll, delete every note it come
+    // throught"); R-ROLL-7 amended (same day: "when add a note during playing, don't mute the playing, just don't play
+    // the note sound")
+    sltest::Rig r("ui-erase", 1280, 800);
+    r.cmd("project new " + r.song("Erase") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
+    const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
+    r.cmd("set " + pt + ".length=8");
+    r.cmd("notes add " + pt + " \"C4@0:1 D4@1:1 E4@2:1 G4@3:1 C5@5:1\"");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    const artboard::Rect clip = world(tl, tl.clipRect(ac));
+    r.click(clip.x + 12.0, cy(clip));
+    r.click(clip.x + 12.0, cy(clip));
+    r.settle();
+    auto &roll = *r.app->project().windows().roll(pt);
+    auto noteAt = [&](int pitch, double at) { return world(roll, roll.noteRect(pitch, at)); };
+    auto notes = [&] {
+        for (const auto &x : r.svc->model().patterns)
+            if (x.id == pt) return (int)x.notes.size();
+        return -1;
+    };
+    auto edits = [&] {
+        int n = 0;
+        for (const auto &l : r.sent) n += l.rfind("note delete ", 0) == 0 || l.rfind("notes delete ", 0) == 0;
+        return n;
+    };
+    // the right button pressed on C4 and drawn across D4 and E4 (a slanted path, fast: three reports of it)
+    const artboard::Rect c4 = noteAt(60, 0.0), d4 = noteAt(62, 1.0), e4 = noteAt(64, 2.0);
+    const int depth = r.svc->model().undoDepth;
+    r.app->pointer(1, cx(c4), cy(c4), 0, r.now);
+    r.app->pointer(0, cx(c4), cy(c4), 2, r.now);
+    r.frame();
+    assert(roll.erasing() == 1 && notes() == 5);                // swept, not yet gone
+    r.app->pointer(1, cx(d4), cy(d4), 2, r.now);
+    r.frame();
+    r.frame();
+    assert(roll.erasing() == 2 && roll.noteAlpha(62, 1.0) < 1.0 && roll.noteAlpha(62, 1.0) > 0.18); // going: caught on the way
+    r.app->pointer(1, cx(e4), cy(e4), 2, r.now);
+    r.frame();
+    assert(roll.erasing() == 3 && roll.noteAlpha(67, 3.0) == 1.0);
+    r.app->pointer(2, cx(e4), cy(e4), 2, r.now);
+    r.frame();
+    assert(sentLine(r, "notes delete " + pt + " \"60@0 62@1 64@2\"") && edits() == 1 && notes() == 2);
+    assert(r.svc->model().undoDepth == depth + 1 && roll.erasing() == 0);
+    for (const auto &l : r.sent) assert(l.rfind("note preview ", 0) != 0); // an eraser makes no sound
+    r.settle();
+    // one undo brings all three back
+    r.cmd("undo");
+    r.settle();
+    assert(notes() == 5);
+    // a right click on one note still removes it — ONE line; over nothing, nothing
+    const artboard::Rect g4 = noteAt(67, 3.0);
+    r.click(cx(g4), cy(g4), 2);
+    r.settle();
+    assert(r.sent.back() == "note delete " + pt + " --pitch 67 --at 3" && notes() == 4 && edits() == 2);
+    const artboard::Rect rw = world(roll, artboard::Rect{0, 0, 0, 0});
+    const double ex = rw.x + roll.beatToX(6.5), ey = rw.y + roll.pitchToY(70) + 6.0;
+    r.app->pointer(0, ex, ey, 2, r.now);
+    r.frame();
+    r.app->pointer(1, ex + 30.0, ey, 2, r.now);
+    r.frame();
+    r.app->pointer(2, ex + 30.0, ey, 2, r.now);
+    r.frame();
+    assert(edits() == 2 && notes() == 4);
+    r.settle();
+
+    // a note made while the song plays lands and is NOT previewed; stopped, it is heard as before
+    r.cmd("transport play");
+    r.settle();
+    assert(r.svc->model().transport.playing);
+    size_t mark = r.sent.size();
+    r.click(ex, ey);
+    r.pump(400.0);
+    assert(notes() == 5 && r.svc->model().transport.playing && r.svc->noteSwaps() == 1); // the engine kept: notes only
+    for (size_t i = mark; i < r.sent.size(); ++i) assert(r.sent[i].rfind("note preview ", 0) != 0);
+    // … nor one dragged to another row
+    const artboard::Rect c5 = noteAt(72, 5.0);
+    r.drag(cx(c5), cy(c5), cx(c5), cy(c5) + (roll.pitchToY(70) - roll.pitchToY(72)), 4, true, false);
+    r.pump(400.0);
+    for (size_t i = mark; i < r.sent.size(); ++i) assert(r.sent[i].rfind("note preview ", 0) != 0);
+    // a key of the roll's keyboard pressed is still heard: that is asking for the sound
+    r.cmd("transport stop");
+    r.settle();
+    mark = r.sent.size();
+    r.click(ex + 60.0, ey + (roll.pitchToY(65) - roll.pitchToY(70)));
+    r.pump(400.0);
+    bool heard = false;
+    for (size_t i = mark; i < r.sent.size(); ++i) heard |= r.sent[i].rfind("note preview ", 0) == 0;
+    assert(heard);
+    pass("The right button is the roll's eraser (R-ROLL-17): every note its path crosses fades as it is swept and goes at the release in ONE `notes delete`, one undo; a right click still removes one note. A note made or moved while the song plays is not previewed and the engine is kept (R-ROLL-7 amended, R-PLAY-4)");
 }
 
 static void test_an_instrument_is_deleted_from_its_menu()
@@ -8358,6 +8550,8 @@ int main(int argc, char **argv)
     RUN(test_alt_wheel_changes_the_lane_shown);
     RUN(test_a_selection_is_edited_together_and_a_delete_is_silent);
     RUN(test_an_instrument_is_deleted_from_its_menu);
+    RUN(test_an_instrument_is_duplicated_from_its_menu);
+    RUN(test_the_right_button_erases_what_it_passes_and_an_edit_is_silent_while_playing);
     RUN(test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last);
     RUN(test_the_length_a_click_makes_and_a_window_resized);
     RUN(test_the_wheel_scrolls_sideways_with_shift);
