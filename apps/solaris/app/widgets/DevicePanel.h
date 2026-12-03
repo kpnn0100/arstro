@@ -74,7 +74,6 @@ namespace solaris_ui
         double litAmount(const std::string &param) const;      // the last-change light, LIVE
         artboard::Rect bypassRect() const;
         artboard::Rect removeRect() const;
-        artboard::Rect rollRect() const;                       // an instrument's "Piano Roll" (R-ROLL-1)
         artboard::Rect presetsRect() const;                    // R-PRESET-1: "Presets" — its type's, and Save as…
         // R-VST-6 (N26): another maker's plugin — its list (no face), "Editor" in the Presets place (its own window;
         // lit, eased, while open), and offline a band under the header saying why, with Reload (eased in and out)
@@ -145,7 +144,6 @@ namespace solaris_ui
         void openParamMenu(int row, artboard::Point world);
 
         std::string mDevice, mOwner, mStrip;
-        bool mRollPending = false; // "Piano Roll" on a strip with no pattern: open the one `clip add` makes
         solaris::AppModel mModel;
         bool mPresent = false, mBuilt = false, mInteracting = false;
         std::shared_ptr<ParamBody> mBody;

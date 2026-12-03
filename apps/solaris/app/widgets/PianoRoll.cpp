@@ -247,6 +247,64 @@ namespace solaris_ui
     Rect PianoRoll::keyRect(int pitch) const { return Rect{0, pitchToY(pitch), kKeysW - 1.0, kNoteH}; }
     double PianoRoll::keyLit(int pitch) const { return pitch == mKeyLitPitch ? mKeyLight.value() : 0.0; }
 
+    void PianoRoll::followGroup()
+    {
+        // R-ROLL-15: a stem or an end dragged on a note of the selection — every selected note moves by as much, shown
+        // as the pointer has it (direct manipulation); the model's values are where each starts from
+        if (!mGroup) return;
+        for (auto &l : mNotes)
+        {
+            const std::string k = key(l.n.pitch, l.n.at);
+            if (l.gone || k == mPressKey || !mSel.count(k)) continue;
+            for (const auto &m : mModel.notes)
+            {
+                if (key(m.pitch, m.at) != k) continue;
+                if (mDrag == Drag::Velocity) { l.n.vel = l.velLast = std::clamp(m.vel + (mLive.vel - mPressNote.vel), 1, 127); l.vel.set(l.n.vel); }
+                else if (mDrag == Drag::Chance) { l.n.chance = l.chanceLast = std::clamp(m.chance + (mLive.chance - mPressNote.chance), 0.0, 1.0); l.chance.set(l.n.chance); }
+                else if (mDrag == Drag::Resize) l.n.length = std::max(1.0 / 960.0, m.length + (mLive.length - mPressNote.length));
+            }
+        }
+    }
+
+    bool PianoRoll::groupSend(Drag d)
+    {
+        // R-ROLL-15: ONE line for the whole selection — or nothing, let go where it began
+        const std::string ns = tokens(selectedNotes());
+        mGroup = false;
+        if (d == Drag::Velocity && mLive.vel != mPressNote.vel) send("notes set " + mPattern + " " + ns + " --vel-by " + std::to_string(mLive.vel - mPressNote.vel));
+        else if (d == Drag::Chance && mLive.chance != mPressNote.chance) send("notes set " + mPattern + " " + ns + " --chance-by " + value6(mLive.chance - mPressNote.chance));
+        else if (d == Drag::Resize && mLive.length != mPressNote.length)
+        {
+            mLastLength = mLive.length;
+            send("notes set " + mPattern + " " + ns + " --length-by " + value6(mLive.length - mPressNote.length));
+        }
+        return true;
+    }
+
+    void PianoRoll::firePending()
+    {
+        if (!mPending.on) return;
+        mPending.on = false;
+        preview(mPending.pitch, mPending.vel, mPending.length);
+    }
+
+    double PianoRoll::lengthEnd(const solaris::NoteModel &n) const
+    {
+        // R-ROLL-16: a stem's line runs as long as its note sounds, and stops where the next note begins
+        double end = n.at + n.length;
+        for (const auto &m : mModel.notes)
+            if (m.at > n.at + kTol && m.at < end) end = m.at;
+        return end;
+    }
+
+    void PianoRoll::lengthLine(artboard::IRenderTarget &t, const solaris::NoteModel &n, double x, double top, artboard::Color c) const
+    {
+        const double x1 = beatToX(lengthEnd(n)) - 1.0;
+        if (x1 <= x + 1.0) return;
+        t.setStroke(c, 1.0);
+        t.beginPath(); t.moveTo(x, std::round(top) + 0.5); t.lineTo(x1, std::round(top) + 0.5); t.strokePath();
+    }
+
     void PianoRoll::preview(int pitch, int vel, double length)
     {
         if (mClipTrack.empty() || pitch < 0 || pitch > 127) return; // on no track: nothing to sound through
@@ -623,6 +681,7 @@ namespace solaris_ui
     {
         mNowMs = nowMs;
         if (mWheelLastMs >= 0.0 && nowMs - mWheelLastMs >= kWheelRestMs) commitWheel(); // R-ROLL-13: the wheel rests
+        if (mPending.on && nowMs - mPending.atMs >= kPressHeardMs) firePending(); // no second click came: a press, heard
         {
             // R-ROLL-12: Shift pressed or let go mid-drag eases between a move and a copy
             const double cw = mCopyHeld && (mDrag == Drag::Move || mDrag == Drag::MoveSel) ? 1.0 : 0.0;
@@ -846,13 +905,16 @@ namespace solaris_ui
             {
                 const double step = mSnap > 0 ? mSnap : 1.0 / 16.0;
                 mLive.length = std::max(step, snapped(xToBeat(local.x)) - mLive.at);
+                followGroup();
                 break;
             }
             case Drag::Velocity:
                 mLive.vel = std::clamp((int)std::lround((vel.bottom() - 6.0 - local.y) / std::max(1.0, kVelH - 12.0) * 127.0), 1, 127);
+                followGroup();
                 break;
             case Drag::Chance: // R-ROLL-11: to a hundredth
                 mLive.chance = std::clamp(std::round((vel.bottom() - 6.0 - local.y) / std::max(1.0, kVelH - 12.0) * 100.0) / 100.0, 0.0, 1.0);
+                followGroup();
                 break;
             case Drag::End:
                 mLiveEnd = std::max(0.25, snapped(xToBeat(local.x)));
@@ -889,6 +951,7 @@ namespace solaris_ui
             mDrag = Drag::None;
             mPressPt = local;
             mSwallowClick = false;
+            mGroup = false;
             if (endRect().contains(local)) { mDrag = Drag::End; mLiveEnd = mEnd.value(); return true; }
             if (mMode == Notes && grid.contains(local) && g.ctrl)
             {
@@ -915,7 +978,11 @@ namespace solaris_ui
                     mGrabPitch = yToPitch(local.y) - n->n.pitch;
                     mHeardPitch = n->n.pitch;
                     takeModel(mPressKey); // R-ROLL-14: the note pressed is what a click makes next
-                    preview(n->n.pitch, n->n.vel, n->n.length); // a note pressed is heard, as in every roll
+                    mGroup = mDrag == Drag::Resize && mSel.size() > 1 && mSel.count(mPressKey) > 0; // R-ROLL-15: its ends together
+                    // a note pressed is heard — once it is clear the press is not a delete (a second click, a right
+                    // button): when it is dragged, or a moment later (R-ROLL-7 amended, user request 2026-12-03)
+                    if (g.button == artboard::PointerButton::Left)
+                        mPending = {n->n.pitch, n->n.vel, n->n.length, mNowMs, true};
                 }
                 return true;
             }
@@ -947,12 +1014,14 @@ namespace solaris_ui
                         mLive = it->n;
                         mPressKey = key(it->n.pitch, it->n.at);
                         takeModel(mPressKey); // R-ROLL-14
+                        mGroup = mSel.size() > 1 && mSel.count(mPressKey) > 0; // R-ROLL-15: the selection's stems together
                         break;
                     }
             return true;
         }
         case Gesture::Type::DragStart:
         case Gesture::Type::Drag:
+            firePending(); // dragged: no delete — heard now
             mCopyHeld = g.shift && (mDrag == Drag::Move || mDrag == Drag::MoveSel); // R-ROLL-12: read at every step
             track(local);
             return true;
@@ -1013,6 +1082,10 @@ namespace solaris_ui
                     mSel = {key(mLive.pitch, mLive.at)}; // the note moved is what is selected
                     takeModel(key(mLive.pitch, mLive.at)); // … and still the model (R-ROLL-14)
                 }
+            }
+            else if ((d == Drag::Resize || d == Drag::Velocity || d == Drag::Chance) && mGroup && groupSend(d))
+            {
+                // R-ROLL-15: the selection moved together — ONE `notes set … --*-by`
             }
             else if (d == Drag::Resize && mLive.length != mPressNote.length)
             {
@@ -1189,6 +1262,7 @@ namespace solaris_ui
         case Gesture::Type::DoubleClick:
         case Gesture::Type::RightClick:
         {
+            mPending.on = false; // a delete: the press is not heard (user request 2026-12-03: "when remove note, don't play audio")
             if (vel.contains(local) && wheelLane())
             {
                 // R-MIDI-3: a point double-clicked (or right-clicked): gone — ONE line
@@ -1203,7 +1277,7 @@ namespace solaris_ui
             return true;
         }
         case Gesture::Type::Scroll:
-            if (g.alt && wheelTurn(g, local)) return true; // R-ROLL-13: the lane shown, for the selection
+            if ((g.alt || (g.ctrl && vel.contains(local))) && wheelTurn(g, local)) return true; // R-ROLL-13; Ctrl over the lane too (R-ROLL-15)
             commitWheel();
             if (g.ctrl && mMode == Steps) return true; // Steps' zoom is the fit
             if (g.ctrl)
@@ -1441,6 +1515,7 @@ namespace solaris_ui
             const double x = beatToX(n.at) + 1.5, top = vel.bottom() - 6.0 - (v / 127.0) * (kVelH - 12.0);
             t.setStroke(fade(base, na), 2.0);
             t.beginPath(); t.moveTo(x, vel.bottom() - 6.0); t.lineTo(x, top); t.strokePath();
+            lengthLine(t, n, x, top, fade(lerpColor(base, palette::white(), 0.3), na * 0.8)); // R-ROLL-16: how long it sounds
             drawCircle(t, x, top, 3.0, Paint::filled(fade(lerpColor(base, palette::white(), 0.3), na)));
         }
         for (const auto &l : mNotes)
@@ -1453,6 +1528,7 @@ namespace solaris_ui
             const double x = beatToX(l.n.at) + 1.5, top = vel.bottom() - 6.0 - ch * (kVelH - 12.0);
             t.setStroke(fade(base, na), 2.0);
             t.beginPath(); t.moveTo(x, vel.bottom() - 6.0); t.lineTo(x, top); t.strokePath();
+            lengthLine(t, l.n, x, top, fade(lerpColor(base, palette::white(), 0.3), na * 0.8)); // R-ROLL-16
             drawCircle(t, x, top, 3.0, Paint::filled(fade(lerpColor(base, palette::white(), 0.3), na)));
         }
         t.restore();

@@ -1007,16 +1007,17 @@
     },
     {
       "verb": "notes set",
-      "usage": "notes set <pt> \"<pitch@beat> …\" [--vel <1-127>] [--chance <0-1>] [--length <beats>] [--vel-by <±n>] [--chance-by <±x>]",
+      "usage": "notes set <pt> \"<pitch@beat> …\" [--vel <1-127>] [--chance <0-1>] [--length <beats>] [--vel-by <±n>] [--chance-by <±x>] [--length-by <±beats>]",
       "args": "<pt> \"<pitch@beat> …\"",
       "flags": [
         "vel=<1-127>",
         "chance=<0-1>",
         "length=<beats>",
         "vel-by=<±n>",
-        "chance-by=<±x>"
+        "chance-by=<±x>",
+        "length-by=<±beats>"
       ],
-      "summary": "Set several notes' --vel, --chance and/or --length as ONE edit — the piano roll's selection. --vel-by / --chance-by move each note's own velocity / chance by that much instead, kept within 1–127 / 0–1 (R-ROLL-13: the roll's Alt+wheel). Refused whole, naming the first, when a name matches no note.",
+      "summary": "Set several notes' --vel, --chance and/or --length as ONE edit — the piano roll's selection. --vel-by / --chance-by / --length-by move each note's own velocity / chance / length by that much instead, kept within 1–127 / 0–1 / at least a tick (R-ROLL-13: the roll's Alt+wheel; R-ROLL-15: a selection's stems or ends dragged together). Refused whole, naming the first, when a name matches no note.",
       "requirement": "R-ROLL-11"
     },
     {

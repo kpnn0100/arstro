@@ -328,6 +328,9 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
   only arranges clips, of however many strips — has none: lanes are organisation only (R-LANE-1), and
   a lane's button that muted "its" strip would be deriving the one from the other. The keyboard
   reaches both (R-ACCESS-1: toggles named for the track).
+- **R-LANE-5 A track's header opens its instrument** ✅ (DR-LANE-5) (user request, 2026-12-03: *"when click to instrument list on
+  the left of the timeline, show the instrument panel"*): a click on an instrument track's header (not its M, S or arm) opens
+  that strip's instrument window, or brings it forward — as the mixer card's generator chip does. The view's; no line.
 - **R-CLIP-1 An audio clip** plays a span of a file: `at` (beats), source `in`/`out` (seconds — a
   file has no tempo), gain, fade in/out, loop to fill a length (was SR-CLIP-1/2).
 - **R-CLIP-2 A note clip** plays a **pattern** — a named list of notes (pitch, start, length,
@@ -793,7 +796,7 @@ the object it belongs to, shows it on the timeline, and that property will use a
 
 ## R-ROLL — the piano roll — ✅ BUILT (user request, 2026-10-09; DR-ROLL-1) — 6 ✅ (play from the roll, DR-ROLL-6) — 7 ✅ (a note heard when made, DR-ROLL-7) — 8 ✅ (the selection, DR-ROLL-8) — 9 ✅ (the pattern grows, DR-ROLL-9) — 10 ✅ (the length chosen, DR-ROLL-10) — 11 ✅ (the note tools, DR-ROLL-11) — 12 ✅ (Shift-drag copies notes, DR-ROLL-12) — 14 ✅ (a new note takes the last selected one's attributes, DR-ROLL-14) — 13 ✅ (Alt+wheel, DR-ROLL-13)
 
-- **R-ROLL-1 A piano-roll WINDOW per pattern** (R-WIN's frame), opened by double-clicking a note clip
+- **R-ROLL-1 A piano-roll WINDOW per pattern** (R-WIN's frame), opened by double-clicking a note clip **AMENDED (user request 2026-12-03: "in instrument panel please remove tab piano roll … piano roll should be independent from instrument and can edit independently, only play sound of which it belong to"): the instrument's window has no "Piano Roll" — a roll opens from its clip (or the Song tab); it sounds through the strip it plays on.**
   or from its instrument's window: keys on the left (C named with its octave; a drum machine's keys
   named by its pads — the registry's note names), a beat grid with bars, the pattern's notes in the
   strip's colour, a velocity lane below, the pattern's end marked.
@@ -820,7 +823,7 @@ the object it belongs to, shows it on the timeline, and that property will use a
   song's play). The
   roll draws the playhead where its clip is heard and keeps it in view while playing, eased. A pattern on no
   track has nothing to sound through: its ▶ is dimmed and says so.
-- **R-ROLL-7 A note is heard when it is made** (user request, 2026-10-15: *"when create a note, play
+- **R-ROLL-7 A note is heard when it is made** (user request, 2026-10-15: *"when create a note, play **AMENDED (user request 2026-12-03: "when remove note, don't play audio"): a note pressed is heard when it is dragged, or 260 ms later when no second click comes — so a double-click that deletes it, or a right-click, is silent.**
   sound"*). A click that adds a note, a drag that takes a note into a new pitch row (each row it enters) and
   a press on the roll's keys play that pitch through the clip's track — its instrument and its rack, at its
   fader and pan, as it will sound in the song — on a stream of its own, so it is heard whether the song plays
@@ -883,6 +886,14 @@ the object it belongs to, shows it on the timeline, and that property will use a
   changed — by the roll or a shell; moved by the roll) and keeps its last values once the selection is cleared or the
   note is deleted. A note value chosen in the Length menu (R-ROLL-10) still sets the length. Until a note is selected: the
   last length, velocity 100, chance 1. The view's, not a command.
+- **R-ROLL-15 A selection is edited together** ✅ (DR-ROLL-15) (user request, 2026-12-03: *"when select multi note, adjust will
+  apply for all in selected (vel, length,...) when ctrl scroll at vel/bend/mod/chance adjust that value"*): a velocity or
+  chance stem, or a note's end, dragged on a note of the selection moves every selected note by as much — shown as the
+  pointer has it — and lands as ONE `notes set <pt> "<notes>" --vel-by | --chance-by | --length-by` (new: each length moved by
+  that many beats, at least a tick). Ctrl+wheel over the lane turns it as Alt+wheel does (R-ROLL-13), on every lane.
+- **R-ROLL-16 A stem shows how long its note sounds** ✅ (DR-ROLL-16) (user request, 2026-12-03: *"level in vel/... should indicate
+  the length of the note by adding a thin line till next note on the top of the level"*): on the Vel and Chance lanes, a
+  thin line runs from each stem's top for its note's length, stopping where the next note begins.
 
 ## R-VST — VST3 — ✅ BUILT 1–5 (user request, 2026-10-09; replaces R-INST-4's VST3 half; DR-VST-1; 6 reserved) — 7, 8 ✅ (the plugins' own editor — the shared panel, Drum Machine's pads — DR-VST-7) — 9 ✅ (Pulsar as a plugin, DR-VST-9) — 10 ✅ (only Pulsar, DR-VST-10) — 11 ✅ (Drum Factory by arstro; names, DR-VST-11)
 

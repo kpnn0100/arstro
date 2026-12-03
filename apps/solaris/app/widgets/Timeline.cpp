@@ -1386,6 +1386,15 @@ namespace solaris_ui
                 if (onCommand) onCommand(s == mArmed ? std::string("strip arm none") : "strip arm " + s);
                 return true;
             }
+            if (local.x < kHeaderW && local.y >= top())
+            {
+                // R-LANE-5 (user request 2026-12-03: "when click to instrument list on the left of the timeline, show the
+                // instrument panel"): an instrument track's header — its instrument's window, opened or brought forward
+                const int ri = rowAt(local.y);
+                if (ri >= 0 && ri < (int)mRows.size() && !mRows[(size_t)ri].strip.empty() && !mRows[(size_t)ri].folded && onOpenStrip)
+                    onOpenStrip(mRows[(size_t)ri].strip);
+                return true;
+            }
             if (g.shift || g.ctrl)
             {
                 // R-CLIP-11: Shift/Ctrl+click adds a clip to the selection, or takes it out; on empty space it keeps it

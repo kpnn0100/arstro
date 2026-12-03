@@ -40,6 +40,7 @@ namespace solaris_ui
     public:
         ProjectScreen();
         void bind(const solaris::AppModel &m);
+        std::vector<solaris::StripModel> mModelStrips; // R-LANE-5: the strips, for a track header's instrument
         void layout();
         SongBar &bar() { return *mBar; }
         Browser &browser() { return *mBrowser; }

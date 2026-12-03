@@ -218,6 +218,16 @@ namespace solaris_ui
         void moveSelection(double by, int semi);             // ONE `notes move`; the selection follows on success
         void addSelected(const std::vector<solaris::NoteModel> &ns); // ONE `notes add`; what landed is the selection
         void paintNotes(artboard::IRenderTarget &t, double a) const;
+        // R-ROLL-15: a stem or an end dragged on a note of the selection moves the whole selection
+        bool mGroup = false;
+        void followGroup();
+        bool groupSend(Drag d);
+        // a pressed note's sound, held back until it is sure the press is no delete (user request 2026-12-03)
+        struct Pending { int pitch = 60, vel = 100; double length = 0.25, atMs = 0; bool on = false; } mPending;
+        void firePending();
+        static constexpr double kPressHeardMs = 260.0;
+        double lengthEnd(const solaris::NoteModel &n) const; // R-ROLL-16: where a stem's length line stops
+        void lengthLine(artboard::IRenderTarget &t, const solaris::NoteModel &n, double x, double top, artboard::Color c) const;
         void paintSteps(artboard::IRenderTarget &t, double a) const;
 
         std::string mPattern;

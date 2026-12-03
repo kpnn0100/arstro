@@ -215,6 +215,7 @@ namespace solaris_ui
         std::function<void(const std::string &clipId)> onSelect;
         std::function<void(const std::string &patternId, const std::string &clipId)> onOpenPattern; // a note clip double-clicked: its piano roll, for that clip (R-ROLL-1, R-ROLL-6)
         std::function<void(const std::string &au)> onOpenAutomation;     // an automation row double-clicked: its window (R-AUTO-11)
+        std::function<void(const std::string &strip)> onOpenStrip;        // R-LANE-5: an instrument track's header clicked: its instrument's window
         std::function<void(std::vector<cosmo_v2::ContextMenu::Item> items, artboard::Point world)> onMenu;
         std::function<void(const std::string &text)> onCopy;      // the host's clipboard: Copy ID (R-UI-11)
         std::function<double()> idsAmount;                        // View › Show IDs, eased by the screen (R-UI-11)

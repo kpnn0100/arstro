@@ -4668,3 +4668,18 @@ mutant render without the trim seen red); live = offline tests allow the song's 
 trims and live plays. Deleted with what they tested: the Guitar, Analog, Wavetable, multi-sample, convolution, vocoder,
 tuner, shaper and vowel device tests, `strip duck`, the true-peak limiter, solo-safe's echo tail (no bus effect has a tail
 now), the kit's pad names. Shots removed: piano-, wavetable-, fm-, analog-, sampler-, tuner-window.
+
+### DR-ROLL-15, DR-ROLL-16, DR-LANE-5 — the roll's selection, its stems' lengths, a track's header (2026-12-03)
+
+- DR-ROLL-15: `PianoRoll::followGroup` (the other selected notes follow the stem or end in hand), `PianoRoll::groupSend`
+  (ONE `notes set … --vel-by | --chance-by | --length-by`), `mGroup` set on the press when the pressed note is selected
+  and the selection has more; Ctrl+wheel over `velRect()` joins Alt in `handleGesture`'s Scroll. `--length-by` in
+  `core/service/ServiceCompose.cpp` (K::NotesSet), its row in `core/service/Command.cpp`.
+- R-ROLL-7 amended: the press's preview is held (`mPending`) — fired by `firePending` at DragStart or after
+  `kPressHeardMs` (260 ms) in `advance`; DoubleClick / RightClick cancel it.
+- DR-ROLL-16: `PianoRoll::lengthEnd` / `lengthLine`, drawn in the Vel and Chance stems' loops (shot piano-roll).
+- DR-LANE-5: `Timeline` Click in the header → `onOpenStrip(strip)`; `ProjectScreen` opens the strip's first device's
+  window. R-ROLL-1 amended: `DevicePanel` has no "Piano Roll" (`rollRect`, `mRollPending` gone); an instrument's
+  On/Bypassed switch stands at the header's end.
+- Test: `test_a_selection_is_edited_together_and_a_delete_is_silent` (uiTests) — mutant (the double-click not cancelling
+  the held preview) seen red.

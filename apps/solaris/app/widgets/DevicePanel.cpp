@@ -336,14 +336,6 @@ namespace solaris_ui
             for (const auto &x : s.devices)
                 if (x.id == mDevice) { mOwner = s.name; mStrip = s.id; }
         if (mOwner.empty()) mOwner = say("Master"); // words: shown where drawn
-        if (mRollPending)
-            for (const auto &p : m.patterns)
-                if (p.strip == mStrip && !mStrip.empty())
-                {
-                    mRollPending = false;
-                    if (onOpenPattern) onOpenPattern(p.id);
-                    break;
-                }
         if (mFace) mFace->bind(*d, m.bindings);
         mBody->lastChanged = d->lastChanged;
         for (auto &r : mBody->rows)
@@ -666,11 +658,13 @@ namespace solaris_ui
         return fillIn(d->takesDefinition ? tr("instrument {1}") : tr("sample {1}"), slash == std::string::npos ? d->sample : d->sample.substr(slash + 1));
     }
 
-    Rect DevicePanel::rollRect() const { return Rect{width.value() - space::padX() - 71.5, 8.125, 71.5, 19.5}; } // u(22): "Piano Roll" fits
     Rect DevicePanel::bypassRect() const
     {
+        // an instrument has no Remove — and no "Piano Roll" (user request 2026-12-03: the roll is the pattern's, opened
+        // from its clip, apart from the instrument): its switch stands at the header's end
         const solaris::DeviceModel *d = model();
-        const Rect r = d && d->instrument ? rollRect() : removeRect(); // an instrument has no Remove; it has its notes
+        if (d && d->instrument) return Rect{width.value() - space::padX() - 55.25, 8.125, 55.25, 19.5};
+        const Rect r = removeRect();
         return Rect{r.x - 6.5 - 55.25, r.y, 55.25, 19.5};
     }
 
@@ -758,7 +752,6 @@ namespace solaris_ui
             else if (bypassRect().contains(local)) h = 2;
             else if (presetsRect().contains(local)) h = 4;
             if (mOffline.value() > 0.5 && reloadRect().contains(local)) h = 5;
-            if (rollRect().contains(local)) h = 3;
             mHover.setHovered(h);
             return true;
         }
@@ -791,21 +784,6 @@ namespace solaris_ui
                                      if (onRename) onRename("", world, [this, dv](const std::string &n) { if (onCommand && !n.empty()) onCommand("preset save " + dv + " \"" + n + "\""); });
                                  }});
                 onMenu(std::move(items), g.pos);
-                return true;
-            }
-            if (d->instrument && rollRect().contains(local) && !mStrip.empty())
-            {
-                // the strip's pattern; a menu when it plays several; a new clip (and pattern) when it has none
-                std::vector<cosmo_v2::ContextMenu::Item> items;
-                for (const auto &p : mModel.patterns)
-                    if (p.strip == mStrip)
-                    {
-                        const std::string id = p.id;
-                        items.push_back({p.name.empty() ? id : p.name, [this, id] { if (onOpenPattern) onOpenPattern(id); }});
-                    }
-                if (items.size() == 1) items[0].action();
-                else if (items.size() > 1 && onMenu) onMenu(std::move(items), g.pos);
-                else if (items.empty() && onCommand && onCommand("clip add --strip " + mStrip)) mRollPending = true;
                 return true;
             }
             return true;
@@ -883,15 +861,7 @@ namespace solaris_ui
         const std::string bl = textfit::ellipsize(t, b > 0.5 ? tr("Bypassed") : tr("On"), by.w - 4.0, 10.0, font::sans());
         t.setFill(lerpColor(palette::primaryForeground(), palette::secondaryForeground(), b));
         t.drawText(bl, by.x + (by.w - t.measureText(bl, 10.0, font::sans())) * 0.5, textfit::baseline(by.y + by.h * 0.5, 10.0), 10.0, font::sans());
-        if (d->instrument)
-        {
-            const Rect rr = rollRect();
-            drawRoundedRect(t, rr, radius::control(), Paint::filled(lerpColor(palette::secondary(), palette::popover(), mHover.amount(3))));
-            t.setFill(palette::secondaryForeground());
-            const std::string roll = textfit::ellipsize(t, tr("Piano Roll"), rr.w - 4.0, 10.0, font::sans());
-            t.drawText(roll, rr.x + (rr.w - t.measureText(roll, 10.0, font::sans())) * 0.5, textfit::baseline(rr.y + rr.h * 0.5, 10.0), 10.0, font::sans());
-        }
-        else
+        if (!d->instrument)
         {
             const Rect rm = removeRect();
             drawRoundedRect(t, rm, radius::control(), Paint::filled(palette::hoverWash(0.6 + mHover.amount(1))));

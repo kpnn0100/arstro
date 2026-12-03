@@ -3164,6 +3164,102 @@ static void test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last()
     pass("The roll copies by Shift-drag (R-ROLL-12): a note or the selection, ONE `notes add` keeping each copy's length, velocity and chance, the copy look eased with Shift, the copies selected; without Shift it moves. A click makes a note like the note last pressed (R-ROLL-14), following a shell's edit of it, kept once it is gone");
 }
 
+static void test_a_selection_is_edited_together_and_a_delete_is_silent()
+{
+    // R-ROLL-15 (user request 2026-12-03: "when select multi note, adjust will apply for all in selected (vel, length,...)
+    // when ctrl scroll at vel/bend/mod/chance adjust that value"; "when remove note, don't play audio"): a velocity stem or a
+    // note's end dragged on a note of the selection moves every selected note by as much — shown while it moves, ONE
+    // `notes set … --*-by` when let go; Ctrl+wheel over the lane turns it as Alt+wheel does; a double-clicked note goes
+    // without a sound. R-LANE-5: a track's header opens its instrument's window
+    sltest::Rig r("ui-rollgroup", 1280, 800);
+    r.cmd("project new " + r.song("Group") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
+    const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
+    r.cmd("notes add " + pt + " \"C4@0:1:100 E4@1:1:60 G4@2:1:80\"");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    auto &wl = r.app->project().windows();
+    // the track's header: its instrument's window (R-LANE-5) — not a clip, not M or S
+    {
+        const artboard::Rect row = world(tl, tl.rowRect(0));
+        r.click(row.x + 10.0, row.y + 6.0);
+        r.settle();
+        assert(wl.isOpen("dev:dv_1"));
+        auto &panel = *wl.devicePanel("dv_1");
+        assert(panel.bypassRect().right() >= panel.width.value() - arstro::solaris_ui::space::padX() - 0.5); // no "Piano Roll" beside it
+        wl.close("dev:dv_1");
+        r.settle();
+    }
+    const artboard::Rect clip = world(tl, tl.clipRect(ac));
+    r.click(clip.x + 12.0, cy(clip));
+    r.click(clip.x + 12.0, cy(clip));
+    r.settle();
+    auto &roll = *wl.roll(pt);
+    const artboard::Rect rw = world(roll, artboard::Rect{0, 0, 0, 0});
+    auto noteAt = [&](int pitch, double at) { return world(roll, roll.noteRect(pitch, at)); };
+    auto press = [&](const artboard::Rect &n, bool shift) {
+        r.app->pointer(0, n.x + 4.0, cy(n), 0, r.now, false, shift);
+        r.app->pointer(2, n.x + 4.0, cy(n), 0, r.now, false, shift);
+        r.pump(500.0);
+    };
+    auto note = [&](int pitch, double at) -> arstro::solaris::NoteModel {
+        for (const auto &x : r.svc->model().patterns)
+            if (x.id == pt)
+                for (const auto &n : x.notes)
+                    if (n.pitch == pitch && std::fabs(n.at - at) < 1e-9) return n;
+        return arstro::solaris::NoteModel{-1};
+    };
+    auto lastEdit = [&]() {
+        for (auto it = r.sent.rbegin(); it != r.sent.rend(); ++it)
+            if (it->rfind("note preview ", 0) != 0) return *it;
+        return std::string();
+    };
+    press(noteAt(60, 0.0), false);
+    press(noteAt(64, 1.0), true);
+    assert(roll.selectionCount() == 2);
+    // C4's velocity stem dragged up 20 px: E4's follows as it moves; ONE line when let go, each moved by as much
+    const artboard::Rect vel = roll.velRect();
+    const double sx = rw.x + roll.beatToX(0.0) + 1.5, sy = rw.y + vel.bottom() - 6.0 - (100.0 / 127.0) * (roll.kVelH - 12.0);
+    const size_t mark = r.sent.size();
+    r.drag(sx, sy, sx, sy - 20.0, 5, false);
+    r.frame();
+    const double e4Moving = roll.noteVel(64, 1.0);
+    assert(e4Moving > 60.0 && r.sent.size() == mark);                   // it follows; nothing sent while in hand
+    r.app->pointer(2, sx, sy - 20.0, 0, r.now);
+    r.settle();
+    const int by = note(60, 0.0).vel - 100;
+    assert(by > 0 && note(64, 1.0).vel == 60 + by && note(67, 2.0).vel == 80);
+    assert(lastEdit() == "notes set " + pt + " \"60@0 64@1\" --vel-by " + std::to_string(by));
+    // C4's end dragged a beat on: both lengths grow by a beat, ONE line
+    const artboard::Rect c4 = noteAt(60, 0.0);
+    const double beat = roll.beatToX(1.0) - roll.beatToX(0.0);
+    r.drag(c4.right() - 1.0, cy(c4), c4.right() - 1.0 + beat, cy(c4), 6);
+    r.settle();
+    assert(note(60, 0.0).length == 2.0 && note(64, 1.0).length == 2.0 && note(67, 2.0).length == 1.0);
+    assert(contains(lastEdit(), "notes set " + pt + " ") && contains(lastEdit(), "--length-by 1"));
+    // Ctrl+wheel over the lane: the selection's velocity, one notch up, sent once the wheel rests
+    const int v60 = note(60, 0.0).vel, v64 = note(64, 1.0).vel;
+    r.app->wheel(sx + 20.0, rw.y + vel.y + vel.h * 0.5, 1.0, true, false, false); // over the lane (C4 is at the top already)
+    r.pump(600.0);
+    assert(note(60, 0.0).vel == std::min(127, v60 + 4) && note(64, 1.0).vel == v64 + 4 && contains(lastEdit(), "--vel-by 4"));
+    // a double-clicked note goes without a sound
+    const artboard::Rect g4 = noteAt(67, 2.0);
+    const size_t before = r.sent.size();
+    r.click(g4.x + 4.0, cy(g4));
+    r.click(g4.x + 4.0, cy(g4));
+    r.pump(500.0);
+    bool heard = false;
+    for (size_t i = before; i < r.sent.size(); ++i) heard |= r.sent[i].rfind("note preview ", 0) == 0;
+    assert(!heard && note(67, 2.0).pitch == -1);
+    // … where a single press is still heard, a moment later
+    const size_t m2 = r.sent.size();
+    press(noteAt(60, 0.0), false);
+    bool once = false;
+    for (size_t i = m2; i < r.sent.size(); ++i) once |= r.sent[i].rfind("note preview ", 0) == 0;
+    assert(once);
+    pass("A selection edited together (R-ROLL-15): a stem dragged moves every selected velocity by as much (shown while it moves, ONE `notes set --vel-by`), an end every length (`--length-by`), Ctrl+wheel over the lane turns it; a double-clicked note goes silent, a press is still heard; a track's header opens its instrument (R-LANE-5)");
+}
+
 static void test_alt_wheel_changes_the_lane_shown()
 {
     // R-ROLL-13: Alt+wheel raises or lowers what the lane shows for the selection (or the note under the pointer) —
@@ -8159,6 +8255,7 @@ int main(int argc, char **argv)
     RUN(test_the_rolls_selection_and_what_is_done_to_it);
     RUN(test_notes_copied_from_one_clips_roll_to_anothers);
     RUN(test_alt_wheel_changes_the_lane_shown);
+    RUN(test_a_selection_is_edited_together_and_a_delete_is_silent);
     RUN(test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last);
     RUN(test_the_length_a_click_makes_and_a_window_resized);
     RUN(test_the_wheel_scrolls_sideways_with_shift);

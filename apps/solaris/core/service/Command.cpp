@@ -362,10 +362,11 @@ namespace solaris
              "scale's next pitch the way it moved. A move in time, an import, a step row, a recording and `pattern "
              "transpose` keep their pitches; notes already written stay. `off` unlocks it. The scales are under Notation. "
              "Prints its notes.", "R-ROLL-11"},
-            {K::NotesSet, "notes set", "<pt> \"<pitch@beat> …\"", 2, -1, {"vel=<1-127>", "chance=<0-1>", "length=<beats>", "vel-by=<±n>", "chance-by=<±x>"},
-             "Set several notes' --vel, --chance and/or --length as ONE edit — the piano roll's selection. --vel-by / --chance-by "
-             "move each note's own velocity / chance by that much instead, kept within 1–127 / 0–1 (R-ROLL-13: the roll's "
-             "Alt+wheel). Refused whole, naming the first, when a name matches no note.", "R-ROLL-11"},
+            {K::NotesSet, "notes set", "<pt> \"<pitch@beat> …\"", 2, -1, {"vel=<1-127>", "chance=<0-1>", "length=<beats>", "vel-by=<±n>", "chance-by=<±x>", "length-by=<±beats>"},
+             "Set several notes' --vel, --chance and/or --length as ONE edit — the piano roll's selection. --vel-by / --chance-by / "
+             "--length-by move each note's own velocity / chance / length by that much instead, kept within 1–127 / 0–1 / at "
+             "least a tick (R-ROLL-13: the roll's Alt+wheel; R-ROLL-15: a selection's stems or ends dragged together). Refused "
+             "whole, naming the first, when a name matches no note.", "R-ROLL-11"},
             {K::PatternHumanise, "pattern humanise", "<pt>", 1, 1, {"timing=<beats>", "vel=<0-127>", "seed=<n>", "notes=<\"pitch@beat …\">"},
              "Loosen the notes (R-ROLL-11): each start moved within ± --timing beats and each velocity within ± --vel (with "
              "neither: 0.02 and 8), a triangular spread from a seed — the same --seed on the same notes writes the same notes "

@@ -82,6 +82,10 @@ namespace solaris_ui
         mTimeline->onMenu = [this](std::vector<cosmo_v2::ContextMenu::Item> items, Point world) { if (onMenu) onMenu(std::move(items), world); };
         mTimeline->onOpenPattern = [this](const std::string &pt, const std::string &ac) { mWindows->openRoll(pt, ac); };
         mTimeline->onOpenAutomation = [this](const std::string &au) { mWindows->openAutomation(au); }; // R-AUTO-11
+        mTimeline->onOpenStrip = [this](const std::string &strip) { // R-LANE-5: the track's instrument, as the dock's card opens it
+            for (const auto &s : mModelStrips)
+                if (s.id == strip && s.kind == "instrument" && !s.devices.empty()) { mWindows->openDevice(s.devices[0].id); return; }
+        };
         mTimeline->onRename = [this](const std::string &cur, Point world, std::function<void(const std::string &)> done) { // R-ARR-1: a marker
             if (onRename) onRename(cur, world, std::move(done));
         };
@@ -168,6 +172,7 @@ namespace solaris_ui
 
     void ProjectScreen::bind(const solaris::AppModel &m)
     {
+        mModelStrips = m.strips; // R-LANE-5: what a track header opens
         mPosition = m.transport.position;
         mIdsWant = m.settings.showIds;
         mBar->bind(m);
