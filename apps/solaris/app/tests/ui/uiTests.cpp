@@ -3214,6 +3214,42 @@ static void test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last()
     pass("The roll copies by Shift-drag (R-ROLL-12): a note or the selection, ONE `notes add` keeping each copy's length, velocity and chance, the copy look eased with Shift, the copies selected; without Shift it moves. A click makes a note like the note last pressed (R-ROLL-14), following a shell's edit of it, kept once it is gone");
 }
 
+static void test_an_instrument_is_deleted_from_its_menu()
+{
+    // R-LANE-6 (user request 2026-12-03: "right click on instrument should show delete option to delete that instrument"):
+    // a track's header right-clicked — Delete Instrument: the strip, its rack and its clips, ONE line, one undo; the
+    // mixer card's menu says the same for an instrument
+    sltest::Rig r("ui-delinst", 1280, 800);
+    r.cmd("project new " + r.song("DelInst") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2, ac_1
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");           // ch_3, ac_2
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    auto &menu = r.app->menu();
+    const artboard::Rect row = world(tl, tl.rowRect(0));
+    r.click(row.x + 10.0, row.y + 6.0, 2);
+    r.settle();
+    assert(menu.isOpen());
+    int del = -1;
+    for (int i = 0; i < menu.itemCount(); ++i)
+        if (menu.item(i).label == "Delete Instrument") del = i;
+    assert(del >= 0 && del == menu.itemCount() - 1);                         // last, under a rule
+    const int depth = r.svc->model().undoDepth;
+    r.click(menu.itemRect(del));
+    r.settle();
+    assert(sentLine(r, "strip delete ch_2 --with-clips"));
+    bool strip = false, clip = false;
+    for (const auto &s : r.svc->model().strips) strip |= s.id == "ch_2";
+    for (const auto &c : r.svc->model().clips) clip |= c.track == "ch_2";
+    assert(!strip && !clip && r.svc->model().clips.size() == 1 && r.svc->model().undoDepth == depth + 1);
+    r.cmd("undo");
+    r.settle();
+    strip = false;
+    for (const auto &s : r.svc->model().strips) strip |= s.id == "ch_2";
+    assert(strip && r.svc->model().clips.size() == 2);
+    pass("Delete Instrument (R-LANE-6): a track's header menu ends with it — the instrument, its rack and its clips in ONE `strip delete --with-clips`, one undo brings them back");
+}
+
 static void test_a_selection_is_edited_together_and_a_delete_is_silent()
 {
     // R-ROLL-15 (user request 2026-12-03: "when select multi note, adjust will apply for all in selected (vel, length,...)
@@ -8319,6 +8355,7 @@ int main(int argc, char **argv)
     RUN(test_notes_copied_from_one_clips_roll_to_anothers);
     RUN(test_alt_wheel_changes_the_lane_shown);
     RUN(test_a_selection_is_edited_together_and_a_delete_is_silent);
+    RUN(test_an_instrument_is_deleted_from_its_menu);
     RUN(test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last);
     RUN(test_the_length_a_click_makes_and_a_window_resized);
     RUN(test_the_wheel_scrolls_sideways_with_shift);

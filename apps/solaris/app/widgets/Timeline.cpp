@@ -1478,6 +1478,13 @@ namespace solaris_ui
                     }
                 }
                 items.push_back({say("Copy ID"), [this, ln, au] { if (onCopy) onCopy(au.empty() ? ln : au); }}); // R-UI-11: the id its header shows
+                if (!owner.empty() && au.empty())
+                {
+                    // R-LANE-6 (user request 2026-12-03: "right click on instrument should show delete option to delete that
+                    // instrument"): the instrument, its rack and its clips — ONE line, one undo
+                    items.push_back(cosmo_v2::ContextMenu::Item::sep());
+                    items.push_back({say("Delete Instrument"), [this, owner] { if (onCommand) onCommand("strip delete " + owner + " --with-clips"); }});
+                }
                 onMenu(std::move(items), world);
                 return true;
             }

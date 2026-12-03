@@ -4696,3 +4696,9 @@ now), the kit's pad names. Shots removed: piano-, wavetable-, fm-, analog-, samp
   `categoryOf` fills `PresetModel::category` (`presets[].category`).
 - Tests: uiTests `test_pulsars_window_is_the_standalones`, `test_presets_in_the_window` (rewritten); serviceTests presets
   (Init); apps/pulsar appTests `test_init_save_and_save_as`. Frames looked at: the window in Solaris against `pulsar shot`.
+
+### DR-LANE-6 Delete Instrument (R-LANE-6, 2026-12-03)
+
+`Timeline` RightClick on a track header: the lane menu's last item, after `ContextMenu::Item::sep()`, sends `strip delete
+<owner> --with-clips`; `MixerDock`'s strip menu sends the same for `kind == "instrument"`. Test: uiTests
+`test_an_instrument_is_deleted_from_its_menu` (one line, the strip and its clips gone, one undo restores both).

@@ -331,6 +331,10 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
 - **R-LANE-5 A track's header opens its instrument** ✅ (DR-LANE-5) (user request, 2026-12-03: *"when click to instrument list on
   the left of the timeline, show the instrument panel"*): a click on an instrument track's header (not its M, S or arm) opens
   that strip's instrument window, or brings it forward — as the mixer card's generator chip does. The view's; no line.
+- **R-LANE-6 An instrument is deleted from its menu** ✅ (DR-LANE-6) (user request, 2026-12-03: *"right click on instrument
+  should show delete option to delete that instrument"*): an instrument track's header menu ends, under a rule, with Delete
+  Instrument — `strip delete <ch> --with-clips` (its rack and its clips with it), ONE line, one undo. The mixer card's menu
+  offers the same for an instrument strip (its "Delete Strip" was refused while clips played through it).
 - **R-CLIP-1 An audio clip** plays a span of a file: `at` (beats), source `in`/`out` (seconds — a
   file has no tempo), gain, fade in/out, loop to fill a length (was SR-CLIP-1/2).
 - **R-CLIP-2 A note clip** plays a **pattern** — a named list of notes (pitch, start, length,
