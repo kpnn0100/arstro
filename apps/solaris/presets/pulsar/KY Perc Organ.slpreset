@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = KY Perc Organ
+category = Keys
+; an organ with its click
+; made by make_presets.py
+osc1.wave = sine
+filter.cutoff = 20000
+filter.keytrack = 0.6
+filter.velocity = 0
+amp.attack = 1
+amp.decay = 200
+amp.sustain = 0.9
+amp.release = 420
+velocity = 0.8
+reverb.on = on
+reverb.mix = 0.2
+volume = -10
+osc2.wave = sine
+osc2.octave = 2
+osc2.semi = 7
+osc2.level = 0.4
+penv.amount = 12
+penv.decay = 6

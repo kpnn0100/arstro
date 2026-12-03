@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = HS Pluck
-category = House
+category = Pluck
 ; house: the pluck — two saws through a ladder that snaps, three voices, an eighth-note echo
 osc1.wave = saw
 osc1.unison = 3

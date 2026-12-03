@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Emotion Pluck
-category = Melodic Dubstep
+category = Pluck
 ; melodic dubstep: the melody's pluck — clean and thick: a saw over a pulse and a wavetable an octave up, the filter snapping shut, dotted echoes into a hall
 osc1.wave = saw
 osc1.unison = 3

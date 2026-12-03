@@ -1,0 +1,25 @@
+arstro-preset = 1
+type = pulsar
+name = KY Organ Drawbars
+category = Keys
+; sines an octave and a fifth apart, held
+; made by make_presets.py
+osc1.wave = sine
+filter.cutoff = 20000
+filter.keytrack = 0.6
+filter.velocity = 0
+amp.attack = 1
+amp.decay = 100
+amp.sustain = 1.0
+amp.release = 40
+velocity = 0.8
+reverb.on = on
+reverb.mix = 0.2
+volume = -10
+osc2.wave = sine
+osc2.octave = 1
+osc2.level = 0.6
+sub.level = 0.5
+chorus.on = on
+chorus.rate = 5.5
+chorus.mix = 0.35

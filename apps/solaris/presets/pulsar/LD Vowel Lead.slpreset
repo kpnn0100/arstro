@@ -1,0 +1,27 @@
+arstro-preset = 1
+type = pulsar
+name = LD Vowel Lead
+category = Lead
+; a saw speaking: the vowel filter moved by the mod wheel
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 3
+osc1.detune = 0.2
+filter.cutoff = 6000
+filter.keytrack = 0.5
+amp.attack = 2
+amp.sustain = 0.9
+amp.release = 180
+voice.mode = legato
+voice.glide = 40
+delay.on = on
+delay.mix = 0.2
+reverb.on = on
+reverb.mix = 0.18
+volume = -2
+vowel.on = on
+vowel.vowel = 1.0
+vowel.resonance = 2.0
+mod1.source = mod wheel
+mod1.dest = vowel.vowel
+mod1.amount = 0.8

@@ -1,0 +1,14 @@
+arstro-preset = 1
+type = pulsar
+name = FX Siren
+category = FX
+; the pitch swung by the LFO
+; made by make_presets.py
+volume = -12
+osc1.wave = saw
+lfo.pitch = 7
+lfo.rate = 0.8
+lfo.shape = triangle
+amp.sustain = 1.0
+filter.cutoff = 4000
+reverb.on = on

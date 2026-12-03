@@ -1,0 +1,25 @@
+arstro-preset = 1
+type = pulsar
+name = PD Flanged Metal
+category = Pad
+; the flanger fed back: metal air
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 5
+osc1.detune = 0.3
+osc1.level = 0.6
+filter.cutoff = 4200
+filter.keytrack = 0.4
+amp.attack = 400
+amp.sustain = 0.9
+amp.release = 1500
+chorus.on = on
+reverb.on = on
+reverb.decay = 4200
+reverb.mix = 0.35
+width.on = on
+volume = -11
+flanger.on = on
+flanger.rate = 0.07
+flanger.feedback = 0.75
+flanger.mix = 0.5

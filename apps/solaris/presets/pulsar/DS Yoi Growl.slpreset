@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Yoi Growl
-category = Dubstep
+category = Bass
 ; dubstep: a growl that says 'yoi' — a formant wavetable whose position LFO 1 sweeps each half note, through the vowel filter that LFO 2 moves the other way, driven hard and squeezed
 osc1.wave = saw
 osc1.octave = -1

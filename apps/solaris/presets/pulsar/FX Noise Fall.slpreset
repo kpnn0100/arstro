@@ -1,0 +1,20 @@
+arstro-preset = 1
+type = pulsar
+name = FX Noise Fall
+category = FX
+; noise, the filter closing: after a drop
+; made by make_presets.py
+volume = -1
+osc1.level = 0
+sub.noise = 1.0
+filter.cutoff = 12000
+filter.env = -6
+fenv.attack = 0
+fenv.decay = 4000
+fenv.sustain = 0
+filter.res = 0.3
+amp.decay = 4500
+amp.sustain = 0
+amp.release = 800
+reverb.on = on
+reverb.mix = 0.35

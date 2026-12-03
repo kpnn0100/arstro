@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DB Liquid Pad
-category = Drum & Bass
+category = Pad
 ; liquid drum & bass: a warm pad — soft saws and a wavetable, slow in, a chorus, a long bright hall
 osc1.wave = saw
 osc1.unison = 5

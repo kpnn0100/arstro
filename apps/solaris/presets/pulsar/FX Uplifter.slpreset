@@ -1,0 +1,21 @@
+arstro-preset = 1
+type = pulsar
+name = FX Uplifter
+category = FX
+; noise and saws rising together
+; made by make_presets.py
+volume = -12
+osc1.unison = 7
+osc1.level = 0.5
+sub.noise = 0.7
+penv.amount = -12
+penv.decay = 5000
+filter.cutoff = 400
+filter.env = 5
+fenv.attack = 6000
+fenv.sustain = 1.0
+amp.attack = 2500
+amp.sustain = 1.0
+reverb.on = on
+reverb.mix = 0.35
+width.on = on

@@ -1,0 +1,27 @@
+arstro-preset = 1
+type = pulsar
+name = PL Marimba
+category = Pluck
+; a sine with a knock: wood
+; made by make_presets.py
+osc1.wave = sine
+filter.cutoff = 5000
+filter.env = 1
+filter.keytrack = 0.5
+fenv.attack = 0
+fenv.decay = 220
+fenv.sustain = 0
+amp.attack = 0
+amp.decay = 420
+amp.sustain = 0
+amp.release = 250
+delay.on = on
+delay.mix = 0.22
+reverb.on = on
+reverb.mix = 0.2
+volume = -10
+osc2.wave = sine
+osc2.octave = 2
+osc2.level = 0.25
+penv.amount = 5
+penv.decay = 12

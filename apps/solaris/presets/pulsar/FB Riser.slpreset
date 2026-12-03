@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Riser
-category = Future Bass
+category = FX
 ; future bass: a riser you play with one hand — noise and a saw; hold a note and bring Macro 1 up over the bars: the filter opens, the pitch climbs, the room grows
 osc1.wave = saw
 osc1.unison = 7

@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Stab Chords
-category = Melodic Dubstep
+category = Chords
 ; melodic dubstep: short hard chord stabs for the drop's off-beats — two supersaws and a square, the ladder snapping, flanged a little, wide
 osc1.wave = saw
 osc1.unison = 7

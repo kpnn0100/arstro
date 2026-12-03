@@ -1,0 +1,23 @@
+arstro-preset = 1
+type = pulsar
+name = KY Electric Piano
+category = Keys
+; a tine: a sine and a quiet overtone that dies first
+; made by make_presets.py
+osc1.wave = sine
+filter.cutoff = 5000
+filter.keytrack = 0.6
+filter.velocity = 1.5
+amp.attack = 1
+amp.decay = 1400
+amp.sustain = 0.2
+amp.release = 420
+velocity = 0.8
+reverb.on = on
+reverb.mix = 0.2
+volume = -10
+osc2.wave = sine
+osc2.octave = 2
+osc2.level = 0.2
+chorus.on = on
+chorus.mix = 0.25

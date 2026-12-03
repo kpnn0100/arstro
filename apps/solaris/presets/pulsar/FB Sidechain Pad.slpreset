@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Sidechain Pad
-category = Future Bass
+category = Pad
 ; future bass: a pad that ducks itself — LFO 1 drawn by hand (down hard on the beat, back up over the rest) on both oscillators' levels, so it breathes with a kick that is not there
 osc1.wave = saw
 osc1.unison = 7

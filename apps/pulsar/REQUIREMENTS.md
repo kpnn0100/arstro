@@ -36,6 +36,12 @@ mock-up is replaced.
 - **P-ENG-4 Presets are Solaris's** (`.slpreset`, R-PRESET-1) — one set of sounds for the app, the plugin's host and
   the DAW. A file with a name or a value Pulsar does not have is refused NAMING it and nothing changes; an analog
   synth's preset loads (its parameters are Pulsar's first). Every preset shipped loads, is heard and does not clip.
+- **P-PRESET-2 The presets are filed by what they are, twenty or more of each** ✅ (DP-PRESET-2) (user request, 2026-12-03:
+  *"add a lot more preset, group that by feature, bass go into 1, lead into 1 and so on need at least 20 preset each
+  category"*; AMENDS P-UI-6's genre folders — a preset's genre stays in its name: DS, FB, MD …): seven folders — Bass 24,
+  Lead 28, Pad 28, Pluck 29, Keys 22, Chords 27, FX 23 — 181 presets. The 119 new ones are written by
+  `tools/make_presets.py` (a base per kind and what makes each itself; it never overwrites a file it did not write).
+  Unjudged by ear.
 
 ## P-UI — the window — ✅ BUILT (DP-UI-1…6) — live window ⚠️ UNVERIFIED
 
@@ -72,6 +78,11 @@ mock-up is replaced.
   user's folder (Solaris's `preset save` folder); "Init" is refused.
 - **P-UI-9 A short window of one size** ✅ (DP-UI-9) (user request, 2026-12-03): 1170 × 672 (was 746) — the second row no taller
   than its modules need; never resized, in the app, the plugin or Solaris (Solaris R-UI-26).
+- **P-UI-10 A compact layout for a small touch screen** 🚧 PROPOSED, not built (user request, 2026-12-03: *"add setting for
+  pulsar, user now can choose compact UI UX (later will be use pulsar for small touch screen as an digital synthersizer)
+  propose me some design"*): four proposals drawn at 800 × 480 in `docs/compact-options.html` — A Pages, B Perform,
+  C Rack, D Eight; the recommendation B with A's pages as its Edit. Waiting on the user's pick, the screen's real size,
+  and whether the device has physical encoders. The setting: a gear on the nameplate, Layout — Full · Compact.
 
 ## P-CLI — with no window — ✅ BUILT (DP-CLI-1)
 

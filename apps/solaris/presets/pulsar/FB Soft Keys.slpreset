@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Soft Keys
-category = Future Bass
+category = Keys
 ; future bass: soft keys for a verse — a triangle with a little pulse and a wavetable under it, a gentle chorus, the filter low; nothing rough
 osc1.wave = triangle
 osc1.level = 0.85

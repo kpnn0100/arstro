@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = PD Octave Halo
+category = Pad
+; a sine two octaves up over the saws
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 5
+osc1.detune = 0.3
+osc1.level = 0.6
+filter.cutoff = 2800
+filter.keytrack = 0.4
+amp.attack = 400
+amp.sustain = 0.9
+amp.release = 1500
+chorus.on = on
+reverb.on = on
+reverb.decay = 6500
+reverb.mix = 0.45
+width.on = on
+volume = -11
+osc2.wave = sine
+osc2.octave = 2
+osc2.level = 0.25

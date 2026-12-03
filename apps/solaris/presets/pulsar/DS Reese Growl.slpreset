@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Reese Growl
-category = Dubstep
+category = Bass
 ; dubstep: a reese that growls — two saws beating, a slow phaser, a notch that LFO 1 drags down every quarter; darker than a wobble
 osc1.wave = saw
 osc1.octave = -1

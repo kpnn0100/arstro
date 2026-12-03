@@ -1,0 +1,15 @@
+arstro-preset = 1
+type = pulsar
+name = FX Vinyl Noise
+category = FX
+; a bed of hiss
+; made by make_presets.py
+volume = -12
+osc1.level = 0
+sub.noise = 0.6
+filter.mode = highpass 12
+filter.cutoff = 3000
+amp.attack = 300
+amp.sustain = 1.0
+tone.on = on
+tone.high = -4

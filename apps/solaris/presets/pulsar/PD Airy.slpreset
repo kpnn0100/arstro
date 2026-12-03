@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = PD Airy
+category = Pad
+; noise and a high sine: breath
+; made by make_presets.py
+osc1.wave = sine
+osc1.unison = 3
+osc1.detune = 0.3
+osc1.level = 0.6
+filter.cutoff = 900
+filter.keytrack = 0.4
+amp.attack = 400
+amp.sustain = 0.9
+amp.release = 1500
+chorus.on = on
+reverb.on = on
+reverb.decay = 4200
+reverb.mix = 0.5
+width.on = on
+volume = -2
+osc1.octave = 1
+sub.noise = 0.2
+filter.mode = highpass 12

@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Pluck
-category = Future Bass
+category = Pluck
 ; future bass: a clean, thick pluck — a saw over a pulse, three voices, the filter snapping shut; a dotted-eighth echo at 150 bpm
 osc1.wave = saw
 osc1.unison = 3

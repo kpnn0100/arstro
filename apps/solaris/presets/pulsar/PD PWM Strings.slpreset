@@ -1,0 +1,23 @@
+arstro-preset = 1
+type = pulsar
+name = PD PWM Strings
+category = Pad
+; pulses whose width moves: the old string machine
+; made by make_presets.py
+osc1.wave = pulse
+osc1.unison = 5
+osc1.detune = 0.3
+osc1.level = 0.6
+filter.cutoff = 3000
+filter.keytrack = 0.4
+amp.attack = 400
+amp.sustain = 0.9
+amp.release = 1500
+chorus.on = on
+reverb.on = on
+reverb.decay = 4200
+reverb.mix = 0.35
+width.on = on
+volume = -11
+lfo.width = 0.28
+lfo.rate = 0.6

@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = HS Organ Bass
-category = House
+category = Bass
 ; house: the organ bass — sines an octave and a fifth apart, a click at the front, short
 osc1.wave = sine
 osc1.octave = -1

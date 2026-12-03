@@ -1,0 +1,22 @@
+arstro-preset = 1
+type = pulsar
+name = PL Short Stab
+category = Pluck
+; very short, dry
+; made by make_presets.py
+osc1.wave = saw
+filter.cutoff = 900
+filter.env = 3.5
+filter.keytrack = 0.5
+fenv.attack = 0
+fenv.decay = 90
+fenv.sustain = 0
+amp.attack = 0
+amp.decay = 140
+amp.sustain = 0
+amp.release = 90
+delay.on = on
+delay.mix = 0.1
+reverb.on = on
+reverb.mix = 0.08
+volume = -10

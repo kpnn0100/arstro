@@ -1,0 +1,16 @@
+arstro-preset = 1
+type = pulsar
+name = FX Glitch Crush
+category = FX
+; everything through the crusher, its rate swung
+; made by make_presets.py
+volume = -12
+osc1.wave = pulse
+crush.on = on
+crush.bits = 4
+amp.sustain = 1.0
+lfo1.rate = 9.0
+lfo1.shape = random
+mod1.source = lfo 1
+mod1.dest = crush.rate
+mod1.amount = 0.8

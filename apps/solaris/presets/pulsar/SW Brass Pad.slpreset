@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = SW Brass Pad
-category = Synthwave
+category = Pad
 ; synthwave: the brass pad — saws whose ladder opens slowly on each chord, a wide chorus, a plate
 osc1.wave = saw
 osc1.unison = 3

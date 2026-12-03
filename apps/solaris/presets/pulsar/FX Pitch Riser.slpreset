@@ -1,0 +1,17 @@
+arstro-preset = 1
+type = pulsar
+name = FX Pitch Riser
+category = FX
+; a saw climbing two octaves
+; made by make_presets.py
+volume = -12
+osc1.unison = 5
+osc1.detune = 0.4
+penv.amount = -24
+penv.decay = 5000
+amp.attack = 1500
+amp.sustain = 1.0
+filter.cutoff = 5000
+reverb.on = on
+reverb.mix = 0.3
+width.on = on

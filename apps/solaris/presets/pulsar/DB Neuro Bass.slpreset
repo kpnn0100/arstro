@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DB Neuro Bass
-category = Drum & Bass
+category = Bass
 ; drum & bass: neuro — the reese driven, a notch and a band-pass chasing each other on LFO 1 and LFO 2 at different lengths so it never repeats inside the bar
 osc1.wave = saw
 osc1.octave = -1

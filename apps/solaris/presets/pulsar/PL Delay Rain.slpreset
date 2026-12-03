@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = PL Delay Rain
+category = Pluck
+; a short pluck into a long ping-ponging delay
+; made by make_presets.py
+osc1.wave = saw
+filter.cutoff = 900
+filter.env = 3.5
+filter.keytrack = 0.5
+fenv.attack = 0
+fenv.decay = 110
+fenv.sustain = 0
+amp.attack = 0
+amp.decay = 160
+amp.sustain = 0
+amp.release = 250
+delay.on = on
+delay.mix = 0.45
+reverb.on = on
+reverb.mix = 0.2
+volume = -10
+delay.time = 250
+delay.feedback = 0.65

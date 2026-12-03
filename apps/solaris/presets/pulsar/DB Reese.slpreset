@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DB Reese
-category = Drum & Bass
+category = Bass
 ; drum & bass: the reese — two saws a quarter-tone apart under a low ladder, a slow phaser, wide above the sub
 osc1.wave = saw
 osc1.octave = -1

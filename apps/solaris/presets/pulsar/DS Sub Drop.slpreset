@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Sub Drop
-category = Dubstep
+category = FX
 ; dubstep: the drop's fall — a sine that drops two octaves over a bar and a half, for the beat before the bass comes in
 osc1.wave = sine
 osc1.level = 1

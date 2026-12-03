@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Glass Arp
-category = Melodic Dubstep
+category = Pluck
 ; melodic dubstep: a glass arp for the breakdown — a clean wavetable pluck two octaves over a sine, echoes a dotted eighth apart falling into a long hall
 osc1.wave = sine
 osc1.level = 0.6

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulsar — compact layouts</title>
+<style>
+  :root { --bg:#0d0716; --bg2:#1a0f2b; --glass:rgba(255,255,255,.055); --edge:rgba(255,255,255,.14); --mag:#ff3db4; --cy:#35e6ff;
+          --text:#efe9ff; --muted:#9a8fb8; --disp:#07040d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#08050e; color:var(--text); font:15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:32px 16px 80px; }
+  h1 { font-size:26px; letter-spacing:.02em; margin:0 0 6px; }
+  h2 { font-size:19px; margin:44px 0 4px; }
+  h2 span { color:var(--mag); font-weight:800; margin-right:8px; }
+  p { color:#cfc6e6; max-width:860px; margin:6px 0; }
+  .lead { color:var(--muted); }
+  .note { font-size:13px; color:var(--muted); }
+  .wrap { overflow-x:auto; padding:14px 0 6px; }
+  .screen { width:800px; height:480px; flex:none; border-radius:14px; background:radial-gradient(120% 90% at 50% 0%, var(--bg2), var(--bg) 70%); position:relative;
+            border:1px solid #2a1c44; box-shadow:0 0 0 6px #000, 0 0 0 7px #2b2b33, 0 18px 50px rgba(0,0,0,.6); overflow:hidden; font-size:12px; }
+  .size { font:11px ui-monospace, Menlo, monospace; color:var(--muted); margin-top:10px; }
+  .row { display:flex; gap:28px; align-items:flex-start; flex-wrap:wrap; }
+  .facts { flex:1; min-width:280px; }
+  .facts ul { margin:6px 0; padding-left:18px; color:#cfc6e6; }
+  .facts li { margin:3px 0; }
+  .good { color:#7df0a8; } .bad { color:#ff9a8a; }
+  .pick { display:inline-block; margin-top:8px; padding:3px 10px; border-radius:20px; background:rgba(255,61,180,.16); border:1px solid var(--mag); color:#ffd3ee; font-size:12px; }
+
+  /* shared parts of the mock-ups */
+  .top { position:absolute; left:0; right:0; top:0; height:52px; display:flex; align-items:center; gap:10px; padding:0 12px; border-bottom:1px solid var(--edge); }
+  .brand { font-weight:700; letter-spacing:.32em; font-size:15px; }
+  .preset { flex:1; height:36px; border-radius:10px; background:var(--disp); border:1px solid var(--edge); display:flex; align-items:center; justify-content:space-between;
+            padding:0 6px; font:14px ui-monospace, Menlo, monospace; color:var(--mag); }
+  .preset b { width:36px; height:28px; display:grid; place-items:center; color:var(--muted); font-weight:400; }
+  .btn { height:36px; min-width:56px; padding:0 12px; border-radius:10px; background:var(--glass); border:1px solid var(--edge); display:grid; place-items:center;
+         font-size:11px; letter-spacing:.12em; font-weight:700; }
+  .btn.on { background:rgba(255,61,180,.22); border-color:var(--mag); color:#fff; }
+  .meter { display:flex; gap:3px; align-items:flex-end; }
+  .meter i { width:5px; height:18px; border-radius:1px; background:rgba(255,61,180,.2); } .meter i.l { background:var(--mag); }
+  .knob { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .dial { border-radius:50%; background:conic-gradient(from 225deg, var(--mag) calc(var(--v)*270deg), rgba(255,255,255,.1) 0 270deg, transparent 0);
+          display:grid; place-items:center; }
+  .dial::after { content:""; width:74%; height:74%; border-radius:50%; background:radial-gradient(circle at 35% 30%, #3b2a5c, #150c24); border:1px solid var(--edge); }
+  .dial.c { background:conic-gradient(from 225deg, var(--cy) calc(var(--v)*270deg), rgba(255,255,255,.1) 0 270deg, transparent 0); }
+  .knob label { font-size:11px; color:var(--text); } .knob small { font:10px ui-monospace, Menlo, monospace; color:var(--cy); }
+  .scr { background:var(--disp); border:1px solid rgba(255,61,180,.45); border-radius:10px; position:relative; overflow:hidden; }
+  .scr svg { position:absolute; inset:0; width:100%; height:100%; }
+  .tabs { position:absolute; left:0; right:0; bottom:0; height:56px; display:flex; border-top:1px solid var(--edge); background:rgba(0,0,0,.25); }
+  .tabs div { flex:1; display:grid; place-items:center; font-size:11px; letter-spacing:.14em; font-weight:700; color:var(--muted); }
+  .tabs div.on { color:#fff; box-shadow:inset 0 3px 0 var(--mag); background:rgba(255,61,180,.08); }
+  .card { background:var(--glass); border:1px solid var(--edge); border-radius:12px; position:absolute; }
+  .ttl { font-size:10px; letter-spacing:.2em; font-weight:700; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .ttl::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--mag); box-shadow:0 0 8px var(--mag); }
+  .keys { position:absolute; left:0; right:0; bottom:0; display:flex; }
+  .keys i { flex:1; background:linear-gradient(#f2ecff,#c9bdf0); border-radius:0 0 5px 5px; margin:0 1px; position:relative; }
+  .keys i.b::after { content:""; position:absolute; right:-28%; top:0; width:56%; height:60%; background:#120a1f; border-radius:0 0 4px 4px; z-index:2; }
+  .seg { display:flex; gap:4px; } .seg span { flex:1; height:34px; border-radius:8px; border:1px solid var(--edge); background:var(--glass); display:grid; place-items:center;
+         font-size:10px; font-weight:700; letter-spacing:.1em; } .seg span.on { background:rgba(255,61,180,.25); border-color:var(--mag); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pulsar — compact layouts for a small touch screen</h1>
+  <p class="lead">Four proposals for the "Compact" choice in Pulsar's settings. Each mock-up is drawn at 800 × 480 — the size of a common
+     7-inch touch panel — at real pixel size, so what fits here fits there. Nothing is built yet: pick one (or parts of several).</p>
+  <p class="note">What every proposal shares: the same sound, presets and parameters as the full window; every control at least 44 px for a finger;
+     a knob is turned by dragging up and down anywhere on it (no tiny arcs to hit); the preset browser, Init, Save and Save As stay.
+     The setting itself is a gear on the nameplate: <b>Layout — Full · Compact</b>, remembered per machine.</p>
+
+  <!-- ───────────────────────── A ───────────────────────── -->
+  <h2><span>A</span>Pages — one module fills the screen</h2>
+  <div class="row">
+    <div>
+      <div class="wrap"><div class="screen">
+        <div class="top"><div class="brand">PULSAR</div>
+          <div class="preset"><b>◀</b>DS Hard Bass<b>▶</b></div><div class="btn">SAVE</div>
+          <div class="meter"><i class="l"></i><i class="l"></i><i class="l"></i><i class="l"></i><i></i><i></i></div></div>
+        <div style="position:absolute;left:14px;top:64px;right:14px;height:150px" class="scr">
+          <svg viewBox="0 0 772 150" preserveAspectRatio="none"><path d="M0 60 H470 C560 60 590 20 640 30 C700 44 720 130 772 138" fill="none" stroke="#35e6ff" stroke-width="2.5"/>
+          <path d="M0 60 H470 C560 60 590 20 640 30 C700 44 720 130 772 138 V150 H0Z" fill="rgba(53,230,255,.12)"/></svg></div>
+        <div style="position:absolute;left:14px;right:14px;top:226px" class="seg"><span class="on">LP24</span><span>LP12</span><span>BP</span><span>HP</span><span>OFF</span></div>
+        <div style="position:absolute;left:14px;right:14px;top:276px;display:flex;justify-content:space-between">
+          <div class="knob"><div class="dial" style="--v:.62;width:92px;height:92px"></div><label>Cutoff</label><small>900 Hz</small></div>
+          <div class="knob"><div class="dial" style="--v:.22;width:92px;height:92px"></div><label>Res</label><small>22 %</small></div>
+          <div class="knob"><div class="dial" style="--v:.5;width:92px;height:92px"></div><label>Drive</label><small>12 dB</small></div>
+          <div class="knob"><div class="dial" style="--v:.66;width:92px;height:92px"></div><label>Env</label><small>+2.6 oct</small></div>
+          <div class="knob"><div class="dial" style="--v:.0;width:92px;height:92px"></div><label>Key</label><small>0 %</small></div>
+          <div class="knob"><div class="dial" style="--v:.0;width:92px;height:92px"></div><label>Vel</label><small>0 oct</small></div>
+        </div>
+        <div class="tabs"><div>OSC</div><div>WAVE</div><div class="on">FILTER</div><div>ENV</div><div>LFO</div><div>MATRIX</div><div>FX</div><div>KEYS</div></div>
+      </div></div>
+      <div class="size">800 × 480 · one module per page · 92 px knobs</div>
+    </div>
+    <div class="facts">
+      <p>The full window cut into its modules: a bar of tabs along the bottom, one module on screen, its screen wide and its knobs large.</p>
+      <ul><li class="good">The largest controls of the four — the easiest to hit, the easiest to read at arm's length.</li>
+          <li class="good">Closest to the full window: nothing to learn again, every parameter keeps its place in its module.</li>
+          <li class="bad">You see one module at a time — eight taps to walk the whole sound; no keys while editing (Keys is a page).</li></ul>
+    </div>
+  </div>
+
+  <!-- ───────────────────────── B ───────────────────────── -->
+  <h2><span>B</span>Perform — play first, edit second</h2>
+  <div class="row">
+    <div>
+      <div class="wrap"><div class="screen">
+        <div class="top"><div class="brand">PULSAR</div>
+          <div class="preset"><b>◀</b>FB Wide Supersaw<b>▶</b></div><div class="btn on">PLAY</div><div class="btn">EDIT</div></div>
+        <div class="card" style="left:12px;top:62px;width:300px;height:206px;padding:10px"><div class="ttl">TOUCH PAD · CUTOFF × RES</div>
+          <div class="scr" style="position:absolute;left:10px;right:10px;top:30px;bottom:10px">
+            <svg viewBox="0 0 280 166"><circle cx="186" cy="62" r="26" fill="rgba(255,61,180,.18)"/><circle cx="186" cy="62" r="9" fill="#ff3db4"/>
+            <path d="M0 62H280M186 0V166" stroke="rgba(255,255,255,.12)"/></svg></div></div>
+        <div class="card" style="left:322px;top:62px;right:12px;height:206px;padding:10px"><div class="ttl">MACROS</div>
+          <div style="display:flex;justify-content:space-around;margin-top:18px">
+            <div class="knob"><div class="dial c" style="--v:.4;width:88px;height:88px"></div><label>Bright</label><small>40 %</small></div>
+            <div class="knob"><div class="dial c" style="--v:.7;width:88px;height:88px"></div><label>Wobble</label><small>70 %</small></div>
+            <div class="knob"><div class="dial c" style="--v:.2;width:88px;height:88px"></div><label>Space</label><small>20 %</small></div>
+            <div class="knob"><div class="dial c" style="--v:.55;width:88px;height:88px"></div><label>Dirt</label><small>55 %</small></div>
+          </div></div>
+        <div style="position:absolute;left:12px;top:278px;width:98px;height:190px;display:flex;gap:8px">
+          <div class="scr" style="flex:1"><div style="position:absolute;left:6px;right:6px;top:46%;height:8px;border-radius:4px;background:#35e6ff"></div></div>
+          <div class="scr" style="flex:1"><div style="position:absolute;left:6px;right:6px;bottom:14px;height:8px;border-radius:4px;background:#ff3db4"></div></div></div>
+        <div class="keys" style="left:120px;right:12px;bottom:12px;height:190px;position:absolute">
+          <i class="b"></i><i class="b"></i><i></i><i class="b"></i><i class="b"></i><i class="b"></i><i></i><i class="b"></i><i class="b"></i><i></i><i class="b"></i><i class="b"></i><i class="b"></i><i></i></div>
+      </div></div>
+      <div class="size">800 × 480 · two octaves of 47 px keys · EDIT opens proposal A's pages</div>
+    </div>
+    <div class="facts">
+      <p>The instrument first: a touch pad (two parameters under one finger), the four macros, the wheels and two octaves of wide keys.
+         EDIT swaps the top half for the module pages.</p>
+      <ul><li class="good">It is an instrument on a small screen, not an editor: the right shape for a digital synthesizer you play.</li>
+          <li class="good">Presets do the heavy lifting — each one names its four macros, so a sound is shaped without opening Edit.</li>
+          <li class="bad">Needs macro names and assignments in every preset to be worth it (the 181 shipped ones would need a pass).</li></ul>
+      <span class="pick">My recommendation — with A as its Edit pages</span>
+    </div>
+  </div>
+
+  <!-- ───────────────────────── C ───────────────────────── -->
+  <h2><span>C</span>Rack — swipe through cards</h2>
+  <div class="row">
+    <div>
+      <div class="wrap"><div class="screen">
+        <div class="top"><div class="brand">PULSAR</div>
+          <div class="preset"><b>◀</b>MD Emotion Pluck<b>▶</b></div><div class="btn">SAVE</div></div>
+        <div style="position:absolute;left:12px;right:12px;top:60px;height:26px;display:flex;gap:6px;align-items:center;font-size:10px;letter-spacing:.12em;color:var(--muted)">
+          <span style="color:#fff">SUB</span>›<span style="color:#fff">OSC 1</span>›<span>OSC 2</span>›<span>WAVE</span>›<span>FILTER</span>›<span>AMP</span>›<span>ENV</span>›<span>LFO</span>›<span>FX</span></div>
+        <div class="card" style="left:12px;top:92px;width:250px;height:300px;padding:12px"><div class="ttl">SUB &amp; NOISE</div>
+          <div class="scr" style="height:84px;margin-top:10px"><svg viewBox="0 0 226 84"><path d="M0 42 C28 4 56 4 84 42 S140 80 168 42 S210 10 226 30" fill="none" stroke="#35e6ff" stroke-width="2"/></svg></div>
+          <div class="seg" style="margin-top:10px"><span class="on">-1</span><span>-2</span><span class="on">SINE</span><span>SQR</span></div>
+          <div style="display:flex;justify-content:space-around;margin-top:16px">
+            <div class="knob"><div class="dial" style="--v:.5;width:76px;height:76px"></div><label>Sub</label><small>50 %</small></div>
+            <div class="knob"><div class="dial" style="--v:.1;width:76px;height:76px"></div><label>Noise</label><small>10 %</small></div></div></div>
+        <div class="card" style="left:272px;top:92px;width:516px;height:300px;padding:12px"><div class="ttl">OSCILLATOR 1</div>
+          <div class="scr" style="height:84px;margin-top:10px"><svg viewBox="0 0 492 84" preserveAspectRatio="none"><path d="M0 70 L240 14 V70 L492 14" fill="none" stroke="#35e6ff" stroke-width="2"/></svg></div>
+          <div class="seg" style="margin-top:10px"><span class="on">SAW</span><span>PULSE</span><span>TRI</span><span>SINE</span></div>
+          <div style="display:flex;justify-content:space-between;margin-top:16px">
+            <div class="knob"><div class="dial" style="--v:.5;width:76px;height:76px"></div><label>Octave</label><small>0</small></div>
+            <div class="knob"><div class="dial" style="--v:.8;width:76px;height:76px"></div><label>Level</label><small>80 %</small></div>
+            <div class="knob"><div class="dial" style="--v:1;width:76px;height:76px"></div><label>Unison</label><small>7</small></div>
+            <div class="knob"><div class="dial" style="--v:.35;width:76px;height:76px"></div><label>Detune</label><small>35 %</small></div>
+            <div class="knob"><div class="dial" style="--v:.7;width:76px;height:76px"></div><label>Spread</label><small>70 %</small></div></div></div>
+        <div class="keys" style="left:12px;right:12px;bottom:10px;height:68px;position:absolute">
+          <i class="b"></i><i class="b"></i><i></i><i class="b"></i><i class="b"></i><i class="b"></i><i></i><i class="b"></i><i class="b"></i><i></i><i class="b"></i><i class="b"></i><i class="b"></i><i></i><i class="b"></i><i class="b"></i><i></i><i class="b"></i><i class="b"></i><i class="b"></i><i></i></div>
+      </div></div>
+      <div class="size">800 × 480 · two cards visible, swipe sideways · a thin keybed stays</div>
+    </div>
+    <div class="facts">
+      <p>The modules as cards in signal order; swipe sideways to move along the chain, the strip on top says where you are. A thin keybed stays under them.</p>
+      <ul><li class="good">Two neighbours at once (oscillator and filter, filter and envelope) — and always a key to hear the change.</li>
+          <li class="good">Swiping is natural on glass; the signal order teaches the synth.</li>
+          <li class="bad">A swipe and a knob drag are both drags: needs care so a card does not slide when a knob is meant. Smaller knobs (76 px).</li></ul>
+    </div>
+  </div>
+
+  <!-- ───────────────────────── D ───────────────────────── -->
+  <h2><span>D</span>Eight — a module list and eight knobs</h2>
+  <div class="row">
+    <div>
+      <div class="wrap"><div class="screen">
+        <div class="top"><div class="brand">PULSAR</div>
+          <div class="preset"><b>◀</b>TR Hard 808<b>▶</b></div><div class="btn">SAVE</div></div>
+        <div style="position:absolute;left:0;top:52px;bottom:0;width:150px;border-right:1px solid var(--edge);display:flex;flex-direction:column">
+          <div style="flex:1;display:grid;place-items:center;font-size:11px;letter-spacing:.14em;color:var(--muted)">OSC 1</div>
+          <div style="flex:1;display:grid;place-items:center;font-size:11px;letter-spacing:.14em;color:var(--muted)">OSC 2</div>
+          <div style="flex:1;display:grid;place-items:center;font-size:11px;letter-spacing:.14em;color:var(--muted)">WAVETABLE</div>
+          <div style="flex:1;display:grid;place-items:center;font-size:11px;letter-spacing:.14em;color:#fff;background:rgba(255,61,180,.1);box-shadow:inset 3px 0 0 var(--mag)">FILTER</div>
+          <div style="flex:1;display:grid;place-items:center;font-size:11px;letter-spacing:.14em;color:var(--muted)">ENVELOPES</div>
+          <div style="flex:1;display:grid;place-items:center;font-size:11px;letter-spacing:.14em;color:var(--muted)">LFOS</div>
+          <div style="flex:1;display:grid;place-items:center;font-size:11px;letter-spacing:.14em;color:var(--muted)">MATRIX</div>
+          <div style="flex:1;display:grid;place-items:center;font-size:11px;letter-spacing:.14em;color:var(--muted)">EFFECTS</div></div>
+        <div class="scr" style="position:absolute;left:162px;right:12px;top:64px;height:96px">
+          <svg viewBox="0 0 626 96" preserveAspectRatio="none"><path d="M0 40 H380 C450 40 470 12 510 20 C560 30 580 84 626 90" fill="none" stroke="#35e6ff" stroke-width="2.5"/></svg></div>
+        <div style="position:absolute;left:162px;right:12px;top:176px;display:grid;grid-template-columns:repeat(4,1fr);row-gap:16px">
+          <div class="knob"><div class="dial" style="--v:.62;width:96px;height:96px"></div><label>Cutoff</label><small>900 Hz</small></div>
+          <div class="knob"><div class="dial" style="--v:.22;width:96px;height:96px"></div><label>Res</label><small>22 %</small></div>
+          <div class="knob"><div class="dial" style="--v:.5;width:96px;height:96px"></div><label>Drive</label><small>12 dB</small></div>
+          <div class="knob"><div class="dial" style="--v:.66;width:96px;height:96px"></div><label>Env</label><small>+2.6 oct</small></div>
+          <div class="knob"><div class="dial" style="--v:.0;width:96px;height:96px"></div><label>Key</label><small>0 %</small></div>
+          <div class="knob"><div class="dial" style="--v:.0;width:96px;height:96px"></div><label>Vel</label><small>0 oct</small></div>
+          <div class="knob"><div class="dial c" style="--v:.3;width:96px;height:96px"></div><label>Mode</label><small>LP24</small></div>
+          <div class="knob"><div class="dial c" style="--v:.0;width:96px;height:96px;opacity:.3"></div><label style="color:var(--muted)">—</label><small>&nbsp;</small></div>
+        </div>
+      </div></div>
+      <div class="size">800 × 480 · always the same eight places · maps 1:1 onto eight hardware encoders</div>
+    </div>
+    <div class="facts">
+      <p>The way hardware synthesizers do it: a list of modules on the left, and always the same eight knob places on the right, filled by the module chosen.</p>
+      <ul><li class="good">The eight places never move — hands learn them; and if the device later gets eight real encoders under the screen, they are these eight.</li>
+          <li class="good">One tap reaches any module (the list is always there), the largest knobs after A.</li>
+          <li class="bad">The least like the full window; a module with more than eight controls (the oscillators) needs a second bank.</li></ul>
+    </div>
+  </div>
+
+  <h2>What I would build</h2>
+  <p><b>B over A:</b> Play is the home screen (pad, macros, wheels, keys); Edit is A's module pages. If the hardware will have physical encoders,
+     swap A's pages for D's eight places — say so and I will draw that combination.</p>
+  <p class="note">Open questions for you: the real screen's size (800 × 480 is my assumption — 480 × 320 or 1024 × 600 change the knob counts);
+     whether the device has physical knobs or keys; whether Compact should also be offered in the plugin and in Solaris or only in the standalone app.</p>
+</main>
+</body>
+</html>

@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = TR Hard 808
-category = Trap
+category = Bass
 ; trap: a harder 808 — the sine and its thump, driven until it speaks on small speakers, a glide between notes
 osc1.wave = sine
 osc1.octave = -1

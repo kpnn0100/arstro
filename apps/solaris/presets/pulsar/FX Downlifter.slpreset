@@ -1,0 +1,21 @@
+arstro-preset = 1
+type = pulsar
+name = FX Downlifter
+category = FX
+; and falling
+; made by make_presets.py
+volume = -3
+osc1.unison = 7
+osc1.level = 0.5
+sub.noise = 0.7
+penv.amount = 12
+penv.decay = 4000
+filter.cutoff = 10000
+filter.env = -5
+fenv.decay = 4000
+fenv.sustain = 0
+amp.decay = 4500
+amp.sustain = 0
+amp.release = 800
+reverb.on = on
+reverb.mix = 0.35

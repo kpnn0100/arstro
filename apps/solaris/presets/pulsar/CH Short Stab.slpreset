@@ -1,0 +1,28 @@
+arstro-preset = 1
+type = pulsar
+name = CH Short Stab
+category = Chords
+; a chord stab: short, punchy
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 7
+osc1.detune = 0.4
+osc1.level = 0.6
+osc2.wave = saw
+osc2.unison = 7
+osc2.detune = 0.45
+osc2.level = 0.5
+osc2.octave = 1
+filter.cutoff = 2500
+filter.keytrack = 0.4
+amp.attack = 5
+amp.sustain = 0
+amp.release = 140
+comp.on = on
+reverb.on = on
+reverb.mix = 0.22
+width.on = on
+volume = -13
+amp.decay = 220
+filter.env = 2.5
+fenv.decay = 180

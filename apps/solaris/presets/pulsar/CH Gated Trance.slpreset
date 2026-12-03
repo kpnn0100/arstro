@@ -1,0 +1,29 @@
+arstro-preset = 1
+type = pulsar
+name = CH Gated Trance
+category = Chords
+; chopped on the sixteenth
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 7
+osc1.detune = 0.4
+osc1.level = 0.6
+osc2.wave = saw
+osc2.unison = 7
+osc2.detune = 0.45
+osc2.level = 0.5
+osc2.octave = 1
+filter.cutoff = 5000
+filter.keytrack = 0.4
+amp.attack = 5
+amp.sustain = 0.85
+amp.release = 300
+comp.on = on
+reverb.on = on
+reverb.mix = 0.3
+width.on = on
+volume = -13
+pump.on = on
+pump.rate = 1/16
+pump.shape = square
+pump.depth = 1.0

@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = KY Soft Rhodes
+category = Keys
+; mellow, a slow phaser
+; made by make_presets.py
+osc1.wave = sine
+filter.cutoff = 2200
+filter.keytrack = 0.6
+filter.velocity = 1.5
+amp.attack = 1
+amp.decay = 1400
+amp.sustain = 0.2
+amp.release = 420
+velocity = 0.8
+reverb.on = on
+reverb.mix = 0.2
+volume = -10
+osc2.wave = triangle
+osc2.octave = 1
+osc2.level = 0.15
+phaser.on = on
+phaser.rate = 0.25
+phaser.mix = 0.35

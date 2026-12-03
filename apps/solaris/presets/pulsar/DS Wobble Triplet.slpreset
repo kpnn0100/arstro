@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Wobble Triplet
-category = Dubstep
+category = Bass
 ; dubstep: the wobble in triplets — a triangle LFO at 1/8T on the ladder, a second slower one leaning on the resonance so every bar ends differently
 osc1.wave = saw
 osc1.octave = -1

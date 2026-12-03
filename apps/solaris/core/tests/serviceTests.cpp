@@ -3879,8 +3879,18 @@ static void test_the_shipped_presets_load()
         ++n;
     }
     std::printf("    %d shipped presets loaded\n", n);
-    assert(n >= 5);
-    pass("the shipped presets (R-PRESET-1): every one loads onto a device of its type");
+    assert(n >= 140);
+    // P-PRESET-2 (user request 2026-12-03): Pulsar's are filed by what they are — at least twenty in each
+    std::map<std::string, int> filed;
+    for (const auto &x : r.svc.model().presets)
+        if (x.type == "pulsar" && x.name != "Init") ++filed[x.category];
+    for (const char *c : {"Bass", "Lead", "Pad", "Pluck", "Keys", "Chords", "FX"})
+    {
+        if (filed[c] < 20) std::printf("    %s: %d\n", c, filed[c]);
+        assert(filed[c] >= 20);
+    }
+    assert(filed.size() == 7);
+    pass("the shipped presets (R-PRESET-1): every one loads onto a device of its type; Pulsar's in seven feature folders, twenty or more each");
 }
 
 static void test_templates_start_songs()

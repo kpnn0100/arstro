@@ -1,0 +1,22 @@
+arstro-preset = 1
+type = pulsar
+name = LD Square Mono
+category = Lead
+; a hollow square, gliding
+; made by make_presets.py
+osc1.wave = pulse
+osc1.unison = 1
+osc1.detune = 0.2
+filter.cutoff = 4200
+filter.keytrack = 0.5
+amp.attack = 2
+amp.sustain = 0.9
+amp.release = 180
+voice.mode = legato
+voice.glide = 40
+delay.on = on
+delay.mix = 0.2
+reverb.on = on
+reverb.mix = 0.18
+volume = -11
+osc1.width = 0.5

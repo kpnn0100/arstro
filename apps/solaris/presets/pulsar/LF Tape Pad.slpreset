@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = LF Tape Pad
-category = Lo-fi
+category = Pad
 ; lo-fi: a tape pad — soft saws drifting, the wow of an old machine (LFO 3, drawn uneven) on the pitch, dark
 osc1.wave = saw
 osc1.unison = 3

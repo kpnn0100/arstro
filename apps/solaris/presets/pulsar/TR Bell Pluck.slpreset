@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = TR Bell Pluck
-category = Trap
+category = Pluck
 ; trap: the bell that carries the melody — a sine with a clean wavetable two octaves up dying first, a dotted echo
 osc1.wave = sine
 osc1.level = 0.85

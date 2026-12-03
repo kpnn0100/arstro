@@ -1,0 +1,27 @@
+arstro-preset = 1
+type = pulsar
+name = LD Glass Bell Lead
+category = Lead
+; the wavetable's harmonics, glassy
+; made by make_presets.py
+osc1.wave = sine
+osc1.unison = 3
+osc1.detune = 0.2
+filter.cutoff = 6000
+filter.keytrack = 0.5
+amp.attack = 2
+amp.sustain = 0.5
+amp.release = 180
+voice.mode = legato
+voice.glide = 40
+delay.on = on
+delay.mix = 0.2
+reverb.on = on
+reverb.mix = 0.18
+volume = -11
+wt.on = on
+wt.table = harmonics
+wt.position = 0.7
+wt.level = 0.8
+osc1.level = 0.4
+amp.decay = 900

@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = TR Dark Lead
-category = Trap
+category = Lead
 ; trap: a dark lead — a narrow pulse and a saw an octave down, sliding, a little crushed, a short dark room
 osc1.wave = pulse
 osc1.width = 0.22

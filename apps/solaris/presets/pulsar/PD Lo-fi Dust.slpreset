@@ -1,0 +1,28 @@
+arstro-preset = 1
+type = pulsar
+name = PD Lo-fi Dust
+category = Pad
+; crushed a little, slow drift, a dark hall
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 5
+osc1.detune = 0.3
+osc1.level = 0.6
+filter.cutoff = 1800
+filter.keytrack = 0.4
+amp.attack = 400
+amp.sustain = 0.9
+amp.release = 1500
+chorus.on = on
+reverb.on = on
+reverb.decay = 4200
+reverb.mix = 0.35
+width.on = on
+volume = -11
+crush.on = on
+crush.bits = 10
+crush.rate = 14000
+crush.mix = 0.5
+voice.drift = 0.6
+tone.on = on
+tone.high = -6

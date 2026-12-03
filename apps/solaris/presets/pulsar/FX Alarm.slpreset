@@ -1,0 +1,13 @@
+arstro-preset = 1
+type = pulsar
+name = FX Alarm
+category = FX
+; a square alarm on the sixteenth
+; made by make_presets.py
+volume = -12
+osc1.wave = pulse
+lfo.pitch = 5
+lfo.shape = square
+lfo.sync = 1/8
+amp.sustain = 1.0
+filter.cutoff = 5000

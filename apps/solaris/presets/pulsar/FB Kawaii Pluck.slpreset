@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Kawaii Pluck
-category = Future Bass
+category = Pluck
 ; future bass: a small bright pluck — a sine and a clean wavetable two octaves up, very short, a dotted echo; for the fills between the chords
 osc1.wave = sine
 osc1.level = 0.8

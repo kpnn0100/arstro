@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = KY House Piano
+category = Keys
+; bright and compressed, for stabs of chords
+; made by make_presets.py
+osc1.wave = saw
+filter.cutoff = 3500
+filter.keytrack = 0.6
+filter.velocity = 1.5
+amp.attack = 1
+amp.decay = 900
+amp.sustain = 0.2
+amp.release = 420
+velocity = 0.8
+reverb.on = on
+reverb.mix = 0.2
+volume = -14
+osc2.wave = pulse
+osc2.level = 0.4
+filter.env = 2
+fenv.decay = 400
+comp.on = on
+comp.gain = 0

@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = SW Arp Pluck
-category = Synthwave
+category = Pluck
 ; synthwave: the arp — a pulse plucked short, an eighth-note echo bouncing behind it
 osc1.wave = pulse
 osc1.width = 0.35

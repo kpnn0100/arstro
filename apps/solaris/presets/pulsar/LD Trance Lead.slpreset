@@ -1,0 +1,23 @@
+arstro-preset = 1
+type = pulsar
+name = LD Trance Lead
+category = Lead
+; a bright supersaw with a dotted delay
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 7
+osc1.detune = 0.35
+filter.cutoff = 9000
+filter.keytrack = 0.5
+amp.attack = 2
+amp.sustain = 0.9
+amp.release = 180
+voice.mode = legato
+voice.glide = 40
+delay.on = on
+delay.mix = 0.28
+reverb.on = on
+reverb.mix = 0.25
+volume = -11
+delay.time = 375
+delay.feedback = 0.5

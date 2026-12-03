@@ -1,0 +1,14 @@
+arstro-preset = 1
+type = pulsar
+name = FX Wobble Texture
+category = FX
+; a wide wall wobbling on the beat: under a build
+; made by make_presets.py
+volume = -12
+osc1.unison = 7
+lfo.cutoff = 2.5
+lfo.sync = 1/4
+filter.cutoff = 900
+filter.res = 0.4
+amp.sustain = 1.0
+width.on = on

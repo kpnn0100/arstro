@@ -1,0 +1,26 @@
+arstro-preset = 1
+type = pulsar
+name = LD Acid Squelch
+category = Lead
+; a saw through the ladder near self-oscillation, the envelope snapping it
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 1
+osc1.detune = 0.2
+filter.cutoff = 600
+filter.keytrack = 0.5
+amp.attack = 2
+amp.sustain = 0.9
+amp.release = 180
+voice.mode = legato
+voice.glide = 70
+delay.on = on
+delay.mix = 0.2
+reverb.on = on
+reverb.mix = 0.08
+volume = -11
+filter.res = 0.78
+filter.env = 4.2
+fenv.decay = 180
+fenv.sustain = 0.1
+filter.drive = 8

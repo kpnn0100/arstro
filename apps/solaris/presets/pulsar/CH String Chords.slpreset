@@ -1,0 +1,25 @@
+arstro-preset = 1
+type = pulsar
+name = CH String Chords
+category = Chords
+; slow strings under a chord
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 7
+osc1.detune = 0.25
+osc1.level = 0.6
+osc2.wave = saw
+osc2.unison = 7
+osc2.detune = 0.25
+osc2.level = 0.5
+osc2.octave = 1
+filter.cutoff = 3400
+filter.keytrack = 0.4
+amp.attack = 220
+amp.sustain = 0.85
+amp.release = 900
+comp.on = on
+reverb.on = on
+reverb.mix = 0.22
+width.on = on
+volume = -13

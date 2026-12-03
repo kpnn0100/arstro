@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Machine Gun
-category = Dubstep
+category = Bass
 ; dubstep: a saw chopped into sixteenths — LFO 1, a square on the beat, shuts the oscillators between hits; Macro 1 opens the ladder over the bar
 osc1.wave = saw
 osc1.octave = -1

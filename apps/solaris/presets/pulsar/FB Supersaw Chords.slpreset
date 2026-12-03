@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Supersaw Chords
-category = Future Bass
+category = Chords
 ; future bass: two seven-voice supersaws an octave apart, the ladder open — sharp by the voice, not by a boost; a level that falls in a straight line every eighth (peak first); glued by the multiband, a short room
 osc1.wave = saw
 osc1.unison = 7

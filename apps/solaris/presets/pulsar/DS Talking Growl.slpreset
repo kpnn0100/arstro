@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Talking Growl
-category = Dubstep
+category = Bass
 ; dubstep: a growl each NOTE speaks — Env 1 throws the folded wavetable open and lets it fall, Env 2 sweeps a band-pass after it; no LFO, so the rhythm is the notes you play
 osc1.wave = saw
 osc1.octave = -1

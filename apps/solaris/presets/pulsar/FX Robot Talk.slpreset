@@ -1,0 +1,16 @@
+arstro-preset = 1
+type = pulsar
+name = FX Robot Talk
+category = FX
+; a saw through the vowel filter, the LFO choosing the vowel
+; made by make_presets.py
+volume = -12
+osc1.wave = saw
+vowel.on = on
+vowel.resonance = 2.5
+amp.sustain = 1.0
+lfo1.rate = 6.0
+lfo1.shape = random
+mod1.source = lfo 1
+mod1.dest = vowel.vowel
+mod1.amount = 1.0

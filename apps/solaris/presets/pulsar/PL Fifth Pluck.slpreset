@@ -1,0 +1,25 @@
+arstro-preset = 1
+type = pulsar
+name = PL Fifth Pluck
+category = Pluck
+; a fifth stacked on it
+; made by make_presets.py
+osc1.wave = saw
+filter.cutoff = 900
+filter.env = 3.5
+filter.keytrack = 0.5
+fenv.attack = 0
+fenv.decay = 220
+fenv.sustain = 0
+amp.attack = 0
+amp.decay = 350
+amp.sustain = 0
+amp.release = 250
+delay.on = on
+delay.mix = 0.22
+reverb.on = on
+reverb.mix = 0.2
+volume = -10
+osc2.wave = saw
+osc2.semi = 7
+osc2.level = 0.5

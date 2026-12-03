@@ -1,0 +1,16 @@
+arstro-preset = 1
+type = pulsar
+name = FX Pitch Fall
+category = FX
+; falling two octaves
+; made by make_presets.py
+volume = -12
+osc1.unison = 5
+osc1.detune = 0.4
+penv.amount = 24
+penv.decay = 3000
+amp.decay = 3200
+amp.sustain = 0
+amp.release = 600
+reverb.on = on
+reverb.mix = 0.3

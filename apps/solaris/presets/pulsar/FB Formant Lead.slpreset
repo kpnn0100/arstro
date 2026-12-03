@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Formant Lead
-category = Future Bass
+category = Lead
 ; future bass: a lead with a voice — a wavetable of formants under a narrow pulse, sliding between notes; Macro 1 (or the mod wheel) moves the vowel, the vibrato comes late
 osc1.wave = pulse
 osc1.width = 0.3

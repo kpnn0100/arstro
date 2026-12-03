@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Metal Bass
-category = Dubstep
+category = Bass
 ; dubstep: metal — the hard bass crushed to a few bits with a comb moving across it (the flanger, fed back), LFO 2 turning the crusher's rate each bar
 osc1.wave = saw
 osc1.octave = -1

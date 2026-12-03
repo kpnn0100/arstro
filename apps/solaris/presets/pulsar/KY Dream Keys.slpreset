@@ -1,0 +1,23 @@
+arstro-preset = 1
+type = pulsar
+name = KY Dream Keys
+category = Keys
+; soft keys in a long delay and hall
+; made by make_presets.py
+osc1.wave = triangle
+filter.cutoff = 2000
+filter.keytrack = 0.6
+filter.velocity = 1.5
+amp.attack = 1
+amp.decay = 1400
+amp.sustain = 0.2
+amp.release = 420
+velocity = 0.8
+reverb.on = on
+reverb.mix = 0.4
+volume = -10
+delay.on = on
+delay.time = 500
+delay.feedback = 0.5
+delay.mix = 0.3
+reverb.decay = 5000

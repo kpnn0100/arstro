@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = LD Chip Lead
+category = Lead
+; a square through the crusher: a console's lead
+; made by make_presets.py
+osc1.wave = pulse
+osc1.unison = 1
+osc1.detune = 0.2
+filter.cutoff = 6000
+filter.keytrack = 0.5
+amp.attack = 2
+amp.sustain = 0.9
+amp.release = 180
+voice.mode = legato
+voice.glide = 40
+delay.on = on
+delay.mix = 0.25
+reverb.on = on
+reverb.mix = 0.05
+volume = -11
+crush.on = on
+crush.bits = 6
+crush.rate = 11000

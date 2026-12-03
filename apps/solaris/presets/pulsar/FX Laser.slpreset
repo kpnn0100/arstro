@@ -1,0 +1,16 @@
+arstro-preset = 1
+type = pulsar
+name = FX Laser
+category = FX
+; a zap: the pitch dropping in a tenth of a second
+; made by make_presets.py
+volume = -12
+osc1.wave = pulse
+penv.amount = 24
+penv.decay = 110
+amp.decay = 220
+amp.sustain = 0
+amp.release = 80
+filter.cutoff = 9000
+delay.on = on
+delay.mix = 0.25

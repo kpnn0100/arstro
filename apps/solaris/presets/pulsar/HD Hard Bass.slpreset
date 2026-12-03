@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = HD Hard Bass
-category = Hardstyle
+category = Bass
 ; hardstyle: the bass under the kick — a square driven flat, a pitch thump, short and dry
 osc1.wave = pulse
 osc1.octave = -1

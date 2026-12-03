@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = HS Donk Bass
-category = House
+category = Bass
 ; bass house: the donk — a square whose ladder Env 1 knocks open and shut in a few milliseconds, a pitch thump, driven
 osc1.wave = pulse
 osc1.octave = -1

@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = HD Screech Lead
-category = Hardstyle
+category = Lead
 ; hardstyle: the screech — a detuned saw stack through a resonant band-pass that Env 1 opens on every note, distorted hard, wide
 osc1.wave = saw
 osc1.unison = 7

@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = KY FM-ish Bell
+category = Keys
+; the wavetable's harmonics struck
+; made by make_presets.py
+osc1.wave = sine
+filter.cutoff = 3000
+filter.keytrack = 0.6
+filter.velocity = 1.5
+amp.attack = 1
+amp.decay = 2200
+amp.sustain = 0.2
+amp.release = 1500
+velocity = 0.8
+reverb.on = on
+reverb.mix = 0.2
+volume = -10
+wt.on = on
+wt.table = harmonics
+wt.position = 0.85
+wt.posenv = -0.5
+wt.level = 0.7
+osc1.level = 0.5

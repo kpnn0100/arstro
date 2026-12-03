@@ -204,14 +204,16 @@ namespace
         r.settle();
         assert(r.app.browserAmount() == 1.0);
         // its folders: every category a preset names, in name order, each with its count; together, every preset
-        assert(r.app.categoryCount() == 11 && r.app.categoryName(0) == "Init" && r.app.categoryName(1) == "Drum & Bass" && r.app.categoryName(10) == "Trap");
+        // P-PRESET-2: filed by what they are — Init, then Bass, Chords, FX, Keys, Lead, Pad, Pluck — at least twenty each
+        assert(r.app.categoryCount() == 8 && r.app.categoryName(0) == "Init" && r.app.categoryName(1) == "Bass" && r.app.categoryName(7) == "Pluck");
+        for (int k = 1; k < r.app.categoryCount(); ++k) assert(r.app.categorySize(k) >= 20);
         int sum = 0, dub = -1;
         for (int k = 0; k < r.app.categoryCount(); ++k)
         {
             sum += r.app.categorySize(k);
-            if (r.app.categoryName(k) == "Dubstep") dub = k;
+            if (r.app.categoryName(k) == "Bass") dub = k;
         }
-        assert(sum == all + 1 && dub >= 0 && r.app.categorySize(dub) == 12); // the files, and the default (P-UI-8)
+        assert(sum == all + 1 && dub >= 0 && all >= 140); // the files, and the default (P-UI-8)
         // a folder clicked shows its presets; one of them clicked is loaded, and the browser shuts
         r.click(r.app.categoryRect(dub));
         assert(r.app.category() == dub && r.app.browserOpen());
@@ -242,7 +244,7 @@ namespace
         r.click(r.app.presetKey(1));
         assert(r.app.preset() == (was + 1) % (all + 1));
         assert(r.app.key(',', true) && r.app.preset() == was);
-        pass("the preset's name opens a browser of the Init folder and ten category folders (62 presets and the default): a folder, then a preset — loaded, the face turned to it, the browser shut; a click elsewhere shuts it; the steps walk the whole list (P-UI-4, P-UI-6)");
+        pass("the preset's name opens a browser of the Init folder and seven feature folders (twenty or more presets each, and the default): a folder, then a preset — loaded, the face turned to it, the browser shut; a click elsewhere shuts it; the steps walk the whole list (P-UI-4, P-UI-6)");
     }
 
     void test_init_save_and_save_as()

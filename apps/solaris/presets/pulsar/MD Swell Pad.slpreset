@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Swell Pad
-category = Melodic Dubstep
+category = Pad
 ; melodic dubstep: a pad that breathes over four bars — soft saws and a formant wavetable, the filter rising and falling on LFO 3, far back in a long hall; Macro 1 holds it open
 osc1.wave = saw
 osc1.unison = 7

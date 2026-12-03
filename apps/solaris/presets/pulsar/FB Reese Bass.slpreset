@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Reese Bass
-category = Future Bass
+category = Bass
 ; future bass: a reese for the verse — two saws beating against each other over a sine sub, deep (the ladder low), ambient (a slow phaser and a dark room)
 osc1.wave = saw
 osc1.octave = -1

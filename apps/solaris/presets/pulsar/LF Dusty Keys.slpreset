@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = LF Dusty Keys
-category = Lo-fi
+category = Keys
 ; lo-fi: dusty keys — a triangle and a soft pulse, the top rolled off, a few bits lost, a slow wow from LFO 3 on the tuning
 osc1.wave = triangle
 osc1.level = 0.85

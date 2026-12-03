@@ -1,0 +1,22 @@
+arstro-preset = 1
+type = pulsar
+name = PD Bright Wash
+category = Pad
+; wide open and very wide
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 7
+osc1.detune = 0.45
+osc1.level = 0.6
+filter.cutoff = 9000
+filter.keytrack = 0.4
+amp.attack = 400
+amp.sustain = 0.9
+amp.release = 1500
+chorus.on = on
+reverb.on = on
+reverb.decay = 4200
+reverb.mix = 0.45
+width.on = on
+volume = -11
+width.width = 180

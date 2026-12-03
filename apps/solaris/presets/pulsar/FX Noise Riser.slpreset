@@ -1,0 +1,20 @@
+arstro-preset = 1
+type = pulsar
+name = FX Noise Riser
+category = FX
+; white noise, the filter opening over eight seconds
+; made by make_presets.py
+volume = -12
+osc1.level = 0
+sub.noise = 1.0
+filter.mode = bandpass 12
+filter.cutoff = 300
+filter.res = 0.4
+filter.env = 6
+fenv.attack = 8000
+fenv.sustain = 1.0
+amp.attack = 3000
+amp.sustain = 1.0
+amp.release = 200
+reverb.on = on
+reverb.mix = 0.3

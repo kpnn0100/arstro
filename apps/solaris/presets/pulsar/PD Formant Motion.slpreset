@@ -1,0 +1,28 @@
+arstro-preset = 1
+type = pulsar
+name = PD Formant Motion
+category = Pad
+; the wavetable's formants, moved by a slow LFO
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 5
+osc1.detune = 0.3
+osc1.level = 0.35
+filter.cutoff = 2400
+filter.keytrack = 0.4
+amp.attack = 400
+amp.sustain = 0.9
+amp.release = 1500
+chorus.on = on
+reverb.on = on
+reverb.decay = 4200
+reverb.mix = 0.35
+width.on = on
+volume = -11
+wt.on = on
+wt.table = formant
+wt.level = 0.7
+lfo1.rate = 0.12
+mod1.source = lfo 1
+mod1.dest = wt.position
+mod1.amount = 0.45

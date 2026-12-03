@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Screech
-category = Dubstep
+category = Bass
 ; dubstep: a screech for the fill — a synced wavetable an octave up through a resonant band-pass that Env 1 throws upward on each note
 osc1.wave = saw
 osc1.level = 0.5

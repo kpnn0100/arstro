@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Rhythm Bass
-category = Melodic Dubstep
+category = Bass
 ; melodic dubstep: a hard saw-and-square bass cut into eighths by a filter that falls after each one (LFO 2, saw down, on the FX filter) — a rhythm, not a wobble; Macro 1 is how far it closes
 osc1.wave = saw
 osc1.octave = -1

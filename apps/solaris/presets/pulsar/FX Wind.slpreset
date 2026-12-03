@@ -1,0 +1,19 @@
+arstro-preset = 1
+type = pulsar
+name = FX Wind
+category = FX
+; noise through a slow band-pass
+; made by make_presets.py
+volume = -12
+osc1.level = 0
+sub.noise = 1.0
+filter.mode = bandpass 12
+filter.cutoff = 900
+filter.res = 0.55
+lfo.cutoff = 1.6
+lfo.rate = 0.12
+amp.attack = 1500
+amp.sustain = 1.0
+amp.release = 2000
+reverb.on = on
+reverb.mix = 0.4

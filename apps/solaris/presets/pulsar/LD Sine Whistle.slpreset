@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = LD Sine Whistle
+category = Lead
+; a pure sine with a slow vibrato
+; made by make_presets.py
+osc1.wave = sine
+osc1.unison = 1
+osc1.detune = 0.2
+filter.cutoff = 20000
+filter.keytrack = 0.5
+amp.attack = 2
+amp.sustain = 0.9
+amp.release = 180
+voice.mode = legato
+voice.glide = 40
+delay.on = on
+delay.mix = 0.2
+reverb.on = on
+reverb.mix = 0.18
+volume = -11
+lfo.pitch = 0.25
+lfo.rate = 5.2
+lfo.fade = 350

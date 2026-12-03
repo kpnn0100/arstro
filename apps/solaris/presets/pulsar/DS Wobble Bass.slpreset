@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Wobble Bass
-category = Dubstep
+category = Bass
 ; dubstep: THE wobble — a saw and a square under the ladder, LFO 1 (a sine, an eighth long, on the song's beat) opening and closing it; Macro 1 is how far, the mod wheel opens it by hand
 osc1.wave = saw
 osc1.octave = -1

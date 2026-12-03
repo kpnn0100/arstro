@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = SW Analog Bass
-category = Synthwave
+category = Bass
 ; synthwave: the bass — a saw and a square an octave apart, the ladder plucking each eighth, a little chorus
 osc1.wave = saw
 osc1.octave = -1

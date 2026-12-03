@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Slow Wub
-category = Dubstep
+category = Bass
 ; dubstep: a slow, heavy wub — a quarter-note LFO drawn by hand (a fast swell, a long fall) on the ladder and on the drive
 osc1.wave = saw
 osc1.octave = -1

@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = LD Detuned Fifth
+category = Lead
+; the second oscillator a fifth up
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 3
+osc1.detune = 0.2
+filter.cutoff = 5000
+filter.keytrack = 0.5
+amp.attack = 2
+amp.sustain = 0.9
+amp.release = 180
+voice.mode = legato
+voice.glide = 40
+delay.on = on
+delay.mix = 0.2
+reverb.on = on
+reverb.mix = 0.18
+volume = -11
+osc2.wave = saw
+osc2.semi = 7
+osc2.level = 0.6

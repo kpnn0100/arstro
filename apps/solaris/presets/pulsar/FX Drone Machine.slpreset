@@ -1,0 +1,19 @@
+arstro-preset = 1
+type = pulsar
+name = FX Drone Machine
+category = FX
+; a low drone turning in the flanger
+; made by make_presets.py
+volume = -12
+osc1.octave = -2
+osc1.unison = 5
+sub.level = 0.6
+amp.attack = 800
+amp.sustain = 1.0
+amp.release = 2500
+filter.cutoff = 700
+flanger.on = on
+flanger.rate = 0.05
+flanger.feedback = 0.8
+reverb.on = on
+reverb.mix = 0.4

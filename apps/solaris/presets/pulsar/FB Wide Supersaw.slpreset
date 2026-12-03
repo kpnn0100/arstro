@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Wide Supersaw
-category = Future Bass
+category = Chords
 ; future bass: the drop's chord saw, wider — two seven-voice supersaws an octave apart with a wavetable octave on top, straight and flat (no glide, no pitch envelope), its level falling in a line every eighth; Macro 1 opens the filter, Macro 2 adds the room
 osc1.wave = saw
 osc1.unison = 7

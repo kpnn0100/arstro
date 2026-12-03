@@ -1,0 +1,25 @@
+arstro-preset = 1
+type = pulsar
+name = PD Fifth Pad
+category = Pad
+; the second oscillator a fifth up: one key, a chord
+; made by make_presets.py
+osc1.wave = saw
+osc1.unison = 5
+osc1.detune = 0.3
+osc1.level = 0.6
+filter.cutoff = 3000
+filter.keytrack = 0.4
+amp.attack = 400
+amp.sustain = 0.9
+amp.release = 1500
+chorus.on = on
+reverb.on = on
+reverb.decay = 4200
+reverb.mix = 0.35
+width.on = on
+volume = -11
+osc2.wave = saw
+osc2.semi = 7
+osc2.unison = 5
+osc2.level = 0.45

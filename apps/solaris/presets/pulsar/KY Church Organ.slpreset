@@ -1,0 +1,24 @@
+arstro-preset = 1
+type = pulsar
+name = KY Church Organ
+category = Keys
+; pipes: pulses in octaves in a long hall
+; made by make_presets.py
+osc1.wave = pulse
+filter.cutoff = 5000
+filter.keytrack = 0.6
+filter.velocity = 0
+amp.attack = 30
+amp.decay = 1400
+amp.sustain = 1.0
+amp.release = 500
+velocity = 0.8
+reverb.on = on
+reverb.mix = 0.4
+volume = -18
+osc1.width = 0.4
+osc2.wave = pulse
+osc2.octave = 1
+osc2.level = 0.5
+sub.level = 0.4
+reverb.decay = 6000

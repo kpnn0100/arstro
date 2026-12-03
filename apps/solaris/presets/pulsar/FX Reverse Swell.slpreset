@@ -1,0 +1,17 @@
+arstro-preset = 1
+type = pulsar
+name = FX Reverse Swell
+category = FX
+; a slow rise that stops dead: before a downbeat
+; made by make_presets.py
+volume = -12
+osc1.unison = 7
+osc1.detune = 0.4
+amp.attack = 2500
+amp.sustain = 1.0
+amp.release = 20
+filter.cutoff = 500
+filter.env = 4
+fenv.attack = 2500
+reverb.on = on
+reverb.mix = 0.3

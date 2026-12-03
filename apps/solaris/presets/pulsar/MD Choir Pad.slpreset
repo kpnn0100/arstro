@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Choir Pad
-category = Melodic Dubstep
+category = Pad
 ; melodic dubstep: the breakdown's choir — formants from the wavetable and the vowel filter over soft saws, slow in and slow out, far away
 osc1.wave = saw
 osc1.unison = 5

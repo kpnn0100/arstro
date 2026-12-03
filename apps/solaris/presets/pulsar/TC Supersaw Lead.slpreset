@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = TC Supersaw Lead
-category = Trance
+category = Lead
 ; trance: the lead — two seven-voice supersaws, bright, a dotted-eighth echo and a hall; legato so a run slides
 osc1.wave = saw
 osc1.unison = 7

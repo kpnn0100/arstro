@@ -1,0 +1,14 @@
+arstro-preset = 1
+type = pulsar
+name = FX Sub Boom
+category = FX
+; a sine falling under the song
+; made by make_presets.py
+volume = -12
+osc1.wave = sine
+osc1.octave = -2
+penv.amount = 12
+penv.decay = 600
+amp.decay = 3000
+amp.sustain = 0
+amp.release = 1200

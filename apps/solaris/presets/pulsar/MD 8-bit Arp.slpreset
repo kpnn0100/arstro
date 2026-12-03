@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD 8-bit Arp
-category = Melodic Dubstep
+category = Pluck
 ; melodic dubstep: an 8-bit arp for the bars before the snare — one narrow pulse from phase zero, no filter, short
 osc1.wave = pulse
 osc1.width = 0.25

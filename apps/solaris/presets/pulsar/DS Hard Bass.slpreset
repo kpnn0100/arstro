@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = DS Hard Bass
-category = Dubstep
+category = Bass
 ; dubstep: a hard bass — a saw and a square from phase zero over a square sub, driven into the ladder, then the distortion; one voice, no glide
 osc1.wave = saw
 osc1.octave = -1

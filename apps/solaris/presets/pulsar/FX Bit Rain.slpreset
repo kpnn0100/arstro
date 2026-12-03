@@ -1,0 +1,21 @@
+arstro-preset = 1
+type = pulsar
+name = FX Bit Rain
+category = FX
+; tiny crushed notes falling through a delay
+; made by make_presets.py
+volume = -12
+osc1.wave = pulse
+osc1.octave = 2
+crush.on = on
+crush.bits = 5
+amp.decay = 90
+amp.sustain = 0
+amp.release = 60
+delay.on = on
+delay.time = 180
+delay.feedback = 0.75
+delay.mix = 0.5
+lfo.pitch = 12
+lfo.shape = random
+lfo.rate = 11

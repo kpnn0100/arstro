@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = MD Vowel Chords
-category = Melodic Dubstep
+category = Chords
 ; melodic dubstep: chords that sing — a supersaw through the vowel filter, LFO 3 turning the vowel over two bars, Env 1 opening the ladder on each chord
 osc1.wave = saw
 osc1.unison = 7

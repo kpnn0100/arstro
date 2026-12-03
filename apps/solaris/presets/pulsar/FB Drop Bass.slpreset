@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = FB Drop Bass
-category = Future Bass
+category = Bass
 ; future bass: the drop's bass under the chords — a sine with a short thump over a quiet saw an octave up, driven a little, struck with every kick and held flat
 osc1.wave = sine
 osc1.octave = -1

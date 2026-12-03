@@ -86,3 +86,14 @@ level), `shot`, `params`, `presets`, `--help`; exit 2 for usage, 3 for a refusal
 `pulsar render --out x.wav --set filter.cutof=3` → ``refused: Pulsar has no parameter `filter.cutof` ``, exit 3.
 The window: GTK3 through Artboard's `CairoTarget` on the frame clock; sound through `pa_simple` in blocks of 256; every
 ALSA sequencer input connected. **Not verified:** the window, its sound and MIDI on a real display.
+
+### DP-PRESET-2, DP-UI-9, DP-UI-10 (2026-12-03)
+
+- DP-PRESET-2: `apps/solaris/presets/pulsar/` holds 181 presets, their `category` a feature — Bass 24, Lead 28, Pad 28,
+  Pluck 29, Keys 22, Chords 27, FX 23. `tools/make_presets.py` re-files the earlier 62 (table `REFILE`) and writes the 119
+  new ones (`NEW`, each `BASE[kind]` + its own values; files marked `; made by make_presets.py`). Verified: every one
+  loads through Solaris's `preset load` (serviceTests `test_the_shipped_presets_load`: 183 with the two Inits; twenty or
+  more per folder asserted) and through `pulsar render`; rendered peaks 0.10 … 0.97 (none silent, none at full scale —
+  three were, and five were under 0.1: their volumes set). appTests: eight folders (Init first), each ≥ 20. Unjudged by ear.
+- DP-UI-9: see Solaris DR-UI-26 (`FaceLayouts.h` row 2 = 186; fixed size in the app, the plugin, Solaris).
+- DP-UI-10: PROPOSED only — `docs/compact-options.html` (four layouts at 800 × 480; rendered headless and looked at).

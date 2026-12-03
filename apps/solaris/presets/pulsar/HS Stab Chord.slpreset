@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = HS Stab Chord
-category = House
+category = Chords
 ; house: the chord stab — saws and a pulse, the ladder closing in a sixteenth, a plate behind it
 osc1.wave = saw
 osc1.unison = 5

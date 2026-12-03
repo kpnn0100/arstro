@@ -1,7 +1,7 @@
 arstro-preset = 1
 type = pulsar
 name = TC Pluck
-category = Trance
+category = Pluck
 ; trance: the pluck — a supersaw whose ladder shuts in an eighth, the echoes doing the rest
 osc1.wave = saw
 osc1.unison = 7

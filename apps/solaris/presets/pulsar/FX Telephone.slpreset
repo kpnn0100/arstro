@@ -1,0 +1,16 @@
+arstro-preset = 1
+type = pulsar
+name = FX Telephone
+category = FX
+; a thin band: a voice down a wire
+; made by make_presets.py
+volume = -18
+osc1.wave = pulse
+fxfilter.on = on
+fxfilter.mode = bandpass
+fxfilter.cutoff = 1800
+fxfilter.res = 0.5
+amp.sustain = 1.0
+dist.on = on
+dist.drive = 4
+dist.level = -14

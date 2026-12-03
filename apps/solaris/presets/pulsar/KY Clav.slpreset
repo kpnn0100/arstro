@@ -1,0 +1,22 @@
+arstro-preset = 1
+type = pulsar
+name = KY Clav
+category = Keys
+; a narrow pulse, short and funky
+; made by make_presets.py
+osc1.wave = pulse
+filter.cutoff = 2400
+filter.keytrack = 0.6
+filter.velocity = 1.5
+amp.attack = 1
+amp.decay = 500
+amp.sustain = 0.1
+amp.release = 420
+velocity = 0.8
+reverb.on = on
+reverb.mix = 0.06
+volume = -10
+osc1.width = 0.18
+filter.env = 2.5
+fenv.decay = 160
+fenv.sustain = 0.1
