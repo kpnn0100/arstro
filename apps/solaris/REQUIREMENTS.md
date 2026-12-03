@@ -2024,6 +2024,10 @@ a process is the host's (law 12).
   its deck (was 746). A designed face's window (Pulsar, Drum Factory) has no resize corner in Solaris, and the plugin's
   view says it cannot be resized (`canResize` false; any size asked is answered with its own); the standalone was fixed
   already.
+- **R-UI-27 Drum Factory's list shows one kind of drum at a time** ✅ (DR-UI-27) (user request, 2026-12-03: *"add a lot more
+  base preset … need at least 100 kind of wave"*): the 157 recipes are listed by kind — the kind's name and count between
+  two steps (wrapping), its recipes under it, eighteen rows, the wheel scrolling a longer kind (a thumb says where); a
+  tuned drum shows its note, another where it is from. A row clicked is that drum, as before (one `device draw`).
 
 ## R-NFR — non-functional — 📋 SPECIFIED
 

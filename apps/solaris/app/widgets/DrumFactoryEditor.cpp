@@ -2,6 +2,7 @@
 #include "../../../interstellar/app/widgets/TextFit.h"
 #include "../../../../core/DigitalSignalProcessing/src/instrument/DrumFactory.h" // the recipes and the fade: the engine's own
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <limits>
 
@@ -214,6 +215,13 @@ namespace solaris_ui
 
     void DrumFactoryEditor::wheel(Point local, double notches, bool ctrl)
     {
+        if (local.x < kX0 - 6.0)
+        {
+            // R-UI-27: over the list — it scrolls, a row a notch, never past its ends
+            const double most = std::max(0.0, kindRows() * 28.0 - listRect().h);
+            mListScroll = std::clamp(mListScroll - notches * 28.0, 0.0, most);
+            return;
+        }
         if (ctrl) zoomAt(std::clamp(local.x, kX0, kX1), std::pow(1.25, -notches)); // wheel up: closer
         else { mViewA -= notches * mViewSpan * 0.12; clampView(); }
     }
@@ -226,7 +234,35 @@ namespace solaris_ui
             if (b.name == name) return b.r;
         return Rect{};
     }
-    Rect DrumFactoryEditor::kickRect(int k) const { return Rect{12.0, 72.0 + k * 28.0, 184.0, 26.0}; }
+    // R-UI-27: over a hundred recipes — the list shows one kind at a time, scrolled by the wheel
+    Rect DrumFactoryEditor::listRect() const { return Rect{12.0, 76.0, 184.0, 18 * 28.0}; } // to the root's readout under it
+    Rect DrumFactoryEditor::kindRect(int dir) const
+    {
+        return dir < 0 ? Rect{12.0, 50.0, 22.0, 20.0} : dir > 0 ? Rect{174.0, 50.0, 22.0, 20.0} : Rect{36.0, 50.0, 136.0, 20.0};
+    }
+    std::string DrumFactoryEditor::kindName() const { return DrumFactory::kinds()[(size_t)mKind]; }
+    int DrumFactoryEditor::kindRows() const
+    {
+        int n = 0;
+        for (const auto &k : DrumFactory::kicks()) n += k.kind == kindName() ? 1 : 0;
+        return n;
+    }
+    void DrumFactoryEditor::setKind(int k)
+    {
+        const int n = (int)DrumFactory::kinds().size();
+        mKind = ((k % n) + n) % n;
+        mListScroll = 0.0;
+    }
+    Rect DrumFactoryEditor::kickRect(int k) const
+    {
+        const auto &all = DrumFactory::kicks();
+        if (k < 0 || k >= (int)all.size() || all[(size_t)k].kind != kindName()) return Rect{};
+        int row = 0;
+        for (int i = 0; i < k; ++i) row += all[(size_t)i].kind == kindName() ? 1 : 0;
+        const Rect l = listRect();
+        const Rect r{l.x, l.y + row * 28.0 - mListScroll, l.w, 26.0};
+        return r.y < l.y - 0.5 || r.bottom() > l.bottom() + 0.5 ? Rect{} : r;
+    }
     Rect DrumFactoryEditor::sliderRect(const std::string &param) const
     {
         const int i = param == "tune" ? 0 : param == "volume" ? 1 : param == "velocity" ? 2 : -1;
@@ -442,6 +478,8 @@ namespace solaris_ui
                 if (b.r.contains(local)) { press(b.name); return true; }
             for (const auto &b : toneButtons())
                 if (b.r.contains(local)) { press(b.name); return true; }
+            if (kindRect(-1).contains(local)) { setKind(mKind - 1); return true; }
+            if (kindRect(1).contains(local)) { setKind(mKind + 1); return true; }
             for (int k = 0; k < kickCount(); ++k)
                 if (kickRect(k).contains(local)) { loadKick(k); return true; }
             return true;
@@ -514,22 +552,50 @@ namespace solaris_ui
         };
         readout("GUIDE", mGuide ? noteName(mGuide) : std::string("off"), toolRect("guide-"));
         readout("ROOT", noteName(root()), toolRect("root-"));
-        // the kicks
-        t.setFill(palette::mutedForeground());
-        t.drawText("KICKS", 16.0, 62.0, 9.0, font::sansSemiBold(), 0.16 * 9.0);
+        // the recipes, one kind at a time (R-UI-27): its name between two steps, then its list
+        for (int dir = -1; dir <= 1; dir += 2)
+        {
+            const Rect st = kindRect(dir);
+            drawRoundedRect(t, st, radius::control(), Paint::filledStroked(surface::screenBg(), palette::border(), 1.0));
+            const double ax = st.x + st.w * 0.5, ay = st.y + st.h * 0.5;
+            t.setFill(palette::mutedForeground());
+            t.beginPath(); t.moveTo(ax + 3.5 * dir, ay); t.lineTo(ax - 2.5 * dir, ay - 4.5); t.lineTo(ax - 2.5 * dir, ay + 4.5); t.closePath();
+            t.fillPath();
+        }
+        {
+            const Rect kr = kindRect(0);
+            std::string kn = kindName();
+            for (auto &c : kn) c = (char)std::toupper((unsigned char)c);
+            kn += "  \xC2\xB7  " + std::to_string(kindRows());
+            t.setFill(palette::primary());
+            t.drawText(kn, kr.x + (kr.w - t.measureText(kn, 9.5, font::sansSemiBold()) - (double)kn.size() * 0.14 * 9.5) * 0.5, textfit::baseline(kr.y + kr.h * 0.5, 9.5), 9.5,
+                       font::sansSemiBold(), 0.14 * 9.5);
+        }
         for (int k = 0; k < kickCount(); ++k)
         {
             const Rect r = kickRect(k);
+            if (r.w <= 0.0) continue;
             const auto &kk = DrumFactory::kicks()[(size_t)k];
             t.setFill(palette::foreground());
-            t.drawText(kk.name, r.x + 6.0, textfit::baseline(r.y + r.h * 0.5, 11.5), 11.5, font::sans());
-            const std::string tag = noteName(kk.root());
+            t.drawText(textfit::ellipsize(t, kk.name, r.w - 44.0, 11.5, font::sans()), r.x + 6.0, textfit::baseline(r.y + r.h * 0.5, 11.5), 11.5, font::sans());
+            const std::string tag = kk.tuned() ? noteName(kk.root()) : kk.tag; // a tuned drum's note; else where it is from
             t.setFill(palette::mutedForeground());
             t.drawText(tag, r.right() - 6.0 - t.measureText(tag, 9.5, font::mono()), textfit::baseline(r.y + r.h * 0.5, 9.5), 9.5, font::mono());
         }
+        {
+            // more than the list holds: a thumb at its right says where it is
+            const Rect l = listRect();
+            const double all = kindRows() * 28.0;
+            if (all > l.h + 0.5)
+            {
+                const double th = std::max(18.0, l.h * l.h / all), ty = l.y + (l.h - th) * mListScroll / (all - l.h);
+                drawRoundedRect(t, Rect{l.right() + 2.0, ty, 3.0, th}, 1.5, Paint::filled(palette::border()));
+            }
+        }
         t.setFill(palette::mutedForeground());
-        t.drawText("Click a kick to start from it.", 16.0, kickRect(kickCount()).y + 14.0, 10.0, font::sans());
-        t.drawText("Ctrl+wheel zooms, Ctrl+drag moves.", 16.0, kickRect(kickCount()).y + 30.0, 10.0, font::sans());
+        t.drawText("Click a drum to start from it.", 16.0, 660.0, 10.0, font::sans());
+        t.drawText("Wheel here scrolls the list.", 16.0, 676.0, 10.0, font::sans());
+        t.drawText("Ctrl+wheel zooms, Ctrl+drag moves.", 16.0, 692.0, 10.0, font::sans());
 
         // ── the wave and its ruler ──
         const auto &cs = cycles();

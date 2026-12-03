@@ -4709,3 +4709,10 @@ now), the kit's pad names. Shots removed: piano-, wavetable-, fm-, analog-, samp
 at the screen's right, switches one row), `screenRect`. `FloatWindow::setFixedSize` (the grip hidden) for `machine || drum`
 in `WindowLayer::openDevice`; `InstrumentEditor::fixedSize`, `X11View` `canResize` / `checkSizeConstraint`. Tests: uiTests
 `test_pulsars_window_is_the_standalones` (fixed, under 720 high); appTests (under 700, fixed). Frames looked at: all four pages.
+
+### DR-UI-27 Drum Factory's list by kind (R-UI-27, 2026-12-03)
+
+`DrumFactoryEditor`: `mKind`, `kindRect`, `setKind`, `kindRows`, `listRect` (18 rows), `kickRect(k)` — the recipe's row in
+the kind shown, empty otherwise or when scrolled out; `wheel` over the list scrolls it. Test: plugins/tests/editorTests
+`test_drum_factorys_list_shows_a_kind_at_a_time` (the steps wrap, the wheel brings the last kick, a snare clicked is a
+snare: thousands of zero crossings a second). Frame looked at (the Snare list).

@@ -13,6 +13,7 @@
 #include "widgets/AnalogFace.h"
 #include "base/AudioConfig.h"
 #include "equalizer/StateVariableFilter.h"
+#include "instrument/DrumFactory.h"
 #include "../../../cosmo/widgets/SliderRow.h"
 #include <cairo/cairo.h>
 #include <cmath>
@@ -488,6 +489,55 @@ namespace
         pass("Pulsar's editor: 40 modules on four pages, the first a DESIGNED layout a wider window does not move; Env 1…3 a stack with a tab each; LFO 1's badge dragged onto the cutoff takes a matrix slot (one edit of three values), its dot sets the amount and clears it; a tab fades its page in; the rack in the signal's order; a selector stepped and dragged (R-INST-14, R-UI-20, R-UI-21, R-UI-22)");
     }
 
+    void test_drum_factorys_list_shows_a_kind_at_a_time()
+    {
+        // R-UI-27 (user request 2026-12-03: "add a lot more base preset, more like punchy kick, dubstep kick, hi hat, snare,
+        // need at least 100 kind of wave"): the list shows ONE kind — stepped through with its two keys, scrolled by the
+        // wheel — and a row clicked is that drum, rendered and given to the host
+        using arstro::solaris_ui::DrumFactoryEditor;
+        Rig r("drumfactory");
+        r.settle();
+        DrumFactoryEditor *d = r.editor.drum();
+        const auto &all = arstro::DrumFactory::kicks();
+        assert(all.size() >= 100 && d->kindName() == "Kick" && d->kindRows() >= 40);
+        assert(d->kickRect(0).w == 0.0 && d->kickRect(1).w > 0.0);            // 808 Long is an 808; Punchy House the first kick
+        // more kicks than the list holds: the last is out of it until the wheel brings it
+        int lastKick = -1;
+        for (int k = 0; k < (int)all.size(); ++k)
+            if (all[(size_t)k].kind == "Kick") lastKick = k;
+        assert(d->kickRect(lastKick).w == 0.0);
+        const artboard::Rect l = d->listRect();
+        for (int n = 0; n < 60; ++n) r.editor.wheel(l.x + 20.0, l.y + 40.0, -1.0, r.now, false);
+        r.frame();
+        assert(d->kickRect(lastKick).w > 0.0 && d->kickRect(lastKick).bottom() <= l.bottom() + 0.5 && d->kickRect(1).w == 0.0);
+        // the steps: Kick → 808 → Snare; back from the first wraps to the last kind
+        auto step = [&](int dir) { const artboard::Rect s = d->kindRect(dir); r.click(s.x + s.w * 0.5, s.y + s.h * 0.5); r.settle(); };
+        step(1);
+        assert(d->kindName() == "808" && d->kickRect(0).w > 0.0);
+        step(1);
+        assert(d->kindName() == "Snare" && d->kindRows() >= 20);
+        int snare = -1;
+        for (int k = 0; k < (int)all.size() && snare < 0; ++k)
+            if (all[(size_t)k].kind == "Snare") snare = k;
+        const int rev0 = r.controller.sampleRevision();
+        const artboard::Rect row = d->kickRect(snare);
+        r.click(row.x + row.w * 0.5, row.y + row.h * 0.5);
+        r.settle();
+        assert(r.controller.sampleRevision() == rev0 + 1 && d->root() == all[(size_t)snare].root());
+        // it IS a snare: a band of noise — it crosses zero thousands of times a second, where a kick does a hundred
+        const auto &y = r.controller.sample();
+        int zc = 0;
+        for (size_t i = 1; i < y.size(); ++i) zc += (y[i - 1] < 0) != (y[i] < 0);
+        const double perSecond = zc * r.controller.sampleRate() / (double)y.size();
+        std::printf("    %s: %.0f zero crossings a second\n", all[(size_t)snare].name.c_str(), perSecond);
+        assert(perSecond > 1500.0);
+        r.write("plugin-editor-drumfactory-snares");
+        for (int k = 0; k < 2; ++k) step(-1);
+        step(-1);
+        assert(d->kindName() == arstro::DrumFactory::kinds().back());
+        pass("Drum Factory's list (R-UI-27): over a hundred recipes, one kind at a time — its steps (wrapping), the wheel scrolling a long kind; a snare clicked is rendered and given to the host, and is a snare");
+    }
+
     void test_drum_factorys_editor_draws_in_tune()
     {
         // R-UI-24: Drum Factory's plugin editor is its own face — the wave drawn with tools, the tone curve that retunes
@@ -575,6 +625,7 @@ namespace
 int main()
 {
     test_drum_factorys_editor_draws_in_tune();
+    test_drum_factorys_list_shows_a_kind_at_a_time();
     test_pulsars_editor_is_the_machine();
     test_a_drag_is_the_hosts_edit_with_the_shared_mapping();
     test_a_host_change_eases_in_and_is_lit();

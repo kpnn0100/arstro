@@ -59,7 +59,15 @@ namespace solaris_ui
         artboard::Rect toneRect() const;          // the tone curve's lane
         artboard::Rect overviewRect() const;
         artboard::Rect toolRect(const std::string &name) const; // "blank" "pencil" "smooth" "level" "fade" "shape" "nofade" "normalize" "play" "snap" "even" "tail" "guide-" "guide+" "root-" "root+"
+        /** The recipe `k`'s row in the list — empty when it is of another kind than the one shown, or scrolled out of it. */
         artboard::Rect kickRect(int k) const;
+        // R-UI-27: the list shows ONE kind (Kick, 808, Snare …) at a time — its steps, its name; the wheel scrolls it
+        artboard::Rect kindRect(int dir) const;   // −1 the step before · 0 its name · +1 the step after
+        int kind() const { return mKind; }
+        std::string kindName() const;
+        void setKind(int k);
+        int kindRows() const;                     // how many recipes the kind shown has
+        artboard::Rect listRect() const;
         artboard::Rect keyRect(int note) const;   // the keybed: C1 … C3
         artboard::Rect sliderRect(const std::string &param) const; // "tune" "volume" "velocity"
         Tool tool() const { return mTool; }
@@ -112,6 +120,8 @@ namespace solaris_ui
         std::string mSlider;
         double mHover = -1.0;                     // the sample under the pointer, −1 when it is away
         int mHoverTool = -1;
+        int mKind = 0;                            // R-UI-27: the kind of drum the list shows
+        double mListScroll = 0.0;
         artboard::AnimatedProperty mWaveIn{1.0};
         double mNowMs = 0.0;
     };

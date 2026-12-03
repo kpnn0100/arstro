@@ -39,7 +39,7 @@ make me some prototype designs on local host first."*
 - **F-CORE-3 Play it at the correct tone**: the sample has a root note; a key plays it transposed from that root, so
   a kick drawn to end on F sits on F and follows the song's key.
 - **F-CORE-4 Start from a kick**: presets for every kind of kick (long 808, punchy house, short trap, techno, hard,
-  sub drop, snappy, soft …), each a starting point to modify.
+  sub drop, snappy, soft …), each a starting point to modify. **AMENDED (user, 2026-12-03: "add a lot more base preset, more like punchy kick, dubstep kick, hi hat, snare, need at least 100 kind of wave"): 157 recipes in nine kinds — Kick, 808, Snare, Clap, Hat, Cymbal, Tom, Perc, FX (DSP REQ-drumfactory-7); the list shows one kind at a time, stepped and scrolled (Solaris R-UI-27).**
 - **F-CORE-5 Arstro's design**, and one instrument in three places as Pulsar is: a VST3 plugin, an application, an
   instrument in Solaris. (**AMENDED (user, 2026-12-02: "make the plugin for me name Drum Factory by arstro … add
   pulsar and drum factory to solaris"):** built as the plugin "Drum Factory by arstro" and as Solaris's instrument;
