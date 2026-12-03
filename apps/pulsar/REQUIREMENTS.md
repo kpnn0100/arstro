@@ -70,6 +70,8 @@ mock-up is replaced.
   SAVE AS beside the name. Save writes over the user's own preset; on Init or a shipped preset it is Save As. Save As takes
   a name typed into the nameplate (Enter saves, Backspace erases, Escape lets go) and writes `<name>.slpreset` into the
   user's folder (Solaris's `preset save` folder); "Init" is refused.
+- **P-UI-9 A short window of one size** ✅ (DP-UI-9) (user request, 2026-12-03): 1170 × 672 (was 746) — the second row no taller
+  than its modules need; never resized, in the app, the plugin or Solaris (Solaris R-UI-26).
 
 ## P-CLI — with no window — ✅ BUILT (DP-CLI-1)
 

@@ -117,7 +117,9 @@ namespace solaris_ui
         // ── R-UI-22: a DESIGNED layout (FaceLayouts.h). `designWidth` > 0: the face is laid out at that width whatever
         //    the window's, centred in a wider one — a window's size never moves a control. `fixed`: per page, each
         //    module's rectangle and knob columns; a module of several groups is a STACK with a tab per group.
-        struct FixedModule { std::vector<std::string> prefixes; double x = 0, y = 0, w = 0, h = 0; int cols = 4; };
+        /** `side` (R-UI-26): the module's knobs stand in a column BESIDE its screen, its switches share one row under it —
+         *  a short module with a large screen (the LFO, whose screen is drawn into). */
+        struct FixedModule { std::vector<std::string> prefixes; double x = 0, y = 0, w = 0, h = 0; int cols = 4; bool side = false; };
         struct FixedPage { std::string page; std::vector<FixedModule> modules; };
         std::vector<FixedPage> fixed;
         double designWidth = 0.0;
@@ -230,6 +232,8 @@ namespace solaris_ui
             int page = 0;                           // R-UI-20
             bool hidden = false;                    // … on another page: no box, no controls
             double screenH = kScreenH;              // a Hardware screen takes its row's spare height
+            bool side = false;                      // R-UI-26: knobs beside the screen, switches in one row (its design's)
+            double screenW = 0.0;                   // … the screen's width then (0: the module's)
         };
         int find(const std::string &section, const std::string &suffix, int s) const; // a control of section s by its name's tail
         double liveValue(int i) const;              // a control's DRAWN value, engineering units

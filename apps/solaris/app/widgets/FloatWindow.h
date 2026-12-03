@@ -72,6 +72,9 @@ namespace solaris_ui
         void advance(double nowMs) override;
         bool hitTest(const artboard::Point &p) const override { return mWanted && Segment::hitTest(p); }
         bool resizing() const; // its corner in hand (R-UI-14)
+        /** R-UI-26: a window of a designed face (Pulsar, Drum Factory) keeps its one size: no corner to resize it by. */
+        void setFixedSize(bool fixed);
+        bool fixedSize() const { return mFixed; }
 
         std::function<void()> onClosed;
 
@@ -84,6 +87,7 @@ namespace solaris_ui
         std::string mKey, mTitle;
         std::shared_ptr<artboard::Segment> mContent;
         std::shared_ptr<ResizeGrip> mGrip;
+        bool mFixed = false;
         bool mWanted = false, mApplied = false, mDragging = false;
         artboard::Point mGrab{0, 0};
         artboard::AnimatedProperty mAppear{0.0};

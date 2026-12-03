@@ -23,7 +23,7 @@ namespace solaris_ui
         if (type != "pulsar") return;
         // 1170 wide: 32.5 either side (a rail and the padding), 1105 of modules, 6.5 between them.
         face.designWidth = 1170.0;
-        const double top = AnalogFace::kPad + AnalogFace::kBrandH, row1 = 306.0, row2 = 268.0, y2 = top + row1 + AnalogFace::kGap;
+        const double top = AnalogFace::kPad + AnalogFace::kBrandH, row1 = 306.0, row2 = 186.0, y2 = top + row1 + AnalogFace::kGap;
         AnalogFace::FixedPage main;
         main.page = "Main";
         main.modules = {
@@ -37,7 +37,8 @@ namespace solaris_ui
             // onto a knob, a tab each; the macros; how the keys behave
             {{"amp"}, 32.5, y2, 230.0, row2, 4},
             {{"env1", "env2", "env3"}, 269.0, y2, 240.0, row2, 4},
-            {{"lfo1", "lfo2", "lfo3"}, 515.5, y2, 250.0, row2, 1},
+            // (R-UI-26: the row is short — the LFO's knob beside its screen, its two selectors in one row under it)
+            {{"lfo1", "lfo2", "lfo3"}, 515.5, y2, 250.0, row2, 1, true},
             {{"macro"}, 772.0, y2, 180.0, row2, 2},
             {{"voice"}, 958.5, y2, 179.0, row2, 3},
         };

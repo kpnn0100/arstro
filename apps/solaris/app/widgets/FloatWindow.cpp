@@ -251,6 +251,7 @@ namespace solaris_ui
             w = drum ? &place(std::make_shared<FloatWindow>(key, panel), DrumFactoryEditor::kWidth + 2.0, DrumFactoryEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
               : machine ? &place(std::make_shared<FloatWindow>(key, panel), 1172.0, machineHeight(*panel))
               : instrument ? &place(std::make_shared<FloatWindow>(key, panel), 820.0, 580.0) : &place(std::make_shared<FloatWindow>(key, panel), 390.0, 520.0);
+            if (machine || drum) w->setFixedSize(true); // R-UI-26: a designed face, one size
         }
         w->open();
         bind(mModel, mInteracting); // its title, now
@@ -346,6 +347,12 @@ namespace solaris_ui
     }
 
     bool FloatWindow::resizing() const { return mGrip && mGrip->held(); }
+    void FloatWindow::setFixedSize(bool fixed)
+    {
+        mFixed = fixed;
+        if (mGrip) mGrip->visible = !fixed;
+    }
+
 
     Cursor WindowLayer::dragCursor() const
     {

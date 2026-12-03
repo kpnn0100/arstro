@@ -101,6 +101,8 @@ namespace solaris_ui
         static constexpr double kMachineWidth = 1170.0, kMachineHeight = 780.0; // a hardware face (R-UI-19): wider, and no taller than a laptop's screen — the rest scrolls
         /** The size a host should open it at: an instrument's face, as tall as its modules need at kFaceWidth. */
         void preferredSize(double &w, double &h);
+        /** R-UI-26: a designed face (Pulsar, Drum Factory) has ONE size — a host does not resize it. */
+        bool fixedSize() const;
 
         InstrumentEditor(const DeviceType &type, ParamAccess &access);
         void setSize(double w, double h);

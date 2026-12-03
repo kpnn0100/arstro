@@ -2017,6 +2017,13 @@ a process is the host's (law 12).
   (a new key takes over), released with a fade, not the voice's own release; the wheels move nothing in Solaris (no live
   expression into a preview yet). Drum Factory has no standalone application: its plugin and Solaris share
   `DrumFactoryEditor` already (R-UI-24).
+- **R-UI-26 Pulsar's window is short and of one size** ✅ (DR-UI-26) (user request, 2026-12-03: *"fix the UI: the second row take
+  too much space, make the height of windows too much, shrink that down and let the UI fixed size, don't let user
+  adjust"*): the Main page's second row is 186 high (was 268) — the LFO's knob stands beside its screen and its two
+  selectors share one row (`FixedModule::side`), so the screen it is drawn into is no smaller; the window is 672 high with
+  its deck (was 746). A designed face's window (Pulsar, Drum Factory) has no resize corner in Solaris, and the plugin's
+  view says it cannot be resized (`canResize` false; any size asked is answered with its own); the standalone was fixed
+  already.
 
 ## R-NFR — non-functional — 📋 SPECIFIED
 

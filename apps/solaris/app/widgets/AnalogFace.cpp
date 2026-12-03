@@ -317,7 +317,7 @@ namespace solaris_ui
     {
         const Section &s = mSections[(size_t)section];
         if (s.hidden || s.screen == Screen::None) return Rect{};
-        return Rect{s.box.x + kPad, s.box.y - scroll + kTitleH, s.box.w - 2.0 * kPad, s.screenH};
+        return Rect{s.box.x + kPad, s.box.y - scroll + kTitleH, s.screenW > 0.0 ? s.screenW : s.box.w - 2.0 * kPad, s.screenH};
     }
 
     Rect AnalogFace::curveInner(int section) const
@@ -483,9 +483,40 @@ namespace solaris_ui
         // a Hardware screen takes the height its module has to spare, so a short module beside a tall one shows a
         // larger curve, not a gap (R-UI-20)
         s.screenH = kScreenH + (hardware() && s.screen != Screen::None ? std::min(97.5, std::max(0.0, s.box.h - s.naturalH)) : 0.0);
+        const double innerX = s.box.x + kPad, innerW = s.box.w - 2.0 * kPad;
+        s.screenW = 0.0;
+        if (s.side && s.screen != Screen::None)
+        {
+            // R-UI-26: the screen takes the height the module has (over one row of switches), the knobs a column at its
+            // right, the switches one row under both
+            const int sw = std::max(0, s.switches);
+            s.screenW = innerW - cellW() - kGap;
+            s.screenH = std::max(kScreenH, s.box.h - kTitleH - kPad - (sw > 0 ? kGap + switchH() : 0.0));
+            const double top = s.box.y + kTitleH;
+            int k = 0, n = 0;
+            for (int ci : s.controls)
+            {
+                Control &c = mControls[(size_t)ci];
+                if (c.power) c.cell = neon() ? Rect{s.box.x + kPad - 3.25, s.box.y + (kTitleH - 16.25) * 0.5 + 1.0, 16.25, 16.25}
+                                             : Rect{s.box.right() - kPad - 9.75 - kPowerW, s.box.y + (kTitleH - 16.25) * 0.5 + 1.0, kPowerW, 16.25};
+                else if (!c.knob)
+                {
+                    const double w = (innerW - (sw - 1) * kGap) / std::max(1, sw);
+                    c.cell = Rect{innerX + k * (w + kGap), top + s.screenH + kGap, w, switchH()};
+                    ++k;
+                }
+            }
+            const double colH = s.knobs * cellH(), y0 = top + std::max(0.0, (s.screenH - colH) * 0.5);
+            for (int ci : s.controls)
+                if (mControls[(size_t)ci].knob && !mControls[(size_t)ci].curve)
+                {
+                    mControls[(size_t)ci].cell = Rect{innerX + s.screenW + kGap, y0 + n * cellH(), cellW(), cellH()};
+                    ++n;
+                }
+            return;
+        }
         // inside: the screen, the switches, then the knobs centred in what is left
         double cy = s.box.y + kTitleH + (s.screen != Screen::None ? s.screenH + kGap : 0.0);
-        const double innerX = s.box.x + kPad, innerW = s.box.w - 2.0 * kPad;
         for (int ci : s.controls)
             if (mControls[(size_t)ci].power)
             {
@@ -543,6 +574,7 @@ namespace solaris_ui
                     Section &s = mSections[k];
                     if (std::find(m.prefixes.begin(), m.prefixes.end(), s.prefix) == m.prefixes.end()) continue;
                     s.box = box;
+                    s.side = m.side;
                     if (s.stack >= 0) mStackBox[(size_t)s.stack] = box;
                     placeInside(s);
                 }
@@ -1382,7 +1414,7 @@ namespace solaris_ui
             }
             if (s.screen != Screen::None)
             {
-                const Rect screen{box.x + kPad, box.y + kTitleH, box.w - 2.0 * kPad, s.screenH};
+                const Rect screen{box.x + kPad, box.y + kTitleH, s.screenW > 0.0 ? s.screenW : box.w - 2.0 * kPad, s.screenH};
                 paintScreen(t, s, si, screen);
                 if (hw) paintGlass(t, screen);
             }

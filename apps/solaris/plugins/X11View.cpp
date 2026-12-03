@@ -127,11 +127,19 @@ namespace vst3
                 return kResultTrue;
             }
 
-            tresult PLUGIN_API canResize() SMTG_OVERRIDE { return kResultTrue; }
+            tresult PLUGIN_API canResize() SMTG_OVERRIDE { return mEditor.fixedSize() ? kResultFalse : kResultTrue; } // R-UI-26
 
             tresult PLUGIN_API checkSizeConstraint(ViewRect *r) SMTG_OVERRIDE
             {
                 if (!r) return kInvalidArgument;
+                if (mEditor.fixedSize())
+                {
+                    double w = 0, h = 0;
+                    mEditor.preferredSize(w, h); // its one size, whatever is asked
+                    r->right = r->left + (int32)w;
+                    r->bottom = r->top + (int32)h;
+                    return kResultTrue;
+                }
                 if (r->getWidth() < (int32)solaris_ui::InstrumentEditor::kMinWidth) r->right = r->left + (int32)solaris_ui::InstrumentEditor::kMinWidth;
                 if (r->getHeight() < (int32)solaris_ui::InstrumentEditor::kMinHeight) r->bottom = r->top + (int32)solaris_ui::InstrumentEditor::kMinHeight;
                 return kResultTrue;

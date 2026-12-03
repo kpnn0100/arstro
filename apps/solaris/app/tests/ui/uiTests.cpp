@@ -580,6 +580,8 @@ static void test_pulsars_window_is_the_standalones()
     auto &p = *wl.devicePanel("dv_1");
     auto *deck = p.pulsarDeck();
     assert(deck && p.headerH() == 0.0 && deck->presetName() == "Init");
+    // R-UI-26: one size — no corner to resize it by; short enough for a laptop (the second row no taller than it needs)
+    assert(wl.window("dev:dv_1")->fixedSize() && wl.window("dev:dv_1")->height.value() < 720.0);
     const artboard::Rect win = world(p, artboard::Rect{0, 0, p.width.value(), p.height.value()});
     const artboard::Rect k60 = world(p, deck->keyRect(60));
     assert(k60.w > 0.0 && k60.bottom() <= win.bottom() + 0.5);               // the keybed in the window, under the face

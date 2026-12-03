@@ -95,6 +95,8 @@ namespace solaris_ui
         h = kHeight;
     }
 
+    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPanel->bare; }
+
     void InstrumentEditor::setSize(double w, double h)
     {
         mW = std::max(kMinWidth, w);

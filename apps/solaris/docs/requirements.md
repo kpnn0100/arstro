@@ -4702,3 +4702,10 @@ now), the kit's pad names. Shots removed: piano-, wavetable-, fm-, analog-, samp
 `Timeline` RightClick on a track header: the lane menu's last item, after `ContextMenu::Item::sep()`, sends `strip delete
 <owner> --with-clips`; `MixerDock`'s strip menu sends the same for `kind == "instrument"`. Test: uiTests
 `test_an_instrument_is_deleted_from_its_menu` (one line, the strip and its clips gone, one undo restores both).
+
+### DR-UI-26 Pulsar's window: short, one size (R-UI-26, 2026-12-03)
+
+`FaceLayouts.h` row2 = 186, the LFO stack `side`; `AnalogFace::placeInside` (the `side` branch: `screenW`, knobs in a column
+at the screen's right, switches one row), `screenRect`. `FloatWindow::setFixedSize` (the grip hidden) for `machine || drum`
+in `WindowLayer::openDevice`; `InstrumentEditor::fixedSize`, `X11View` `canResize` / `checkSizeConstraint`. Tests: uiTests
+`test_pulsars_window_is_the_standalones` (fixed, under 720 high); appTests (under 700, fixed). Frames looked at: all four pages.

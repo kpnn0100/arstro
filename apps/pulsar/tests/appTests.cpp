@@ -107,6 +107,7 @@ namespace
     {
         Rig r;
         r.settle();
+        assert(r.app.height() < 700.0 && r.app.editor().fixedSize()); // P-UI-9: a short second row; one size, never resized
         auto *face = r.app.editor().panel().face();
         assert(face && face->hardware() && face->brand == "Pulsar");                 // the plugin's own editor, not a second face
         assert(r.app.width() == arstro::solaris_ui::InstrumentEditor::kMachineWidth);
