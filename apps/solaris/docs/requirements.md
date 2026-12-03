@@ -4748,3 +4748,10 @@ strip added are not. Mutant seen red: the notes-only path switched off.
 - R-LANE-7: `K::StripDuplicate` (`ServiceEdit.cpp`); `Timeline` lane menu and `MixerDock` strip menu "Duplicate
   Instrument". Tests: serviceTests `test_an_instrument_is_duplicated`, uiTests
   `test_an_instrument_is_duplicated_from_its_menu`.
+
+### DR-INST-17 A drum by name (R-INST-17, 2026-12-03)
+
+`Command.cpp` `K::DeviceRecipes` and `device draw`'s `--recipe`; `SolarisService.cpp`: `dispatch` lists
+`DrumFactory::kicks()` by kind (`mutates`: reading), `deviceDraw` renders `DrumFactory::renderKick(recipe, sampleRate)`
+in place of `--data` and sets `root` to `Kick::root()` (or `--root`). Test: serviceTests
+`test_a_drum_is_asked_for_by_name`. Used by the sound-design skill's `scripts/festival.py`.

@@ -1450,15 +1450,24 @@
       "requirement": "R-VST-6"
     },
     {
+      "verb": "device recipes",
+      "usage": "device recipes [kind]",
+      "args": "[kind]",
+      "flags": [],
+      "summary": "Drum Factory's drums, `<kind>: <name>` a line — Kick, 808, Snare, Clap, Hat, Cymbal, Tom, Perc, FX — or one kind's. A name is what `device draw <dv> --recipe` takes (R-INST-17).",
+      "requirement": "R-INST-17"
+    },
+    {
       "verb": "device draw",
-      "usage": "device draw <dv> [--data <base64 16-bit mono>] [--rate <Hz>] [--root <note>]",
+      "usage": "device draw <dv> [--data <base64 16-bit mono>] [--rate <Hz>] [--root <note>] [--recipe <name>]",
       "args": "<dv>",
       "flags": [
         "data=<base64 16-bit mono>",
         "rate=<Hz>",
-        "root=<note>"
+        "root=<note>",
+        "recipe=<name>"
       ],
-      "summary": "Give a device that plays a sound (Drum Factory) a sound DRAWN in its window (R-INST-15): `--data` the samples, 16-bit little-endian mono in base64 (DSP util/SampleText.h), `--rate` theirs (default the song's), `--root` the note it is tuned to. Kept as a WAV beside the song (`<song>-<dv>-drawn-<k>.wav`, never overwritten) and set as the device's sample — ONE edit, so undo gives the sound before. The song must have been saved once.",
+      "summary": "Give a device that plays a sound (Drum Factory) a sound DRAWN in its window (R-INST-15): `--data` the samples, 16-bit little-endian mono in base64 (DSP util/SampleText.h), `--rate` theirs (default the song's), `--root` the note it is tuned to. Kept as a WAV beside the song (`<song>-<dv>-drawn-<k>.wav`, never overwritten) and set as the device's sample — ONE edit, so undo gives the sound before. The song must have been saved once. `--recipe \"<name>\"` instead of --data: one of Drum Factory's own drums (`device recipes`), rendered at the song's rate and tuned to its own root (R-INST-17) — what its window's list does, for a shell.",
       "requirement": "R-INST-15"
     },
     {

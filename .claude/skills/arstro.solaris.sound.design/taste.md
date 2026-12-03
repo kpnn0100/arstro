@@ -101,6 +101,24 @@ changes a patch (`scripts/futurebass.py` and `references/analog-patches.md`, tog
 
 ## Batches
 
+### festival-001 (2026-12-03) — the first whole song on Pulsar and Drum Factory: "Longing"
+
+*"now the instrument is ready, make me a festival future bass track like trap nation style, following san holo,
+illenium, make it precisely"*. `scripts/festival.py`: E minor, 150 (half time), 88 bars, 2:21 — intro 8 · verse 16 ·
+build 8 · drop 16 · break 8 · build 8 · a bigger drop 16 · outro 8. Every choice a lesson above, carried to Pulsar:
+Longing's chords; kick 1 · 4 · 6 and snare 3 · 7 (the user's kick sample in Drum Factory; a recipe snare, clap, hats,
+crash, toms); the chord saw striking with the kick and stopping at the snare, its level falling in a straight line each
+eighth (measured across one eighth: 1.00 · 0.96 · 0.91 · 0.80 · 0.75 · 0.67 · 0.52 · 0.36; 53 dB down in the gap after
+the snare), clipped and half-crushed; a saw-and-square bass over an 808; the Glass stack lead only with the chords; a
+thick pluck on "Three notes" with the slow run in the last bar of every eight; a soft verse — pad, a deep reese, a vowel
+voice singing the hook an octave down, then a fourth higher. 32 of 32 long melody notes are notes of the chord.
+Levelled by stems to the targets (the drop 6.5 LU over the verse).
+**What the two instruments could not do:** with every effect gone there is NO LIMITER and no reverb on drums. A drop's
+downbeat (kick, crash, every chord) stands 8 dB over its body, so the Solaris render is −19 LUFS at −1 dBTP. Beside it is
+a copy mastered OUTSIDE Solaris (ffmpeg's limiter; −12.8 LUFS, the drop −10.4) and named so. A master limiter is a
+DSP / Solaris task for the user to ask for.
+*Awaiting verdicts.*
+
 ### drops-011 (2026-11-28) — the straight fade, a chord-gated heavy lead, a melody pluck, a saw-and-square bass
 
 The five songs of drops-010. Saw: the eighth-note LFO on the level only (measured across one eighth, option 1:

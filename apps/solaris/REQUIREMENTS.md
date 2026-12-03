@@ -126,6 +126,12 @@ OSC."*
   the Prelude are deleted; the shipped templates are remade of Pulsar and Drum Factory (their reverb in Pulsar's rack).
   The rack, sends, keys, latency compensation and bypass stay — for plugins and the effects to come. **Conflict noted:**
   a key (R-MIX-15) is heard by no built-in device now; the audit says so.
+- **R-INST-17 A drum by name** ✅ (DR-INST-17) (2026-12-03, found writing a song from a script: Drum Factory's 157 drums
+  could be chosen only in its window). `device recipes [kind]` lists them, `<kind>: <name>` a line (reading: not an
+  edit); `device draw <dv> --recipe "<name>"` makes one the device's sound — rendered at the song's rate, kept beside the
+  song as a drawn sound is (R-INST-15), tuned to its own root unless `--root` says another — ONE edit. A name is matched
+  whatever its case; a near miss is offered; a device that is not a Drum Factory, `--recipe` with `--data` or with
+  `--rate` are refused.
 - **R-INST-15 Drum Factory — a drum drawn by hand, played in tune** ✅ (DR-INST-15) (user request, 2026-12-02: *"make
   the plugin for me name Drum Factory by arstro … add pulsar and drum factory to solaris"*). The DSP library's
   `drumfactory` (REQ-drumfactory-1…6) is an instrument here with no engine code of its own (R-DSP-2): `clip add

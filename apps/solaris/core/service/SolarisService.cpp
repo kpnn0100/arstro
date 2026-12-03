@@ -7,6 +7,7 @@
 #include "Compile.h"
 #include "Format.h"
 #include "device/Device.h"
+#include "instrument/DrumFactory.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -124,6 +125,11 @@ namespace solaris
             }
         }
 
+        std::string lowered(std::string s)
+        {
+            for (auto &ch : s) ch = (char)std::tolower((unsigned char)ch);
+            return s;
+        }
         bool mutates(K k)
         {
             switch (k)
@@ -131,7 +137,7 @@ namespace solaris
             case K::ProjectNew: case K::ProjectOpen: case K::ProjectSave: case K::ProjectClose: case K::ProjectRecover: case K::ProjectDiscardRecovery:
             case K::Get: case K::Eval: case K::Undo: case K::Redo: case K::HistoryPrint: case K::HistoryJump: case K::Render: case K::MatrixPrint: case K::Audit: case K::StatePrint: case K::Api:
             case K::SettingsSet: case K::SettingsPrint: case K::FolderAdd: case K::FolderRemove: case K::FolderMove:
-            case K::DevicesList: case K::Browse: case K::RecentsRemove:
+            case K::DevicesList: case K::Browse: case K::RecentsRemove: case K::DeviceRecipes:
             case K::AssistStart: case K::AssistSend: case K::AssistStop: case K::AssistAgents: // R-AGENT-1: a conversation, not the song
             case K::TransportPlay: case K::TransportStop: case K::TransportSeek: case K::TransportLoop: case K::TransportRecord: case K::TransportMono: case K::Wait:
             case K::Audition: case K::NotePreview: case K::NoteRelease: case K::MetersClear: case K::MidiDevices: case K::StripArm: case K::TransportPunch: case K::None:
@@ -269,6 +275,21 @@ namespace solaris
         case K::DeviceDraw:
             ok = deviceDraw(c, err);
             break;
+        case K::DeviceRecipes:
+        {
+            // R-INST-17: the drums a shell may ask for by name
+            const std::string kind = c.arg(0, "");
+            for (const auto &k : DrumFactory::kicks())
+                if (kind.empty() || lowered(k.kind) == lowered(kind)) mOutput += k.kind + ": " + k.name + "\n";
+            ok = !mOutput.empty();
+            if (!ok)
+            {
+                err = "no drums of kind `" + kind + "` (kinds:";
+                for (const auto &k : DrumFactory::kinds()) err += " " + k;
+                err += ")";
+            }
+            break;
+        }
         case K::MapAdd: case K::MapRemove: case K::MapList: case K::MapLearn:
             ok = mapCommand(c, err);
             break;
@@ -653,8 +674,29 @@ namespace solaris
         if (mPath.empty()) { err = "save the song first: a drawn sound is kept as a file beside it"; return false; }
         if (!mHost.writeWav) { err = "this build cannot write audio files"; return false; }
         std::vector<float> mono;
-        if (!c.has("data") || !decodePcm16(c.flag("data"), mono) || mono.empty()) { err = "--data must be the sound: 16-bit mono in base64"; return false; }
+        std::string recipeRoot;
+        if (c.has("recipe"))
+        {
+            // R-INST-17: one of the instrument's own drums, by name — rendered here as its window renders it
+            if (c.has("data")) { err = "--recipe or --data, not both"; return false; }
+            if (d->type != "drumfactory") { err = "--recipe is Drum Factory's: " + dv + " is a " + d->type; return false; }
+            const DrumFactory::Kick *found = nullptr;
+            for (const auto &k : DrumFactory::kicks())
+                if (lowered(k.name) == lowered(c.flag("recipe"))) found = &k;
+            if (!found)
+            {
+                std::vector<std::string> names;
+                for (const auto &k : DrumFactory::kicks()) names.push_back(k.name);
+                const auto near = nearest(c.flag("recipe"), names);
+                err = "no drum `" + c.flag("recipe") + "`" + (near.empty() ? std::string() : " (did you mean: " + near[0] + "?)") + " — `device recipes` lists them";
+                return false;
+            }
+            mono = DrumFactory::renderKick(*found, mProject.header.sampleRate);
+            recipeRoot = std::to_string(found->root());
+        }
+        else if (!c.has("data") || !decodePcm16(c.flag("data"), mono) || mono.empty()) { err = "--data must be the sound: 16-bit mono in base64"; return false; }
         double rate = mProject.header.sampleRate;
+        if (c.has("rate") && c.has("recipe")) { err = "--rate is --data's: a recipe is rendered at the song's rate"; return false; }
         if (c.has("rate") && !(std::istringstream(c.flag("rate")) >> rate && rate >= 8000.0 && rate <= 384000.0)) { err = "--rate must be 8000 … 384000"; return false; }
         const fs::path song(mPath);
         std::string path;
@@ -664,9 +706,9 @@ namespace solaris
         std::string stored;
         if (!setAddress(dv + ".sample", path, stored, err)) return false;
         mPending.push_back(Event(Event::Kind::ParamsChanged).with("address", dv + ".sample").with("value", stored)); // held until it lands (D-1)
-        if (c.has("root"))
+        if (c.has("root") || !recipeRoot.empty())
         {
-            if (!setAddress(dv + ".root", c.flag("root"), stored, err)) return false;
+            if (!setAddress(dv + ".root", c.has("root") ? c.flag("root") : recipeRoot, stored, err)) return false;
             mPending.push_back(Event(Event::Kind::ParamsChanged).with("address", dv + ".root").with("value", stored));
         }
         mOutput = relativePath(path) + "\n"; // what it was kept as

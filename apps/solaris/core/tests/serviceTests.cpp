@@ -1885,6 +1885,35 @@ static void test_live_playback_is_the_offline_render()
     pass("live playback on the clock device is the offline render, sample for sample, over 4 beats — later by the song's latency, which a render trims (R-PLAY-1, R-MIX-17)");
 }
 
+static void test_a_drum_is_asked_for_by_name()
+{
+    // R-INST-17: Drum Factory's own drums from a shell — `device recipes [kind]` lists them, `device draw --recipe`
+    // makes one the device's sound (rendered here, kept beside the song, tuned to its root), ONE edit
+    Run r;
+    r.ok("project new " + freshSong("recipe") + " --bpm 120");
+    r.ok("clip add --instrument drumfactory --at 0 --length 4"); // ch_2, dv_1
+    r.ok("clip add --instrument pulsar --at 0 --length 4");      // ch_3, dv_2
+    const std::string snares = r.ok("device recipes snare");
+    assert(contains(snares, "Snare: Trap Snare\n") && !contains(snares, "Kick:"));
+    const std::string all = r.ok("device recipes");
+    assert(std::count(all.begin(), all.end(), '\n') >= 150 && contains(all, "Kick: ") && contains(all, "Hat: ") && contains(all, "808: "));
+    assert(contains(r.no("device recipes zither"), "no drums of kind `zither` (kinds: Kick 808 Snare"));
+    const int depth = r.svc.model().undoDepth;
+    const std::string kept = r.ok("device draw dv_1 --recipe \"trap snare\""); // (a name whatever its case)
+    assert(contains(kept, "-dv_1-drawn-1.wav") && r.svc.model().undoDepth == depth + 1);
+    assert(contains(r.ok("get dv_1.sample"), "-dv_1-drawn-1.wav"));
+    bool wrote = false;
+    for (const auto &w : r.fake.written)
+        if (contains(w.first, "-dv_1-drawn-1.wav")) wrote = !w.second.empty() && w.second[0].size() > 2000; // a snare: a fraction of a second of sound
+    assert(wrote);
+    assert(contains(r.no("device draw dv_1 --recipe \"Trap Snar\""), "did you mean: Trap Snare?"));
+    assert(contains(r.no("device draw dv_2 --recipe \"Trap Snare\""), "plays no drawn sound"));
+    assert(contains(r.no("device draw dv_1 --recipe \"Trap Snare\" --data AAAA"), "--recipe or --data, not both"));
+    r.ok("undo");
+    assert(!contains(r.ok("get dv_1.sample"), "drawn"));
+    pass("a drum by name (R-INST-17): `device recipes` lists Drum Factory's 150-odd drums by kind; `device draw --recipe` renders one into a file beside the song and makes it the device's sound in ONE edit; a near name is offered, a synth refused");
+}
+
 static void test_an_instrument_is_duplicated()
 {
     // R-LANE-7: `strip duplicate` — the strip, its rack with every value, its sends, a track under the first one's;
@@ -7517,6 +7546,7 @@ int main()
     test_autosave_and_recovery();
     test_keys_are_settings();
     test_live_playback_is_the_offline_render();
+    test_a_drum_is_asked_for_by_name();
     test_an_instrument_is_duplicated();
     test_a_note_edit_while_playing_keeps_what_sounds();
     test_the_metronome_clicks_live_and_never_in_a_render();

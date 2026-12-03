@@ -68,7 +68,7 @@ changes nothing you can hear — switch it on in the same line: `set dv_1.reverb
 | tune the kick / 808 to the key | `root` (the MIDI note the sample IS; 33 = A1) and `tune` (± ct) — or simply write the pattern's note | the drum plays resampled from `root`, so a note above it is higher and shorter |
 | shorter / tighter / longer tail | `fade.start` (ms where the fade begins), `fade.length` (ms it takes), `fade.shape` smooth · linear · fast · slow | tight kick: start 60–120, length 80–150 |
 | louder / quieter | `volume` (dB), `velocity` (0 … 1: how much a note's velocity matters) | |
-| a different drum (punchier kick, a snare, a hat …) | the drum's own window: its list has 157 recipes in nine kinds (Kick, 808, Snare, Clap, Hat, Cymbal, Tom, Perc, FX). From a shell: `device add <ch> --type drumfactory --sample <file.wav>` or `device draw <dv> --data … --root <note>` | one drum per strip: a kit is several strips |
+| a different drum (punchier kick, a snare, a hat …) | `device recipes [kind]` lists the 157 drums (Kick, 808, Snare, Clap, Hat, Cymbal, Tom, Perc, FX); `device draw <dv> --recipe "<name>"` makes one this strip's drum (add `--root 60` to play it at C4 as drawn). A recorded sample: `strip add --kind instrument --instrument drumfactory --sample <file.wav>` | one drum per strip: a kit is several strips |
 
 ## 3. Pulsar, section by section (the parameter prefixes)
 

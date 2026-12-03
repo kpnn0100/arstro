@@ -56,7 +56,7 @@ namespace solaris
             TemplateSave, TemplateList, TemplateDelete,       // R-PRESET-2
             SampleTag, SampleUntag, SampleFavourite,          // R-PRESET-3
             PluginsScan, PluginsList, DeviceReload, DeviceEditor, // R-VST-6
-            DeviceDraw,                                           // R-INST-15: a drawn sound kept beside the song
+            DeviceDraw, DeviceRecipes,                                           // R-INST-15: a drawn sound kept beside the song
             MapAdd, MapRemove, MapList, MapLearn,            // R-CTRL-1
             VersionNew, VersionList, VersionOpen, VersionDiff, VersionFreeze, VersionThaw, VersionRebase, VersionDelete, Revert, // R-VER
             ProjectFiles, ProjectCollect, ProjectRelink, ClipRelink, // R-COLLECT-1
