@@ -26,7 +26,7 @@ function(code what got want)
 endfunction()
 
 # 1. a script: comments (whole-line and trailing) print nothing, ids are printed ONCE, `made:` follows
-file(WRITE "${WORK}/one.txt" "project new one.slp --bpm 120   # a song\n# the drums\nclip add --instrument drums --at 0 --length 8\n# a comment after it must not reprint ac_1\n\npattern steps pt_1 --pitch kick \"x...x...x...x...\"  # four on the floor\nproject save\n")
+file(WRITE "${WORK}/one.txt" "project new one.slp --bpm 120   # a song\n# the drums\nclip add --instrument drumfactory --at 0 --length 8\n# a comment after it must not reprint ac_1\n\npattern steps pt_1 --pitch 36 \"x...x...x...x...\"  # four on the floor\nproject save\n")
 execute_process(COMMAND "${CC}" --script one.txt WORKING_DIRECTORY "${WORK}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
 code("a clean script" ${rc} 0)
 expect("a clean script" "${out}" "ac_1\nmade: strip=ch_2 device=dv_1 pattern=pt_1 lane=ln_1\n4 notes\n")
@@ -59,21 +59,21 @@ execute_process(COMMAND "${CC}" --discard project open one.slp : set ch_2.gain=-
 code("--discard" ${rc} 0)
 execute_process(COMMAND "${CC}" project open one.slp : ls WORKING_DIRECTORY "${WORK}" RESULT_VARIABLE rc OUTPUT_VARIABLE out)
 code("read only" ${rc} 0)
-expect("ls" "${out}" "ch_2 \"Drum Machine\" instrument [drums dv_1] → ch_1")
+expect("ls" "${out}" "ch_2 \"Drum Factory\" instrument [drumfactory dv_1] → ch_1")
 
 # 5. shell: ONE service across the lines — ids, undo and the open song last; a refusal names its line
-file(WRITE "${WORK}/session.txt" "notes add pt_1 \"snare@1 snare@3\"\nundo\nnote add pt_1 --pitch nope --at 0\nnotes add pt_1 \"clap@1 clap@3\" # the backbeat\npattern print pt_1\nproject save\n")
+file(WRITE "${WORK}/session.txt" "notes add pt_1 \"D2@1 D2@3\"\nundo\nnote add pt_1 --pitch nope --at 0\nnotes add pt_1 \"Eb2@1 Eb2@3\" # the backbeat\npattern print pt_1\nproject save\n")
 execute_process(COMMAND "${CC}" shell --song one.slp WORKING_DIRECTORY "${WORK}" INPUT_FILE "${WORK}/session.txt"
                 RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
 code("shell" ${rc} 3) # a line was refused; the session went on
-expect("shell" "${out}" "2 notes\nnotes add pt_1 snare@1 snare@3\n2 notes\n")
+expect("shell" "${out}" "2 notes\nnotes add pt_1 D2@1 D2@3\n2 notes\n")
 expect("shell" "${err}" "refused: line 3: `nope` is not a pitch")
-expect("shell" "${out}" "clap@1:0.25:100  # 39")
-refuse("shell" "${out}" "snare@1:") # undone, in the same session
+expect("shell" "${out}" "D#2@1:0.25:100  # 39")
+refuse("shell" "${out}" "D2@1:") # undone, in the same session
 refuse("shell" "${err}" "unsaved")
 
 # 6. shell --song makes the song when it is not there; an unsaved session ends with exit 4
-file(WRITE "${WORK}/unsaved.txt" "clip add --instrument synth --at 0\n")
+file(WRITE "${WORK}/unsaved.txt" "clip add --instrument pulsar --at 0\n")
 execute_process(COMMAND "${CC}" shell --song fresh.slp WORKING_DIRECTORY "${WORK}" INPUT_FILE "${WORK}/unsaved.txt"
                 RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
 code("shell, unsaved" ${rc} 4)

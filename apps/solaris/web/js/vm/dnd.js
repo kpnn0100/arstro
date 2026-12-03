@@ -48,7 +48,7 @@ export function createDnd(vm) {
     const onLane = !lane || track ? " --lane new" : " --lane " + q(lane);
     const send = (line) => vm.cmd(line).then((r) => !!r);
     if (it.kind === "audio") return send("clip add --src " + q(it.value) + " --at " + beats(beat) + onLane);
-    if (it.kind === "midi") return send("pattern import " + q(it.value) + (track ? " --lane " + q(lane) : " --instrument synth") + " --at " + beats(beat));
+    if (it.kind === "midi") return send("pattern import " + q(it.value) + (track ? " --lane " + q(lane) : " --instrument pulsar") + " --at " + beats(beat));
     if (it.kind === "instrument") return send("clip add --instrument " + it.value + " --at " + beats(beat) + " --length 4" + onLane);
     if (it.kind === "pattern") {
       if (track) return send("clip add --pattern " + it.value + " --lane " + q(lane) + " --at " + beats(beat));

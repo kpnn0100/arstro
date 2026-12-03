@@ -81,7 +81,7 @@ namespace solaris
              "Add a strip. Default mixer: the first for audio/instrument, the second for a bus; default output: "
              "\"Main\" — the bus that leaves the nearest later mixer with buses, else the one leaving its own mixer "
              "(the new strip is then placed BEFORE it, so the route goes forward), else master. An instrument strip "
-             "gets its instrument (default synth) as its first device; --sample <file> gives a sampler its sound (R-EDM-8); "
+             "gets its instrument (default pulsar) as its first device; --sample <file> gives a drum its sound (R-EDM-8); "
              "--plugin <id|name> makes it another maker's instrument plugin, from `plugins list` (R-VST-6). --kind vca: a "
              "VCA — a fader, a mute and a solo for the strips that follow it (`set <ch>.vca=<vca>`), their gain its dB "
              "added; no sound of its own: no output, rack, clips or sends (R-MIX-19).", "R-MIX-1"},
@@ -114,11 +114,6 @@ namespace solaris
              "A logical port (R-DEV-3): an output the master or a strip can feed, or an INPUT (--dir in) an audio line "
              "records (R-REC-1); this machine's settings say which device it is (`settings set port.<name>=<device>`). "
              "Prints its id.", "R-REC-1"},
-            {K::StripDuck, "strip duck", "<ch>", 1, 1, {"under=<key-strip>", "amount=<dB>"},
-             "A side-chain in one line: a Compressor at the end of <ch>'s rack, its Sidechain on, keyed by a pre-fader "
-             "sidechain send from --under — attack 1 ms, release half a beat, threshold −30 dB and the ratio that makes "
-             "a full-scale key cut --amount dB (default 8, 1 … 24). The key must come EARLIER in processing order "
-             "(R-MIX-4). One edit, one undo; prints the compressor, then `made:`.", "R-MIX-18", false, {"under"}},
             {K::Route, "route", "<ch>", 1, 1, {"to=<ch|master|port>"},
              "Set a strip's main output: a strip LATER in processing order (a later mixer, or after it on its own), "
              "master, or an output port.", "R-MIX-4"},
@@ -577,12 +572,10 @@ namespace solaris
              "prints how many and their names, `chords.detected` says it. Refused when nothing is heard and nothing was there.",
              "R-ASSIST-1"},
             {K::ChordsClear, "chords clear", "", 0, 0, {}, "Take every chord out of the song (R-ASSIST-1) — ONE edit; refused when it has none.", "R-ASSIST-1"},
-            {K::ClipSlice, "clip slice", "<ac>", 1, 1, {"every=<beats>", "transients", "sensitivity=<0-1>", "kit"},
+            {K::ClipSlice, "clip slice", "<ac>", 1, 1, {"every=<beats>", "transients", "sensitivity=<0-1>"},
              "Cut an audio clip into clips (R-EDIT-1): --every <beats> from its start, or --transients where a sound "
              "begins (the DSP library's onset detector, REQ-onset-1; --sensitivity 0 … 1, 0.5) — ONE edit, the clips "
-             "printed. --every with --kit makes a new instrument track instead: a Sampler of the clip's file in N equal "
-             "slices (mode=slices) and a note clip in the clip's place playing them in order (root + k for slice k), so "
-             "it plays what the clip did; the clip stays. A looping clip is not sliced.", "R-EDIT-1"},
+             "printed. A looping clip is not sliced.", "R-EDIT-1"},
             {K::TransportPunch, "transport punch", "<from|off> [to]", 1, 2, {},
              "Punch in and out (R-REC-1): a recording keeps only what the song plays from <from> to <to> beats, and its "
              "clip starts at <from>; `off` keeps it all. The session's, as the loop.", "R-REC-1"},

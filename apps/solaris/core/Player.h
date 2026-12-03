@@ -86,7 +86,7 @@ namespace solaris
         /** R-MIX-20: the mono check — each output pair folded to its mean while on (the listener's; a render never). */
         void setMono(bool on) { mMono.store(on); }
         void setTempo(double samplesPerBeat, int beatsPerBar) { mSpb.store(samplesPerBeat); mBpb.store(beatsPerBar < 1 ? 1 : beatsPerBar); }
-        static constexpr int kClickBeat = 37, kClickBar = 56; // the Drum Machine's rim and cowbell
+        static constexpr int kClickBeat = 81, kClickBar = 93; // Drum Factory's kick, A5 and A6 (its root A1)
         void setLoop(long long from, long long to) { mLoopA.store(from); mLoopB.store(to); }
         /** The sample the listener hears now: rendered minus the device's latency and the engine's
          *  (R-MIX-17: what comes out of the engine is `outputLatency()` behind its position). */

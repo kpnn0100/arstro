@@ -523,8 +523,8 @@ int main()
         SongHost h(SongHost::Decode{});
         std::string out, err;
         std::vector<std::string> ev;
-        for (const std::string line : {"project new \"" + path + "\" --bpm 120", std::string("clip add --instrument drums --at 0 --length 8"),
-                                       std::string("pattern steps pt_1 --pitch kick \"x...x.x.x...x..x\""),
+        for (const std::string line : {"project new \"" + path + "\" --bpm 120", std::string("clip add --instrument drumfactory --at 0 --length 8"),
+                                       std::string("pattern steps pt_1 --pitch 36 \"x...x.x.x...x..x\""),
                                        std::string("marker add Verse --at 0 --length 4"), std::string("marker add Drop --at 4 --length 4"),
                                        std::string("version new NoDrums --open"), std::string("set ch_2.mute=1"), std::string("version open main"),
                                        std::string("project save")})
@@ -649,8 +649,8 @@ int main()
             SongHost h(SongHost::Decode{});
             std::string out, err;
             std::vector<std::string> ev;
-            for (const std::string line : {"project new \"" + f.path("r.slp") + "\" --bpm 120 --rate 44100", std::string("clip add --instrument drums --at 0 --length 8"),
-                                           std::string("pattern steps pt_1 --pitch kick \"x...x.x.x...x..x\""), std::string("project save")})
+            for (const std::string line : {"project new \"" + f.path("r.slp") + "\" --bpm 120 --rate 44100", std::string("clip add --instrument drumfactory --at 0 --length 8"),
+                                           std::string("pattern steps pt_1 --pitch 36 \"x...x.x.x...x..x\""), std::string("project save")})
                 if (!h.run(line, out, ev, err)) { std::fprintf(stderr, "  song: %s → %s\n", line.c_str(), err.c_str()); assert(false); }
         }
         f.standard();

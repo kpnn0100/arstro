@@ -161,7 +161,7 @@ namespace
         const Json *m = host.lastState("model");
         assert(m && (*m)["screen"].asString() == "project" && (*m)["bpm"].asNumber() == 96.0);
 
-        host.call("h2", "command", line("clip add --instrument drums --at 0 --length 8"));
+        host.call("h2", "command", line("clip add --instrument drumfactory --at 0 --length 8"));
         host.call("h3", "command", line("set ch_2.gain=-6"));
         host.call("h4", "command", line("get ch_2.gain"));
         step();

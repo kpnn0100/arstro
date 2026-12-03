@@ -10,6 +10,7 @@
 #include "../MixLaws.h"
 #include "device/Device.h"
 #include <atomic>
+#include <functional>
 #include <cassert>
 #include <algorithm>
 #include <cstdlib>
@@ -59,6 +60,129 @@ namespace
         p->frames = frames;
         for (long long i = 0; i < frames; ++i) p->samples.push_back((float)i / (float)frames);
         return p;
+    }
+
+    // R-INST-16: the registry offers instruments only (Pulsar, Drum Factory). The engine's rack is generic, so its rules —
+    // latency, keys, bypass, live parameters, bindings — are shown with effects made HERE and handed in through
+    // `DeviceDesc::make`, as another maker's plugin is:
+    //   Lag  — its input `lag` samples late, saying so (what a lookahead limiter under its ceiling is, exactly)
+    //   Gain — its input × `gain` dB
+    //   Duck — keyed: its input × (1 − `depth`) for `hold` samples after the key crosses `threshold`, else untouched
+    arstro::ParamSpec spec(const char *name, double lo, double hi, double def)
+    {
+        arstro::ParamSpec p;
+        p.name = name;
+        p.label = name;
+        p.min = lo;
+        p.max = hi;
+        p.def = def;
+        return p;
+    }
+    arstro::DeviceType effectType(const char *name, std::vector<arstro::ParamSpec> params, bool key = false)
+    {
+        arstro::DeviceType t;
+        t.name = name;
+        t.label = name;
+        t.summary = "a test double";
+        t.kind = arstro::DeviceKind::Effect;
+        t.params = std::move(params);
+        t.takesKey = key;
+        return t;
+    }
+    class Lag : public arstro::Device
+    {
+    public:
+        static const arstro::DeviceType &kind()
+        {
+            static const arstro::DeviceType t = effectType("test-lag", {spec("lag", 0, 4800, 96)});
+            return t;
+        }
+        Lag() : Device(kind()), mBuf(2, std::vector<::Sample>(4801, 0.0)) { applyAll(); }
+        void process(::Sample *const *io, int channels, int frames) override
+        {
+            for (int c = 0; c < channels && c < 2; ++c)
+            {
+                int at = mAt;
+                for (int i = 0; i < frames; ++i)
+                {
+                    mBuf[(size_t)c][(size_t)at] = io[c][i];
+                    io[c][i] = mBuf[(size_t)c][(size_t)((at - mLag + 4801) % 4801)];
+                    at = (at + 1) % 4801;
+                }
+            }
+            mAt = (mAt + frames) % 4801;
+        }
+        void reset() override
+        {
+            for (auto &b : mBuf) std::fill(b.begin(), b.end(), 0.0);
+        }
+        int latency() const override { return mLag; }
+
+    protected:
+        void apply(int, double v) override { mLag = (int)v; }
+
+    private:
+        std::vector<std::vector<::Sample>> mBuf;
+        int mAt = 0, mLag = 96;
+    };
+    class Gain : public arstro::Device
+    {
+    public:
+        static const arstro::DeviceType &kind()
+        {
+            static const arstro::DeviceType t = effectType("test-gain", {spec("gain", -60, 24, 0)});
+            return t;
+        }
+        Gain() : Device(kind()) { applyAll(); }
+        void process(::Sample *const *io, int channels, int frames) override
+        {
+            for (int c = 0; c < channels; ++c)
+                for (int i = 0; i < frames; ++i) io[c][i] *= mGain;
+        }
+        void reset() override {}
+
+    protected:
+        void apply(int, double v) override { mGain = std::pow(10.0, v / 20.0); }
+
+    private:
+        double mGain = 1.0;
+    };
+    class Duck : public arstro::Device
+    {
+    public:
+        static const arstro::DeviceType &kind()
+        {
+            static const arstro::DeviceType t = effectType("test-duck", {spec("threshold", 0, 1, 0.5), spec("depth", 0, 1, 0.75), spec("hold", 0, 4800, 400)}, true);
+            return t;
+        }
+        Duck() : Device(kind()) { applyAll(); }
+        void setKey(const ::Sample *const *key, int channels) override { mKey = channels > 0 ? key : nullptr; }
+        void process(::Sample *const *io, int channels, int frames) override
+        {
+            for (int i = 0; i < frames; ++i)
+            {
+                if (mKey && std::fabs(mKey[0][i]) > mThreshold) mLeft = mHold;
+                const double g = mLeft > 0 ? 1.0 - mDepth : 1.0;
+                if (mLeft > 0) --mLeft;
+                for (int c = 0; c < channels; ++c) io[c][i] *= g;
+            }
+            mKey = nullptr;
+        }
+        void reset() override { mLeft = 0; }
+
+    protected:
+        void apply(int i, double v) override { (i == 0 ? mThreshold : i == 1 ? mDepth : mHold) = v; }
+
+    private:
+        const ::Sample *const *mKey = nullptr;
+        double mThreshold = 0.5, mDepth = 0.75, mHold = 400;
+        double mLeft = 0;
+    };
+    template <class D> DeviceDesc made(const std::string &id, std::vector<std::pair<std::string, double>> params = {}, bool bypass = false)
+    {
+        DeviceDesc d{id, D::kind().name, std::move(params), bypass};
+        d.make = [] { return std::unique_ptr<arstro::Device>(new D()); };
+        return d;
     }
 
     // Sources: strip 0 (audio) → strip 1 (bus "Main") → master → port 0 "Main"; port 1 "Phones".
@@ -242,11 +366,12 @@ static void test_a_backward_graph_and_unknown_devices_are_refused()
     g = basic();
     g.strips[0].rack = {DeviceDesc{"dv_1", "no-such-device", {}, false}}; // never a type ("flanger" was, until N34)
     assert(!e.build(g, err) && contains(err, "unknown device type `no-such-device`"));
-    g.strips[0].rack = {DeviceDesc{"dv_1", "eq", {{"peak9.gain", 3.0}}, false}};
+    g.strips[0].kind = Strip::Instrument;
+    g.strips[0].rack = {DeviceDesc{"dv_1", "pulsar", {{"peak9.gain", 3.0}}, false}};
     assert(!e.build(g, err) && contains(err, "no parameter `peak9.gain`"));
     g = basic();
     g.strips[0].kind = Strip::Instrument;
-    g.strips[0].rack = {DeviceDesc{"dv_1", "eq", {}, false}};
+    g.strips[0].rack = {made<Gain>("dv_1")};
     assert(!e.build(g, err) && contains(err, "no instrument first"));
     pass("a backward route, a missing port, an unknown device or parameter are refused at build");
 }
@@ -256,7 +381,7 @@ static void test_notes_start_on_their_exact_sample()
     auto renderNoteAt = [](long long at) {
         MixGraph g = basic();
         g.strips[0].kind = Strip::Instrument;
-        g.strips[0].rack = {DeviceDesc{"dv_1", "synth", {{"amp.attack", 0.0}}, false}};
+        g.strips[0].rack = {DeviceDesc{"dv_1", "drumfactory", {}, false}};
         g.strips[0].notes = {NoteEvent{at, 60, 120, true}, NoteEvent{at + 9000, 60, 0, false}};
         Engine e;
         std::string err;
@@ -282,21 +407,21 @@ static void test_render_is_deterministic_however_it_is_chopped()
         Strip drums;
         drums.id = "ch_3";
         drums.kind = Strip::Instrument;
-        drums.rack = {DeviceDesc{"dv_1", "drums", {}, false}, DeviceDesc{"dv_2", "compressor", {{"threshold", -24.0}}, false}};
+        drums.rack = {DeviceDesc{"dv_1", "drumfactory", {{"fade.start", 0.0}, {"fade.length", 300.0}}, false}, made<Gain>("dv_2", {{"gain", -3.0}})};
         for (int k = 0; k < 8; ++k)
             drums.notes.push_back(NoteEvent{k * 6000LL, k % 2 ? 38 : 36, 110, true});
         drums.out = Target{Target::Strip, 2};
         Strip synth;
         synth.id = "ch_4";
         synth.kind = Strip::Instrument;
-        synth.rack = {DeviceDesc{"dv_3", "synth", {{"osc1.voices", 3.0}, {"noise", 0.2}}, false}, DeviceDesc{"dv_4", "chorus", {}, false}};
+        synth.rack = {DeviceDesc{"dv_3", "pulsar", {{"osc1.unison", 3.0}, {"sub.noise", 0.2}, {"chorus.on", 1.0}}, false}, made<Lag>("dv_4", {{"lag", 37.0}})};
         synth.notes = {NoteEvent{3000, 57, 90, true}, NoteEvent{30000, 57, 0, false}};
         synth.sends = {Send{Target{Target::Strip, 3}, 0.5, false}};
         synth.out = Target{Target::Strip, 2};
-        Strip verb;                                                // a reverb bus on the later mixer
+        Strip verb;                                                // a bus on the later mixer, latent
         verb.id = "ch_5";
         verb.kind = Strip::Bus;
-        verb.rack = {DeviceDesc{"dv_5", "reverb", {{"mix", 1.0}}, false}};
+        verb.rack = {made<Lag>("dv_5")};
         verb.out = Target{Target::Master, -1};
         Strip mainBus = g.strips[1];
         g.strips = {g.strips[0], drums, synth, mainBus, verb};
@@ -305,7 +430,7 @@ static void test_render_is_deterministic_however_it_is_chopped()
         g.strips[2].out = Target{Target::Strip, 3};
         g.strips[2].sends = {Send{Target{Target::Strip, 4}, 0.5, false}};
         g.strips[0].out = Target{Target::Strip, 3};
-        g.masterRack = {DeviceDesc{"dv_6", "eq", {{"lowcut.on", 1.0}}, false}};
+        g.masterRack = {made<Gain>("dv_6", {{"gain", -1.0}})};
         return g;
     };
     Engine a, b;
@@ -317,7 +442,7 @@ static void test_render_is_deterministic_however_it_is_chopped()
     float peak = 0;
     for (float v : x.ports[0][0]) peak = std::max(peak, std::fabs(v));
     assert(peak > 0.05f);
-    pass("deterministic: two engines, chunks of 128 and of 77, byte-identical over a second of drums+synth+reverb (R-RENDER-1)");
+    pass("deterministic: two engines, chunks of 128 and of 77, byte-identical over a second of Drum Factory + Pulsar through a rack and a latent bus (R-RENDER-1)");
 }
 
 static void test_meters_seek_capture_and_live_params()
@@ -328,7 +453,7 @@ static void test_meters_seek_capture_and_live_params()
     r.frames = 48000;
     r.srcFrames = 48000;
     g.strips[0].regions = {r};
-    g.strips[0].rack = {DeviceDesc{"dv_1", "eq", {}, false}};
+    g.strips[0].rack = {made<Gain>("dv_1")};
     Engine e;
     std::string err;
     assert(e.build(g, err));
@@ -343,8 +468,8 @@ static void test_meters_seek_capture_and_live_params()
     assert(e.captured(1)[1][500] == out.ports[0][1][500] && e.capturedMaster()[0][500] == out.ports[0][0][500]);
     e.clearPeaks();
     assert(e.stripMeters()[0].maxPeak[0] == 0.0f);
-    assert(e.setDeviceParam(0, 0, "peak2.gain", 6.0));
-    assert(!e.setDeviceParam(0, 0, "nope", 1.0) && !e.setDeviceParam(0, 5, "peak2.gain", 1.0) && !e.setDeviceParam(9, 0, "x", 1));
+    assert(e.setDeviceParam(0, 0, "gain", 6.0));
+    assert(!e.setDeviceParam(0, 0, "nope", 1.0) && !e.setDeviceParam(0, 5, "gain", 1.0) && !e.setDeviceParam(9, 0, "x", 1));
     assert(!e.setMasterDeviceParam(0, "x", 1));
     e.seek(-5);
     assert(e.position() == 0);
@@ -402,17 +527,17 @@ static void test_live_render_allocates_nothing_and_takes_live_edits()
     Strip drums;
     drums.id = "ch_3";
     drums.kind = Strip::Instrument;
-    drums.rack = {DeviceDesc{"dv_1", "drums", {}, false}, DeviceDesc{"dv_2", "reverb", {}, false}};
+    drums.rack = {DeviceDesc{"dv_1", "drumfactory", {{"fade.start", 0.0}, {"fade.length", 300.0}}, false}, made<Gain>("dv_2")};
     for (int k = 0; k < 16; ++k) drums.notes.push_back(NoteEvent{k * 3000LL, 36 + (k % 3) * 2, 110, true});
     drums.out = Target{Target::Strip, 2};
     Strip synth;
     synth.id = "ch_4";
     synth.kind = Strip::Instrument;
-    synth.rack = {DeviceDesc{"dv_3", "synth", {{"noise", 0.3}}, false}, DeviceDesc{"dv_9", "limiter", {}, false}};
+    synth.rack = {DeviceDesc{"dv_3", "pulsar", {{"sub.noise", 0.3}}, false}, made<Lag>("dv_9")};
     synth.notes = {NoteEvent{100, 60, 100, true}, NoteEvent{20000, 60, 0, false}};
     synth.out = Target{Target::Strip, 2};
     g.strips = {g.strips[0], drums, synth, g.strips[1]};
-    g.masterRack = {DeviceDesc{"dv_10", "limiter", {}, false}}; // R-MIX-17: delay lines on the live path too
+    g.masterRack = {made<Lag>("dv_10")}; // R-MIX-17: delay lines on the live path too
     g.strips[0].out = Target{Target::Strip, 3};
     g.strips[1].out = Target{Target::Strip, 3};
     g.strips[2].out = Target{Target::Strip, 3};
@@ -428,7 +553,7 @@ static void test_live_render_allocates_nothing_and_takes_live_edits()
     e.setStripPan(2, -0.5);
     e.setStripSilent(0, true);
     e.setDeviceBypass(1, 1, true);
-    e.setDeviceBypass(2, 1, true);                          // a bypassed limiter runs its delay instead
+    e.setDeviceBypass(2, 1, true);                          // a bypassed lag runs the engine's delay instead
     e.setMasterGain(0.8);
     e.setDeviceParam(2, 0, "filter.cutoff", 900.0);
     for (int k = 0; k < 20; ++k) e.render(256, out);
@@ -442,7 +567,7 @@ static void test_live_render_allocates_nothing_and_takes_live_edits()
     e.render(256, out);
     float peak = 0;
     for (float v : out.ports[0][0]) peak = std::max(peak, std::fabs(v));
-    assert(peak < 1e-3f);                                   // only the reverb bypassed… and the strips silenced
+    assert(peak < 1e-3f);                                   // the strips silenced
     pass("live: after prepare, rendering and every live edit allocate nothing (R-PLAY-2)");
 }
 
@@ -465,7 +590,7 @@ static void test_bindings_drive_gain_and_parameters_at_control_rate()
         r.pcm = constant(0.05f, 96000);
         r.frames = r.srcFrames = 96000;
         g.strips[0].regions = {r};
-        g.strips[1].rack = {DeviceDesc{"dv_1", "compressor", {}, false}};
+        g.strips[1].rack = {made<Gain>("dv_1")};
         g.clock = Clock{24000, 4, 120, 48000};
         Curve c;
         CurvePoint a0, a1;
@@ -483,7 +608,7 @@ static void test_bindings_drive_gain_and_parameters_at_control_rate()
         mk.kind = Bind::DeviceParam;
         mk.strip = 1;
         mk.index = 0;
-        mk.param = arstro::DeviceRegistry::find("compressor")->paramIndex("makeup");
+        mk.param = Gain::kind().paramIndex("gain");
         mk.lo = 0;
         mk.hi = 24;
         mk.expr.ops = {op(ExprOp::Num, 12), op(ExprOp::Var, 0, 0), op(ExprOp::Num, 2), op(ExprOp::Div), op(ExprOp::Fn, 0, 0, ExprOp::Floor),
@@ -676,7 +801,7 @@ static void test_latency_is_compensated_everywhere_signals_meet()
         Strip a, b, main;
         a.id = "ch_a";
         a.regions = {regionOf(clickTone(true, false), 1000)};
-        a.rack = {DeviceDesc{"dv_1", "limiter", {}, false}};
+        a.rack = {made<Lag>("dv_1")};
         b.id = "ch_b";
         b.regions = {regionOf(clickTone(false, true), 1000)};
         main.id = "ch_main";
@@ -727,7 +852,7 @@ static void test_latency_is_compensated_everywhere_signals_meet()
         MixGraph g = basic();
         g.strips[0].regions = {regionOf(clickTone(true, true), 0)};
         g.strips[0].sends = {Send{Target{Target::Port, 1}, 1.0, false}};
-        g.masterRack = {DeviceDesc{"dv_m", "limiter", {}, false}};
+        g.masterRack = {made<Lag>("dv_m")};
         Engine e;
         assert(e.build(g, err) && e.outputLatency() == 96 && e.stripLatency(0) == 0);
         e.captureMaster(true);
@@ -751,12 +876,12 @@ static void test_latency_is_compensated_everywhere_signals_meet()
             k.id = "ch_k";
             k.regions = {regionOf(burst, 2000)};
             k.out = Target{Target::None, -1};
-            if (limitKey) k.rack = {DeviceDesc{"dv_l", "limiter", {{"ceiling", 0.0}}, false}};
+            if (limitKey) k.rack = {made<Lag>("dv_l")};
             k.sends = {Send{Target{Target::Strip, 1}, 1.0, false, true}};
             s.id = "ch_s";
             s.regions = {regionOf(clickTone(true, true, 8000), 0)};
-            s.rack = {DeviceDesc{"dv_c", "compressor", {{"sidechain", 1.0}, {"threshold", -30.0}, {"ratio", 8.0}, {"attack", 0.5}}, false}};
-            if (limitBefore) s.rack.insert(s.rack.begin(), DeviceDesc{"dv_p", "limiter", {}, false});
+            s.rack = {made<Duck>("dv_c")};
+            if (limitBefore) s.rack.insert(s.rack.begin(), made<Lag>("dv_p"));
             s.out = Target{Target::Strip, 2};
             g.strips = {k, s, g.strips[1]};
             return g;
@@ -834,8 +959,8 @@ static void test_the_strips_nothing_feeds_render_in_any_order()
             Strip s;
             s.id = "ch_" + std::to_string(10 + k);
             s.kind = Strip::Instrument;
-            s.rack = {DeviceDesc{"dv_" + std::to_string(10 + k), k % 2 ? "drums" : "synth", {}, false},
-                      DeviceDesc{"dv_" + std::to_string(20 + k), k % 2 ? "compressor" : "chorus", {}, false}};
+            s.rack = {DeviceDesc{"dv_" + std::to_string(10 + k), k % 2 ? "drumfactory" : "pulsar", {}, false},
+                      k % 2 ? made<Gain>("dv_" + std::to_string(20 + k), {{"gain", -2.0}}) : made<Lag>("dv_" + std::to_string(20 + k), {{"lag", 11.0}})};
             for (int n = 0; n < 6; ++n) s.notes.push_back(NoteEvent{n * 7000LL + k * 333, 40 + k * 7 + (n % 3) * 4, 100, true});
             s.sends = {Send{Target{Target::Strip, 6}, 0.3, false}}; // to the reverb
             strips.push_back(s);
@@ -844,7 +969,7 @@ static void test_the_strips_nothing_feeds_render_in_any_order()
         Strip verb;
         verb.id = "ch_9";
         verb.kind = Strip::Bus;
-        verb.rack = {DeviceDesc{"dv_9", "reverb", {{"mix", 1.0}}, false}};
+        verb.rack = {made<Lag>("dv_9")};
         verb.out = Target{Target::Master, -1};
         strips.push_back(mainBus); // 5
         strips.push_back(verb);    // 6
@@ -966,7 +1091,7 @@ static void test_a_launch_lands_on_its_sample_and_loops()
         auto synthGraph = [](bool launched) {
             MixGraph g = basic();
             g.strips[0].kind = Strip::Instrument;
-            g.strips[0].rack = {DeviceDesc{"dv_1", "synth", {{"amp.attack", 0.0}, {"amp.release", 1.0}}, false}};
+            g.strips[0].rack = {DeviceDesc{"dv_1", "pulsar", {{"amp.attack", 0.0}, {"amp.release", 1.0}, {"voice.phase", 1.0}, {"voice.drift", 0.0}}, false}};
             g.strips[0].notes = {NoteEvent{0, 60, 100, true}, NoteEvent{500, 60, 0, false}};
             // held across the launch: in the session it ends ON the launch's sample, as its own note-off would end it
             g.strips[0].notes.push_back(NoteEvent{1500, 62, 100, true});

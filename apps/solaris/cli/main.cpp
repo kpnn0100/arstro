@@ -6,7 +6,7 @@
  *  service's grammar (`docs/API.md`), parsed by the same parser the GUI's text dispatch uses, so
  *  anything a script can do here a window can do, and the reverse.
  *
- *      solaris-cc project new song.slp --bpm 128 : strip add --kind instrument --instrument drums
+ *      solaris-cc project new song.slp --bpm 128 : strip add --kind instrument --instrument pulsar
  *      solaris-cc --script song.txt
  *      solaris-cc shell --song song.slp          # one service, many lines, undo kept (R-SVC-8)
  *      solaris-cc api --json                     # the document an agent reads first
@@ -68,7 +68,7 @@ namespace
             "Exit: 0 ok · 2 usage · 3 a line was refused (`refused: line N: …`) · 4 unsaved edits left\n\n"
             "Examples:\n"
             "  project new song.slp --bpm 128\n"
-            "  clip add --instrument drums --at 0 --length 16      # prints ac_1, then made: strip=… pattern=…\n"
+            "  clip add --instrument pulsar --at 0 --length 16     # prints ac_1, then made: strip=… pattern=…\n"
             "  pattern steps pt_1 --pitch kick \"x...x...x...x...\"\n"
             "  notes add pt_2 \"C2@0:0.5 Eb2@1:0.5 G2@2:1:90\"\n"
             "  note add pt_3 --chord Cm7 --at 0 --length 4\n"
@@ -179,7 +179,7 @@ int main(int argc, char **argv)
             "\"ls\" or \"show <id>\" to check -> \"project save\" -> \"render --out mix.wav\". Every edit is one undo step."});
         arstro::mcp::TextService t;
         t.app = "solaris";
-        t.runHint = "Grammar: docs/API.md and docs/AGENTS.md (e.g. `clip add --instrument drums --at 0 --length 16`).";
+        t.runHint = "Grammar: docs/API.md and docs/AGENTS.md (e.g. `clip add --instrument pulsar --at 0 --length 16`).";
         t.runLine = [&svc](const std::string &line, std::string &out, std::string &e) {
             if (!svc.dispatchText(line, e)) return false;
             out = svc.output();

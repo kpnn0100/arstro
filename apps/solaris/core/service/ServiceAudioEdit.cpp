@@ -1,6 +1,6 @@
 // SolarisService — audio editing on the lanes (R-EDIT-1): an audio clip cut in two, several joined into one by a raw
-// render of what they play, one sliced into clips (every so many beats, or where the DSP library hears a sound begin)
-// or into a Sampler kit that plays the same. Every edit here runs inside `dispatch`'s all-or-nothing; a slice is a cut
+// render of what they play, one sliced into clips (every so many beats, or where the DSP library hears a sound begin).
+// Every edit here runs inside `dispatch`'s all-or-nothing; a slice is a cut
 // repeated, so a cut's rules are a slice's.
 #include "Compile.h"
 #include "Engine.h"
@@ -183,7 +183,6 @@ namespace solaris
         if (cl->loop) { err = id + " loops — `clip slice` cuts a clip that plays its span once (set " + id + ".loop=off first)"; return false; }
         const bool every = c.has("every"), transients = c.has("transients");
         if (every == transients) { err = "clip slice needs one of --every <beats> or --transients"; return false; }
-        if (c.has("kit") && !every) { err = "--kit slices --every <beats> — a kit's slices are equal (--transients makes clips)"; return false; }
         if (c.has("sensitivity") && !transients) { err = "--sensitivity goes with --transients"; return false; }
         const double a = cl->at, len = clipLengthBeats(p, *cl), e = a + len;
         std::vector<double> cuts;
@@ -192,7 +191,6 @@ namespace solaris
             double step = 0;
             if (!parseNumber(c.flag("every"), step) || !std::isfinite(step) || toTick(step) <= 0) { err = "--every is beats > 0, got `" + c.flag("every") + "`"; return false; }
             step = toTick(step);
-            if (c.has("kit")) return sliceToKit(*cl, step, err);
             for (double b = a + step; b < e - 0.5 / kPpq; b += step) cuts.push_back(toTick(b));
             if (cuts.empty()) { err = "--every " + canonicalBeats(step) + " is not shorter than " + id + " (" + canonicalBeats(len) + " beats)"; return false; }
         }
@@ -229,51 +227,6 @@ namespace solaris
             cur = made;
         }
         mOutput = id + "\n"; // the first piece; `made:` names the rest, in order
-        return true;
-    }
-
-    bool SolarisService::sliceToKit(const Clip &clip, double step, std::string &err)
-    {
-        Project &p = mProject;
-        const Clip cl = clip; // a copy: `clip add` grows the clip list
-        if (cl.warp || cl.pitch != 0.0) { err = cl.id + " is warped or pitched — a kit plays the file as it is: consolidate it first, then slice that"; return false; }
-        const double len = clipLengthBeats(p, cl);
-        const int n = std::max(1, (int)std::lround(len / step));
-        if (n > 64) { err = "--every " + canonicalBeats(step) + " makes " + std::to_string(n) + " slices of " + cl.id + " — a Sampler holds 64 at most"; return false; }
-        auto pcm = pcmFor(cl.src);
-        if (!pcm || pcm->frames <= 0) { err = cl.id + "'s file (" + cl.src + ") is offline — a kit needs its sound"; return false; }
-        const double fileSeconds = (double)pcm->frames / p.header.sampleRate;
-        // the kit: a new instrument track — a Sampler of the clip's file — made by `clip add`'s own rules
-        Command add;
-        add.kind = K::ClipAdd;
-        add.flags = {{"instrument", "sampler"}, {"sample", resolvePath(cl.src)}, {"lane", "new"}, {"at", canonicalBeats(cl.at)}, {"length", canonicalBeats(toTick(len))}};
-        if (!clipCommand(add, err)) return false;
-        const std::string kitClip = p.clips.back().id, strip = p.clips.back().track, patternId = p.clips.back().pattern;
-        const std::string dv = p.rack(strip)->devices.front().id;
-        double root = 60;
-        if (const DeviceType *t = DeviceRegistry::find("sampler"))
-            for (const auto &ps : t->params)
-                if (ps.name == "root") root = ps.def;
-        std::string stored;
-        for (const auto &kv : std::vector<std::pair<std::string, std::string>>{
-                 {"mode", "slices"}, {"slices", std::to_string(n)}, {"start", canonicalNumber(cl.in / fileSeconds)},
-                 {"end", canonicalNumber(cl.out / fileSeconds)}, {"reverse", cl.reverse ? "on" : "off"}})
-            if (!setAddress(dv + "." + kv.first, kv.second, stored, err)) return false;
-        // slice k from its place in the clip: the k-th note — a reversed clip plays the span's last slice first
-        Pattern *pt = p.pattern(patternId);
-        pt->length = toTick(len);
-        pt->notes.clear();
-        for (int k = 0; k < n; ++k)
-        {
-            Note nt;
-            nt.at = toTick(len * k / n);
-            nt.length = std::max(1.0 / kPpq, toTick(len * (k + 1) / n) - nt.at);
-            nt.pitch = (int)root + (cl.reverse ? n - 1 - k : k);
-            nt.vel = 127;
-            pt->notes.push_back(nt);
-        }
-        changed("pattern.changed", patternId);
-        mOutput = kitClip + "\n";
         return true;
     }
 

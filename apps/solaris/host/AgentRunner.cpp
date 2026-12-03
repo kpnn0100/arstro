@@ -63,7 +63,7 @@ namespace solaris_host
                      "that replaces what is on their screen.\n"
                      "- solaris_api: the command grammar, every device and its parameters with ranges - read it before your first edit\n"
                      "- solaris_state: the song as it is now (strips, lanes, clips, patterns, devices)\n"
-                     "- solaris_run: run command lines, e.g. \"clip add --instrument drums --at 0 --length 16\\npattern steps pt_1 --pitch kick x---x---x---x---\"\n"
+                     "- solaris_run: run command lines, e.g. \"clip add --instrument drumfactory --at 0 --length 16\\npattern steps pt_1 --pitch 33 x---x---x---x---\"\n"
                      "A command that makes something prints its id first (ac_ clip, ch_ strip, dv_ device, pt_ pattern). "
                      "Check your work: `ls`, `show <id>`, `audit`, and `render --out <file.wav> --measure` for loudness and peak. "
                      "You cannot hear; measure, and say what you measured.\n";

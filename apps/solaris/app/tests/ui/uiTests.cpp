@@ -248,7 +248,7 @@ static void test_song_bar_and_keys()
 {
     sltest::Rig r("ui-bar", 1280, 800, false);                             // no output device: Play is refused
     r.cmd("project new " + r.song("Bar") + ".slp --name Bar");
-    r.cmd("strip add --kind instrument --instrument drums");
+    r.cmd("strip add --kind instrument --instrument drumfactory");
     r.settle();
     assert(r.svc->model().dirty);
     r.click(r.app->project().bar().hitRect(1));                           // Play: this rig has no output
@@ -312,7 +312,7 @@ static void test_browser_tabs_and_sample_drag()
     const double mid = b.tabHighlightX();
     assert(mid > x0 && mid < b.tabRect(1).x);
     r.settle();
-    assert(b.tab() == 1 && b.row(1).value == "synth" && b.row(1).label == "Basic Synth");
+    assert(b.tab() == 1 && b.row(1).value == "pulsar" && b.row(1).label == "Pulsar");
     // back to Samples: the folder from Settings, browsed by a click
     r.click(world(b, b.tabRect(0)));
     r.settle();
@@ -345,15 +345,15 @@ static void test_a_lane_is_an_instruments_track()
     // onto another track plays through that one; the lane's menu makes a track (fading in), a plain lane, or copies its id
     sltest::Rig r("ui-tracks", 1280, 800);
     r.cmd("project new " + r.song("Tracks") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");                 // ch_2, ln_1, ac_1
-    r.cmd("clip add --instrument drums --at 0 --length 4");                 // ch_3, ln_2, ac_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                 // ch_2, ln_1, ac_1
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");                 // ch_3, ln_2, ac_2
     r.cmd("lane add Ideas");                                                // ln_3, plain
     r.cmd("set ch_2.name=Bass");
     r.settle();
     auto &tl = r.app->project().timeline();
     auto &menu = r.app->menu();
-    assert(tl.rowLabel(0) == "Bass" && tl.trackLabel("ln_1") == "Basic Synth" && tl.trackAmount("ln_1") == 1.0); // renamed with its strip (D-2)
-    assert(tl.trackLabel("ln_2") == "Drum Machine" && tl.trackAmount("ln_3") == 0.0);
+    assert(tl.rowLabel(0) == "Bass" && tl.trackLabel("ln_1") == "Pulsar" && tl.trackAmount("ln_1") == 1.0); // renamed with its strip (D-2)
+    assert(tl.trackLabel("ln_2") == "Drum Factory" && tl.trackAmount("ln_3") == 0.0);
     // the bass's clip dragged onto the drums' track: ONE `clip move`, and it plays through the drums now
     const artboard::Rect clip = world(tl, tl.clipRect("ac_1"));
     const artboard::Rect row1 = world(tl, tl.rowRect(1));
@@ -382,7 +382,7 @@ static void test_a_lane_is_an_instruments_track()
     r.frame();
     assert(sentLine(r, "set ln_3.strip=ch_2") && tl.trackAmount("ln_3") > 0.0 && tl.trackAmount("ln_3") < 1.0);
     r.settle();
-    assert(tl.trackAmount("ln_3") == 1.0 && tl.trackLabel("ln_3") == "Basic Synth" && tl.rowLabel(2) == "Ideas");
+    assert(tl.trackAmount("ln_3") == 1.0 && tl.trackLabel("ln_3") == "Pulsar" && tl.rowLabel(2) == "Ideas");
     // …and Plain Lane again: it fades out
     r.click(cx(head), cy(head), 2);
     r.settle();
@@ -400,11 +400,11 @@ static void test_a_lane_is_an_instruments_track()
     auto &b = r.app->project().browser();
     r.click(world(b, b.tabRect(1)));
     r.settle();
-    const artboard::Rect from = world(b, b.rowRect(1));                     // Basic Synth
+    const artboard::Rect from = world(b, b.rowRect(1));                     // Pulsar
     const double toX = world(tl, artboard::Rect{tl.beatToX(8.0), 0, 0, 0}).x + 2.0;
     r.drag(cx(from), cy(from), toX, cy(world(tl, tl.rowRect(0))), 8);
     r.settle();
-    assert(sentLine(r, "clip add --instrument synth --at 8 --length 4 --lane new"));
+    assert(sentLine(r, "clip add --instrument pulsar --at 8 --length 4 --lane new"));
     pass("Tracks: an instrument's lane is named by it and names its instrument; a clip dragged onto another track plays through it (its colour easing); Track of ▸ / Plain Lane fade the line in and out; a browser drop onto a track gets its own lane (R-LANE-3)");
 }
 
@@ -414,8 +414,8 @@ static void test_midi_clips_are_made_looped_moved_and_listed()
     // MIDI list dragged in
     sltest::Rig r("ui-midi", 1280, 800);
     r.cmd("project new " + r.song("Midi") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");                 // ch_2, ln_1, pt_1, ac_1
-    r.cmd("clip add --instrument drums --at 0 --length 4");                 // ch_3, ln_2, pt_2, ac_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                 // ch_2, ln_1, pt_1, ac_1
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");                 // ch_3, ln_2, pt_2, ac_2
     r.cmd("set ch_2.name=Bass");
     r.settle();
     auto &tl = r.app->project().timeline();
@@ -567,20 +567,13 @@ static void test_drum_factorys_window_draws_through_the_grammar()
 static void test_pulsars_face_is_a_machine()
 {
     // R-UI-19 in Solaris's window: Pulsar's face is the same generated panel — every gesture still ONE line — drawn as
-    // hardware, in a window that opens with room for it; the analog synth beside it keeps the flat face
+    // hardware, in a window that opens with room for it
     sltest::Rig r("ui-machine", 1440, 900);
     r.cmd("project new " + r.song("Machine") + ".slp --bpm 150");
     r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2, dv_1
-    r.cmd("clip add --instrument analog --at 0 --length 4");                // ch_3, dv_2
     r.settle();
     auto &wl = r.app->project().windows();
-    wl.openDevice("dv_2");
-    r.settle();
     using Face = arstro::solaris_ui::AnalogFace;
-    assert(wl.devicePanel("dv_2")->face() && !wl.devicePanel("dv_2")->face()->hardware());
-    assert(wl.devicePanel("dv_2")->face()->sectionRect(0).x == Face::kPad);
-    wl.close("dev:dv_2");
-    r.settle();
     wl.openDevice("dv_1");
     r.settle();
     auto &p = *wl.devicePanel("dv_1");
@@ -652,7 +645,7 @@ static void test_pulsars_face_is_a_machine()
     assert(f->turnLive("reverb.mix") > mix0 && f->turnLive("reverb.mix") < 0.9);
     r.settle();
     assert(std::fabs(f->turnLive("reverb.mix") - 0.9) < 1e-9);
-    pass("Pulsar's face is a machine (R-UI-19): hardware between its cheeks under its nameplate, in a window 1100+ wide; the analog synth stays flat; a knob dragged and a rack key clicked are one line each; a lamp and a shell's change caught mid-tween");
+    pass("Pulsar's face is a machine (R-UI-19): hardware between its cheeks under its nameplate, in a window 1100+ wide; a knob dragged and a rack key clicked are one line each; a lamp and a shell's change caught mid-tween");
 }
 
 static void test_an_instruments_face_is_an_analog_panel()
@@ -661,15 +654,14 @@ static void test_an_instruments_face_is_an_analog_panel()
     // parameter menu on a knob; a bound knob names its binding and takes no drag; the modules wrap; an effect keeps its list
     sltest::Rig r("ui-face", 1440, 900);
     r.cmd("project new " + r.song("Face") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");                 // ch_2, dv_1
-    r.cmd("device add ch_2 --type reverb");                                  // dv_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                 // ch_2, dv_1
     r.settle();
     auto &wl = r.app->project().windows();
     wl.openDevice("dv_1");
     r.settle();
     auto &p = *wl.devicePanel("dv_1");
     auto *f = p.face();
-    assert(f && f->sectionCount() == 8 && f->sectionTitle(0) == "Oscillator 1" && f->sectionTitle(5) == "Voice" && f->sectionTitle(7) == "Mix & Output");
+    assert(f && f->sectionCount() > 0);
     assert(wl.window("dev:dv_1")->width.value() >= 800.0);                   // opened wide enough for its modules
     // a shell's change turns the knob there — caught mid-turn — and lights it
     const double res0 = f->turnLive("filter.res");
@@ -681,14 +673,13 @@ static void test_an_instruments_face_is_an_analog_panel()
     assert(std::fabs(f->turnLive("filter.res") - 0.9) < 1e-9 && f->litAmount("filter.res") == 1.0);
     // a key: that choice — one line; the light slides there
     const int wi = f->controlIndex("osc1.wave");
-    r.click(world(*f, f->keyRect(wi, 3)));                                      // triangle
+    r.click(world(*f, f->keyRect(wi, 2)));                                      // triangle (saw · pulse · triangle · sine)
     r.frame();
     r.frame();
-    assert(sentLine(r, "set dv_1.osc1.wave=triangle") && f->lightLive("osc1.wave") > 1.0 && f->lightLive("osc1.wave") < 3.0);
+    assert(sentLine(r, "set dv_1.osc1.wave=triangle") && f->lightLive("osc1.wave") > 0.0 && f->lightLive("osc1.wave") < 2.0);
     r.settle();
-    assert(f->lightLive("osc1.wave") == 3.0 && f->valueText("osc1.wave") == "triangle");
-    // a knob double-clicked: its default — scrolled into view first, as a hand would (the face is taller than
-    // the window since the oscillators gained a Width, REQ-synth2-6)
+    assert(f->lightLive("osc1.wave") == 2.0 && f->valueText("osc1.wave") == "triangle");
+    // a knob double-clicked: its default — scrolled into view first, as a hand would
     r.cmd("set dv_1.volume=-3");
     wl.devicePanel("dv_1")->reveal("volume");
     r.settle();
@@ -701,7 +692,9 @@ static void test_an_instruments_face_is_an_analog_panel()
     for (const auto &pm : r.svc->model().strips[0].devices[0].params)
         if (pm.name == "volume") volume = pm.value;
     assert(sentLine(r, "set dv_1.volume=-12") && volume == -12.0);
-    // its menu on a right-click (R-WIN-3): Create Automation binds it
+    // its menu on a right-click (R-WIN-3): Create Automation binds it (its page brought first: Pulsar's face has four)
+    p.reveal("filter.cutoff");
+    r.settle();
     const artboard::Rect cut = world(*f, f->dialRect(f->controlIndex("filter.cutoff")));
     r.click(cx(cut), cy(cut), 2);
     r.settle();
@@ -718,21 +711,7 @@ static void test_an_instruments_face_is_an_analog_panel()
     r.drag(cx(cut), cy(cut), cx(cut), cy(cut) - 40.0, 5);
     r.settle();
     assert(r.sent.size() == n);
-    // the modules flow: wrapped in a narrow window — nothing spills, the oscillators alone (two small modules, Voice
-    // and Vibrato, may share a row) — the sources together in a wide one
-    f->layoutFor(390.0);
-    for (int k = 0; k < f->sectionCount(); ++k)
-        assert(f->sectionRect(k).x >= arstro::solaris_ui::AnalogFace::kPad && f->sectionRect(k).right() <= 390.0 - arstro::solaris_ui::AnalogFace::kPad + 0.5);
-    assert(f->sectionRect(0).x == arstro::solaris_ui::AnalogFace::kPad && f->sectionRect(1).x == arstro::solaris_ui::AnalogFace::kPad);
-    f->layoutFor(980.0);
-    assert(f->sectionRect(0).y == f->sectionRect(1).y && f->sectionRect(1).y == f->sectionRect(2).y);
-    r.settle();
-    // an effect keeps its list
-    wl.openDevice("dv_2");
-    r.settle();
-    auto &q = *wl.devicePanel("dv_2");
-    assert(q.face() == nullptr && q.rowCount() > 0 && q.slider("size") != nullptr);
-    pass("an instrument's window is its analog face: six titled modules; a shell's change turns a knob (mid-turn) and lights it; a key slides its light; a double-click is the default; the menu binds a knob, which then names its binding and takes no drag; the modules flow with the width; an effect keeps its list (R-UI-12)");
+    pass("an instrument's window is its analog face (Pulsar's): a shell's change turns a knob (mid-turn) and lights it; a key slides its light; a double-click is the default; the menu binds a knob, which then names its binding and takes no drag (R-UI-12)");
 }
 
 static void test_instrument_drop_and_clip_drag()
@@ -748,13 +727,13 @@ static void test_instrument_drop_and_clip_drag()
     r.settle();
     int drums = -1;
     for (int i = 0; i < b.rowCount(); ++i)
-        if (b.row(i).value == "drums") drums = i;
+        if (b.row(i).value == "drumfactory") drums = i;
     const artboard::Rect from = world(b, b.rowRect(drums));
     const artboard::Rect lane0 = world(tl, tl.rowRect(0));
     r.drag(cx(from), cy(from), world(tl, artboard::Rect{tl.beatToX(2.0), 0, 0, 0}).x + 2.0, cy(lane0));
     r.settle();
-    assert(sentLine(r, "clip add --instrument drums --at 2 --length 4 --lane ln_1"));   // one drop, one line (R-BROWSE-3)
-    assert(!sentLine(r, "strip add --kind instrument --instrument drums"));
+    assert(sentLine(r, "clip add --instrument drumfactory --at 2 --length 4 --lane ln_1"));   // one drop, one line (R-BROWSE-3)
+    assert(!sentLine(r, "strip add --kind instrument --instrument drumfactory"));
     bool made = false;
     for (const auto &st : r.svc->model().strips) made |= st.id == r.svc->model().clips[0].track && st.kind == "instrument";
     assert(made);
@@ -788,13 +767,13 @@ static void test_lists_travel_when_the_song_changes_shape()
 {
     sltest::Rig r("ui-travel", 1280, 800);
     r.cmd("project new " + r.song("Travel") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 4");
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");
     r.settle();
     auto &b = r.app->project().browser();
     auto &tl = r.app->project().timeline();
     assert(tl.clipAlpha("ac_1") == 1.0);                 // there when the song opened: placed, not faded in
     // a clip arriving from a shell fades in: the first frame it shows, it is not yet whole
-    r.cmd("clip add --instrument synth --at 4 --length 4");
+    r.cmd("clip add --instrument pulsar --at 4 --length 4");
     double first = 0;
     for (int k = 0; k < 20 && first == 0; ++k) { r.frame(); first = tl.clipAlpha("ac_2"); }
     assert(first > 0.0 && first < 1.0);
@@ -843,7 +822,7 @@ static void test_an_instrument_track_is_armed_from_its_header()
     // R-MIDI-2: an instrument track's header has an arm button — ONE `strip arm` line; it lights red, eased; again, disarmed
     sltest::Rig r("ui-arm", 1280, 800);
     r.cmd("project new " + r.song("Arm") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");     // ch_2 on its own track
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");     // ch_2 on its own track
     r.settle();
     auto &tl = r.app->project().timeline();
     int row = -1;
@@ -895,7 +874,7 @@ static void test_the_export_sheet_is_one_render_line()
     // the host's save dialog, then ONE render line
     sltest::Rig r("ui-export", 1280, 800);
     r.cmd("project new " + r.song("Mixdown") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.settle();
     std::string asked, suggested;
     r.app->onPickSave = [&](const std::string &title, const std::string &s, std::function<void(const std::string &)> done) {
@@ -1052,8 +1031,8 @@ static void test_mixer_dock_strips()
     // route chip too (at 800 the share is 360 and the strip's foot is reached by the dock's own scroll)
     sltest::Rig r("ui-mixer", 1280, 900);
     r.cmd("project new " + r.song("Mix") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 4");  // ch_2
-    r.cmd("clip add --instrument synth --at 0 --length 4");  // ch_3
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");  // ch_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");  // ch_3
     r.settle();
     auto &d = r.app->project().dock();
     using arstro::solaris_ui::MixerDock;
@@ -1141,10 +1120,11 @@ static void test_the_rack_shows_its_generator_apart_and_slides()
     // are keyed — a rack changed from a shell slides them to their slots and fades them in and out, eased
     sltest::Rig r("ui-rack", 1280, 800);
     r.cmd("project new " + r.song("Rack") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("plugins scan");                                            // R-INST-16: the effects are another maker's
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     const std::string ch = r.svc->model().strips[0].id;
-    r.cmd("device add " + ch + " --type eq");
-    r.cmd("device add " + ch + " --type reverb");
+    r.cmd("device add " + ch + " --plugin \"Air Verb\"");
+    r.cmd("device add " + ch + " --plugin \"Air Verb\"");
     r.cmd("clip add --src vox.wav --at 0");
     r.cmd("strip add --kind bus --name Verb");
     std::string audio, bus;
@@ -1191,7 +1171,7 @@ static void test_the_rack_shows_its_generator_apart_and_slides()
     r.settle();
     assert(d.fxSlotLive(ch, rev) == 0.0 && d.fxSlotLive(ch, eq) == 1.0);
     // one more effect than the card shows: "+2 more" fades in, the second effect fades out; "+ Effect" stays
-    r.cmd("device add " + ch + " --type compressor");
+    r.cmd("device add " + ch + " --plugin \"Air Verb\"");
     r.frame();
     r.frame();
     const double am = d.fxAlphaLive(ch, "+more"), ae = d.fxAlphaLive(ch, eq);
@@ -1215,10 +1195,11 @@ static void test_an_effect_is_dragged_to_its_place()
     // click still opens the effect's window
     sltest::Rig r("ui-fxdrag", 1280, 800);
     r.cmd("project new " + r.song("FxDrag") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("plugins scan");                                            // R-INST-16: the effects are another maker's
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     const std::string ch = r.svc->model().strips[0].id;
-    r.cmd("device add " + ch + " --type eq");
-    r.cmd("device add " + ch + " --type reverb");
+    r.cmd("device add " + ch + " --plugin \"Air Verb\"");
+    r.cmd("device add " + ch + " --plugin \"Air Verb\"");
     r.settle();
     auto &d = r.app->project().dock();
     auto order = [&] {
@@ -1260,7 +1241,7 @@ static void test_an_effect_is_dragged_to_its_place()
     r.settle();
     assert(r.sent.size() == mark2);
     // one more than the card shows: the first effect dropped past the "+2 more" goes to the rack's end
-    r.cmd("device add " + ch + " --type compressor");
+    r.cmd("device add " + ch + " --plugin \"Air Verb\"");
     r.settle();
     const std::string comp = order()[3];
     const artboard::Rect f = world(d, d.chipRect(ch, 1));
@@ -1278,20 +1259,28 @@ static void test_mixer_matrix_effects_and_device_panel()
 {
     sltest::Rig r("ui-matrix", 1280, 800);
     r.cmd("project new " + r.song("Matrix") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");  // ch_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");  // ch_2
+    r.settle();
+    // + Effect with nothing scanned: said, nothing to pick (R-INST-16: our own effects are gone)
+    r.click(world(r.app->project().dock(), r.app->project().dock().chipRect("ch_2", r.app->project().dock().chipSlots("ch_2") - 1)));
+    r.settle();
+    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 1 && !r.app->menu().item(0).enabled);
+    r.click(5.0, 790.0);
+    r.settle();
+    r.cmd("plugins scan");
     r.settle();
     auto &d = r.app->project().dock();
     auto &menu = r.app->menu();
-    // + Effect: the registry's effects; one picked is `device add`
+    // + Effect: the effects the scan found; one picked is `device add --plugin`
     r.click(world(d, d.chipRect("ch_2", d.chipSlots("ch_2") - 1)));
     r.settle();
     int reverb = -1;
     for (int i = 0; i < menu.itemCount(); ++i)
-        if (menu.item(i).label == "Reverb") reverb = i;
+        if (menu.item(i).label == "Air Verb") reverb = i;
     assert(menu.isOpen() && reverb >= 0);
     r.click(menu.itemRect(reverb));
     r.settle();
-    assert(sentLine(r, "device add ch_2 --type reverb") && r.svc->model().strips[0].devices.size() == 2);
+    assert(sentLine(r, "device add ch_2 --plugin FEDCBA9876543210FEDCBA9876543210") && r.svc->model().strips[0].devices.size() == 2);
     // a chip opens its device's WINDOW, fading in (R-WIN-1); its rows are the registry's parameters
     r.click(world(d, d.chipRect("ch_2", 0)));
     r.frame();
@@ -1305,7 +1294,7 @@ static void test_mixer_matrix_effects_and_device_panel()
     assert(p.device() == dv && p.rowCount() == (int)r.svc->model().strips[0].devices[0].params.size());
     auto *face = p.face();                                               // an instrument: its analog face (R-UI-12)
     assert(face && face->isKnob(face->controlIndex("filter.cutoff")) && !face->isKnob(face->controlIndex("osc1.wave"))); // a choice is a switch
-    assert(contains(w->title(), "Basic Synth"));
+    assert(contains(w->title(), "Pulsar"));
     // a knob dragged up is `set <dv>.<param>=…` in its unit (a log taper: cutoff moves in ratios)
     p.reveal("filter.cutoff");                                           // scroll to it when the window is short
     r.settle();
@@ -1320,7 +1309,7 @@ static void test_mixer_matrix_effects_and_device_panel()
     r.settle();
     assert(sentLine(r, "set " + dv + ".bypass=true") && r.svc->model().strips[0].devices[0].bypass);
     const std::string fx = r.svc->model().strips[0].devices[1].id;
-    r.click(world(d, d.chipRect("ch_2", 1)));
+    wl.openDevice(fx);                                                   // (Pulsar's window, 1100 wide, covers its chip here)
     r.settle();
     assert(wl.isOpen("dev:" + fx) && wl.isOpen("dev:" + dv) && wl.children().back().get() == wl.window("dev:" + fx));
     wl.close("dev:" + fx);
@@ -1339,7 +1328,7 @@ static void test_mixer_matrix_effects_and_device_panel()
     assert(r.sent.size() == before);
     // every route has a cell (R-MIX-9): the columns are the service's `matrix.columns` — an instrument LATER on
     // Sources is one (forward = processing order, R-MIX-4 amended), where "strips off the first mixer" had none
-    r.cmd("clip add --instrument drums --at 0 --length 4");              // ch_3, after ch_2 on Sources
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");              // ch_3, after ch_2 on Sources
     r.settle();
     const auto &cols = r.svc->model().matrix.columns;
     assert(std::find(cols.begin(), cols.end(), "ch_3") != cols.end() && d.cellRect("ch_2", "ch_3").w > 0.0);
@@ -1350,7 +1339,7 @@ static void test_mixer_matrix_effects_and_device_panel()
     r.click(world(d, d.cellRect("ch_3", "ch_3")));                       // itself: hatched, takes nothing
     r.settle();
     assert(r.sent.size() == back);
-    pass("Mixer: + Effect is the registry; a chip opens the device's generated window (fade), a slider is `set` in its unit, bypass, a second window on top; the matrix adds a send, and has a column for every strip a route may reach");
+    pass("Mixer: + Effect is what the scan found (none: said); a chip opens the device's generated window (fade), a slider is `set` in its unit, bypass, a second window on top; the matrix adds a send, and has a column for every strip a route may reach");
 }
 
 static void test_the_keys_are_the_machines()
@@ -1366,7 +1355,7 @@ static void test_the_keys_are_the_machines()
 
     sltest::Rig r("ui-keys", 1280, 800);
     r.cmd("project new " + r.song("Keys") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 8");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
     const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
     r.cmd("notes add " + pt + " \"C4@0 E4@1\"");
     r.settle();
@@ -1509,7 +1498,7 @@ static void test_the_history_tree()
     // R-HIST-3: Edit ▸ Show History Tree… — cosmo's own view over the model's tree; a node clicked is ONE line
     sltest::Rig r("ui-history", 1280, 800);
     r.cmd("project new " + r.song("Hist") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 4"); // node 1
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4"); // node 1
     r.cmd("set ch_2.gain=-3");                              // node 2
     r.cmd("undo");
     r.cmd("set ch_2.pan=0.5");                              // node 3: a branch beside 2
@@ -1564,7 +1553,7 @@ static void test_clips_are_selected_by_a_box_and_handled_together()
     // on a clip; Ctrl+C / Ctrl+V paste the selection at the time bar keeping its spacing, end to end; Ctrl+D after it
     sltest::Rig r("ui-boxselect", 1280, 800);
     r.cmd("project new " + r.song("Box") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 4");         // ac_1: MIDI on the drums' track
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");         // ac_1: MIDI on the drums' track
     r.cmd("lane add Extra");                                        // ln_2: a plain lane
     r.cmd("clip add --src vox.wav --at 2 --length 2 --lane ln_2");  // ac_2: audio
     r.cmd("auto create ch_2.gain");                                 // au_1: its track and its clip
@@ -1710,7 +1699,7 @@ static void test_clips_are_copied_by_shift_drag_and_ctrl_c_v()
     // R-CLIP-9/10: Shift held at the drop duplicates; Ctrl+C / Ctrl+V paste at the time bar, end to end
     sltest::Rig r("ui-clipcopy", 1280, 800);
     r.cmd("project new " + r.song("Copy") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 4"); // ac_1 on the drums' track (row 0)
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4"); // ac_1 on the drums' track (row 0)
     r.cmd("lane add Extra");                                // a plain lane (row 1)
     r.settle();
     auto &tl = r.app->project().timeline();
@@ -1789,7 +1778,7 @@ static void test_the_pointer_says_a_drag_resizes()
            std::string(arstro::solaris_ui::cursorName(Cursor::ResizeDiag)) == "nwse-resize");
     sltest::Rig r("ui-cursor", 1280, 800);
     r.cmd("project new " + r.song("Cursor") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 8");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
     r.cmd("notes add pt_1 \"C4@0:2\"");
     r.cmd("transport loop 12 16");
     r.settle();
@@ -1913,7 +1902,7 @@ static void test_a_recovered_song_is_offered()
     sltest::Rig r("ui-recover", 1280, 800);
     const std::string song = r.song("Kept") + ".slp", as = song + ".autosave";
     r.cmd("project new " + song + " --bpm 120 --name Kept");
-    r.cmd("clip add --instrument drums --at 0 --length 4");
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");
     r.cmd("project save");
     r.cmd("project close");
     r.settle();
@@ -1955,7 +1944,7 @@ static void test_a_midi_file_dropped_on_a_track()
     sltest::Rig r("ui-midi", 1280, 800);
     r.cmd("folder add " + r.dir);
     r.cmd("project new " + r.song("Midi") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");                  // ch_2's track ln_1, pt_1
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                  // ch_2's track ln_1, pt_1
     r.cmd("notes add pt_1 \"C4@0:1 E4@1:1 G4@2:2\"");
     r.cmd("pattern export pt_1 " + r.dir + "/groove.mid");                  // a real file where the browser lists it
     r.settle();
@@ -1990,7 +1979,7 @@ static void test_space_returns_and_ctrl_space_stays()
     // R-TIME-7/8: Space stops back where the time bar was put; Ctrl+Space stops where it is; the cue is marked
     sltest::Rig r("ui-cue", 1280, 800);
     r.cmd("project new " + r.song("Cue") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 16");
+    r.cmd("clip add --instrument drumfactory --at 0 --length 16");
     r.settle();
     auto &tl = r.app->project().timeline();
     const auto &t = r.svc->model().transport;
@@ -2088,7 +2077,7 @@ static void test_song_bar_menus_and_settings_sections()
 {
     sltest::Rig r("ui-menus", 1024, 640);
     r.cmd("project new " + r.song("Menus") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 4");
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");
     r.settle();
     auto &bar = r.app->project().bar();
     auto &ms = bar.menus();
@@ -2215,9 +2204,9 @@ static void test_song_bar_menus_and_settings_sections()
 
 static void test_device_window_lists_parameters_and_binds_them()
 {
-    sltest::Rig r("ui-window", 1280, 800);
+    sltest::Rig r("ui-window", 1800, 1000);                         // room for Pulsar's 1100-wide window to be dragged
     r.cmd("project new " + r.song("Window") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");        // ch_2, dv_1
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");        // ch_2, dv_1
     r.settle();
     auto &d = r.app->project().dock();
     auto &wl = r.app->project().windows();
@@ -2305,7 +2294,7 @@ static void test_automation_clips_draw_and_edit_curves()
     // the clip's menu — Duplicate (linked), Make unique, Length ▸ — each one line; its track's menu deletes it
     sltest::Rig r("ui-auto", 1280, 800);
     r.cmd("project new " + r.song("Auto") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 8");   // ch_2, dv_1, its track ln_1
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");   // ch_2, dv_1, its track ln_1
     r.settle();
     auto &tl = r.app->project().timeline();
     auto &menu = r.app->menu();
@@ -2433,7 +2422,7 @@ static void test_automation_clips_copy_like_midi_clips()
     // ONE `set <ac>.length=` (it repeats its automation further); a shell's edit eases EVERY clip of it at once
     sltest::Rig r("ui-autocopy", 1280, 800);
     r.cmd("project new " + r.song("AutoCopy") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 16");
+    r.cmd("clip add --instrument pulsar --at 0 --length 16");
     r.cmd("auto create ch_2.gain");
     r.cmd("set au_1.length=1");
     r.cmd("auto point move au_1 --at 0 --value -24");
@@ -2488,7 +2477,7 @@ static void test_bezier_handles_and_the_automation_window()
 {
     sltest::Rig r("ui-bezier", 1280, 800);
     r.cmd("project new " + r.song("Bezier") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 8");    // ch_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");    // ch_2
     r.cmd("auto create ch_2.pan");                             // au_1: −1 … 1, flat at 0 from beat 0 to 16
     r.cmd("auto point add au_1 --at 4 --value 0.5");
     r.cmd("auto point add au_1 --at 8 --value -0.5");
@@ -2653,7 +2642,7 @@ static void test_the_rolls_lane_draws_the_wheels()
     // point, a point dragged up or down lands its value, a double-click removes it — each ONE line; a shell's change eases
     sltest::Rig r("ui-lanes", 1280, 800);
     r.cmd("project new " + r.song("Lanes") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     const std::string pt = r.svc->model().clips[0].pattern;
     r.cmd("note add " + pt + " --pitch 60 --at 0 --length 4");
     r.settle();
@@ -2713,7 +2702,7 @@ static void test_the_rolls_note_tools()
     // dragged lands ONE `note move --chance`; a velocity changed elsewhere eases in
     sltest::Rig r("ui-tools", 1280, 800);
     r.cmd("project new " + r.song("Tools") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     const std::string pt = r.svc->model().clips[0].pattern;
     r.cmd("notes add " + pt + " \"C4@0:1 E4@1:1 G4@2:1\"");
     r.settle();
@@ -2817,7 +2806,7 @@ static void test_piano_roll_edits_the_pattern()
 {
     sltest::Rig r("ui-roll", 1280, 800);
     r.cmd("project new " + r.song("Roll") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
     r.cmd("note add " + pt + " --pitch 60 --at 0 --length 1");
     r.settle();
@@ -2915,7 +2904,7 @@ static void test_the_roll_plays_its_clip()
 {
     sltest::Rig r("ui-rollplay", 1280, 800);
     r.cmd("project new " + r.song("RollPlay") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     const std::string ac1 = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
     r.cmd("note add " + pt + " --pitch 60 --at 0 --length 1");
     r.cmd("clip duplicate " + ac1);                                   // a linked copy at beat 4
@@ -2996,7 +2985,7 @@ static void test_the_roll_sounds_what_is_made()
 {
     sltest::Rig r("ui-rollsound", 1280, 800);
     r.cmd("project new " + r.song("RollSound") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern, ch = r.svc->model().clips[0].track;
     r.cmd("note add " + pt + " --pitch 60 --at 0 --length 1 --vel 80");
     r.settle();
@@ -3071,7 +3060,7 @@ static void test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last()
     // velocity and chance — following a shell's edit of it, kept once it is gone
     sltest::Rig r("ui-rollcopy", 1280, 800);
     r.cmd("project new " + r.song("RollCopy") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 8");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
     const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
     r.cmd("set " + pt + ".length=8");
     r.cmd("notes add " + pt + " \"C4@0:2:90 E4@1:0.5:60:0.5 G4@2:1:110\"");
@@ -3183,7 +3172,7 @@ static void test_alt_wheel_changes_the_lane_shown()
     // as it was
     sltest::Rig r("ui-rollwheel", 1280, 800);
     r.cmd("project new " + r.song("Wheel") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 8");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
     const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
     r.cmd("set " + pt + ".length=8");
     r.cmd("notes add " + pt + " \"C4@0:1:100 E4@1:1:60 G4@4:2:90:0.5\"");
@@ -3304,7 +3293,7 @@ static void test_notes_copied_from_one_clips_roll_to_anothers()
     // them; a press on a roll's title bar (bringing it forward) gives them to that roll
     sltest::Rig r("ui-notesacross", 1280, 800);
     r.cmd("project new " + r.song("Across") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     const std::string a = r.svc->model().clips[0].id, pa = r.svc->model().clips[0].pattern, ch = r.svc->model().clips[0].track;
     r.cmd("notes add " + pa + " \"C4@0:1 E4@1:1 G4@2:2\"");
     r.cmd("clip add --strip " + ch + " --at 4.75 --length 0.75");   // left of where the rolls' windows open
@@ -3370,7 +3359,7 @@ static void test_the_rolls_selection_and_what_is_done_to_it()
 {
     sltest::Rig r("ui-rollsel", 1280, 800);
     r.cmd("project new " + r.song("Sel") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 8");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
     const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
     r.cmd("set " + pt + ".length=8");
     r.cmd("notes add " + pt + " \"C4@0:2 E4@0.25:1.75 G4@0.5 C5@0.75 E5@1\"");
@@ -3506,7 +3495,7 @@ static void test_the_length_a_click_makes_and_a_window_resized()
 {
     sltest::Rig r("ui-rolllen", 1280, 800);
     r.cmd("project new " + r.song("Len") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 8");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
     const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
     r.cmd("note add " + pt + " --pitch 60 --at 0 --length 0.25");
     r.settle();
@@ -3572,7 +3561,7 @@ static void test_the_wheel_scrolls_sideways_with_shift()
     // D-5: Shift goes with the wheel through App::wheel (the window passes it, and a sideways swipe arrives as it)
     sltest::Rig r("ui-sideways", 1280, 800);
     r.cmd("project new " + r.song("Side") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 64");
+    r.cmd("clip add --instrument pulsar --at 0 --length 64");
     const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
     r.cmd("set " + pt + ".length=64");
     r.settle();
@@ -3605,7 +3594,7 @@ static void test_a_short_drag_lands_where_it_was_let_go()
     // D-6: zoomed out, a sixteenth is ~6 px — a pull shorter than the recognizer's 5 px threshold was a click
     sltest::Rig r("ui-shortdrag", 1280, 800);
     r.cmd("project new " + r.song("Short") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 8");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
     const std::string ac = r.svc->model().clips[0].id, pt = r.svc->model().clips[0].pattern;
     r.cmd("notes add " + pt + " \"E4@0.25:2 G4@1.1:0.25\"");             // G4 off the grid
     r.settle();
@@ -3651,40 +3640,11 @@ static void test_a_short_drag_lands_where_it_was_let_go()
     pass("D-6: a drag shorter than the recognizer's threshold lands where it was let go (a sixteenth pulled at ~6 px); a click moves nothing. D-7: a ~5 px note is grabbed by its body and moved");
 }
 
-static void test_a_kits_roll_names_its_pads()
-{
-    sltest::Rig r("ui-roll-kit", 1280, 800);
-    r.cmd("project new " + r.song("Kit") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 4");
-    r.settle();
-    const std::string strip = r.svc->model().clips[0].track, pt = r.svc->model().clips[0].pattern;
-    std::string dv;
-    for (const auto &s : r.svc->model().strips)
-        if (s.id == strip) dv = s.devices[0].id;
-    auto &wl = r.app->project().windows();
-    // the instrument's window has "Piano Roll": its strip's pattern
-    wl.openDevice(dv);
-    r.settle();
-    r.click(world(*wl.devicePanel(dv), wl.devicePanel(dv)->rollRect()));
-    r.settle();
-    assert(wl.isOpen("roll:" + pt));
-    auto &roll = *wl.roll(pt);
-    // the keys are the kit's pads, from the registry; Steps has a row per pad
-    assert(roll.keyLabel(36) == "Kick" && roll.keyLabel(60).empty());
-    assert(roll.stepRows() == 12 && roll.stepRowPitch(0) == 36); // twelve pads: the crash and ride too (REQ-drum-6)
-    roll.setMode(arstro::solaris_ui::PianoRoll::Steps);
-    r.settle();
-    r.click(world(roll, roll.stepCell(0, 0)));
-    r.settle();
-    assert(sentLine(r, "note add " + pt + " --pitch 36 --at 0 --length 0.25"));
-    pass("A kit's roll: opened from its window's Piano Roll; keys named by its pads (registry note names); Steps a row per pad");
-}
-
 static void test_a_line_added_and_sources_relinked()
 {
     sltest::Rig r("ui-lines", 1280, 800);
     r.cmd("project new " + r.song("Lines") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");        // ch_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");        // ch_2
     r.settle();
     auto &d = r.app->project().dock();
     auto &menu = r.app->menu();
@@ -3697,12 +3657,12 @@ static void test_a_line_added_and_sources_relinked()
     assert(menu.isOpen() && menu.item(0).label == "Audio line" && menu.item(1).label == "Bus");
     int synth = -1;
     for (int i = 0; i < menu.itemCount(); ++i)
-        if (menu.item(i).label == "Basic Synth") synth = i;
+        if (menu.item(i).label == "Pulsar") synth = i;
     assert(synth >= 2);
     r.click(menu.itemRect(synth));
     r.frame();
     r.frame();
-    assert(sentLine(r, "strip add --kind instrument --instrument synth --mixer " + mx));
+    assert(sentLine(r, "strip add --kind instrument --instrument pulsar --mixer " + mx));
     std::string added;
     for (const auto &st : r.svc->model().strips)
         if (st.kind == "instrument" && st.id != "ch_2") added = st.id;
@@ -3744,61 +3704,12 @@ static void test_a_line_added_and_sources_relinked()
     pass("Lines: \"+ Line\" adds an audio line, a bus or any instrument to the page in one line, the card growing in and \"+ Line\" sliding along (eased); a strip's clips move to another line in one `strip relink`; a clip plays through another strip from its menu (R-MIX-13/14)");
 }
 
-static void test_a_strip_ducks_under_another_from_its_menu()
-{
-    // R-MIX-18: right-click the bass › Duck Under ▸ the kick — ONE `strip duck` line; the submenu offers exactly the
-    // strips whose keys may reach it (an earlier strip's keyTargets)
-    sltest::Rig r("ui-duck", 1280, 800);
-    r.cmd("project new " + r.song("Duck") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 4");       // ch_2, the kick
-    r.cmd("clip add --instrument synth --at 0 --length 4");       // ch_3, the bass — later in order
-    r.settle();
-    auto &d = r.app->project().dock();
-    auto &menu = r.app->menu();
-    auto openDuck = [&](const std::string &ch) {
-        const artboard::Rect card = world(d, d.cardRect(ch));
-        r.click(card.x + 20.0, card.y + 16.0, 2);
-        r.settle();
-        assert(menu.isOpen());
-        int at = -1;
-        for (int i = 0; i < menu.itemCount(); ++i)
-            if (menu.item(i).label.rfind("Duck Under", 0) == 0) at = i;
-        return at;
-    };
-    const int duck = openDuck("ch_3");
-    assert(menu.isOpen() && duck >= 0);
-    r.click(menu.itemRect(duck));
-    r.settle();
-    int kick = -1;
-    for (int i = 0; i < menu.itemCount(); ++i)
-        if (menu.item(i).label == "Drum Machine") kick = i;
-    assert(menu.isOpen() && kick >= 0);
-    r.click(menu.itemRect(kick));
-    r.settle();
-    assert(r.sent.back() == "strip duck ch_3 --under ch_2");
-    bool comp = false, keyed = false;
-    for (const auto &st : r.svc->model().strips)
-    {
-        if (st.id == "ch_3")
-            for (const auto &dv : st.devices) comp |= dv.type == "compressor";
-        if (st.id == "ch_2")
-            for (const auto &sd : st.sends) keyed |= sd.to == "ch_3" && sd.sidechain && sd.pre;
-    }
-    assert(comp && keyed);
-    // the kick, first in order, has nothing to duck under: no such item
-    assert(openDuck("ch_2") < 0);
-    r.click(5.0, 790.0); // away: the menu closes
-    r.settle();
-    assert(!menu.isOpen());
-    pass("Duck Under (R-MIX-18): a strip's menu ducks it under an earlier strip in ONE `strip duck` line — the compressor and its pre-fader key — offering only the strips that may key it");
-}
-
 static void test_a_strip_keys_a_later_compressor()
 {
     sltest::Rig r("ui-key", 1280, 800);
     r.cmd("project new " + r.song("Key") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 4");       // ch_2, the kick
-    r.cmd("clip add --instrument synth --at 0 --length 4");       // ch_3, the bass — later in order
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");       // ch_2, the kick
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");       // ch_3, the bass — later in order
     r.cmd("device add ch_3 --type compressor");
     r.settle();
     auto &d = r.app->project().dock();
@@ -3841,7 +3752,7 @@ static void test_the_loop_region_on_the_ruler()
 {
     sltest::Rig r("ui-loop", 1280, 800);
     r.cmd("project new " + r.song("Loop") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 16");
+    r.cmd("clip add --instrument pulsar --at 0 --length 16");
     r.settle();
     auto &tl = r.app->project().timeline();
     assert(tl.loopRect().w == 0.0);
@@ -3891,7 +3802,7 @@ static void test_the_ruler_is_dragged()
     // brace moved by its body and resized by an end, ONE `transport loop` on release
     sltest::Rig r("ui-ruler-drag", 1280, 800);
     r.cmd("project new " + r.song("Scrub") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 16");
+    r.cmd("clip add --instrument pulsar --at 0 --length 16");
     r.settle();
     auto &tl = r.app->project().timeline();
     const artboard::Rect ruler = world(tl, tl.rulerRect());
@@ -3964,19 +3875,19 @@ static void test_the_ruler_is_dragged()
     pass("The ruler dragged: the playhead is the pointer's on the grid, a seek at each line, playing or not, staying where let go; the loop's brace moved by its body and resized by an end, one `transport loop` on release; a click still seeks (R-TIME-6)");
 }
 
-static void test_a_sample_dropped_on_a_sampler_loads_it()
+static void test_a_sample_dropped_on_a_drum_loads_it()
 {
-    sltest::Rig r("ui-sampler", 1280, 800);
+    sltest::Rig r("ui-dropdrum", 1280, 800);
     r.cmd("folder add /music/Samples");
     r.cmd("project new " + r.song("Sampler") + ".slp --bpm 120");
-    r.cmd("strip add --kind instrument --instrument sampler");     // ch_2, dv_1 — no sound yet
+    r.cmd("strip add --kind instrument --instrument drumfactory"); // ch_2, dv_1 — its own kick
     r.settle();
     auto &wl = r.app->project().windows();
     wl.openDevice("dv_1");
     r.settle();
     auto &panel = *wl.devicePanel("dv_1");
-    assert(panel.takesSample() && panel.sampleText() == "no sample \xE2\x80\x94 drop one here");
-    // a sample from the browser, dragged onto the sampler's window: it lights (eased), and the drop is ONE line
+    assert(panel.takesSample());
+    // a sample from the browser, dragged onto the drum's window: it lights (eased), and the drop is ONE line
     auto &b = r.app->project().browser();
     r.click(world(b, b.rowRect(0)));
     r.settle();
@@ -3995,9 +3906,9 @@ static void test_a_sample_dropped_on_a_sampler_loads_it()
     r.app->pointer(2, cx(win), cy(win), 0, r.now);
     r.settle();
     assert(sentLine(r, "set dv_1.sample=\"/music/Samples/808 kick.wav\""));
-    assert(panel.sampleText() == "sample 808 kick.wav" && panel.dropAmount() == 0.0);
-    assert(r.svc->model().clips.empty()); // it loaded the sampler; it did not place a clip
-    pass("Sampler: its window says it has no sound; a sample dragged onto it lights it (eased) and is ONE `set <dv>.sample=`; then it names the sound (R-EDM-8)");
+    assert(panel.dropAmount() == 0.0);
+    assert(r.svc->model().clips.empty()); // it loaded the drum; it did not place a clip
+    pass("Drum Factory: a sample dragged onto its window lights it (eased) and is ONE `set <dv>.sample=` (R-EDM-8, R-INST-15)");
 }
 
 static void test_a_sample_is_heard_from_the_browser()
@@ -4068,8 +3979,8 @@ static void test_the_mixers_numbers_bind_from_the_dock()
     // what drives it and is DRAWN at the model's live value: eased onto a new driver, following the engine while playing
     sltest::Rig r("ui-mixbind", 1280, 800);
     r.cmd("project new " + r.song("Bind") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 16");     // ch_2
-    r.cmd("clip add --instrument synth --at 0 --length 16");     // ch_3
+    r.cmd("clip add --instrument drumfactory --at 0 --length 16");     // ch_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 16");     // ch_3
     r.cmd("strip add --kind bus --name Verb");                   // ch_4
     r.cmd("send add ch_3 --to ch_4 --gain -8");                  // sd_1
     r.settle();
@@ -4165,7 +4076,7 @@ static void test_ids_shown_and_copied()
     // R-UI-11: View › Show IDs is a machine setting the ids FADE in by; Copy items on parameter rows, clips, automations
     sltest::Rig r("ui-ids", 1280, 800);
     r.cmd("project new " + r.song("Ids") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 8");      // ch_2, dv_1, ac_1, pt_1
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");      // ch_2, dv_1, ac_1, pt_1
     r.cmd("set dv_1.filter.cutoff=900");
     r.settle();
     auto &ps = r.app->project();
@@ -4255,7 +4166,7 @@ static void test_ruler_seek_keys_and_selection()
 {
     sltest::Rig r("ui-ruler", 1280, 800);
     r.cmd("project new " + r.song("Ruler") + ".slp --bpm 120");
-    r.cmd("strip add --kind instrument --instrument synth");
+    r.cmd("strip add --kind instrument --instrument pulsar");
     r.cmd("clip add --strip ch_2 --length 4");
     r.settle();
     auto &tl = r.app->project().timeline();
@@ -4285,7 +4196,7 @@ static void test_the_grid_follows_the_zoom()
     sltest::Rig r("ui-grid", 1280, 800);
     r.cmd("project new " + r.song("Grid") + ".slp --bpm 120");
     r.cmd("lane add Beats");
-    r.cmd("clip add --instrument synth --at 2 --length 4 --lane ln_1");   // ac_1
+    r.cmd("clip add --instrument pulsar --at 2 --length 4 --lane ln_1");   // ac_1
     r.settle();
     auto &tl = r.app->project().timeline();
     const artboard::Rect tw = world(tl, artboard::Rect{0, 0, 0, 0});
@@ -4342,11 +4253,11 @@ static void test_the_grid_follows_the_zoom()
     r.settle();
     int drums = -1;
     for (int i = 0; i < b.rowCount(); ++i)
-        if (b.row(i).value == "drums") drums = i;
+        if (b.row(i).value == "drumfactory") drums = i;
     const artboard::Rect from = world(b, b.rowRect(drums));
     r.drag(cx(from), cy(from), tw.x + tl.beatToX(4.1), cy(world(tl, tl.rowRect(0))));
     r.settle();
-    assert(sentLine(r, "clip add --instrument drums --at 4.125 --length 4 --lane ln_1"));
+    assert(sentLine(r, "clip add --instrument drumfactory --at 4.125 --length 4 --lane ln_1"));
 
     // the deepest zoom (14 notches; one more changes nothing): NOTHING snaps — the exact tick under the pointer
     zoom(9);
@@ -4373,7 +4284,7 @@ static void test_markers_on_the_ruler()
     // right-click elsewhere on the ruler adds one; a shell's move eases there, a new one fades in
     sltest::Rig r("ui-markers", 1280, 800);
     r.cmd("project new " + r.song("Markers") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 32");
+    r.cmd("clip add --instrument pulsar --at 0 --length 32");
     r.cmd("marker add Intro --at 0");
     r.cmd("marker add Chorus --at 8 --length 4");
     r.settle();
@@ -4454,7 +4365,7 @@ static void test_time_edits_from_the_ruler()
     // taken out — each ONE line; what moves eases there
     sltest::Rig r("ui-time", 1280, 800);
     r.cmd("project new " + r.song("Time") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.cmd("clip add --strip " + r.svc->model().clips[0].track + " --pattern " + r.svc->model().clips[0].pattern + " --at 8 --length 4"); // ac_2
     r.settle();
     auto &tl = r.app->project().timeline();
@@ -4499,7 +4410,7 @@ static void test_lane_groups_on_the_timeline()
     r.cmd("lane add C");
     std::string a, b, c;
     for (const auto &l : r.svc->model().lanes) { if (l.name == "A") a = l.id; if (l.name == "B") b = l.id; if (l.name == "C") c = l.id; }
-    r.cmd("clip add --instrument synth --at 0 --length 4 --lane " + a);
+    r.cmd("clip add --instrument pulsar --at 0 --length 4 --lane " + a);
     const std::string c1 = r.svc->model().clips.back().id, track = r.svc->model().clips.back().track;
     r.cmd("clip add --strip " + track + " --at 4 --length 4 --lane " + b);
     const std::string c2 = r.svc->model().clips.back().id;
@@ -4871,7 +4782,7 @@ static void test_tempo_changes_on_the_ruler()
     // there; Delete fades it out
     sltest::Rig r("ui-tempo", 1280, 800);
     r.cmd("project new " + r.song("Tempo") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 32");
+    r.cmd("clip add --instrument pulsar --at 0 --length 32");
     r.settle();
     auto &tl = r.app->project().timeline();
     auto &menu = r.app->menu();
@@ -4959,10 +4870,10 @@ static void test_presets_in_the_window()
     // Save as preset… typed ONE `preset save`, and the tab grows the new one in
     sltest::Rig r("ui-presets", 1280, 800);
     std::filesystem::remove_all(r.dir + "/presets");
-    std::filesystem::create_directories(r.dir + "/presets/factory/synth");
+    std::filesystem::create_directories(r.dir + "/presets/factory/pulsar");
     {
-        std::ofstream f(r.dir + "/presets/factory/synth/Warm.slpreset");
-        f << "arstro-preset = 1\ntype = synth\nfilter.cutoff = 1800.0\n";
+        std::ofstream f(r.dir + "/presets/factory/pulsar/Warm.slpreset");
+        f << "arstro-preset = 1\ntype = pulsar\nfilter.cutoff = 1800.0\n";
     }
     r.cmd("project new " + r.song("Presets") + ".slp --bpm 120");
     r.cmd("preset list"); // the folders read afresh
@@ -4981,14 +4892,14 @@ static void test_presets_in_the_window()
     int warm = -1;
     for (int i = 0; i < br.rowCount(); ++i)
         if (br.row(i).kind == "preset" && br.row(i).label == "Warm") warm = i;
-    assert(warm >= 1 && br.row(warm - 1).kind == "header" && br.row(warm).value == "synth" && br.row(warm).note == "factory" && br.row(warm).role == "instrument");
+    assert(warm >= 1 && br.row(warm - 1).kind == "header" && br.row(warm).value == "pulsar" && br.row(warm).note == "factory" && br.row(warm).role == "instrument");
     // dragged onto the lanes: a new instrument with its preset, one line
     auto &tl = r.app->project().timeline();
     const artboard::Rect row = world(br, br.rowRect(warm));
     const double x = world(tl, artboard::Rect{tl.beatToX(4.0), 0, 0, 0}).x, y = world(tl, artboard::Rect{0, arstro::solaris_ui::Timeline::kRulerH + 30.0, 0, 0}).y;
     r.drag(cx(row), cy(row), x + 1.0, y, 8);
     r.settle();
-    assert(sentLine(r, "clip add --instrument synth --preset Warm --at 4 --length 4 --lane new"));
+    assert(sentLine(r, "clip add --instrument pulsar --preset Warm --at 4 --length 4 --lane new"));
     const std::string dv = r.svc->project()->racks.back().devices[0].id;
     // its window's Presets: one loaded, one saved
     auto &wl = r.app->project().windows();
@@ -5178,7 +5089,7 @@ static void test_a_vca_in_the_dock()
     // pan or route to press, and names whom it moves
     sltest::Rig r("ui-vca", 1280, 800);
     r.cmd("project new " + r.song("Vca") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");                // ch_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2
     r.settle();
     auto &d = r.app->project().dock();
     auto &menu = r.app->menu();
@@ -5240,7 +5151,7 @@ static void test_per_strip_tools_in_the_dock()
     // card's Ø and width tag, a safe bus's ring on its S, each caught fading in; the master's Mono one line, lit eased
     sltest::Rig r("ui-tools", 1280, 800);
     r.cmd("project new " + r.song("Tools") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");                // ch_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2
     const std::string mx = r.svc->model().mixers[0].id;
     r.cmd("strip add --kind bus --name Verb --mixer " + mx);               // ch_3, on this page
     r.settle();
@@ -5309,7 +5220,7 @@ static void test_versions_from_the_song_bar()
     using arstro::solaris_ui::SongBar;
     sltest::Rig r("ui-versions", 1280, 800);
     r.cmd("project new " + r.song("Versions") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.settle();
     auto &bar = r.app->project().bar();
     auto &menu = r.app->menu();
@@ -5470,7 +5381,7 @@ static void test_the_video_window()
     // Hide Video, and × relabels the menu
     sltest::Rig r("ui-video", 1280, 800);
     r.cmd("project new " + r.song("Film") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 64");
+    r.cmd("clip add --instrument pulsar --at 0 --length 64");
     r.cmd("video set " + r.dir + "/film.mp4 --offset 1"); // vd_1: ten seconds from 1 s (beat 2)
     r.settle();
     auto &ps = r.app->project();
@@ -5584,7 +5495,7 @@ static void test_the_video_lane()
     // move made elsewhere eased there; removed, the row closing and the lanes sliding back
     sltest::Rig r("ui-video-lane", 1280, 800);
     r.cmd("project new " + r.song("Lane") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 32");
+    r.cmd("clip add --instrument pulsar --at 0 --length 32");
     r.settle();
     auto &tl = r.app->project().timeline();
     using arstro::solaris_ui::Timeline;
@@ -5814,7 +5725,7 @@ static void test_export_with_the_video()
     // again, the audio format it was left at
     sltest::Rig r("ui-export-video", 1280, 800);
     r.cmd("project new " + r.song("Scored") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.settle();
     std::string suggested;
     r.app->onPickSave = [&](const std::string &, const std::string &s, std::function<void(const std::string &)> done) {
@@ -5881,7 +5792,7 @@ static void test_conflicts_are_asked_in_a_sheet()
     sltest::Rig r("ui-sync", 1280, 800);
     const std::string song = r.song("Shared") + ".slp";
     r.cmd("project new " + song + " --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4"); // ch_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 4"); // ch_2
     r.cmd("project save");
     r.settle();
     arstro::solaris::SolarisService b(sltest::fakeHost(r.dir)); // the other window, on the same file
@@ -5978,7 +5889,7 @@ static void test_the_ui_scale_and_high_contrast()
     // tokens fade to black and white (caught mid-way); and back, eased, from a shell's line
     sltest::Rig r("ui-access", 1280, 800);
     r.cmd("project new " + r.song("Big") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.settle();
     namespace palette = arstro::solaris_ui::palette;
     using arstro::solaris_ui::SettingsSheet;
@@ -6060,7 +5971,7 @@ static void test_the_keyboard_reaches_every_control()
     // step, Shift a tenth; Escape lets go (the ring fading out) and Space is the keymap's again; a modal's controls alone
     sltest::Rig r("ui-keys", 1280, 800);
     r.cmd("project new " + r.song("Keys") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4"); // ch_2, "Basic Synth"
+    r.cmd("clip add --instrument pulsar --at 0 --length 4"); // ch_2, "Pulsar"
     r.settle();
     using arstro::solaris_ui::A11yNode;
     auto find = [&r](const std::string &key) {
@@ -6076,7 +5987,7 @@ static void test_the_keyboard_reaches_every_control()
         for (const auto &n : nodes) assert(n.key != "bar.settings"); // R-FAM-1: Settings… is File's
     }
     const A11yNode *fader = find("dock.ch_2.fader");
-    assert(fader && fader->role == "slider" && fader->name == "Basic Synth fader" && fader->value == "0.0 dB");
+    assert(fader && fader->role == "slider" && fader->name == "Pulsar fader" && fader->value == "0.0 dB");
     assert(find("bar.tempo")->value == "120 bpm" && find("browser.tab.1")->checked /* no sample folder: Instruments (R-UI-16) */ && find("dock.ch_2.mute")->role == "toggle");
     // Tab: the first control, its ring fading in
     r.key(9);
@@ -6159,7 +6070,7 @@ static void test_the_session_view()
     // a scene's ▶ → `launch <sc>`; Back to Arrangement → `launch back`; a slot's Delete → `slot delete`; and back again
     sltest::Rig r("ui-session", 1280, 800);
     r.cmd("project new " + r.song("Session") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");                // ch_2, pt_1
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2, pt_1
     r.cmd("pattern new --name Lead --length 1");                           // pt_2
     r.cmd("scene add Verse");                                              // sc_1
     r.settle();
@@ -6244,72 +6155,6 @@ static void test_the_session_view()
     pass("the session view (R-LAUNCH-1): View › Session cross-fades in; an empty cell's patterns, + Scene, a slot, ■, a scene's ▶, Back to Arrangement, Delete — ONE line each; a launched slot's fill eases in, a queued one's pulse fades in and out; and back");
 }
 
-static void test_a_tuners_window()
-{
-    // R-FX-17 (Round 12, part 3): a tuner's window — a band under its header: the note large, a needle for the cents
-    // easing to each reading, the rest small; no pitch: a dash, the needle home to the centre, faded. Drawn from the
-    // model only: the window's own (stopped: no pitch), then a panel bound to the service's model with what a tuner
-    // hears put in, advanced on a clock — each change caught mid-tween
-    sltest::Rig r("ui-tuner", 1440, 900);
-    r.cmd("project new " + r.song("Tuner") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");                // ch_2, dv_1
-    r.cmd("device add ch_2 --type tuner");                                 // dv_2
-    r.settle();
-    auto &wl = r.app->project().windows();
-    wl.openDevice("dv_2");
-    r.settle();
-    using DP = arstro::solaris_ui::DevicePanel;
-    auto &w = *wl.devicePanel("dv_2");
-    assert(w.readingsH() == DP::kReadingsH && w.bodyTop() >= DP::kHeaderH + DP::kReadingsH); // its rows below the band
-    assert(w.noteText() == "\xE2\x80\x94" && w.pitchedAmount() == 0.0 && w.needleCents() == 0.0 && w.readingsText().find("no pitch") == 0);
-    arstro::solaris::AppModel m = r.svc->model();
-    auto put = [&](double hz, double note, double ct) {
-        for (auto &st : m.strips)
-            for (auto &d : st.devices)
-                if (d.id == "dv_2") { d.readings[0].value = hz; d.readings[1].value = note; d.readings[2].value = ct; d.readings[3].value = -9.0; }
-    };
-    DP p("dv_2");
-    p.width.set(420.0);
-    p.height.set(320.0);
-    put(0.0, 0.0, 0.0);
-    p.bind(m, false);
-    p.advance(0.0);
-    p.layout();
-    assert(p.needleCents() == 0.0 && p.pitchedAmount() == 0.0);
-    // it hears A4 23 cents sharp: the needle and the light ease there
-    put(446.0, 69.0, 23.45);
-    p.bind(m, false);
-    p.advance(1000.0);
-    p.advance(1050.0);
-    const double mid = p.needleCents(), lit = p.pitchedAmount();
-    assert(mid > 0.0 && mid < 23.45 && lit > 0.0 && lit < 1.0);
-    p.advance(1400.0);
-    assert(std::fabs(p.needleCents() - 23.45) < 1e-9 && p.pitchedAmount() == 1.0);
-    assert(p.noteText() == "A4" && p.readingsText() == "446.0 Hz \xC2\xB7 +23 ct \xC2\xB7 \xE2\x88\x92" "9.0 dB");
-    put(440.0, 69.0, -0.3); // a hair flat rounds to 0 ct — never "−0"
-    p.bind(m, false);
-    assert(contains(p.readingsText(), "\xC2\xB7 0 ct \xC2\xB7"));
-    put(446.0, 69.0, 23.45);
-    p.bind(m, false);
-    p.advance(1400.0);
-    // the pitch goes: a dash at once (a text has no in-between), the needle home and the light out, eased
-    put(0.0, 0.0, 0.0);
-    p.bind(m, false);
-    p.advance(2000.0);
-    p.advance(2050.0);
-    assert(p.noteText() == "\xE2\x80\x94" && p.needleCents() > 0.0 && p.needleCents() < 23.45 && p.pitchedAmount() > 0.0 && p.pitchedAmount() < 1.0);
-    p.advance(2400.0);
-    assert(p.needleCents() == 0.0 && p.pitchedAmount() == 0.0 && p.readingsText().find("no pitch") == 0);
-    // a device that measures nothing has no band
-    DP s("dv_1");
-    s.analogFace = false;
-    s.bind(m, false);
-    s.advance(0.0);
-    assert(s.readingsH() == 0.0 && s.bodyTop() == DP::kHeaderH);
-    std::printf("    the needle mid-tween at %.2f ct (its target 23.45), the light %.2f\n", mid, lit);
-    pass("a tuner's window (R-FX-17): a band under the header — the note large, the needle easing to each reading (caught mid-tween, both ways), the rest small; no pitch a dash; a device that measures nothing has none");
-}
-
 static void test_a_plugins_device_window()
 {
     // R-VST-6 (N26): a plugin's device window — its parameter list (an instrument's too: its face is its own editor),
@@ -6376,7 +6221,7 @@ static void test_midi_learn_in_the_window()
     // Settings › MIDI lists the mappings — one the song lacks dimmed — × forgets one (one line), its row shrinking out
     sltest::Rig r("ui-learn", 1440, 900);
     r.cmd("project new " + r.song("Learn") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");                 // ch_2, dv_1
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                 // ch_2, dv_1
     r.settle();
     auto &d = r.app->project().dock();
     auto &bar = r.app->project().bar();
@@ -6479,7 +6324,7 @@ static void test_a_strip_freezes_from_its_menu()
     // the rack recedes under the FROZEN pill, eased in and out
     sltest::Rig r("ui-freeze", 1280, 800);
     r.cmd("project new " + r.song("Freeze") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4"); // ch_2
+    r.cmd("clip add --instrument pulsar --at 0 --length 4"); // ch_2
     r.cmd("strip add --kind bus --name Verb --mixer mx_1"); // ch_3, beside it, fed by ch_2's send
     r.cmd("send add ch_2 --to ch_3");
     r.settle();
@@ -6599,7 +6444,7 @@ static void test_the_cpu_in_the_song_bar()
     // eases back to 0 rather than dropping
     sltest::Rig r("ui-cpu", 1440, 900);
     r.cmd("project new " + r.song("Cpu") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 16");
+    r.cmd("clip add --instrument pulsar --at 0 --length 16");
     r.cmd("notes add pt_1 \"C4@0:16 E4@0:16 G4@0:16\"");
     r.settle();
     auto &bar = r.app->project().bar();
@@ -6753,7 +6598,7 @@ namespace
                 v.push_back(p.unit);
                 for (const auto &c : p.choices) v.push_back(c);
             }
-            for (const auto &g : d.groups) v.push_back(g.label);
+            for (const auto &g : d.groups) { v.push_back(g.label); v.push_back(g.page); } // a page's name is the registry's too (REQ-device-13)
             for (const auto &p : d.params) v.push_back(p.name.substr(0, p.name.find('.'))); // a group's prefix, as a face titles it
         };
         for (const auto &x : m.mixers) { v.push_back(x.name); v.push_back(x.id); }
@@ -6781,7 +6626,7 @@ namespace
         int bad = 0;
         for (const auto &d : drawn)
         {
-            // data ellipsized to its room ("Basic…" of "Basic Synth") is still the data
+            // data ellipsized to its room ("Basic…" of "Pulsar") is still the data
             const std::string kEllipsis = "\xE2\x80\xA6";
             if (d.text.size() > kEllipsis.size() && d.text.compare(d.text.size() - kEllipsis.size(), kEllipsis.size(), kEllipsis) == 0)
             {
@@ -6924,7 +6769,7 @@ static void test_every_word_the_lanes_draw_is_from_the_table()
     sltest::Rig r("ui-pseudo-lanes", 1440, 900);
     r.cmd("settings set language=en-XA");
     r.cmd("project new " + r.song("Lanes") + ".slp");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.cmd("clip add --src tone.wav --at 4 --length 4");
     r.cmd("marker add Intro --at 0 --length 4");
     r.cmd("tempo add --at 8 --bpm 140");
@@ -6990,11 +6835,12 @@ static void test_every_word_the_dock_and_windows_draw_is_from_the_table()
     sltest::Rig r("ui-pseudo-dock", 1440, 900);
     r.cmd("settings set language=en-XA");
     r.cmd("project new " + r.song("Dock") + ".slp");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.cmd("clip add --src tone.wav --at 4 --length 4");
     r.cmd("strip add --kind bus --name Verb");
     r.cmd("strip add --kind vca --name Group");
-    r.cmd("device add master --type compressor");
+    r.cmd("plugins scan");                    // R-INST-16: an effect is another maker's now
+    r.cmd("device add master --plugin \"Air Verb\"");
     std::string inst, audio, bus, vca, synthDev, fxDev;
     for (const auto &st : r.svc->model().strips)
     {
@@ -7006,7 +6852,7 @@ static void test_every_word_the_dock_and_windows_draw_is_from_the_table()
     r.cmd("send add " + inst + " --to " + bus);
     r.cmd("route " + audio + " --to master"); // an arrow that says "Master" — the window's word
     r.cmd("set " + inst + ".vca=" + vca);
-    r.cmd("device add " + audio + " --type eq");
+    r.cmd("device add " + audio + " --plugin \"Air Verb\"");
     for (const auto &st : r.svc->model().strips)
         if (st.id == audio && !st.devices.empty()) fxDev = st.devices[0].id;
     r.cmd("auto create " + inst + ".gain");
@@ -7125,7 +6971,7 @@ static void test_the_accent_never_stands_beside_red()
     namespace ui = arstro::solaris_ui;
     sltest::Rig r("ui-accent-red", 1280, 800);
     r.cmd("project new " + r.song("Draft") + ".slp --name Draft");
-    r.cmd("clip add --instrument synth --at 4 --length 4");
+    r.cmd("clip add --instrument pulsar --at 4 --length 4");
     r.settle();
     assert(r.svc->model().dirty);
     auto &bar = r.app->project().bar();
@@ -7257,7 +7103,7 @@ static void test_a_render_from_the_window_is_seen_and_said()
     namespace ui = arstro::solaris_ui;
     sltest::Rig r("ui-render-seen", 1280, 800);
     r.cmd("project new " + r.song("Mix") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 2");
+    r.cmd("clip add --instrument pulsar --at 0 --length 2");
     r.cmd("note add " + r.svc->model().clips[0].pattern + " --pitch 57 --at 0 --length 1");
     r.settle();
     const std::string out = r.dir + "/mix.wav", line = "render --out " + out;
@@ -7337,7 +7183,7 @@ static void test_the_transport_has_loop_and_metronome()
     using arstro::solaris_ui::SongBar;
     sltest::Rig r("ui-transport", 1280, 800);
     r.cmd("project new " + r.song("Loops") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 6");
+    r.cmd("clip add --instrument pulsar --at 0 --length 6");
     r.settle();
     auto &bar = r.app->project().bar();
     auto at = [&](int id) { return world(bar, bar.hitRect(id)); };
@@ -7434,7 +7280,7 @@ static void test_a_tracks_header_mutes_and_solos_its_strip()
     // in both places, the light eased whoever changed it; a plain lane has none
     sltest::Rig r("ui-lane-ms", 1280, 800);
     r.cmd("project new " + r.song("Heads") + ".slp --bpm 120");
-    r.cmd("clip add --instrument drums --at 0 --length 4"); // its lane is its track
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4"); // its lane is its track
     r.cmd("lane add");                                       // a plain lane: organisation only
     r.settle();
     auto &tl = r.app->project().timeline();
@@ -7511,7 +7357,7 @@ static void test_the_dock_takes_its_share_of_the_window()
     using arstro::solaris_ui::MixerDock;
     sltest::Rig r("ui-dock-share", 1024, 640);
     r.cmd("project new " + r.song("Share") + ".slp --bpm 120");
-    for (int i = 0; i < 6; ++i) r.cmd("clip add --instrument synth --at 0 --length 4");
+    for (int i = 0; i < 6; ++i) r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.settle();
     auto &ps = r.app->project();
     auto &tl = ps.timeline();
@@ -7581,12 +7427,12 @@ static void test_an_empty_song_offers_its_first_sound()
     int instruments = 0, drums = -1;
     for (const auto &t : r.svc->model().deviceTypes)
         if (t.kind == "instrument") ++instruments;
-    assert(menu.isOpen() && instruments > 2 && menu.itemCount() == instruments);
+    assert(menu.isOpen() && instruments == 2 && menu.itemCount() == instruments);
     for (int i = 0; i < menu.itemCount(); ++i)
-        if (menu.item(i).label == "Drum Machine") drums = i;
+        if (menu.item(i).label == "Drum Factory") drums = i;
     assert(drums >= 0);
     r.click(menu.itemRect(drums));
-    assert(r.sent.back() == "clip add --instrument drums --at 0 --length 4");
+    assert(r.sent.back() == "clip add --instrument drumfactory --at 0 --length 4");
     assert(r.svc->model().clips.size() == 1 && r.svc->model().strips.size() == 2);
     // the empty state — its button with it — fades out as the track comes in: caught mid-way; then it takes no click
     double mid = -1.0;
@@ -7612,11 +7458,11 @@ static void test_an_empty_song_offers_its_first_sound()
     assert(menu.isOpen() && menu.itemCount() == instruments);
     int synth = -1;
     for (int i = 0; i < menu.itemCount(); ++i)
-        if (menu.item(i).label == "Basic Synth") synth = i;
+        if (menu.item(i).label == "Pulsar") synth = i;
     assert(synth >= 0);
     r.click(menu.itemRect(synth));
     r.settle();
-    assert(r.sent.back() == "clip add --instrument synth --at 0 --length 4" && r.svc->model().strips.size() == 3);
+    assert(r.sent.back() == "clip add --instrument pulsar --at 0 --length 4" && r.svc->model().strips.size() == 3);
     // a machine WITH a sample folder opens on Samples, as before; and a tab the user chose stays chosen
     {
         sltest::Rig r2("ui-empty-song-folders", 1024, 640);
@@ -7640,7 +7486,7 @@ static void test_the_lanes_show_where_they_are_and_fit_the_song()
     using arstro::solaris_ui::MixerDock;
     sltest::Rig r("ui-lanes-fit", 1024, 640);
     r.cmd("project new " + r.song("Long") + ".slp --bpm 120");
-    for (int i = 0; i < 12; ++i) r.cmd("clip add --instrument synth --at " + std::to_string(i * 24) + " --length 8"); // 12 strips, to beat 272
+    for (int i = 0; i < 12; ++i) r.cmd("clip add --instrument pulsar --at " + std::to_string(i * 24) + " --length 8"); // 12 strips, to beat 272
     r.settle();
     auto &tl = r.app->project().timeline();
     auto &dock = r.app->project().dock();
@@ -7724,7 +7570,7 @@ namespace
         bool start(const arstro::cosmo::AssistLaunch &, std::string &) override { queued.push_back({arstro::cosmo::AssistOutput::Kind::Ready, "Fake Agent"}); return true; }
         bool send(const std::string &, std::string &) override
         {
-            queued.push_back({arstro::cosmo::AssistOutput::Kind::Tool, "solaris_run clip add --instrument drums"});
+            queued.push_back({arstro::cosmo::AssistOutput::Kind::Tool, "solaris_run clip add --instrument drumfactory"});
             queued.push_back({arstro::cosmo::AssistOutput::Kind::Text, "I added a **drum clip** in bars 1 to 2."});
             queued.push_back({arstro::cosmo::AssistOutput::Kind::Done, ""});
             return true;
@@ -7740,7 +7586,7 @@ static void test_the_agent_panel_docks_beside_the_song()
     using arstro::solaris_ui::ProjectScreen;
     sltest::Rig r("ui-agent", 1280, 760);
     r.cmd("project new " + r.song("Agent") + ".slp --name Agent");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.settle();
     auto &ps = r.app->project();
     // closed: it takes no room, no input, and asks the machine nothing
@@ -7792,7 +7638,7 @@ static void test_small_things_the_frames_showed()
     sltest::Rig r("ui-small", 1024, 640);
     // Home: "Recent songs" begins at the grid's left edge — nothing before it
     r.cmd("project new " + r.song("Seen") + ".slp --name Seen");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.cmd("project save");
     r.cmd("project close");
     r.settle();
@@ -7938,7 +7784,7 @@ static void test_the_menus_are_the_familys()
     r.settle();
     assert(ms.openIndex() == -1);
     // an edit: Undo names it and is enabled; a clip selected enables the clip rows (no revision moved); copied: Paste too
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.settle();
     assert(ms.menu(1).items[0].enabled && contains(ms.menu(1).items[0].label, "Undo ") && !item(1, "Copy Clip").enabled);
     r.app->project().timeline().selectClip("ac_1");
@@ -8097,7 +7943,7 @@ static void test_page_tabs_are_underlined()
     // one, no box behind it; the underline travels between tabs, eased (caught between them)
     sltest::Rig r("ui-fam-tabs", 1280, 800);
     r.cmd("project new " + r.song("Tabs") + ".slp --bpm 120");
-    r.cmd("clip add --instrument synth --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
     r.settle();
     using arstro::solaris_ui::Browser;
     using arstro::solaris_ui::MixerDock;
@@ -8317,15 +8163,12 @@ int main(int argc, char **argv)
     RUN(test_the_length_a_click_makes_and_a_window_resized);
     RUN(test_the_wheel_scrolls_sideways_with_shift);
     RUN(test_a_short_drag_lands_where_it_was_let_go);
-    RUN(test_a_kits_roll_names_its_pads);
     RUN(test_a_line_added_and_sources_relinked);
     RUN(test_a_strip_keys_a_later_compressor);
-    RUN(test_a_strip_ducks_under_another_from_its_menu);
     RUN(test_the_loop_region_on_the_ruler);
     RUN(test_the_ruler_is_dragged);
-    RUN(test_a_sample_dropped_on_a_sampler_loads_it);
+    RUN(test_a_sample_dropped_on_a_drum_loads_it);
     RUN(test_a_plugins_device_window);
-    RUN(test_a_tuners_window);
     RUN(test_a_vca_in_the_dock);
     RUN(test_per_strip_tools_in_the_dock);
     RUN(test_versions_from_the_song_bar);

@@ -4640,3 +4640,31 @@ App). Frames `plugin-editor-drumfactory*.png` looked at.
 `kInstrumentDrum`); Pulsar's name "Pulsar by arstro"; vendor "arstro"; `stateText` / `readSample` / `takeSample`;
 message `arstro.sample`; `vst3_install` copies both. `apps/solaris/plugins/CMakeLists.txt` compiles the editor into
 both. Tests: `vst3_validate_drumfactory`, `vst3_equivalence` (0 of 96 000 differ with a drawn sound in the state).
+
+### DR-INST-16 Only Pulsar and Drum Factory (R-INST-16)
+
+The DSP library's registry lists `pulsar` and `drumfactory` only (DSP REQ-device-14, `DeviceRegistry.cpp` `types()`);
+Solaris follows with no instrument code of its own (law 1), and these places that named a removed type:
+
+- the default instrument is `pulsar` — `core/service/ServiceEdit.cpp:220`, `core/service/ServiceAnalysis.cpp:124`,
+  `app/widgets/ProjectScreen.cpp:148`, `web/js/vm/dnd.js:51`;
+- the metronome is Drum Factory's kick at A5/A6, faded over 800 ms of its sound — `core/Player.cpp:130`,
+  `core/Player.h:89` (`kClickBeat`, `kClickBar`);
+- a MIDI file's channels: none is GM drums (no kit) — `core/service/ServiceMidi.cpp:53`;
+- `strip duck` (R-MIX-18) is out of the grammar and the Duck Under menu out of the strip's; `clip slice --kit` and
+  `sliceToKit` are gone; the SFZ reading in `core/Compile.cpp` and `project collect` is gone (no type takes a definition;
+  `takesDefinition` stays in the frozen model, always false);
+- "+ Effect" lists scanned effect plugins, or one dimmed "No Effects Yet" — `app/widgets/MixerDock.cpp:1361`;
+- a key no device listens to is said so — `core/service/ServiceModel.cpp:681`;
+- the face's shortened labels and key abbreviations are the table's words (`tr`, `N_`) — `app/widgets/AnalogFace.cpp`
+  `keyWord`, `shortLabel` — found when the words test first looked at Pulsar's face;
+- templates `templates/Beat.slp`, `templates/Piano Ballad.slp` remade of Pulsar and Drum Factory; the demo songs, the
+  Prelude driver and their tests deleted; shipped presets of `synth`, `reverb`, `delay` deleted.
+
+Tests: every suite moved to the two instruments; rack, latency and key rules in `engine/tests/engineTests.cpp` run on
+test-only effects handed in through `DeviceDesc::make` (Lag, Gain, Duck), as a plugin is; the UI's rack tests on the rig's
+fake plugin "Air Verb". `test_latency_is_compensated_and_a_render_starts_on_the_beat` measures Pulsar's 15 samples (a
+mutant render without the trim seen red); live = offline tests allow the song's latency (Pulsar's voice), which a render
+trims and live plays. Deleted with what they tested: the Guitar, Analog, Wavetable, multi-sample, convolution, vocoder,
+tuner, shaper and vowel device tests, `strip duck`, the true-peak limiter, solo-safe's echo tail (no bus effect has a tail
+now), the kit's pad names. Shots removed: piano-, wavetable-, fm-, analog-, sampler-, tuner-window.

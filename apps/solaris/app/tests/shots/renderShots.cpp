@@ -164,10 +164,10 @@ namespace
     void songWithStrips(sltest::Rig &r, const std::string &name)
     {
         r.cmd("project new \"" + r.song(name) + "\" --bpm 128 --name \"" + name + "\"");
-        r.cmd("strip add --kind instrument --instrument drums --name Drums");
+        r.cmd("strip add --kind instrument --instrument drumfactory --name Drums");
         r.cmd("clip add --strip ch_2 --length 16");
         r.cmd("note add pt_1 --pitch 36 --at 0");
-        r.cmd("strip add --kind instrument --instrument synth --name Bass");
+        r.cmd("strip add --kind instrument --instrument pulsar --name Bass");
         r.cmd("clip add --strip ch_3 --length 16");
         std::ofstream(r.dir + "/vocal take 3.wav") << "RIFF"; // on disk, as a song's file is (the rig decodes it as a tone) — not "missing"
         r.cmd("clip add --src \"" + r.dir + "/vocal take 3.wav\" --at 8");
@@ -179,9 +179,10 @@ namespace
     void mixedSong(sltest::Rig &r, const std::string &name)
     {
         songWithStrips(r, name);
-        r.cmd("device add ch_5 --type reverb");
-        r.cmd("device add ch_3 --type eq");
-        r.cmd("device add master --type compressor");
+        r.cmd("plugins scan");                              // R-INST-16: the effects are another maker's
+        r.cmd("device add ch_5 --plugin \"Air Verb\"");
+        r.cmd("device add ch_3 --plugin \"Air Verb\"");
+        r.cmd("device add master --plugin \"Air Verb\"");
         r.cmd("set ch_2.gain=-4.5 ch_3.pan=-0.35 ch_4.gain=-9 ch_4.pan=0.4 ch_4.mute=true ch_5.gain=-3");
         r.cmd("send add ch_4 --to ch_5 --gain -12 --pre");
     }
@@ -540,13 +541,13 @@ namespace
              [](sltest::Rig &r) {
                  r.cmd("project new \"" + r.song("Untitled") + "\" --bpm 120 --name Untitled");
                  r.settle();
-                 r.cmd("clip add --instrument drums --at 0 --length 4");
+                 r.cmd("clip add --instrument drumfactory --at 0 --length 4");
                  r.pump(4 * sltest::Rig::kFrameMs);
              }},
             {"lanes-long-song", // R-UI-17: a song wider than the view, scrolled part-way — the thumb along the lanes' foot
              [](sltest::Rig &r) {
                  r.cmd("project new \"" + r.song("Long Night") + "\" --bpm 120 --name \"Long Night\"");
-                 for (int i = 0; i < 5; ++i) r.cmd("clip add --instrument synth --at " + std::to_string(i * 40) + " --length 24");
+                 for (int i = 0; i < 5; ++i) r.cmd("clip add --instrument pulsar --at " + std::to_string(i * 40) + " --length 24");
                  r.settle();
                  auto &tl = r.app->project().timeline();
                  const artboard::Rect l = world(tl, artboard::Rect{0, 0, tl.width.value(), tl.height.value()});
@@ -556,7 +557,7 @@ namespace
             {"lanes-zoom-to-fit", // … View › Zoom to Fit: the whole song in view, no thumb
              [](sltest::Rig &r) {
                  r.cmd("project new \"" + r.song("Long Night") + "\" --bpm 120 --name \"Long Night\"");
-                 for (int i = 0; i < 5; ++i) r.cmd("clip add --instrument synth --at " + std::to_string(i * 40) + " --length 24");
+                 for (int i = 0; i < 5; ++i) r.cmd("clip add --instrument pulsar --at " + std::to_string(i * 40) + " --length 24");
                  r.settle();
                  r.app->project().timeline().zoomToFit();
                  r.settle();
@@ -564,7 +565,7 @@ namespace
             {"lanes-zoom-to-fit-mid", // … five frames into it: the zoom part-way, the thumb fading
              [](sltest::Rig &r) {
                  r.cmd("project new \"" + r.song("Long Night") + "\" --bpm 120 --name \"Long Night\"");
-                 for (int i = 0; i < 5; ++i) r.cmd("clip add --instrument synth --at " + std::to_string(i * 40) + " --length 24");
+                 for (int i = 0; i < 5; ++i) r.cmd("clip add --instrument pulsar --at " + std::to_string(i * 40) + " --length 24");
                  r.settle();
                  r.app->project().timeline().zoomToFit();
                  r.pump(5 * sltest::Rig::kFrameMs);
@@ -656,7 +657,7 @@ namespace
             {"mixer-rack-sliding",   // R-FX-5a/5b: Bass's rack reordered from a shell — its reverb and EQ sliding past each other
              [](sltest::Rig &r) {
                  mixedSong(r, "Night Drive");
-                 r.cmd("device add ch_3 --type reverb");
+                 r.cmd("device add ch_3 --plugin \"Air Verb\"");
                  r.settle();
                  std::string rev;
                  for (const auto &st : r.svc->model().strips)
@@ -667,7 +668,7 @@ namespace
             {"mixer-effect-dragging",   // R-FX-5a: Bass's EQ in hand, below its reverb — the reverb moved up to make room
              [](sltest::Rig &r) {
                  mixedSong(r, "Night Drive");
-                 r.cmd("device add ch_3 --type reverb");
+                 r.cmd("device add ch_3 --plugin \"Air Verb\"");
                  r.settle();
                  auto &d = r.app->project().dock();
                  const artboard::Rect e = world(d, d.chipRect("ch_3", 1)); // the EQ
@@ -716,7 +717,7 @@ namespace
                  mixedSong(r, "Night Drive");
                  r.settle();
                  auto &d = r.app->project().dock();
-                 r.click(world(d, d.chipRect("ch_3", 0))); // Bass's Basic Synth
+                 r.click(world(d, d.chipRect("ch_3", 0))); // Bass's Pulsar
                  r.settle();
              }},
             {"device-face-turning", // R-UI-12: a shell's change mid-turn — the knob on its way, the screen redrawn through it
@@ -725,61 +726,10 @@ namespace
                  r.settle();
                  r.app->project().windows().openDevice("dv_2");
                  r.settle();
-                 r.cmd("set dv_2.filter.res=0.85 dv_2.filter.cutoff=900 dv_2.osc1.wave=square");
+                 r.cmd("set dv_2.filter.res=0.85 dv_2.filter.cutoff=900 dv_2.osc1.wave=pulse");
                  r.frame();
                  r.frame();
                  r.frame();
-             }},
-            {"piano-window", // R-INST-5: the piano's face — Hammer, Strings, Body, Pedals, Output, from the registry
-             [](sltest::Rig &r) {
-                 r.cmd("project new " + r.song("Prelude") + ".slp --bpm 66");
-                 r.cmd("strip add --kind instrument --instrument piano --name Piano");
-                 r.settle();
-                 std::string dv;
-                 for (const auto &st : r.svc->model().strips)
-                     for (const auto &d : st.devices)
-                         if (d.type == "piano" && dv.empty()) dv = d.id;
-                 r.app->project().windows().openDevice(dv);
-                 r.settle();
-             }},
-            {"wavetable-window", // R-INST-7: the wavetable's face — its two table oscillators, filter, envelopes, from the registry
-             [](sltest::Rig &r) {
-                 r.cmd("project new " + r.song("Tables") + ".slp --bpm 120");
-                 r.cmd("strip add --kind instrument --instrument wavetable --name Tables");
-                 r.settle();
-                 std::string dv;
-                 for (const auto &st : r.svc->model().strips)
-                     for (const auto &d : st.devices)
-                         if (d.type == "wavetable" && dv.empty()) dv = d.id;
-                 r.cmd("set " + dv + ".osc1.posenv=0.4 " + dv + ".osc2.level=0.35");
-                 r.app->project().windows().openDevice(dv);
-                 r.settle();
-             }},
-            {"fm-window", // R-INST-8: the FM synth's face — four operators, the algorithm and feedback, from the registry
-             [](sltest::Rig &r) {
-                 r.cmd("project new " + r.song("Bells") + ".slp --bpm 120");
-                 r.cmd("strip add --kind instrument --instrument fm --name Bells");
-                 r.settle();
-                 std::string dv;
-                 for (const auto &st : r.svc->model().strips)
-                     for (const auto &d : st.devices)
-                         if (d.type == "fm" && dv.empty()) dv = d.id;
-                 r.cmd("set " + dv + ".algorithm=5 " + dv + ".feedback=0.3");
-                 r.app->project().windows().openDevice(dv);
-                 r.settle();
-             }},
-            {"analog-window", // R-INST-13: the analog synth's face — oscillators with unison, the ladder, envelopes, the LFO
-             [](sltest::Rig &r) {
-                 r.cmd("project new " + r.song("Supersaw") + ".slp --bpm 150");
-                 r.cmd("strip add --kind instrument --instrument analog --name Supersaw");
-                 r.settle();
-                 std::string dv;
-                 for (const auto &st : r.svc->model().strips)
-                     for (const auto &d : st.devices)
-                         if (d.type == "analog" && dv.empty()) dv = d.id;
-                 r.cmd("set " + dv + ".osc1.unison=7 " + dv + ".osc1.detune=0.45 " + dv + ".filter.cutoff=9000");
-                 r.app->project().windows().openDevice(dv);
-                 r.settle();
              }},
             {"pulsar-window", // R-INST-14, R-UI-19: Pulsar's face, drawn as hardware — cheeks, plates, knobs that stand, keys that light
              [](sltest::Rig &r) {
@@ -797,8 +747,8 @@ namespace
             {"mixer-vca", // R-MIX-19: a VCA "Synths" at −6 dB moving two synth lines — its card names them, no meter; theirs say "VCA Synths −6.0"
              [](sltest::Rig &r) {
                  r.cmd("project new " + r.song("Groups") + ".slp --bpm 120");
-                 r.cmd("clip add --instrument synth --at 0 --length 4");
-                 r.cmd("clip add --instrument synth --at 0 --length 4");
+                 r.cmd("clip add --instrument pulsar --at 0 --length 4");
+                 r.cmd("clip add --instrument pulsar --at 0 --length 4");
                  r.cmd("strip add --kind vca --name Synths");
                  r.cmd("set ch_2.vca=Synths ch_3.vca=Synths ch_4.gain=-6");
                  r.settle();
@@ -806,7 +756,7 @@ namespace
             {"mixer-tools", // R-MIX-20: a synth inverted at 150 % width (Ø, "150%"), a solo-safe bus (its S ringed), the master's Mono lit
              [](sltest::Rig &r) {
                  r.cmd("project new " + r.song("Tools") + ".slp --bpm 120");
-                 r.cmd("clip add --instrument synth --at 0 --length 4");
+                 r.cmd("clip add --instrument pulsar --at 0 --length 4");
                  const std::string mx = r.svc->model().mixers[0].id;
                  r.cmd("strip add --kind bus --name Verb --mixer " + mx);
                  r.cmd("set ch_2.phase=on ch_2.width=150 ch_3.soloSafe=true");
@@ -1110,7 +1060,7 @@ namespace
                                 // into its pattern (offset), the session's riff between on its lane
              [](sltest::Rig &r) {
                  r.cmd("project new " + r.song("Recorded") + ".slp --bpm 120");
-                 r.cmd("clip add --instrument synth --at 0 --length 4");          // pt_1, ac_1
+                 r.cmd("clip add --instrument pulsar --at 0 --length 4");          // pt_1, ac_1
                  r.cmd("set pt_1.length=3");
                  r.cmd("notes add pt_1 \"A2@0:0.5 A2@1:0.5 C3@2:0.5\"");
                  r.cmd("pattern new --name Riff --length 1");                     // pt_2
@@ -1157,19 +1107,6 @@ namespace
                  r.cmd("project relink \"" + lib + "/kick 909.wav\" --to \"" + r.dir + "/kick 909.wav\"");
                  r.pump(2 * sltest::Rig::kFrameMs);
              }},
-            {"tuner-window", // R-FX-17: a tuner's window while a synth holds A4 — the note large, the needle in tune, the rest small
-             [](sltest::Rig &r) {
-                 r.cmd("project new " + r.song("Tune") + ".slp --bpm 120");
-                 r.cmd("clip add --instrument synth --at 0 --length 16");
-                 r.cmd("note add pt_1 --pitch 69 --at 0 --length 16");
-                 r.cmd("set dv_1.osc2.level=0");                        // one saw: its period A4's
-                 r.cmd("device add ch_2 --type tuner");
-                 r.settle();
-                 r.app->project().windows().openDevice("dv_2");
-                 r.settle();
-                 r.cmd("transport play");
-                 for (int k = 0; k < 90; ++k) { std::this_thread::sleep_for(std::chrono::milliseconds(16)); r.frame(); }
-             }},
             {"effect-window", // R-UI-12: an effect keeps its parameter list
              [](sltest::Rig &r) {
                  mixedSong(r, "Night Drive");
@@ -1185,7 +1122,7 @@ namespace
                  r.cmd("set dv_2.osc2.level=\"=0.5 + 0.25 * sin(beat * pi)\"");
                  r.settle();
                  auto &d = r.app->project().dock();
-                 r.click(world(d, d.chipRect("ch_3", 0)));    // Bass's Basic Synth
+                 r.click(world(d, d.chipRect("ch_3", 0)));    // Bass's Pulsar
                  r.click(world(d, d.chipRect("ch_3", 1)));    // and its EQ, on top
                  r.settle();
                  r.app->project().windows().window("dev:dv_2")->open(); // back to the front
@@ -1250,7 +1187,7 @@ namespace
                  r.cmd("settings set showIds=on");
                  r.settle();
                  auto &d = r.app->project().dock();
-                 r.click(world(d, d.chipRect("ch_3", 0)));                        // Bass's Basic Synth: its rows' addresses
+                 r.click(world(d, d.chipRect("ch_3", 0)));                        // Bass's Pulsar: its rows' addresses
                  r.settle();
              }},
             {"show-ids-mid",  // mid-transition: the ids fading in (View › Show IDs), the names giving way
@@ -1494,19 +1431,6 @@ namespace
                  r.move(10.0, 600.0);                                          // the pointer away: the fill, not the hover
                  r.pump(400.0);
              }},
-            {"sampler-window",   // R-EDM-8: a sampler names its sound; its parameters from the registry
-             [](sltest::Rig &r) {
-                 mixedSong(r, "Night Drive");
-                 r.cmd("strip add --kind instrument --instrument sampler --name \"Vox Chop\" --sample \"" + r.dir + "/vocal take 3.wav\"");
-                 std::string dv;
-                 for (const auto &st : r.svc->model().strips)
-                     for (const auto &d : st.devices)
-                         if (d.type == "sampler") dv = d.id;
-                 r.cmd("set " + dv + ".mode=one-shot " + dv + ".start=0.25 " + dv + ".reverse=on");
-                 r.settle();
-                 r.app->project().windows().openDevice(dv);
-                 r.settle();
-             }},
             {"markers",   // R-ARR-1: the ruler's band — flags and names, a section's band, the chorus looped
              [](sltest::Rig &r) {
                  mixedSong(r, "Night Drive");
@@ -1672,7 +1596,7 @@ namespace
                  mixedSong(r, "Night Drive");
                  for (const auto &rk : r.svc->project()->racks)
                      for (const auto &d : rk.devices)
-                         if (d.type == "synth") r.cmd("preset save " + d.id + " \"My Bass\"");
+                         if (d.type == "pulsar") r.cmd("preset save " + d.id + " \"My Bass\"");
                  r.app->project().browser().setTab(arstro::solaris_ui::Browser::kPresets);
                  r.settle();
              }},
@@ -1680,7 +1604,7 @@ namespace
              [](sltest::Rig &r) {
                  shippedPresets(r);
                  r.cmd("project new \"" + r.song("Presets") + ".slp\" --bpm 120");
-                 r.cmd("clip add --instrument synth --at 0 --length 4");
+                 r.cmd("clip add --instrument pulsar --at 0 --length 4");
                  r.settle();
                  auto &wl = r.app->project().windows();
                  wl.openDevice("dv_1");
@@ -1742,7 +1666,7 @@ namespace
                  mixedSong(r, "Night Drive");
                  r.cmd("settings set surface=mcu surfacePort=\"Keystation 49\"");
                  r.cmd("map add 74 ch_3.gain");
-                 r.cmd("map add 2/21 dv_3.mix");
+                 r.cmd("map add 2/21 dv_3.p7");
                  r.cmd("map add 7 project.masterGain");
                  r.cmd("device remove dv_3");
                  r.settle();
@@ -1818,13 +1742,10 @@ namespace
                  const artboard::Rect tw = world(tl, artboard::Rect{0, 0, 0, 0});
                  r.drag(c.right() - 2.0, c.y + c.h * 0.5, tw.x + tl.beatToX(22.6), c.y + c.h * 0.5, 6, false);
              }},
-            {"mixer-sidechain",   // the kick keys the bass's compressor; a limiter on the master (R-MIX-15, R-EDM-4)
+            {"mixer-sidechain",   // the kick keys the bass (R-MIX-15)
              [](sltest::Rig &r) {
                  mixedSong(r, "Night Drive");
-                 r.cmd("device add ch_3 --type compressor");
-                 r.cmd("set dv_4.sidechain=on dv_4.threshold=-30");
                  r.cmd("send add ch_2 --to ch_3 --sidechain --pre");
-                 r.cmd("device add master --type limiter");
                  r.settle();
              }},
             {"mixer-frozen",      // the bass frozen: its rack recedes under FROZEN (R-PERF-3)
@@ -1851,7 +1772,7 @@ namespace
             {"clip-play-through",
              [](sltest::Rig &r) {
                  mixedSong(r, "Night Drive");
-                 r.cmd("strip add --kind instrument --instrument synth --name Lead");
+                 r.cmd("strip add --kind instrument --instrument pulsar --name Lead");
                  r.settle();
                  auto &tl = r.app->project().timeline();
                  const artboard::Rect c = world(tl, tl.clipRect(r.svc->model().clips[1].id)); // Bass's clip
@@ -1870,7 +1791,7 @@ namespace
                      bool start(const arstro::cosmo::AssistLaunch &, std::string &) override { q.push_back({arstro::cosmo::AssistOutput::Kind::Ready, "Claude Code"}); return true; }
                      bool send(const std::string &, std::string &) override
                      {
-                         q.push_back({arstro::cosmo::AssistOutput::Kind::Tool, "solaris_run: clip add --instrument drums --at 0 --length 8"});
+                         q.push_back({arstro::cosmo::AssistOutput::Kind::Tool, "solaris_run: clip add --instrument drumfactory --at 0 --length 8"});
                          q.push_back({arstro::cosmo::AssistOutput::Kind::Text, "I added a **four-on-the-floor** drum clip in bars 1 to 2 and turned the bass down 3 dB so the kick reads.\n\n- Loudness is now -14.2 LUFS\n- Peak is -1.1 dB"});
                          q.push_back({arstro::cosmo::AssistOutput::Kind::Done, ""});
                          return true;

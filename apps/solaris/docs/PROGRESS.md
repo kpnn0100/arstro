@@ -11,11 +11,20 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-12-02 — Pulsar: the analog voice through its own rack, its Hardware face, its VST3 (R-INST-14, R-UI-19, R-VST-9).*
+*Last updated: 2026-12-03 — only Pulsar and Drum Factory: every other instrument and effect deleted (R-INST-16).*
 
 ---
 
 ## NEXT
+
+**2026-12-03, only Pulsar and Drum Factory (R-INST-16; DSP REQ-device-14).** `[x]` The user, asked: delete every other
+instrument fully, and the effects too. The DSP registry offers the two; Solaris's defaults, metronome, menus, grammar
+(`strip duck`, `clip slice --kit` gone), templates, presets and tests follow; the demo songs and the Prelude are deleted.
+Whole tree green (DISPLAY unset: `solaris_equivalence` skips — never run it on `:1`). Unverified: the metronome's new tick
+by ear. Not done: the lab skills' scripts (`arstro.solaris.sound.design`, `.compose.melody`) still name removed types.
+NEXT (the user's list, same day): the piano roll (multi-select edits, Ctrl+wheel on a lane, note-length lines, a delete
+that plays nothing), the timeline (an instrument's header opens its panel; the panel loses its piano-roll tab), Solaris
+showing the standalone Pulsar and Drum Factory faces exactly (one source), Pulsar's Init / Save / Save As.
 
 **2026-12-02, Drum Factory (R-INST-15, R-UI-24, R-VST-11; DSP REQ-drumfactory-1…6, REQ-vst-11).**
 - `[x]` the engine, its twelve kicks (each on its root), the VST3 "Drum Factory by arstro", its face in the plugin and

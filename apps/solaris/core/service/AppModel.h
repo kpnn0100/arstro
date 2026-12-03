@@ -208,7 +208,7 @@ namespace solaris
         std::vector<NoteModel> notes;
         std::vector<ExprPointModel> expr;        // R-MIDI-3: sorted by (lane, at)
         std::string strip;                       // the strip its first clip plays through ("" = none yet)
-        std::string instrument;                  // that strip's instrument type ("synth", "drums")
+        std::string instrument;                  // that strip's instrument type ("pulsar", "drumfactory")
         std::vector<std::string> strips;         // R-BROWSE-4: every strip a clip of it plays through, in clip order
         std::string lastStrip;                   // … the one its newest clip plays through — where a drop off a track goes
         std::string scale;                       // R-ROLL-11: "D dorian" — placed and moved notes land on it; "" none

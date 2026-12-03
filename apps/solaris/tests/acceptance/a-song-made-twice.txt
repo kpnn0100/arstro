@@ -15,23 +15,22 @@
 # ── the song ──
 project new song.slp --bpm 124 --name Twice
 
-# a drum kit and a synth, each its own strip with its pattern (R-BROWSE-3: one gesture, one line)
-clip add --instrument drums --at 0 --length 8
+# a drum and a synth (Drum Factory, Pulsar), each its own strip with its pattern (R-BROWSE-3: one gesture, one line)
+clip add --instrument drumfactory --at 0 --length 8
 note add pt_1 --pitch 36 --at 0
 note add pt_1 --pitch 38 --at 1
 note add pt_1 --pitch 36 --at 2
 note add pt_1 --pitch 38 --at 3
 note add pt_1 --pitch 42 --at 0.5
 note add pt_1 --pitch 42 --at 1.5
-clip add --instrument synth --at 0 --length 8
+clip add --instrument pulsar --at 0 --length 8
 note add pt_2 --pitch 45 --at 0 --length 1.5
 note add pt_2 --pitch 48 --at 2 --length 1
 note add pt_2 --pitch 52 --at 3 --length 0.5 --vel 96
 clip duplicate ac_1
 
-# ── the mix: a bus with a reverb, a send, levels, a parameter, a formula ──
+# ── the mix: a bus, a send, levels, a parameter, a formula ──
 strip add --kind bus --name Verb
-device add ch_4 --type reverb
 send add ch_3 --to ch_4 --gain -10
 set ch_2.gain=-4.5 ch_3.pan=-0.3 dv_2.filter.cutoff=900
 set ch_3.name=Lead

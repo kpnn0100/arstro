@@ -133,7 +133,7 @@ namespace solaris_cli
             "`audit` and `render --out <file.wav> --measure`."});
         arstro::mcp::TextService t;
         t.app = "solaris";
-        t.runHint = "Grammar: solaris_api (e.g. `clip add --instrument drums --at 0 --length 16`).";
+        t.runHint = "Grammar: solaris_api (e.g. `clip add --instrument pulsar --at 0 --length 16`).";
         t.runLine = [&relay](const std::string &line, std::string &out, std::string &e) { return relay.run(line, out, e); };
         t.takeEvents = [&relay]() { return relay.takeEvents(); };
         arstro::mcp::addTextServiceTools(server, t);

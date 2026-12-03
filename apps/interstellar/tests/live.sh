@@ -17,8 +17,8 @@ export HOME="$DIR" INTERSTELLAR_RECENTS="$DIR/recents"
   : timeline new social30 --base main : project save > /dev/null
 if [ -n "$SOLCC" ]; then
   export XDG_CONFIG_HOME="$DIR/.config" XDG_DATA_HOME="$DIR/.local"
-  "$SOLCC" project new song.slp --bpm 120 : clip add --instrument drums --at 0 --length 8 \
-    : pattern steps pt_1 --pitch kick "x...x.x.x...x..x" : marker add Verse --at 0 --length 4 \
+  "$SOLCC" project new song.slp --bpm 120 : clip add --instrument drumfactory --at 0 --length 8 \
+    : pattern steps pt_1 --pitch 36 "x...x.x.x...x..x" : marker add Verse --at 0 --length 4 \
     : marker add Drop --at 4 --length 4 : project save > /dev/null
   "$LIVE" --project "$DIR/mv.isp" --outdir "$DIR/shots" --select a --song "$DIR/song.slp"
 else

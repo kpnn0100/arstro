@@ -212,7 +212,7 @@ static void test_through_solaris_cc()
     // refused through the CLI: a sound is no picture
     std::string out = sh(cc + " project new refused.slp : video set sound.wav", &rc, true);
     assert(rc != 0 && contains(out, "cannot read sound.wav as a video: it has no picture"));
-    out = sh(cc + " project new song.slp --bpm 120 : clip add --instrument synth --at 0 --length 8 : pattern steps pt_1 --pitch 60 \"x...x...x...x...\""
+    out = sh(cc + " project new song.slp --bpm 120 : clip add --instrument pulsar --at 0 --length 8 : pattern steps pt_1 --pitch 60 \"x...x...x...x...\""
                   " : video set picture.mp4 --offset 1 : render --out song.mp4 --video : project save",
              &rc, true);
     std::printf("    solaris-cc: %s", out.c_str());

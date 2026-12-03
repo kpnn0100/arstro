@@ -125,7 +125,10 @@ namespace solaris
         mInBuf.assign((size_t)mBlock * (size_t)mInChannels, 0.0f); // R-REC-1: the input's block, sized here
         mInL.assign((size_t)mBlock, 0.0f);
         mInR.assign((size_t)mBlock, 0.0f);
-        mClick = DeviceRegistry::create("drums"); // the metronome's own kit, made here, not on the audio thread
+        // the metronome's own drum, made here, not on the audio thread: Drum Factory's kick (rooted on A1) played four and
+        // five octaves up, faded over its first 800 ms of sound — at 16× and 32× speed a 50 ms and a 25 ms tick
+        mClick = DeviceRegistry::create("drumfactory");
+        if (mClick) { mClick->setParam("fade.start", 0.0); mClick->setParam("fade.length", 800.0); mClick->setParam("fade.shape", 2.0); }
         mClickL.assign((size_t)mBlock, 0.0);
         mClickR.assign((size_t)mBlock, 0.0);
         mClickWas = false;

@@ -166,50 +166,17 @@ namespace
         void write(const std::string &name) { cairo_surface_write_to_png(surf, (name + ".png").c_str()); }
     };
 
-    void test_the_synth_editor_is_the_registry_in_the_arstro_look()
-    {
-        // R-UI-12: the synth's editor is its analog face — a module per registry group, titled by the registry,
-        // a knob per number, a switch per choice, a screen where the parameters say — at its own size
-        Rig r("synth");
-        r.settle();
-        auto &p = r.editor.panel();
-        auto *f = p.face();
-        const auto &t = r.controller.type();
-        assert(f && p.rowCount() == (int)t.params.size());                      // every registry parameter (law 2)
-        assert(f->isKnob(f->controlIndex("filter.cutoff")) && !f->isKnob(f->controlIndex("osc1.wave"))); // a choice is a switch
-        assert(r.editor.width() == InstrumentEditor::kFaceWidth && r.editor.height() > 400.0 && r.editor.height() < 700.0);
-        // the DSP's REQ-synth2-7/-8 brought Voice (mode, glide, bend) and Vibrato with no Solaris code (law 2)
-        const char *titles[] = {"Oscillator 1", "Oscillator 2", "Filter", "Filter Envelope", "Amplifier", "Voice", "Vibrato", "Mix & Output"};
-        using S = arstro::solaris_ui::AnalogFace::Screen;
-        const S screens[] = {S::Wave, S::Wave, S::Filter, S::Envelope, S::Envelope, S::None, S::None, S::None};
-        assert(f->sectionCount() == 8);
-        for (int k = 0; k < 8; ++k) assert(f->sectionTitle(k) == titles[k] && f->sectionScreen(k) == screens[k]);
-        // at its width the modules share rows: the sources and the filter on one; the envelopes, the voice and the
-        // vibrato on the next; the mix on the last
-        assert(f->sectionRect(0).y == f->sectionRect(2).y && f->sectionRect(3).y > f->sectionRect(2).y && f->sectionRect(3).y == f->sectionRect(6).y);
-        assert(f->sectionRect(7).y > f->sectionRect(6).y);
-        assert(!p.songControls && r.editor.model().strips[0].devices[0].label == "Basic Synth");
-        assert(f->contentHeight() <= p.height.value() - p.bodyTop() + 1.0); // no scroll at its own size
-        r.write("plugin-editor-synth");
-        r.resize(InstrumentEditor::kMinWidth, InstrumentEditor::kMinHeight); // R4: the least a host may make it — the modules wrap
-        r.settle();
-        assert(r.editor.width() == InstrumentEditor::kMinWidth && p.width.value() == InstrumentEditor::kMinWidth);
-        // the modules wrap: none spills past the width; the wide ones stand alone, two small ones may share a row
-        for (int k = 0; k < f->sectionCount(); ++k)
-            assert(f->sectionRect(k).x >= arstro::solaris_ui::AnalogFace::kPad && f->sectionRect(k).right() <= p.width.value() - arstro::solaris_ui::AnalogFace::kPad + 0.5);
-        assert(f->sectionRect(0).x == arstro::solaris_ui::AnalogFace::kPad && f->sectionRect(1).x == arstro::solaris_ui::AnalogFace::kPad);
-        r.write("plugin-editor-synth-small");
-        pass("the synth's editor is its analog face: eight modules titled by the registry, knobs and switches, wave/filter/envelope screens; three rows at its own size (980 wide), wrapped at its minimum with nothing spilling (R-UI-12)");
-    }
-
     void test_a_drag_is_the_hosts_edit_with_the_shared_mapping()
     {
-        Rig r("synth");
+        Rig r("pulsar");
         r.settle();
         auto &p = r.editor.panel();
         auto *f = p.face();
         const int cut = r.index("filter.cutoff");
         const auto &spec = r.controller.type().params[(size_t)cut];
+        r.controller.setParamNormalized((Vst::ParamID)cut, 0.5);                // Pulsar's opens fully: half way, so up has room
+        r.settle();
+        r.host.edits.clear();
         const artboard::Rect dial = f->dialRect(f->controlIndex("filter.cutoff"));
         const double x = f->x.value() + dial.x + dial.w * 0.5, y = f->y.value() + dial.y + dial.h * 0.5;
         r.dragV(x, y, y - 60.0, 6, false);                                      // up: turned up
@@ -250,7 +217,7 @@ namespace
         // a switch's key: that choice — begun, performed, ended at once
         const int wave = r.index("osc1.wave");
         const int wi = f->controlIndex("osc1.wave");
-        const artboard::Rect key = f->keyRect(wi, 2);                             // square
+        const artboard::Rect key = f->keyRect(wi, 2);                             // triangle (saw · pulse · triangle · sine)
         r.click(f->x.value() + key.x + key.w * 0.5, f->y.value() + key.y + key.h * 0.5);
         r.frame();
         const auto w = r.host.of((Vst::ParamID)wave);
@@ -261,7 +228,7 @@ namespace
 
     void test_a_host_change_eases_in_and_is_lit()
     {
-        Rig r("synth");
+        Rig r("pulsar");
         r.settle();
         auto &p = r.editor.panel();
         auto *f = p.face();
@@ -269,11 +236,11 @@ namespace
         const auto &spec = r.controller.type().params[(size_t)cut];
         const double before = f->turnLive("filter.cutoff");
         // the host moves it (automation, a preset): the knob turns there, it does not jump
-        r.controller.setParamNormalized((Vst::ParamID)cut, arstro::normalizedFromValue(spec, spec.max));
+        r.controller.setParamNormalized((Vst::ParamID)cut, arstro::normalizedFromValue(spec, spec.min)); // Pulsar's opens fully: closed
         r.frame();
         r.frame();
         const double target = f->turnTarget("filter.cutoff");
-        assert(target == 1.0 && f->turnLive("filter.cutoff") > before && f->turnLive("filter.cutoff") < target); // caught mid-turn
+        assert(target == 0.0 && f->turnLive("filter.cutoff") < before && f->turnLive("filter.cutoff") > target); // caught mid-turn
         // a choice changed by the host: the switch's light slides
         const int mode = r.index("filter.mode");
         r.controller.setParamNormalized((Vst::ParamID)mode, arstro::normalizedFromValue(r.controller.type().params[(size_t)mode], 2.0));
@@ -324,121 +291,6 @@ namespace
         pass("the filter screen is the filter: AnalogFace::responseDb against the DSP's StateVariableFilter, 4 modes × 3 resonances × 5 frequencies, within 0.1 dB (R-UI-12)");
     }
 
-    void test_the_drum_machine_editor_builds()
-    {
-        Rig r("drums");
-        r.settle();
-        assert(r.editor.panel().rowCount() == (int)r.controller.type().params.size() && r.editor.model().strips[0].devices[0].label == "Drum Machine");
-        r.write("plugin-editor-drums");
-        Rig s("synth");
-        assert(s.editor.pads() == nullptr); // a melodic instrument has no pads
-        pass("the drum machine's editor: its registry's rows, titled Drum Machine; a synth's has no pads");
-    }
-
-    void test_a_pad_plays_and_shows_its_parameters()
-    {
-        // R-VST-7: the kit's pads — named by the registry, in its order; a press plays the pad through the
-        // plugin and picks it (the panel scrolls to what shapes it); the release is its note-off
-        Rig r("drums");
-        r.resize(InstrumentEditor::kFaceWidth, InstrumentEditor::kMinHeight); // shorter than its face: the pads' modules scroll
-        r.settle();
-        auto *pads = r.editor.pads();
-        const auto &t = r.controller.type();
-        assert(pads && pads->padCount() == (int)t.noteNames.size());
-        int hat = -1;
-        for (int i = 0; i < pads->padCount(); ++i)
-        {
-            assert(pads->padName(i) == t.noteNames[(size_t)i].second && pads->padNote(i) == t.noteNames[(size_t)i].first);
-            if (pads->padName(i) == "Closed Hat") hat = i;
-        }
-        assert(hat >= 0 && pads->padPrefix(hat) == "chat"); // the registry joins the key to its parameters
-        auto &p = r.editor.panel();
-        auto rowOf = [&](const std::string &n) { return p.rowRect(r.row(n)); };
-        assert(rowOf("chat.tune").y > p.height.value());    // below the fold at first
-        artboard::Rect pr = pads->padRect(hat);
-        pr.y += pads->y.value();                             // the grid sits in the panel's band, under its title
-        pr.x += pads->x.value();
-        r.editor.pointer(1, pr.x + pr.w * 0.5, pr.y + pr.h * 0.5, 0, r.now);
-        r.editor.pointer(0, pr.x + pr.w * 0.5, pr.y + pr.h * 0.5, 0, r.now);
-        assert(r.rec.played.size() == 1 && r.rec.played[0] == std::make_pair(42, 100)); // heard on the press
-        r.frame();
-        r.frame();
-        assert(pads->flashAmount(hat) > 0.0 && pads->flashAmount(hat) < 1.0);   // the hit, dying away
-        assert(pads->pickAmount(hat) > 0.0 && pads->pickAmount(hat) < 1.0);     // the pick, easing in
-        assert(pads->picked() == hat);
-        r.editor.pointer(2, pr.x + pr.w * 0.5, pr.y + pr.h * 0.5, 0, r.now + 60.0);
-        r.frame();
-        assert(r.rec.played.size() == 2 && r.rec.played[1] == std::make_pair(42, 0)); // its note-off on release
-        r.settle();
-        assert(pads->pickAmount(hat) == 1.0 && pads->flashAmount(hat) == 0.0);
-        const artboard::Rect row = rowOf("chat.tune");
-        // scrolled so the hat's group begins at the top of the rows (its header, then `chat.tune`)
-        assert(row.y >= p.bodyTop() - 1.0 && row.y < p.bodyTop() + 3.0 * arstro::cosmo_v2::SliderRow::kRowHeight);
-        assert(pads->y.value() == arstro::solaris_ui::DevicePanel::kHeaderH && p.band == pads->contentHeight());
-        assert(r.host.edits.empty()); // playing a pad edits nothing
-        r.write("plugin-editor-drums-pads");
-        pass("a pad: named by the registry, heard through the plugin on the press (42 at 100) and released (42 at 0), its flash and its pick caught easing, the panel scrolled to `chat.*`; no edit (R-VST-7)");
-    }
-
-    void test_a_pad_is_heard_through_the_processor()
-    {
-        // R-VST-7 end to end, in process: the editor's pad → the controller's message → the host's connection →
-        // the processor's queue → a note at the next block. The SDK's own host classes carry the message.
-        IPtr<Vst::HostApplication> app = owned(new Vst::HostApplication());
-        const arstro::vst3::PluginId id{"drums", FUID(), FUID()};
-        IPtr<arstro::vst3::Processor> proc = owned(new arstro::vst3::Processor(id));
-        IPtr<arstro::vst3::Controller> ctl = owned(new arstro::vst3::Controller(id));
-        assert(proc->initialize(app) == kResultOk && ctl->initialize(app) == kResultOk);
-        assert(proc->connect(ctl) == kResultOk && ctl->connect(proc) == kResultOk); // what a host does for the two halves
-        Vst::SpeakerArrangement out = Vst::SpeakerArr::kStereo;
-        Vst::ProcessSetup setup{Vst::kRealtime, Vst::kSample32, 256, 48000.0};
-        assert(proc->setBusArrangements(nullptr, 0, &out, 1) == kResultOk && proc->setupProcessing(setup) == kResultOk);
-        proc->activateBus(Vst::kAudio, Vst::kOutput, 0, true);
-        proc->activateBus(Vst::kEvent, Vst::kInput, 0, true);
-        assert(proc->setActive(true) == kResultOk);
-        proc->setProcessing(true);
-        Vst::HostProcessData data;
-        data.prepare(*proc, 256, Vst::kSample32);
-        auto blocks = [&](int n) {
-            double peak = 0.0;
-            for (int b = 0; b < n; ++b)
-            {
-                data.numSamples = 256;
-                data.inputEvents = nullptr;
-                data.inputParameterChanges = nullptr;
-                proc->process(data);
-                for (int i = 0; i < 256; ++i) peak = std::max(peak, (double)std::fabs(data.outputs[0].channelBuffers32[0][i]));
-            }
-            return peak;
-        };
-        arstro::solaris_ui::ControllerAccess access(*ctl);
-        InstrumentEditor editor(ctl->type(), access);
-        cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, (int)editor.width(), (int)editor.height());
-        cairo_t *cr = cairo_create(surf);
-        artboard::CairoTarget target(cr);
-        double now = 0.0;
-        for (int i = 0; i < 30; ++i) { editor.render(target, now); now += 16.0; }
-        assert(blocks(4) == 0.0); // silence until a pad is played
-        auto *pads = editor.pads();
-        artboard::Rect kick = pads->padRect(0);
-        kick.x += pads->x.value();
-        kick.y += pads->y.value();
-        editor.pointer(1, kick.x + 10.0, kick.y + 10.0, 0, now);
-        editor.pointer(0, kick.x + 10.0, kick.y + 10.0, 0, now);
-        const double heard = blocks(8);
-        editor.pointer(2, kick.x + 10.0, kick.y + 10.0, 0, now + 50.0);
-        std::printf("    the kick pad, through the processor: peak %.3f\n", heard);
-        assert(heard > 0.05);
-        cairo_destroy(cr);
-        cairo_surface_destroy(surf);
-        proc->setProcessing(false);
-        proc->setActive(false);
-        ctl->disconnect(proc);
-        proc->disconnect(ctl);
-        ctl->terminate();
-        proc->terminate();
-        pass("a pad is heard: editor → controller → host message → processor → the kick at the next block, where there was silence (R-VST-7, REQ-vst-7)");
-    }
 }
 
     void test_pulsars_editor_is_the_machine()
@@ -724,13 +576,9 @@ int main()
 {
     test_drum_factorys_editor_draws_in_tune();
     test_pulsars_editor_is_the_machine();
-    test_the_synth_editor_is_the_registry_in_the_arstro_look();
     test_a_drag_is_the_hosts_edit_with_the_shared_mapping();
     test_a_host_change_eases_in_and_is_lit();
     test_the_filter_screen_is_the_filter();
-    test_the_drum_machine_editor_builds();
-    test_a_pad_plays_and_shows_its_parameters();
-    test_a_pad_is_heard_through_the_processor();
     std::printf("\n%d passed, 0 failed\n", gPassed);
     return 0;
 }

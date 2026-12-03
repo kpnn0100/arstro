@@ -253,14 +253,13 @@ namespace
         const fs::path dir = scratch("attach");
         const std::string script =
             "project new song.slp --bpm 124\n"
-            "clip add --instrument drums --at 0 --length 8\n"
+            "clip add --instrument drumfactory --at 0 --length 8\n"
             "note add pt_1 --pitch 36 --at 0\n"
             "note add pt_1 --pitch 38 --at 1\n"
-            "clip add --instrument synth --at 0 --length 8\n"
+            "clip add --instrument pulsar --at 0 --length 8\n"
             "note add pt_2 --pitch 48 --at 0 --length 1.5\n"
             "set dv_2.filter.cutoff=900 ch_2.gain=-4.5 ch_3.pan=-0.3\n"
             "strip add --kind bus --name Verb\n"
-            "device add ch_4 --type reverb\n"
             "send add ch_3 --to ch_4 --gain -10\n"
             "get ch_2.gain\n"
             "undo\n"
@@ -346,7 +345,7 @@ namespace
             std::ofstream in(dir / "in.jsonl");
             in << R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}})" << "\n"
                << R"({"jsonrpc":"2.0","id":2,"method":"tools/list"})" << "\n"
-               << R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"solaris_run","arguments":{"script":"clip add --instrument drums --at 0 --length 8\n# a comment\n\nset ch_2.gain=-6\nget ch_2.gain"}}})" << "\n"
+               << R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"solaris_run","arguments":{"script":"clip add --instrument drumfactory --at 0 --length 8\n# a comment\n\nset ch_2.gain=-6\nget ch_2.gain"}}})" << "\n"
                << R"({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"solaris_run","arguments":{"script":"set ch_2.gian=1"}}})" << "\n"
                << R"({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"solaris_state","arguments":{"stable":true}}})" << "\n";
         }
@@ -406,7 +405,7 @@ namespace
         });
         // a one-shot "agent": it drives the song with the CLI and the socket it was handed, then answers
         assert(svc.dispatchText("settings set \"agent=cmd:sh " + (dir / "agent.sh").string() + "\"", err)); // absolute: the agent runs in its workspace
-        { std::ofstream(dir / "agent.sh") << "\"$SOLARIS_CC\" attach \"$SOLARIS_CONTROL\" clip add --instrument drums --at 0 --length 8 >/dev/null 2>&1 && echo \"added drums to $SOLARIS_PROJECT\"\n"; }
+        { std::ofstream(dir / "agent.sh") << "\"$SOLARIS_CC\" attach \"$SOLARIS_CONTROL\" clip add --instrument drumfactory --at 0 --length 8 >/dev/null 2>&1 && echo \"added drums to $SOLARIS_PROJECT\"\n"; }
         if (!svc.dispatchText("assist send add a drum clip", err)) { std::fprintf(stderr, "  assist send refused: %s\n", err.c_str()); assert(false); }
         assert(asked && server.isOpen());
         const auto t0 = std::chrono::steady_clock::now();

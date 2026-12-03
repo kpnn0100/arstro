@@ -126,11 +126,11 @@ namespace solaris_ui
         std::string keyWord(const std::string &choice)
         {
             static const std::pair<const char *, const char *> known[] = {
-                {"triangle", "TRI"}, {"square", "SQR"}, {"lowpass 24", "LP24"}, {"lowpass 12", "LP12"}, {"bandpass 12", "BP"}, {"highpass 12", "HP"},
-                {"lowpass", "LP"}, {"bandpass", "BP"}, {"highpass", "HP"}, {"legato", "LEG"}, {"random", "RND"}};
+                {"triangle", N_("TRI")}, {"square", N_("SQR")}, {"lowpass 24", N_("LP24")}, {"lowpass 12", N_("LP12")}, {"bandpass 12", N_("BP")}, {"highpass 12", N_("HP")},
+                {"lowpass", N_("LP")}, {"bandpass", N_("BP")}, {"highpass", N_("HP")}, {"legato", N_("LEG")}, {"random", N_("RND")}};
             const std::string n = lower(choice);
             for (const auto &k : known)
-                if (n == k.first) return k.second;
+                if (n == k.first) return tr(k.second); // the face's own abbreviation: the table's
             return upper(choice);
         }
         /** … and a knob's label where its cell is narrow: the registry's word, shortened the way a panel shortens it. */
@@ -138,10 +138,10 @@ namespace solaris_ui
         {
             if (room >= 62.0) return label;
             static const std::pair<const char *, const char *> known[] = {
-                {"Pulse Width", "Width"}, {"Semitone", "Semi"}, {"Resonance", "Res"}, {"Envelope", "Env"}, {"Env to Position", "Env Pos"}, {"Key Track", "Key"},
-                {"Velocity", "Vel"}, {"Bend Range", "Bend"}, {"Position", "Pos"}};
+                {"Pulse Width", N_("Width")}, {"Semitone", N_("Semi")}, {"Resonance", N_("Res")}, {"Envelope", N_("Env")}, {"Env to Position", N_("Env Pos")}, {"Key Track", N_("Key")},
+                {"Velocity", N_("Vel")}, {"Bend Range", N_("Bend")}, {"Position", N_("Pos")}};
             for (const auto &k : known)
-                if (label == k.first) return k.second;
+                if (label == k.first) return tr(k.second); // the face's own word now, not the registry's: the table's
             return label;
         }
     }
@@ -1517,7 +1517,7 @@ namespace solaris_ui
                 t.setLinearFill(x + nw + 6.5, 0.0, x + nw + 46.0, 0.0, neon::magenta(), neon::cyan());
                 roundPath(t, Rect{x + nw + 6.5, base - 8.0, 39.0, 3.0}, 1.5);
                 t.fillPath();
-                const std::string what = "ANALOG \xC2\xB7 WAVETABLE"; // what the instrument is: its name's second line, not a sentence to translate
+                const std::string what = solaris_strings::upper(tr("Analog \xC2\xB7 Wavetable")); // what the instrument is: its name's second line
                 t.setFill(neon::a(neon::muted(), 0.9));
                 t.drawText(what, x + nw + 55.0, base - 3.5, 8.0, font::sansSemiBold(), 0.18 * 8.0);
                 if (presetName)

@@ -71,7 +71,7 @@ dsp."*
 The user's request (2026-10-08): *"make me some basic instruments: Drum Machine, Basic Synth with 2
 OSC."*
 
-- **R-INST-1 Basic Synth — two oscillators, subtractive.** Polyphonic. Per oscillator: waveform
+- **R-INST-1 Basic Synth — two oscillators, subtractive.** Polyphonic. Per oscillator: waveform **RETIRED (R-INST-16, 2026-12-03): the Basic Synth is no instrument here now — the class stays as Pulsar's wavetable layer.**
   (sine, saw, square, triangle), octave, semitone, fine tune, level, unison voices and detune. A
   noise source. One resonant filter after the oscillators — low-pass, band-pass or high-pass, cutoff,
   resonance, envelope amount, key tracking — with its own ADSR. An amplitude ADSR after the filter
@@ -81,7 +81,7 @@ OSC."*
   STEREO — per oscillator a width (the library oscillator's per-channel detune spread, in cents), and unison
   voices start at spread phases (deterministic, per voice and channel) instead of all at zero, so a supersaw is
   wide and its attack does not flam; one voice stays mono-identical, as before.)
-- **R-INST-2 Drum Machine — synthesized kit, played by notes.** Pads on the General MIDI drum
+- **R-INST-2 Drum Machine — synthesized kit, played by notes.** Pads on the General MIDI drum **RETIRED (R-INST-16): the Drum Machine is deleted.**
   notes: kick 36, rim 37, snare 38, clap 39, low tom 41, closed hat 42, mid tom 45, open hat 46,
   high tom 48, cowbell 56. Each pad has tune, decay, tone, level and pan. **The closed hat chokes the
   open hat.** Every pad is synthesized from DSP primitives (oscillators, seeded noise, filters,
@@ -94,7 +94,7 @@ OSC."*
 - **R-INST-4 Reserved:** a sampler (play a sample chromatically) (was SR-INST-2), VST3 hosting (was
   SR-RACK-3). (**AMENDED (user request, 2026-10-09):** VST3 is now R-VST — our instruments ship as
   plugins first, hosting follows; the sampler is R-EDM-8.)
-- **R-INST-5 Piano — the DSP library's physical piano, played by notes** (user request, 2026-10-15: *"if
+- **R-INST-5 Piano — the DSP library's physical piano, played by notes** (user request, 2026-10-15: *"if **RETIRED (R-INST-16): the piano is no instrument here now (the class stays for the piano app).**
   the instrument is not enough, make that instrument"* — the song of R-SVC-10 is for the piano). The
   library's physical model (`PianoVoice`: felt hammer, stiff strings, bridge, soundboard — REQ-piano-*)
   becomes a library instrument with a registry entry, so Solaris, its plugins and the CLI have it with no
@@ -103,7 +103,7 @@ OSC."*
   held bass (an Alberti bass, an arpeggio) keeps its bass. Fast enough for one track with headroom: the
   registry's real-time budget holds for a piano chord.
 
-- **R-INST-13 An analog synth — the DSP library's** ✅ (DR-INST-13) (user request, 2026-11-27: *"the synth you use is
+- **R-INST-13 An analog synth — the DSP library's** ✅ (DR-INST-13) (user request, 2026-11-27: *"the synth you use is **RETIRED (R-INST-16): the analog synth is Pulsar's voice, no instrument of its own — a patch for it is a Pulsar patch.**
   scrap and the sound design quality is nowhere near acceptable, create me a synth that replicate an analog synth …
   any new instrument you make need to have good UI UX, physical base (math base) and follow music industrial
   standard … learn from serum, massive"*). The DSP library's `analog` (REQ-analog-1…6): two oscillators free of
@@ -115,6 +115,17 @@ OSC."*
   **Its window** is the generated face (R-UI-12), which must draw what this synth is: the unison's voices fanned in the
   oscillator's screen, the pulse at its width, the LADDER's response (four poles, its resonance) by its mode, a
   filter switched off as a flat line. The Basic Synth stays, for songs that use it.
+- **R-INST-16 Only Pulsar and Drum Factory** ✅ (DR-INST-16) (user request, 2026-12-03: *"remove all other plugin beside
+  pulsar … we will now start to make every plugin from scratch"*, then *"you didn't remove every other plugin except pulsa
+  and drum factory"*; asked, the user chose **delete them fully**, **effects too**). The instruments a song can have are
+  the DSP library's two — `pulsar` and `drumfactory` — and it offers no effect; every other type is refused by name
+  (`clip add --instrument synth` → "`synth` is not an instrument (instruments: pulsar drumfactory)"). What went with them:
+  the default instrument is `pulsar` (clip add, strip add, to-midi, a .mid dropped); the metronome is Drum Factory's kick
+  played four and five octaves up, faded short; `strip duck` (R-MIX-18) and `clip slice --kit` are gone; "+ Effect"
+  offers the effects another maker's plugins scanned (R-VST-6), or says there are none; the demo songs (R-SVC-9…17) and
+  the Prelude are deleted; the shipped templates are remade of Pulsar and Drum Factory (their reverb in Pulsar's rack).
+  The rack, sends, keys, latency compensation and bypass stay — for plugins and the effects to come. **Conflict noted:**
+  a key (R-MIX-15) is heard by no built-in device now; the audit says so.
 - **R-INST-15 Drum Factory — a drum drawn by hand, played in tune** ✅ (DR-INST-15) (user request, 2026-12-02: *"make
   the plugin for me name Drum Factory by arstro … add pulsar and drum factory to solaris"*). The DSP library's
   `drumfactory` (REQ-drumfactory-1…6) is an instrument here with no engine code of its own (R-DSP-2): `clip add
@@ -142,7 +153,7 @@ OSC."*
   preset for future bass, melodic dubstep too, refer xfer serum"):** the DSP library's REQ-pulsar-5…8 — thirteen slots,
   a wavetable layer, LFO 2 and 3, four macros, an eight-slot matrix; 161 parameters, the first 91 unmoved — and twenty
   presets: ten more for future bass and melodic dubstep that use the layer, the macros and the matrix.)
-- **R-INST-12 A guitar — a plucked string, the DSP library's** ✅ (DR-INST-12) (user request, 2026-10-21: *"make me another future
+- **R-INST-12 A guitar — a plucked string, the DSP library's** ✅ (DR-INST-12) (user request, 2026-10-21: *"make me another future **RETIRED (R-INST-16): the guitar is deleted.**
   bass banger, that sound good, apply style from san holo, illenium …"* — that style is built on a clean electric
   guitar, and Solaris has none). The DSP library's guitar (REQ-guitar-1/2): a string PLUCKED — released from rest at a
   pluck position, each partial starting at its peak, the pick's release rounding the highs — ringing with the piano's
@@ -154,13 +165,13 @@ OSC."*
 
 The user's request (2026-10-08): *"and some basic filters: Compressor, EQ, Reverb, …"*
 
-- **R-FX-1 The basic set:** Compressor, EQ, Reverb, Delay, Chorus, Drive, Filter. Each is a DSP
+- **R-FX-1 The basic set:** Compressor, EQ, Reverb, Delay, Chorus, Drive, Filter. Each is a DSP **RETIRED (R-INST-16): no effect is offered; to be made again one by one. A rack takes another maker's effect (R-VST-6).**
   library device (R-DSP-1).
-- **R-FX-2 EQ is parametric:** a low cut, a low shelf, three peaking bands, a high shelf and a high
+- **R-FX-2 EQ is parametric:** a low cut, a low shelf, three peaking bands, a high shelf and a high **RETIRED (R-INST-16).**
   cut, each with its own frequency, gain and Q where it has them, each switchable. Built from one
   biquad primitive (RBJ cookbook), not seven hand-written filters.
-- **R-FX-3 Filter** is the synth's state-variable filter as an effect (mode, cutoff, resonance, mix).
-- **R-FX-4** Compressor (threshold, ratio, attack, release, makeup), Reverb (pre-delay, decay, low
+- **R-FX-3 Filter** is the synth's state-variable filter as an effect (mode, cutoff, resonance, mix). **RETIRED (R-INST-16).**
+- **R-FX-4** Compressor (threshold, ratio, attack, release, makeup), Reverb (pre-delay, decay, low **RETIRED (R-INST-16).**
   cut, high cut, width, mix), Delay (time, feedback, tone, mix), Chorus (rate, depth, delay, mix) and
   Drive (drive, tone, level) wrap the DSP library's existing `Compressor`, `Reverb`, `Repeater`,
   `Chorus` and `Overdrive` — reused, not rewritten. (**Honest status (audit, 2026-10-09):** the Reverb
@@ -180,14 +191,14 @@ The user's request (2026-10-08): *"and some basic filters: Compressor, EQ, Rever
   instrument (its chip opens its window, as before) or an audio strip's clips; on a bus and on the master the same
   place reads **Input**, the strips that feed it. **Effects**: the rack after it, in order, and "+ Effect". Every card
   has both, so the faders still line up with the master's. A VCA shows its members there instead (R-MIX-19).
-- **R-FX-18 A shaper follows the song's beat** (user request, 2026-10-21: *"make me a song in trap nation style and a
+- **R-FX-18 A shaper follows the song's beat** (user request, 2026-10-21: *"make me a song in trap nation style and a **RETIRED as a device (R-INST-16): the shaper is Pulsar's Pump.**
   song in NCS style, feel free to develope more vst3, instrument, effect to complete the goal"* — both styles' chords
   wobble and pump on the beat). The DSP library's shaper (REQ-fx-shaper-1) on any strip: a volume turned down and up in a
   shape (sine, triangle, saw down, saw up, square, pump), a note value long (1/1 … 1/32, triplets, dotted), its phase the
   SONG's beat — the engine tells every device where the song is before each block (REQ-device-12) — so a render from any
   beat lands on the grid, and a render stays byte-identical however time is cut. Its parameters are addresses and a
   generated panel, as every device's (R-DSP-2).
-- **R-FX-19 A vowel filter: a synth that reads as a voice** (the same request: Trap Nation–style tracks lead with
+- **R-FX-19 A vowel filter: a synth that reads as a voice** (the same request: Trap Nation–style tracks lead with **RETIRED as a device (R-INST-16): the vowel filter is Pulsar's Vowel slot.**
   pitched vocal chops, and Solaris has no singer). The DSP library's vowel filter (REQ-fx-vowel-1) on any strip: three
   formant band-passes morphing through A, E, I, O, U as `vowel` moves 0 … 4, `shift`, `resonance`, `glide`, `mix`,
   `output` — automatable like any parameter (R-AUTO), so a lead can say "ah-oh-ee" on the beat. No Solaris code for the
@@ -1000,7 +1011,7 @@ a process is the host's (law 12).
   kept under `--ceiling`); encoders are FFmpeg's, in the host. File › Export… is a sheet for the same line. (Built
   2026-10-16 — DR-EXPORT-1: `--rate` renders the song AT the rate, so no resampler is needed; `--kbps` sets a lossy
   file's rate; Opus is 48 kHz and MP3 goes to 48 kHz; an exact zero is not dithered, so silence stays silence.)
-- **R-MIX-18 A side-chain in one gesture**: `strip duck <ch> --under <key-strip> [--amount <dB>]` inserts a
+- **R-MIX-18 A side-chain in one gesture**: `strip duck <ch> --under <key-strip> [--amount <dB>]` inserts a **RETIRED (R-INST-16): `strip duck` and the Duck Under menu are gone with the compressor.**
   Compressor (fast attack, release from the tempo, ratio for the amount) on `<ch>` keyed by a sidechain send from
   the key strip — ONE command (R-BROWSE-3's rule); right-click a strip › Duck Under ▸ <strip>. (Built 2026-10-16:
   the amount is the cut a FULL-SCALE key makes — a real kick cuts less; the key send is pre-fader — DR-MIX-18.)
@@ -1044,7 +1055,7 @@ a process is the host's (law 12).
   pattern's end. *Arpeggiate* plays, on every `--rate` step of the beat grid, the next pitch of what is held there
   (its pitches over `--octaves`, up, down, up-down without repeating the turns, or a seeded random), each step
   `--gate` of a step long at the held note's velocity, replacing what it arpeggiated.)
-- **R-INST-6 Glide**: the Basic Synth gains a mono / legato mode with portamento time (DSP). (Built 2026-10-16 —
+- **R-INST-6 Glide**: the Basic Synth gains a mono / legato mode with portamento time (DSP). (Built 2026-10-16 — **RETIRED (R-INST-16): went with the Basic Synth as an instrument.**
   DR-INST-6: constant-time glide, linear in semitones; legato does not strike again.)
 - **R-ARR-1 Markers and sections**: `marker add <name> --at <b> [--length <b>]`, rename, move, delete; drawn on the
   ruler, clicked to jump, double-clicked to loop the section; the model lists them. (**Detailed while building it, N13 —
@@ -1330,7 +1341,7 @@ a process is the host's (law 12).
   and every device of its direction; a pick is ONE line, `settings set port.<name>=<device>:<channel>` (or empty).)
 
 **Phase 5 — grow the sound and the craft**
-- **R-INST-7 Wavetable synth** (**Detailed while building it, N33 — 2026-10-17:** the DSP library's "wavetable"
+- **R-INST-7 Wavetable synth** (**Detailed while building it, N33 — 2026-10-17:** the DSP library's "wavetable" **RETIRED (R-INST-16): the wavetable is Pulsar's layer, not an instrument of its own.**
   (REQ-wavetable-1…3) — two oscillators each reading a table: six built in (Basic, Pulse, Harmonics, Formant, Sync,
   Fold) or a sound of 2048-point cycles given as its sample (`set <dv>.sample=<file>`, as a sampler's); a position
   through it, moved by the filter envelope; nothing above Nyquist at any pitch; BasicSynth's filter, envelopes,
@@ -1351,7 +1362,7 @@ a process is the host's (law 12).
   normalised drive, a tone. Here with no code of its own.) · **R-INST-9 Multi-sample instrument**
   (SFZ import, velocity layers, round robin) · **R-INST-10 Granular sampler** · **R-INST-11 808** (a tuned bass
   drum with glide and drive) — each a DSP instrument with a registry entry (law 1).
-- **R-FX-6 Multiband compressor** · **R-FX-7 Gate / expander** · **R-FX-8 Transient shaper** · **R-FX-9 De-esser**
+- **R-FX-6 Multiband compressor** · **R-FX-7 Gate / expander** · **R-FX-8 Transient shaper** · **R-FX-9 De-esser** **RETIRED (R-INST-16): none is offered; those Pulsar's rack uses live on inside it.**
   · **R-FX-10 Saturator / bitcrusher** · **R-FX-11 Phaser** · **R-FX-12 Flanger** · **R-FX-13 Stereo imager**
   (width, mono below a frequency) · **R-FX-14 Convolution reverb** (an impulse-response file) · **R-FX-15 Pitch
   shifter** · **R-FX-16 Vocoder** (a sidechain carrier) · **R-FX-17 Tuner** (a meter, not a sound) — each a DSP
@@ -1588,7 +1599,7 @@ a process is the host's (law 12).
     `pattern print <pt>`, `state print --json --compact` (no registry, no defaults);
   - **honest values**: a device parameter out of its range is REFUSED as a strip's gain is (R-DSP-3), not
     clamped in silence; the audit names notes past their pattern's end, empty and unused patterns.
-- **R-SVC-9 The goal, measured** (user request: *"the goal is you can make me a song that you know"*): an
+- **R-SVC-9 The goal, measured** (user request: *"the goal is you can make me a song that you know"*): an **RETIRED (R-INST-16): the demo songs (R-SVC-9…17) and their tests were made of the removed instruments — deleted.**
   agent makes a whole song with `solaris-cc` alone; the script is committed, the render measured (not
   silent, under 0 dBFS, the kick on the beats, the tempo right). The tune is public domain, so the
   result can be shared.

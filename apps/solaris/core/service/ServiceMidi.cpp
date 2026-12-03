@@ -50,10 +50,9 @@ namespace solaris
                 }
             }
         }
-        /** The General MIDI drum channel for a kit's strip, else a channel of its own (9 skipped). */
-        int channelFor(const Project &p, const std::string &strip, int &next)
+        /** A channel of its own for each track (9, General MIDI's drums, skipped: no kit is offered since R-INST-16). */
+        int channelFor(const Project &, const std::string &, int &next)
         {
-            if (const Rack *rk = p.rack(strip); rk && !rk->devices.empty() && rk->devices.front().type == "drums") return 9;
             const int ch = next;
             next = next + 1 == 9 ? 10 : (next + 1) % 16;
             return ch;

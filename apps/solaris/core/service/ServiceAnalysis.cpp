@@ -121,7 +121,7 @@ namespace solaris
             const double len = clipLengthBeats(p, orig), s0 = sampleOfBeat(orig.at);
             Command add;
             add.kind = K::ClipAdd;
-            add.flags = {{"instrument", c.flag("instrument", "synth")}, {"lane", "new"}, {"at", canonicalBeats(orig.at)}, {"length", canonicalBeats(toTick(len))}};
+            add.flags = {{"instrument", c.flag("instrument", "pulsar")}, {"lane", "new"}, {"at", canonicalBeats(orig.at)}, {"length", canonicalBeats(toTick(len))}};
             if (!clipCommand(add, err)) return false;
             Clip &nc = p.clips.back();
             Pattern *pt = p.pattern(nc.pattern);

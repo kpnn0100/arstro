@@ -297,7 +297,6 @@ namespace solaris
         bool analysisCommand(const Command &c, std::string &err);
         bool renderSongMix(std::vector<std::vector<float>> &ch, std::string &err);
         bool splitClip(const std::string &id, double at, std::string &made, std::string &err);
-        bool sliceToKit(const Clip &clip, double step, std::string &err);
         /** R-WARP-1: a stretch key's sound — its file's span (from `base`) stretched at `rate` by the DSP library. */
         static std::shared_ptr<const engine::Pcm> stretched(const std::string &key, const std::function<std::shared_ptr<const engine::Pcm>(const std::string &)> &base, int rate);
         /** R-TEMPO-1: a beat's sample in the song, and a sample's beat — through its tempo map (b·spb for one tempo). */

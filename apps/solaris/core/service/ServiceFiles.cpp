@@ -1,12 +1,10 @@
 // SolarisService — the files a song uses (R-COLLECT-1; docs/discussion.md Round 16): listed, collected into the
-// song's folder, relinked. A song names a file in an audio clip (and its takes), a device's sample (a sampler's sound,
-// a convolution's response, an instrument's `.sfz` — whose own sounds lie beside it) and a frozen strip's render — in
-// main and in every version. Collect and the song-wide relinks rewrite every reference in the whole document's text
+// song's folder, relinked. A song names a file in an audio clip (and its takes), a device's sample (a drawn drum's
+// sound) and a frozen strip's render — in main and in every version. Collect and the song-wide relinks rewrite every reference in the whole document's text
 // (main, each version's changes and own nodes, each snapshot), so a version rendered later finds its files too.
 #include "Format.h"
 #include "SolarisService.h"
 #include "Versions.h"
-#include "instrument/Sfz.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -63,13 +61,6 @@ namespace solaris
             if (fs::file_size(a, ec) != fs::file_size(b, ec) || ec) return false;
             std::ifstream x(a, std::ios::binary), y(b, std::ios::binary);
             return std::equal(std::istreambuf_iterator<char>(x), std::istreambuf_iterator<char>(), std::istreambuf_iterator<char>(y));
-        }
-
-        bool isSfz(const std::string &path)
-        {
-            std::string ext = fs::path(path).extension().string();
-            for (auto &c : ext) c = (char)std::tolower((unsigned char)c);
-            return ext == ".sfz";
         }
 
         // "kick.wav" in `dir`, or "kick 2.wav", "kick 3.wav"… — never over a different file, nor onto a name this collect
@@ -205,44 +196,6 @@ namespace solaris
                 if (inside(f.resolved)) continue;
                 if (!exists(f.resolved)) { missing += "  " + f.named + " \xE2\x80\x94 " + usersOf(f) + "\n"; continue; }
                 const fs::path from(f.resolved);
-                if (isSfz(f.resolved))
-                {
-                    std::ifstream in(from, std::ios::binary);
-                    const std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-                    const auto sounds = sfzSounds(parseSfz(body));
-                    std::string why;
-                    for (const auto &s : sounds)
-                    {
-                        const fs::path sp(s);
-                        if (sp.is_absolute() || std::any_of(sp.begin(), sp.end(), [](const fs::path &x) { return x == ".."; }))
-                            why = "it names " + s + ", outside its folder";
-                    }
-                    if (!why.empty()) { said += "  not collected: " + f.named + " \xE2\x80\x94 " + why + "\n"; continue; }
-                    // its own folder in Samples/: "<stem>", or "<stem> 2" when that holds another instrument
-                    fs::path into;
-                    for (int n = 1;; ++n)
-                    {
-                        into = samples / (n == 1 ? from.stem().string() : from.stem().string() + " " + std::to_string(n));
-                        const fs::path there = into / from.filename();
-                        if ((!fs::exists(there, ec) && !planned.count(there.string())) || (fs::exists(there, ec) && sameBytes(there, from))) break;
-                    }
-                    const fs::path there = into / from.filename();
-                    const bool reused = fs::exists(there, ec);
-                    take(from, there, reused);
-                    int found = 0;
-                    for (const auto &s : sounds)
-                    {
-                        const fs::path sf = from.parent_path() / s, st = into / s;
-                        if (!exists(sf.string())) { said += "  " + f.named + ": its sound " + s + " is missing \xE2\x80\x94 not copied\n"; continue; }
-                        if (!fs::exists(st, ec)) take(sf, st, false);
-                        ++found;
-                    }
-                    to[f.resolved] = relativePath(there.string());
-                    said += "  " + f.named + " \xE2\x86\x92 " + to[f.resolved] + " (and " + std::to_string(found) + (found == 1 ? " sound" : " sounds") + ")" +
-                            (reused ? " \xE2\x80\x94 already there" : "") + "\n";
-                    ++copied;
-                    continue;
-                }
                 bool reused = false;
                 const fs::path target = freeName(samples, from, planned, reused);
                 take(from, target, reused);

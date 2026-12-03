@@ -675,7 +675,7 @@ namespace
         bool send(const std::string &text, std::string &) override
         {
             if (heard) heard->push_back(text);
-            queued.push_back({arstro::cosmo::AssistOutput::Kind::Tool, "solaris_run clip add --instrument drums"});
+            queued.push_back({arstro::cosmo::AssistOutput::Kind::Tool, "solaris_run clip add --instrument drumfactory"});
             queued.push_back({arstro::cosmo::AssistOutput::Kind::Text, "Added a drum clip."});
             queued.push_back({arstro::cosmo::AssistOutput::Kind::Done, ""});
             return true;
@@ -786,11 +786,11 @@ static void test_an_instrument_drop_is_one_command_and_a_refusal_says_nothing_ch
     Run r;
     r.ok("project new " + freshSong("instdrop"));
     r.events.clear();
-    assert(r.ok("clip add --instrument drums --at 2 --length 4") ==                  // what dropping "Drum Machine" sends
+    assert(r.ok("clip add --instrument drumfactory --at 2 --length 4") ==                  // what dropping "Drum Factory" sends
            "ac_1\nmade: strip=ch_2 device=dv_1 pattern=pt_1 lane=ln_1\n");          // R-SVC-8: everything made is said
     const StripModel *d = r.strip("ch_2");
-    assert(d && d->kind == "instrument" && d->name == "Drum Machine" && d->mixer == "mx_1" && d->out == "ch_1");
-    assert(d->devices.size() == 1 && d->devices[0].type == "drums");
+    assert(d && d->kind == "instrument" && d->name == "Drum Factory" && d->mixer == "mx_1" && d->out == "ch_1");
+    assert(d->devices.size() == 1 && d->devices[0].type == "drumfactory");
     const ClipModel *c = r.clip("ac_1");
     assert(c && c->track == "ch_2" && c->kind == "note" && c->at == 2.0 && c->length == 4.0 && c->lane == "ln_1");
     // …and each made node is announced (R-SVC-8)
@@ -800,9 +800,9 @@ static void test_an_instrument_drop_is_one_command_and_a_refusal_says_nothing_ch
 
     const std::string before = r.text();
     r.events.clear();
-    assert(contains(r.no("clip add --instrument flute"), "`flute` is not an instrument (instruments: synth wavetable fm analog pulsar drumfactory piano drums 808 guitar granular multisample sampler)"));
-    assert(contains(r.no("clip add --instrument synth --strip ch_2"), "without --src or --strip"));
-    assert(contains(r.no("clip add --instrument synth --length -1"), "--length"));   // the strip was made, then the clip refused
+    assert(contains(r.no("clip add --instrument flute"), "`flute` is not an instrument (instruments: pulsar drumfactory)"));
+    assert(contains(r.no("clip add --instrument pulsar --strip ch_2"), "without --src or --strip"));
+    assert(contains(r.no("clip add --instrument pulsar --length -1"), "--length"));   // the strip was made, then the clip refused
     assert(r.text() == before && r.events.size() == 3);                                // three rejections, no change
     r.ok("clip add --src kick.wav");
     r.events.clear();
@@ -837,7 +837,7 @@ static void test_note_move_and_quantize_edit_the_pattern()
 {
     Run r;
     r.ok("project new " + freshSong("roll"));
-    r.ok("clip add --instrument drums --at 0 --length 4");                     // ch_2, pt_1
+    r.ok("clip add --instrument drumfactory --at 0 --length 4");                     // ch_2, pt_1
     r.ok("note add pt_1 --pitch 36 --at 0");
     r.ok("note add pt_1 --pitch 38 --at 1 --length 0.5 --vel 90");
     // one gesture, one line: move in time and pitch, resize, re-velocity
@@ -860,24 +860,20 @@ static void test_note_move_and_quantize_edit_the_pattern()
     // 0.27 → step 1 (odd, +0.125) = 0.375; 0.49 and 0.51 → step 2 (even) = 0.5, merged, the louder kept
     assert(hats == std::vector<double>({0.375, 0.5}) && loud == 127);
     assert(contains(r.no("pattern quantize pt_1 --swing 0.9"), "--swing must be 0 to 0.75"));
-    // what a piano roll needs: the kit's key names, the pattern's strip and instrument
+    // what a piano roll needs: the pattern's strip and instrument
     const auto &m = r.svc.model();
     const auto &pm = m.patterns[0];
-    assert(pm.strip == "ch_2" && pm.instrument == "drums");
-    bool kick = false;
-    for (const auto &t : m.deviceTypes)
-        for (const auto &nn : t.noteNames) kick |= t.name == "drums" && nn.note == 36 && nn.name == "Kick";
-    assert(kick);
-    pass("note move: one line moves, resizes, re-velocities, refused onto a note; pattern quantize with swing merges collisions; the kit's keys are named (R-ROLL-2/4)");
+    assert(pm.strip == "ch_2" && pm.instrument == "drumfactory");
+    pass("note move: one line moves, resizes, re-velocities, refused onto a note; pattern quantize with swing merges collisions; the pattern names its strip and instrument (R-ROLL-2/4)");
 }
 
 static void test_strip_relink_moves_every_clip_in_one_edit()
 {
     Run r;
     r.ok("project new " + freshSong("relink"));
-    r.ok("clip add --instrument synth --at 0 --length 4");                 // ch_2
+    r.ok("clip add --instrument pulsar --at 0 --length 4");                 // ch_2
     r.ok("clip duplicate " + r.svc.model().clips[0].id);                    // a second clip, linked
-    r.ok("strip add --kind instrument --instrument synth --name Lead");     // ch_3: the new line
+    r.ok("strip add --kind instrument --instrument pulsar --name Lead");     // ch_3: the new line
     r.ok("strip add --kind bus --name Verb");                               // ch_4
     r.ok("strip add --kind audio --name Vox");                              // ch_5
     assert(r.ok("strip relink ch_2 --to ch_3") == "2\n");
@@ -895,201 +891,30 @@ static void test_strip_relink_moves_every_clip_in_one_edit()
     pass("strip relink: every clip of a strip to another line in one edit (one undo); refused onto a bus, across kinds, onto itself, with nothing to move (R-MIX-14)");
 }
 
-static void test_a_sidechain_key_ducks_the_bass()
+static void test_a_sidechain_key_goes_forward_to_a_strip()
 {
+    // R-MIX-15: a key's routing rules, audited and saved — no built-in device listens to a key since R-INST-16
+    // (the compressor went with the other effects), so a key is said to duck nothing
     Run r;
-    const std::string dir = scratch();
     const std::string song = freshSong("sidechain");
     r.ok("project new " + song + " --bpm 120");
-    r.ok("clip add --instrument drums --at 0 --length 8");                       // ch_2: the kick, first in order
-    for (int b = 0; b < 8; ++b) r.ok("note add pt_1 --pitch 36 --at " + std::to_string(b));
-    r.ok("clip add --src tone.wav --at 0 --length 8");                           // ch_3: the "bass" (a 1 kHz tone at 0.5)
-    r.ok("set ch_2.gain=-120");                                                  // a ghost kick: heard by the key only
-    r.ok("device add ch_3 --type compressor");
-    r.ok("set dv_2.threshold=-30 dv_2.ratio=4 dv_2.attack=1 dv_2.release=80");
-    // a key goes forward in processing order, to a strip — never back, never to the master (R-MIX-15)
+    r.ok("clip add --instrument drumfactory --at 0 --length 8");                       // ch_2: the kick, first in order
+    r.ok("clip add --src tone.wav --at 0 --length 8");                           // ch_3: the "bass"
+    // a key goes forward in processing order, to a strip — never back, never to the master
     assert(contains(r.no("send add ch_3 --to ch_2 --sidechain"), "a sidechain key can only go to a strip LATER in processing order"));
     assert(contains(r.no("send add ch_2 --to master --sidechain"), "must go to a strip"));
-    const std::string sd = r.ok("send add ch_2 --to ch_3 --sidechain --pre");
-    assert(sd == "sd_1\n");
-    // a key nothing hears is said so; Sidechain on, it is heard
-    assert(contains(r.ok("audit"), "sidechain sd_1 keys ch_3, where no compressor has Sidechain on"));
-    r.ok("set dv_2.sidechain=on");
-    assert(!contains(r.ok("audit"), "sidechain sd_1"));
-    const auto &m = r.svc.model();
-    assert(m.strips[1].sends.size() == 1 || m.strips[0].sends.size() == 1);
-    for (const auto &st : m.strips)
-        if (st.id == "ch_2") assert(st.sends[0].sidechain && std::find(st.keyTargets.begin(), st.keyTargets.end(), "ch_3") != st.keyTargets.end());
-    auto renderDb = [&](const std::string &name) {
-        const std::string out = dir + "/" + name + ".wav";
-        r.ok("render --out " + out);
-        const auto &L = r.fake.written[out][0];
-        // the bass 15–35 ms after the kick on beat 2, and 25–45 ms before the one on beat 3
-        auto db = [&](long long a, long long b) {
-            double sum = 0;
-            for (long long i = a; i < b; ++i) sum += (double)L[(size_t)i] * L[(size_t)i];
-            return 10.0 * std::log10(sum / (double)(b - a) + 1e-30);
-        };
-        return std::make_pair(db(48000 + 720, 48000 + 1680), db(72000 - 2160, 72000 - 1200));
-    };
-    const auto keyed = renderDb("keyed");
-    // the baseline: the kick muted — a muted strip sends no key, so Sidechain on hears silence and cuts nothing
-    // (Sidechain OFF is no baseline: the compressor would hear the −6 dBFS bass itself and cut it 18 dB)
-    r.ok("set ch_2.mute=true");
-    const auto plain = renderDb("plain");
-    r.ok("set ch_2.mute=false");
-    const double dip = plain.first - keyed.first, back = plain.second - keyed.second;
-    if (dip < 6.0 || dip > 22.5 || std::fabs(back) > 1.0) std::printf("    dip %.2f dB, before the next kick %.2f dB\n", dip, back);
-    assert(dip >= 6.0 && dip <= 22.5);                // ducked by the kick: at most (0 − (−30))·¾
-    assert(std::fabs(back) < 1.0);                    // and back before the next one
-    // the bass soloed keeps its pump — the kick, silenced by the solo, still keys; muted, it does not
-    r.ok("set ch_3.solo=true");
+    assert(r.ok("send add ch_2 --to ch_3 --sidechain --pre") == "sd_1\n");
+    assert(contains(r.ok("audit"), "sidechain sd_1 keys ch_3, where no device listens to a key"));
     for (const auto &st : r.svc.model().strips)
-        if (st.id == "ch_2") assert(!st.audible);       // the key brings the kick into the solo? no — it is silenced
-    const auto soloed = renderDb("soloed");
-    assert(std::fabs(soloed.first - keyed.first) < 1e-6); // and still keys
-    r.ok("set ch_3.solo=false dv_2.sidechain=off");
-    const auto self = renderDb("self");
-    assert(self.second < plain.second - 10.0);        // un-keyed, it compresses on the bass itself, all the time
-    r.ok("set dv_2.sidechain=on");
-    // the file keeps it
+        if (st.id == "ch_2") assert(st.sends[0].sidechain && std::find(st.keyTargets.begin(), st.keyTargets.end(), "ch_3") != st.keyTargets.end());
     r.ok("project save");
     std::ifstream in(song);
     std::stringstream ss;
     ss << in.rdbuf();
     assert(contains(ss.str(), "#asend id=sd_1 from=ch_2 to=ch_3 gain=0.0 pre=true sidechain=true"));
     assert(r.ok("get sd_1.sidechain") == "true\n");
-    // an audible send obeys the same rule (R-MIX-4 amended: forward = later in processing order): ch_3 comes after
-    // ch_2 on Sources, so the key turned audible is taken; back, ch_3 → ch_2, it is refused naming both ends
-    r.ok("set sd_1.sidechain=false");
-    r.ok("set sd_1.sidechain=true");
-    assert(contains(r.no("send add ch_3 --to ch_2"), "ch_3 (tone, on Sources) send sd_2 → ch_2 (Drum Machine, on Sources): a strip can only feed a strip LATER in processing order"));
-    assert(r.ok("get sd_1.sidechain") == "true\n");
-    pass("sidechain: a key goes forward to a strip's compressor; the bass dips 6–22.5 dB after each kick and is back before the next; soloed it still pumps; the kick muted, nothing; Sidechain off, it compresses on its input; audited, saved (R-MIX-15)");
-}
-
-static void test_strip_duck_is_one_line()
-{
-    // R-MIX-18: `strip duck` — the compressor, its settings and its key in ONE line, one undo; it ducks
-    Run r;
-    const std::string dir = scratch();
-    r.ok("project new " + freshSong("duck") + " --bpm 120");
-    r.ok("clip add --instrument drums --at 0 --length 8");                       // ch_2: the kick, first in order
-    for (int b = 0; b < 8; ++b) r.ok("note add pt_1 --pitch 36 --at " + std::to_string(b));
-    r.ok("clip add --src tone.wav --at 0 --length 8");                           // ch_3: the "bass"
-    auto devicesOf = [&](const std::string &ch) {
-        for (const auto &st : r.svc.model().strips)
-            if (st.id == ch) return st.devices.size();
-        return (size_t)0;
-    };
-    auto dipDb = [&](const std::string &name) {
-        const std::string out = dir + "/" + name + ".wav";
-        r.ok("render --out " + out + " --bits 32f --stems ch_3");          // the bass's own stem: the mix has the kick in it
-        const auto &L = r.fake.written[dir + "/" + name + ".ch_3.wav"][0];
-        auto db = [&](long long a, long long b) {
-            double sum = 0;
-            for (long long i = a; i < b; ++i) sum += (double)L[(size_t)i] * L[(size_t)i];
-            return 10.0 * std::log10(sum / (double)(b - a) + 1e-30);
-        };
-        return std::make_pair(db(48000 + 720, 48000 + 1680), db(72000 - 2160, 72000 - 1200)); // after the kick on beat 2, before the one on beat 3
-    };
-    const auto plain = dipDb("plain");
-    const int depth = r.svc.model().undoDepth;
-    const std::string said = r.ok("strip duck ch_3 --under ch_2 --amount 12");
-    assert(firstLine(said) == "dv_2" && contains(said, "made:") && contains(said, "sd_1"));
-    assert(r.svc.model().undoDepth == depth + 1 && devicesOf("ch_3") == 1);
-    // the compressor: Sidechain on, threshold −30, attack 1 ms, half a beat's release at 120 bpm, the ratio for 12 dB
-    double v = 0;
-    assert(r.ok("get dv_2.sidechain") == "on\n");
-    assert(parseNumber(firstLine(r.ok("get dv_2.threshold")), v) && v == -30.0);
-    assert(parseNumber(firstLine(r.ok("get dv_2.attack")), v) && v == 1.0);
-    assert(parseNumber(firstLine(r.ok("get dv_2.release")), v) && v == 250.0);
-    assert(parseNumber(firstLine(r.ok("get dv_2.ratio")), v) && std::fabs(v - 30.0 / 18.0) < 1e-3);
-    // its key: a pre-fader sidechain send from the kick
-    const auto *kick = r.strip("ch_2");
-    assert(kick->sends.size() == 1 && kick->sends[0].to == "ch_3" && kick->sends[0].pre && kick->sends[0].sidechain);
-    // and it ducks: the bass well down just after a kick, back before the next
-    const auto ducked = dipDb("ducked");
-    const double depth12 = plain.first - ducked.first, back = plain.second - ducked.second;
-    if (!(depth12 > 6.0 && depth12 <= 12.0 && back < 3.0)) std::printf("    ducked %.2f dB just after a kick, %.2f dB just before the next\n", depth12, back);
-    assert(depth12 > 6.0 && depth12 <= 12.0 && back < 3.0); // ≈ 7.3 and 1.8: a kick under full scale cuts less than the amount
-    // one undo takes both back
-    r.ok("undo");
-    assert(devicesOf("ch_3") == 0 && r.strip("ch_2")->sends.empty());
-    r.ok("redo");
-    // refusals, and a refused line leaves nothing behind (all-or-nothing)
-    assert(contains(r.no("strip duck ch_3 --under ch_2"), "already ducks under ch_2 (sd_1)"));
-    const size_t before = devicesOf("ch_2");
-    assert(contains(r.no("strip duck ch_2 --under ch_3"), "LATER in processing order"));
-    assert(devicesOf("ch_2") == before && r.strip("ch_3")->sends.empty());
-    assert(contains(r.no("strip duck ch_3 --under ch_3"), "itself"));
-    assert(contains(r.no("strip duck ch_3 --under ch_9"), "no strip"));
-    assert(contains(r.no("strip duck ch_9 --under ch_2"), "no strip"));
-    assert(contains(r.no("strip duck ch_3 --under ch_2 --amount 30"), "1 … 24"));
-    assert(contains(r.no("strip duck ch_3"), "--under"));
-    pass("strip duck (R-MIX-18): ONE line makes the keyed compressor (Sidechain on, −30 dB, 1 ms, half a beat, the ratio for "
-         "the amount) and its pre-fader key; the bass ducks after each kick; one undo takes both; a refused line leaves nothing");
-}
-
-static void test_a_sampler_plays_its_sound_by_the_key()
-{
-    Run r;
-    const std::string dir = scratch();
-    const std::string song = freshSong("sampler");
-    r.ok("project new " + song + " --bpm 120");
-    std::ofstream(dir + "/kick.wav") << "x";                          // in the song's folder: stored relative
-    // a sampler line with its sound, in one command (R-EDM-8) — the fake decoder: a 1 kHz tone at 0.5, half a second
-    r.ok("clip add --instrument sampler --sample kick.wav --at 0 --length 8");
-    r.ok("set dv_1.velocity=0");                                      // every note full: the file's own level
-    r.ok("note add pt_1 --pitch 60 --at 0 --length 1");                // the root: the file itself
-    r.ok("note add pt_1 --pitch 72 --at 2 --length 1");                // an octave up
-    const auto &m = r.svc.model();
-    const auto *dm = &m.strips[0].devices[0];
-    for (const auto &st : m.strips)
-        if (!st.devices.empty() && st.devices[0].id == "dv_1") dm = &st.devices[0];
-    assert(dm->takesSample && dm->sample == "kick.wav");
-    assert(r.ok("get dv_1.sample") == "kick.wav\n");
-    const std::string out = dir + "/sampler.wav";
-    r.ok("render --out " + out + " --to 4 --bits 32f");               // the mix as mixed: no dither (R-EXPORT-1)
-    const auto &L = r.fake.written[out][0];
-    // at the root it IS the file, sample for sample (unity pan law at centre, 0 dB fader and master)
-    bool exact = true;
-    for (int i = 0; i < 20000; ++i) exact &= L[(size_t)i] == (float)(0.5 * std::sin(2 * M_PI * 1000.0 * i / 48000));
-    assert(exact);
-    // an octave up: 2 kHz, and over in half the time
-    auto hz = [&](size_t a, size_t b) {
-        int n = 0;
-        for (size_t i = a + 1; i < b; ++i) n += (L[i - 1] < 0.0f) != (L[i] < 0.0f);
-        return n / 2.0 / ((double)(b - a) / 48000.0);
-    };
-    assert(std::fabs(hz(0, 20000) - 1000.0) < 5.0);
-    assert(std::fabs(hz(48000, 48000 + 11000) - 2000.0) < 10.0);
-    float after = 0;
-    for (size_t i = 48000 + 12100; i < 72000; ++i) after = std::max(after, std::fabs(L[i]));
-    assert(after == 0.0f);
-    // the file keeps it, relative to the song
-    r.ok("project save");
-    std::ifstream in(song);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    assert(contains(ss.str(), "type=sampler sample=kick.wav"));
-    // refusals, each naming why; nothing changes
-    assert(contains(r.no("set dv_1.sample=missing.wav"), "cannot read missing.wav"));
-    assert(r.ok("get dv_1.sample") == "kick.wav\n");
-    assert(contains(r.no("strip add --kind instrument --instrument synth --sample kick.wav"), "--sample is for an instrument that plays one"));
-    r.ok("strip add --kind instrument --instrument synth");
-    std::string synthDv;
-    for (const auto &st : r.svc.model().strips)
-        for (const auto &d : st.devices)
-            if (d.type == "synth") synthDv = d.id;
-    assert(contains(r.no("set " + synthDv + ".sample=kick.wav"), "plays no sample"));
-    // a sampler with no sound is audited
-    r.ok("strip add --kind instrument --instrument sampler");
-    assert(contains(r.ok("audit"), "has no sample — give it one"));
-    bool typed = false;
-    for (const auto &t : r.svc.model().deviceTypes) typed |= t.name == "sampler" && t.takesSample && t.kind == "instrument";
-    assert(typed);
-    pass("sampler: made with its sound in one command; at the root it IS the file, an octave up 2 kHz and half as long; saved relative; refusals named; audited when silent (R-EDM-8)");
+    assert(contains(r.no("send add ch_3 --to ch_2"), "ch_3 (tone, on Sources) send sd_2 → ch_2 (Drum Factory, on Sources): a strip can only feed a strip LATER in processing order"));
+    pass("sidechain: a key goes forward to a strip, never back nor to the master; audited as ducking nothing (no device listens); saved (R-MIX-15)");
 }
 
 static void test_undo_and_redo_every_edit()
@@ -1098,7 +923,7 @@ static void test_undo_and_redo_every_edit()
     const std::string song = freshSong("undo");
     r.ok("project new " + song);
     const std::string empty = r.text();
-    r.ok("clip add --instrument drums --at 0 --length 4");                        // step 1
+    r.ok("clip add --instrument drumfactory --at 0 --length 4");                        // step 1
     const std::string withDrums = r.text();
     for (const char *g : {"-1", "-2", "-3"}) r.ok(std::string("set ch_2.gain=") + g); // a fader dragged: ONE step
     const std::string dragged = r.text();
@@ -1141,7 +966,7 @@ static void test_history_is_a_tree()
     const std::string song = freshSong("tree");
     r.ok("project new " + song);
     const std::string empty = r.text();
-    r.ok("clip add --instrument drums --at 0 --length 4");                        // node 1
+    r.ok("clip add --instrument drumfactory --at 0 --length 4");                        // node 1
     const std::string a = r.text();
     r.ok("set ch_2.gain=-3");                                                       // node 2
     const std::string b = r.text();
@@ -1201,14 +1026,14 @@ static void test_formulas_bind_numbers_and_refuse_what_cannot_be_read()
 {
     Run r;
     r.ok("project new " + freshSong("formulas"));
-    r.ok("clip add --instrument synth --at 0 --length 8");             // ch_2, its synth dv_1, pt_1
+    r.ok("clip add --instrument pulsar --at 0 --length 8");             // ch_2, its synth dv_1, pt_1
     // automation FROM a property: one command, named after its owner and parameter, ranged as it, bound to it
     assert(firstLine(r.ok("auto create dv_1.filter.cutoff")) == "au_1");
     {
         const auto &m = r.svc.model();
         assert(m.automations.size() == 1);
         const auto &a = m.automations[0];
-        assert(a.name == "Basic Synth \xC2\xB7 Cutoff" && a.unit == "Hz" && a.min == 20.0 && a.max == 20000.0 && a.from == "dv_1.filter.cutoff");
+        assert(a.name == "Pulsar \xC2\xB7 Cutoff" && a.unit == "Hz" && a.min == 20.0 && a.max == 20000.0 && a.from == "dv_1.filter.cutoff");
         assert(a.points.size() == 2 && a.points[0].at == 0.0 && a.points[1].at >= 8.0 && a.points[0].value == a.points[1].value);
         assert(a.usedBy == std::vector<std::string>{"dv_1.filter.cutoff"});
         assert(m.bindings.size() == 1 && m.bindings[0].formula == "=au_1" && m.bindings[0].ok);
@@ -1405,7 +1230,7 @@ static void test_automation_clips_place_and_repeat_an_automation()
     assert(contains(r.no("clip split " + clip + " --at 3"), "is an automation clip"));
     assert(contains(r.no("clip add --auto au_9 --at 0"), "no automation `au_9`"));
     assert(contains(r.no("clip add --auto au_1 --src tone.wav"), "not with --src"));
-    const std::string inst = firstLine(r.ok("clip add --instrument synth --at 0 --length 4"));
+    const std::string inst = firstLine(r.ok("clip add --instrument pulsar --at 0 --length 4"));
     const std::string instLane = r.clip(inst)->lane;
     assert(contains(r.no("clip move " + clip + " --lane " + instLane), "an instrument: its notes go there"));
     assert(contains(r.no("clip move " + inst + " --lane " + lane), "an automation: its clips go there"));
@@ -1606,20 +1431,20 @@ static void test_set_and_get_through_the_registry()
 {
     Run r;
     r.ok("project new " + freshSong("params"));
-    assert(r.ok("strip add --kind instrument --instrument synth --name Lead") == "ch_2\nmade: device=dv_1\n");
+    assert(r.ok("strip add --kind instrument --instrument pulsar --name Lead") == "ch_2\nmade: device=dv_1\n");
     const StripModel *lead = r.strip("ch_2");
-    assert(lead->devices.size() == 1 && lead->devices[0].type == "synth" && lead->devices[0].instrument);
+    assert(lead->devices.size() == 1 && lead->devices[0].type == "pulsar" && lead->devices[0].instrument);
     r.events.clear();
     r.ok("set dv_1.filter.cutoff=800 dv_1.osc1.wave=sine ch_2.gain=-6");
     assert(r.events.size() == 3 && r.events[0] == "[evt] params.changed address=dv_1.filter.cutoff value=800.0");
     assert(r.events[1] == "[evt] params.changed address=dv_1.osc1.wave value=sine");
     assert(r.ok("get dv_1.filter.cutoff") == "800.0\n" && r.ok("get dv_1.osc1.wave") == "sine\n");
-    assert(r.ok("get dv_1.filter.res") == "0.25\n");                   // not stored = the registry default
+    assert(r.ok("get dv_1.filter.res") == "0.0\n");                    // not stored = the registry default
     // R-SVC-8: out of the registry's range is REFUSED naming the range — as a strip's gain is — and nothing changes
     assert(r.no("set dv_1.filter.cutoff=99999") == "dv_1.filter.cutoff must be between 20.0 and 20000.0 Hz, got 99999");
     assert(r.ok("get dv_1.filter.cutoff") == "800.0\n");
     assert(contains(r.no("set dv_1.filter.cutof=1"), "no field `filter.cutof` (did you mean: filter.cutoff?)"));
-    assert(contains(r.no("set dv_1.osc1.wave=saww"), "one of: sine, saw, square, triangle"));
+    assert(contains(r.no("set dv_1.osc1.wave=saww"), "one of: saw, pulse, triangle, sine"));
     assert(contains(r.no("set ch_2.gian=1"), "did you mean: gain?"));
     assert(contains(r.no("set ch_2.gain=40"), "between -120.0 and 12.0"));
     assert(contains(r.no("set ch_9.gain=1"), "no node `ch_9`"));
@@ -1630,19 +1455,10 @@ static void test_set_and_get_through_the_registry()
     for (const auto &e : r.events) assert(!contains(e, "params.changed"));
     assert(contains(r.svc.model().lastError, "pan must be between"));
     assert(contains(r.no("get ch_2.nothing"), "no field `nothing`"));
-    r.ok("device add ch_2 --type eq");
-    r.ok("set dv_2.peak2.gain=4.5 dv_2.bypass=true");
-    const DeviceModel &eq = r.strip("ch_2")->devices[1];
-    assert(eq.bypass && eq.label == "EQ");
-    bool seen = false;
-    for (const auto &p : eq.params)
-        if (p.name == "peak2.gain") { seen = true; assert(p.value == 4.5 && p.text == "4.5" && p.unit == "dB" && p.max == 18.0); }
-    assert(seen);
-    assert(contains(r.no("device add ch_2 --type drums"), "ONE instrument"));
+    assert(contains(r.no("device add ch_2 --type drumfactory"), "ONE instrument"));
     assert(contains(r.no("device remove dv_1"), "keeps its instrument"));
-    assert(contains(r.no("device add ch_2 --type no-such-device"), "no device type `no-such-device`")); // was "flanger", until N34 made one
-    r.ok("device add master --type compressor");
-    assert(r.svc.model().masterDevices.size() == 1);
+    assert(contains(r.no("device add ch_2 --type no-such-device"), "no device type `no-such-device`"));
+    assert(contains(r.no("device add ch_2 --type reverb"), "no device type `reverb`")); // R-INST-16: the effects are gone
     pass("set/get read every device parameter from the DSP registry: out of range refused, choices by name, typos refused, lines atomic (R-DSP-2/3, R-SVC-3)");
 }
 
@@ -1650,7 +1466,7 @@ static void test_patterns_are_shared_by_their_clips()
 {
     Run r;
     r.ok("project new " + freshSong("patterns"));
-    r.ok("strip add --kind instrument --instrument drums --name Drums");
+    r.ok("strip add --kind instrument --instrument drumfactory --name Drums");
     assert(r.ok("clip add --strip ch_2 --at 0 --length 16") == "ac_1\nmade: pattern=pt_1 lane=ln_1\n");
     assert(r.clip("ac_1")->pattern == "pt_1" && r.clip("ac_1")->length == 16.0);
     r.ok("clip duplicate ac_1");
@@ -1709,7 +1525,7 @@ static void test_render_writes_the_mix_deterministically()
     Run r;
     const std::string dir = scratch();
     r.ok("project new " + freshSong("render") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument drums --name Drums");
+    r.ok("strip add --kind instrument --instrument drumfactory --name Drums");
     r.ok("clip add --strip ch_2 --at 1 --length 4");                   // one bar of kicks from beat 1
     r.ok("note add pt_1 --pitch 36 --at 0");
     r.ok("note add pt_1 --pitch 36 --at 2");
@@ -1743,11 +1559,10 @@ static void test_the_dump_and_the_document()
     Run r;
     r.ok("project new " + freshSong("dump") + " --name Song");
     r.ok("clip add --src kick.wav");
-    r.ok("strip add --kind instrument --instrument synth");
+    r.ok("strip add --kind instrument --instrument pulsar");
     r.ok("clip add --strip ch_3");
     r.ok("note add pt_1 --pitch 60 --at 0");
     r.ok("send add ch_2 --to prt_1");
-    r.ok("device add master --type eq");
     const std::string stable = r.ok("state print --json --stable"), full = r.ok("state print --json");
     assert(!contains(stable, "\"revision\"") && contains(full, "\"revision\""));
     // every key the codec writes is a field the API document lists (the drift test of R-API-1)
@@ -1774,11 +1589,10 @@ static void test_the_dump_and_the_document()
     Run r2;
     r2.ok("project new " + freshSong("dump2") + " --name Song");
     r2.ok("clip add --src kick.wav");
-    r2.ok("strip add --kind instrument --instrument synth");
+    r2.ok("strip add --kind instrument --instrument pulsar");
     r2.ok("clip add --strip ch_3");
     r2.ok("note add pt_1 --pitch 60 --at 0");
     r2.ok("send add ch_2 --to prt_1");
-    r2.ok("device add master --type eq");
     std::string s2 = r2.ok("state print --json --stable");
     const auto strip = [](const std::string &s) { // the two songs' FILE PATHS differ (and so their recents); nothing else may
         std::istringstream in(s);
@@ -1790,9 +1604,9 @@ static void test_the_dump_and_the_document()
     assert(strip(stable) == strip(s2));
     const std::string json = r.ok("api --json"), md = r.ok("api --md");
     for (const auto &s : commandSpecs()) assert(contains(json, "\"verb\": \"" + s.verb + "\"") && contains(md, s.verb));
-    for (const char *t : {"synth", "drums", "compressor", "eq", "reverb", "delay", "chorus", "drive", "filter"})
+    for (const char *t : {"pulsar", "drumfactory"})
         assert(contains(json, std::string("\"type\": \"") + t + "\"") && contains(md, std::string("### `") + t + "`"));
-    assert(contains(md, "| `filter.cutoff` | 20.0 … 20000.0 Hz | 2400.0 Hz |"));
+    assert(contains(md, "| `filter.cutoff` | 20.0 … 20000.0 Hz | 20000.0 Hz |"));
     assert(r.ok("state print") == "screen project · Song · 120.0 bpm · 2 mixers · 3 strips · 2 lanes · 2 clips · unsaved\n");
     pass("state print --stable is deterministic and every key is documented; api lists every verb and every DSP parameter (R-API-1)");
 }
@@ -1891,7 +1705,7 @@ static void test_autosave_and_recovery()
         Run r(settings, recents);
         r.ok("settings set autosave=1");
         r.ok("project new " + song + " --bpm 120");
-        r.ok("clip add --instrument drums --at 0 --length 4");          // an edit, not yet a second after opening
+        r.ok("clip add --instrument drumfactory --at 0 --length 4");          // an edit, not yet a second after opening
         assert(!fs::exists(as));
         r.events.clear();
         r.ok("wait 1.2");                                                // the clock: written beside it
@@ -1900,7 +1714,7 @@ static void test_autosave_and_recovery()
         for (const auto &e : r.events) said |= contains(e, "project.autosaved path=" + as);
         assert(said && !fs::exists(as + ".tmp"));                       // atomic: the temporary file is gone
         // a removal is written at once, not on the clock
-        r.ok("clip add --instrument synth --at 4 --length 4");
+        r.ok("clip add --instrument pulsar --at 4 --length 4");
         const std::string made = r.svc.model().clips.back().id;
         r.ok("wait 1.2");
         assert(contains(slurp(as), "id=" + made));
@@ -2037,16 +1851,15 @@ static void test_live_playback_is_the_offline_render()
 {
     Run r;
     r.ok("project new " + freshSong("live") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument drums");
+    r.ok("strip add --kind instrument --instrument drumfactory");
     r.ok("clip add --strip ch_2 --length 8");
     r.ok("note add pt_1 --pitch 36 --at 0");
     r.ok("note add pt_1 --pitch 42 --at 0.5");
     r.ok("note add pt_1 --pitch 38 --at 1");
-    r.ok("strip add --kind instrument --instrument synth");
+    r.ok("strip add --kind instrument --instrument pulsar");
     r.ok("clip add --strip ch_3 --length 8");
     r.ok("note add pt_2 --pitch 48 --at 0 --length 2");
     r.ok("strip add --kind bus --name Verb");
-    r.ok("device add ch_4 --type reverb");
     r.ok("send add ch_3 --to ch_4 --gain -6");
     r.events.clear();
     r.ok("transport play");
@@ -2057,13 +1870,19 @@ static void test_live_playback_is_the_offline_render()
     r.ok("render --out " + scratch() + "/live.wav --ports --to 4 --bits 32f"); // the mix as mixed, undithered (R-EXPORT-1)
     const auto &port = r.fake.written[scratch() + "/live.Main.wav"];
     const auto &live = r.fake.capture->sink;
-    for (size_t i = 0; i < 96000; ++i)
+    // R-MIX-17: Pulsar's voice lags its notes by its half-band (15 samples); the render trims that from its start, live
+    // plays it as it is heard — the same samples, that much later (a drum-only song: none)
+    const size_t lag = (size_t)arstro::DeviceRegistry::create("pulsar")->latency();
+    assert(lag == 15);
+    for (size_t i = 0; i < lag; ++i) assert(std::fabs(live[2 * i]) < 1e-4f); // before: the warm-up's whisper, no note
+    for (size_t i = 0; i + lag < 96000; ++i)
     {
-        if (live[2 * i] != port[0][i] || live[2 * i + 1] != port[1][i]) std::printf("    frame %zu: live %g offline %g\n", i, live[2 * i], port[0][i]);
-        assert(live[2 * i] == port[0][i] && live[2 * i + 1] == port[1][i]);
+        const size_t j = i + lag;
+        if (live[2 * j] != port[0][i] || live[2 * j + 1] != port[1][i]) std::printf("    frame %zu: live %g offline %g\n", i, live[2 * j], port[0][i]);
+        assert(live[2 * j] == port[0][i] && live[2 * j + 1] == port[1][i]);
     }
     assert(peakOf(live, 0, 2 * 96000) > 0.05f);
-    pass("live playback on the clock device is the offline render, sample for sample, over 4 beats (R-PLAY-1)");
+    pass("live playback on the clock device is the offline render, sample for sample, over 4 beats — later by the song's latency, which a render trims (R-PLAY-1, R-MIX-17)");
 }
 
 static void test_the_metronome_clicks_live_and_never_in_a_render()
@@ -2191,8 +2010,8 @@ static void test_a_note_preview_is_the_strip_heard_outside_the_song()
 {
     Run r;
     r.ok("project new " + freshSong("preview") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument synth");          // ch_2, its Basic Synth dv_1
-    r.ok("set dv_1.osc1.wave=sine dv_1.osc2.level=0 dv_1.filter.cutoff=20000 dv_1.amp.attack=0 dv_1.amp.release=20");
+    r.ok("strip add --kind instrument --instrument pulsar");          // ch_2, its Pulsar dv_1
+    r.ok("set dv_1.osc1.wave=sine dv_1.osc2.level=0 dv_1.filter.cutoff=20000 dv_1.amp.attack=0 dv_1.amp.release=20 dv_1.voice.phase=reset dv_1.voice.drift=0");
     r.ok("set ch_2.gain=-3 ch_2.pan=0.25");                          // its fader and pan are part of its sound
     const int depth = r.svc.model().undoDepth;
     r.events.clear();
@@ -2207,8 +2026,9 @@ static void test_a_note_preview_is_the_strip_heard_outside_the_song()
     r.ok("render --out " + scratch() + "/preview.wav --ports --to 1");
     const auto &port = r.fake.written[scratch() + "/preview.Main.wav"];
     float worst = 0.0f;
-    for (size_t i = 0; i < 24000; ++i)
-        worst = std::max({worst, std::fabs(heard[2 * i] - port[0][i]), std::fabs(heard[2 * i + 1] - port[1][i])});
+    const size_t lag = (size_t)arstro::DeviceRegistry::create("pulsar")->latency(); // heard as played; a render trims it (R-MIX-17)
+    for (size_t i = 0; i + lag < 24000; ++i)
+        worst = std::max({worst, std::fabs(heard[2 * (i + lag)] - port[0][i]), std::fabs(heard[2 * (i + lag) + 1] - port[1][i])});
     assert(worst < 1e-6f && peakOf(heard, 0, 2 * 12000) > 0.05f);
     // it ends: silence after its note and its release, then the stream closes
     assert(peakOf(heard, 2 * 14400, heard.size()) < 1e-4f);
@@ -2226,6 +2046,7 @@ static void test_a_note_preview_is_the_strip_heard_outside_the_song()
         step = std::max(step, std::fabs(both[i] - both[i - 2]));
         peak = std::max(peak, std::fabs(both[i]));
     }
+    if (!(peak > 0.05f && step < 0.08f * peak)) std::printf("    peak %g step %g\n", peak, step);
     assert(peak > 0.05f && step < 0.08f * peak);                       // a sine at 392 Hz moves ≤ 0.051·peak a sample
     // refusals name why; none is an edit
     assert(contains(r.no("note preview ch_1 60"), "plays no notes"));
@@ -2276,7 +2097,7 @@ static void test_a_pattern_grows_to_hold_its_notes()
 {
     Run r;
     r.ok("project new " + freshSong("grow") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument synth");
+    r.ok("strip add --kind instrument --instrument pulsar");
     r.ok("clip add --strip ch_2 --length 4");                       // ac_1 plays pt_1 whole (4 beats)
     r.ok("clip add --strip ch_2 --pattern pt_1 --at 8 --length 2");  // ac_2: cut shorter
     r.ok("clip add --strip ch_2 --pattern pt_1 --at 16 --length 12"); // ac_3: looping on past it
@@ -2493,7 +2314,7 @@ static void test_a_keyboard_plays_the_armed_strip()
     // (the song's mix without its clips) while stopped, through the song while it plays; the pedal holds; not an edit
     Run r;
     r.ok("project new " + freshSong("keys") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument synth");      // ch_2: nothing to play but the keyboard
+    r.ok("strip add --kind instrument --instrument pulsar");      // ch_2: nothing to play but the keyboard
     r.ok("clip add --src tone.wav --at 0 --length 1");            // an audio line: armed for its INPUT (R-REC-1) — it has none
     const auto &cap = *r.fake.capture;
     r.fake.capture->sink.reserve(2 * 4000000);                    // the fake device keeps what it is given: no allocation
@@ -2563,7 +2384,7 @@ static void test_record_the_keyboard_into_a_clip()
     // the input-quantize grid; one undo takes it; --overdub adds into the clip under the start
     Run r;
     r.ok("project new " + freshSong("record") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument synth");          // ch_2
+    r.ok("strip add --kind instrument --instrument pulsar");          // ch_2
     r.fake.capture->sink.reserve(2 * 4000000);
     const auto &cap = *r.fake.capture;
     assert(contains(r.no("transport record"), "arm a strip first"));
@@ -2582,7 +2403,7 @@ static void test_record_the_keyboard_into_a_clip()
     r.fake.key(0x80, 72, 0);
     waitFrames(r, at(4.2));
     assert(!r.svc.model().transport.countingIn);
-    assert(peakOf(cap.sink, 2 * (size_t)f0, 2 * (size_t)at(0.5)) > 0.05f); // the click counted it in, the metronome off
+    assert(peakOf(cap.sink, 2 * (size_t)f0, 2 * (size_t)at(1.0)) > 0.05f); // the click counted it in, the metronome off
     waitFrames(r, at(5.0));
     r.fake.key(0x90, 60, 100);
     waitFrames(r, at(5.5));
@@ -2670,7 +2491,7 @@ static void test_expression_lanes_play_the_wheels()
     Run r;
     const std::string song = freshSong("expr");
     r.ok("project new " + song + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");          // ch_2 dv_1, ac_1 pt_1
+    r.ok("clip add --instrument pulsar --at 0 --length 4");          // ch_2 dv_1, ac_1 pt_1
     sineSynth(r, "dv_1");
     r.ok("note add pt_1 --pitch 69 --at 0 --length 4");
     r.ok("expr add pt_1 --lane bend --at 0 --value 0");
@@ -2736,7 +2557,7 @@ static void test_notes_and_lane_points_moved_by_the_wheel()
 {
     Run r;
     r.ok("project new " + freshSong("wheel") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");          // pt_1
+    r.ok("clip add --instrument pulsar --at 0 --length 4");          // pt_1
     r.ok("notes add pt_1 \"C4@0:1:120 E4@1:1:60:0.5 G4@2:1:3:0.98\"");
     auto note = [&](int pitch, double at) -> NoteModel {
         for (const auto &p : r.svc.model().patterns)
@@ -2796,7 +2617,7 @@ static void test_expression_lanes_go_through_midi_files()
     // R-MIDI-3: exported as pitch-bend and controller messages (a ramp stepped every 1/32 beat), read back as lanes
     Run r;
     r.ok("project new " + freshSong("exprmidi") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");
+    r.ok("clip add --instrument pulsar --at 0 --length 4");
     r.ok("note add pt_1 --pitch 60 --at 0 --length 4");
     r.ok("expr add pt_1 --lane bend --at 0 --value -0.5");
     r.ok("expr add pt_1 --lane bend --at 1 --value 0.5");
@@ -2822,7 +2643,7 @@ static void test_the_keyboards_wheels_play_and_record()
     // R-MIDI-3: the keyboard's own wheels — into the armed strip at once, and into a take's lanes
     Run r;
     r.ok("project new " + freshSong("wheels") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument synth");            // ch_2 dv_1
+    r.ok("strip add --kind instrument --instrument pulsar");            // ch_2 dv_1
     sineSynth(r, "dv_1");
     r.fake.capture->sink.reserve(2 * 4000000);
     const auto &cap = *r.fake.capture;
@@ -2888,7 +2709,7 @@ static void test_markers_name_places_and_sections()
     // song's end); `transport seek|loop <mk>` reach them; edits sorted by time, undoable; refusals name the way
     Run r;
     r.ok("project new " + freshSong("markers") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 40");         // the song ends at 40
+    r.ok("clip add --instrument pulsar --at 0 --length 40");         // the song ends at 40
     assert(r.ok("marker add Intro --at 0") == "mk_1\n");
     assert(r.ok("marker add Outro --at 32") == "mk_2\n");
     assert(r.ok("marker add Chorus --at 16 --length 8 --note \"big one\"") == "mk_3\n");
@@ -2938,7 +2759,7 @@ static void test_time_insert_and_delete_move_the_whole_song()
     // (insert) or, unless what it plays repeats, refused (delete), before anything moves
     Run r;
     r.ok("project new " + freshSong("time") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");          // ac_1 0 … 4 (ch_2, pt_1)
+    r.ok("clip add --instrument pulsar --at 0 --length 4");          // ac_1 0 … 4 (ch_2, pt_1)
     r.ok("clip add --strip ch_2 --pattern pt_1 --at 8 --length 4");  // ac_2 8 … 12
     r.ok("clip add --strip ch_2 --pattern pt_1 --at 2 --length 8");  // ac_3 2 … 10: across 4 and 8
     r.ok("auto create ch_2.gain");                                   // au_1, its clip ac_4 at 0 (R-AUTO-14)
@@ -3028,7 +2849,7 @@ static void test_lane_groups_gather_fold_and_move_together()
     r.ok("lane move " + a + " --to 0");                             // out of the run
     assert((order() == std::vector<std::string>{a, d, b, c}) && groupOf(a).empty() && (r.svc.model().groups[0].lanes == std::vector<std::string>{b, c}));
     // its clips moved together: ONE edit
-    r.ok("clip add --instrument synth --at 0 --length 4 --lane " + b);
+    r.ok("clip add --instrument pulsar --at 0 --length 4 --lane " + b);
     const std::string c1 = r.svc.model().clips.back().id;
     r.ok("clip add --strip " + r.svc.model().clips.back().track + " --at 8 --length 4 --lane " + c);
     const std::string c2 = r.svc.model().clips.back().id;
@@ -3096,7 +2917,7 @@ static void test_record_audio_lands_where_it_was_played()
     r.fake.inLatency = 0.01;  // … and 480 more before the input has it
     const std::string song = freshSong("recaudio");
     r.ok("project new " + song + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 8");         // ch_2 dv_1 pt_1
+    r.ok("clip add --instrument pulsar --at 0 --length 8");         // ch_2 dv_1 pt_1
     sineSynth(r, "dv_1");
     r.ok("set dv_1.amp.release=5");
     r.ok("note add pt_1 --pitch 69 --at 2 --length 0.25");
@@ -3358,7 +3179,7 @@ static void test_a_clip_is_split_and_plays_the_same()
     assert(contains(r.no("clip split " + ac + " --at 0.5"), "must fall inside"));
     assert(contains(r.no("clip split " + ac + " --at 2"), "must fall inside")); // its end
     assert(contains(r.no("clip split ac_99 --at 1"), "no clip"));
-    const std::string notes = firstLine(r.ok("clip add --instrument synth --at 0 --length 4"));
+    const std::string notes = firstLine(r.ok("clip add --instrument pulsar --at 0 --length 4"));
     assert(contains(r.no("clip split " + notes + " --at 1"), "is a note clip"));
     assert(contains(r.no("set " + notes + ".reverse=true"), "is a note clip"));
     pass("split (R-EDIT-1): two halves play what the one did, to the sample — the gain both's, the fade in the first's, the fade out the second's; one edit; reversed, the span from its end and its first half that end; a loop cut only where a repetition begins, the refusal naming it; outside, a note clip refused");
@@ -3415,7 +3236,6 @@ static void test_consolidate_renders_clips_into_one()
     const std::string b = firstLine(r.ok("clip add --src " + src + " --at 4"));
     const std::string ch = r.clip(a)->track;
     r.ok("set " + b + ".reverse=true " + b + ".gain=-6 " + b + ".fadeOut=0.5 " + ch + ".gain=-4 " + ch + ".pan=0.3");
-    r.ok("device add " + ch + " --type filter");
     const auto before = heardL(r, "bounce-before", 0, 7);
     const int depth = r.svc.model().undoDepth;
     const std::string one = firstLine(r.ok("clip consolidate " + a + " " + b));
@@ -3426,7 +3246,7 @@ static void test_consolidate_renders_clips_into_one()
     const auto tone = r.fake.written[src][0];
     const ClipModel *c = r.clip(one);
     assert(c && r.svc.model().clips.size() == 1 && c->at == 1 && c->length == 5 && c->track == ch && c->src == "Bounces/bounce-src 1.wav");
-    assert(raw[0].size() == 5 * 24000 && raw[0][1000] == tone[1000] && raw[1][1000] == tone[1000]); // raw: no fader, pan, filter
+    assert(raw[0].size() == 5 * 24000 && raw[0][1000] == tone[1000] && raw[1][1000] == tone[1000]); // raw: no fader, pan
     assert(raw[0][60000] == 0.0f);                                  // the gap
     const float rev = raw[0][72000 + 1000], want = (float)(tone[47999 - 1000] * std::pow(10.0, -6.0 / 20.0));
     assert(std::fabs(rev - want) < 1e-6f);                          // the second: reversed, at its gain
@@ -3436,12 +3256,12 @@ static void test_consolidate_renders_clips_into_one()
     r.ok("undo");
     assert(r.svc.model().clips.size() == 2 && r.clip(a) && r.clip(b));
     // refusals
-    const std::string notes = firstLine(r.ok("clip add --instrument synth --at 0 --length 4"));
+    const std::string notes = firstLine(r.ok("clip add --instrument pulsar --at 0 --length 4"));
     assert(contains(r.no("clip consolidate " + a + " " + notes), "is a note clip"));
     const std::string other = firstLine(r.ok("clip add --src " + toneFile(r, "bounce-other", 4800) + " --at 0"));
     assert(contains(r.no("clip consolidate " + a + " " + other), "consolidate joins clips of one strip"));
     assert(contains(r.no("clip consolidate ac_99"), "no clip"));
-    pass("consolidate (R-EDIT-1): clips of one strip into ONE clip of a 32-bit file beside the song — what they played, raw (gain, fade, reverse in it; the strip's fader, pan, filter not), the gap silent; the song sounds as it did; one edit; a note clip, two strips refused");
+    pass("consolidate (R-EDIT-1): clips of one strip into ONE clip of a 32-bit file beside the song — what they played, raw (gain, fade, reverse in it; the strip's fader and pan not), the gap silent; the song sounds as it did; one edit; a note clip, two strips refused");
 }
 
 // ── R-ASSIST-1: the analysis tools ──────────────────────────────────────────────────────────────
@@ -3541,7 +3361,7 @@ static void test_separate_splits_a_clip_in_two()
     r.ok("undo");
     assert(r.clip(a) && !r.clip(h) && !r.clip(p) && r.svc.model().clips.size() == 2);
     // refusals
-    const std::string notes = firstLine(r.ok("clip add --instrument synth --at 0 --length 4"));
+    const std::string notes = firstLine(r.ok("clip add --instrument pulsar --at 0 --length 4"));
     assert(contains(r.no("clip separate " + notes), "is a note clip"));
     assert(contains(r.no("clip separate ac_99"), "no clip"));
     assert(contains(r.no("clip separate"), "clip separate"));
@@ -3576,7 +3396,7 @@ static void test_to_midi_transcribes_a_melody()
         return nullptr;
     };
     const PatternModel *pt = patternOf(m);
-    assert(pt && pt->name == "tune notes" && pt->notes.size() == 4 && pt->instrument == "synth");
+    assert(pt && pt->name == "tune notes" && pt->notes.size() == 4 && pt->instrument == "pulsar");
     // seconds in the clip → beats: 120 bpm to beat 5 (half a second), then 60 — a beat a second
     auto beatOf = [](double sec) { return sec < 0.5 ? sec * 2 : 1 + (sec - 0.5); };
     const int want[4] = {69, 72, 72, 76};
@@ -3594,14 +3414,14 @@ static void test_to_midi_transcribes_a_melody()
     r.ok("undo");
     assert(r.svc.model().clips.size() == 1 && r.svc.model().patterns.empty());
     // another instrument; an unknown one refused by name
-    const ClipModel *k = r.clip(firstLine(r.ok("clip to-midi " + a + " --instrument sampler")));
-    assert(k && patternOf(k)->instrument == "sampler");
+    const ClipModel *k = r.clip(firstLine(r.ok("clip to-midi " + a + " --instrument drumfactory")));
+    assert(k && patternOf(k)->instrument == "drumfactory");
     r.ok("undo");
-    assert(contains(r.no("clip to-midi " + a + " --instrument synht"), "synth"));
+    assert(contains(r.no("clip to-midi " + a + " --instrument pulsr"), "pulsar"));
     // nothing to hear; a note clip
     const std::string quiet = firstLine(r.ok("clip add --src " + monoFile(r, "quiet", std::vector<float>(48000, 0.0f)) + " --at 0 --lane new"));
     assert(contains(r.no("clip to-midi " + quiet), "no note heard"));
-    const std::string notes = firstLine(r.ok("clip add --instrument synth --at 0 --length 4"));
+    const std::string notes = firstLine(r.ok("clip add --instrument pulsar --at 0 --length 4"));
     assert(contains(r.no("clip to-midi " + notes), "is a note clip"));
     pass("to-midi (R-ASSIST-1): a melody into a pattern \"<name> notes\" on a new instrument track under its lane — four notes, their pitches, their starts in beats through the tempo map, the softer one softer; --instrument; one edit; silence and a note clip refused");
 }
@@ -3672,16 +3492,16 @@ static void test_chords_detect_and_clear()
     // refusals: nothing heard where nothing was; a note clip; no clip
     const std::string quiet = firstLine(r.ok("clip add --src " + monoFile(r, "silent", std::vector<float>(48000, 0.0f)) + " --at 20 --lane new"));
     assert(contains(r.no("chords detect " + quiet), "no chord heard"));
-    const std::string notes = firstLine(r.ok("clip add --instrument synth --at 0 --length 4"));
+    const std::string notes = firstLine(r.ok("clip add --instrument pulsar --at 0 --length 4"));
     assert(contains(r.no("chords detect " + notes), "is a note clip"));
     assert(contains(r.no("chords detect ac_99"), "no clip"));
     pass("chords (R-ASSIST-1): the song's chords from its mix, beat by beat — C Am F G, a held G merged; from one clip, its span replaced and a chord across its edges cut, a new id after; chord.added each, then chords.detected; #achord in the song, read back; time insert/delete move them; clear; refusals");
 }
 
-static void test_slice_cuts_a_clip_or_makes_a_kit()
+static void test_slice_cuts_a_clip()
 {
     // R-EDIT-1: a drum loop — hits at beats 0, 1, 2, 2.5, 3 of 4 — sliced every beat (clips playing what it did),
-    // where its hits begin (the DSP library's onsets; reversed, where each swell does), or into a Sampler kit and a note clip that plays the same —
+    // where its hits begin (the DSP library's onsets; reversed, where each swell does) —
     // reversed, its slices reversed in its order; one edit each; refusals
     Run r;
     r.ok("project new " + freshSong("slice") + " --bpm 120");
@@ -3714,49 +3534,22 @@ static void test_slice_cuts_a_clip_or_makes_a_kit()
     for (size_t k = 0; k < 5; ++k) assert(std::fabs(r.clip(made[k])->at - want[k]) < 0.01);
     assert(worstDiff(heardL(r, "slice-hits", 4, 8), whole) < 1e-6);
     r.ok("undo");
-    // a kit: a Sampler in four slices, a note clip playing them in order — alone, it plays what the clip did
-    const std::string kit = firstLine(r.ok("clip slice " + ac + " --every 1 --kit"));
-    const std::string kitStrip = r.clip(kit)->track, dv = r.svc.project()->rack(kitStrip)->devices[0].id;
-    assert(r.strip(kitStrip)->kind == "instrument" && r.clip(kit)->at == 4 && r.clip(kit)->length == 4 && r.clip(ac));
-    assert(r.ok("get " + dv + ".mode") == "slices\n" && r.ok("get " + dv + ".slices") == "4.0\n");
-    {
-        const PatternModel *pt = patternIn(r, r.clip(kit)->pattern);
-        assert(pt && pt->notes.size() == 4);
-        for (int k = 0; k < 4; ++k) assert(pt->notes[(size_t)k].pitch == 60 + k && pt->notes[(size_t)k].at == k && pt->notes[(size_t)k].vel == 127);
-    }
-    r.ok("set " + r.clip(ac)->track + ".mute=true");
-    double diff = worstDiff(heardL(r, "slice-kit", 4, 8), whole);
-    std::printf("    the kit against the clip: worst difference %.2e\n", diff);
-    assert(diff < 1e-4);
-    r.ok("undo");
-    r.ok("undo");
-    // reversed: the kit plays its slices reversed, the span's last first
     r.ok("set " + ac + ".reverse=true");
-    const auto backwards = heardL(r, "slice-back", 4, 8);
     // reversed, each hit is a swell: cut where it begins — the clip's order, not the file's
     made = piecesOf(r.ok("clip slice " + ac + " --transients"));
     const double swells[] = {4, 4.625, 5.125, 5.625, 6.625, 7.625};
     assert(made.size() == 6);
     for (size_t k = 0; k < 6; ++k) assert(std::fabs(r.clip(made[k])->at - swells[k]) < 0.01);
     r.ok("undo");
-    const std::string kit2 = firstLine(r.ok("clip slice " + ac + " --every 1 --kit"));
-    const std::string dv2 = r.svc.project()->rack(r.clip(kit2)->track)->devices[0].id;
-    assert(r.ok("get " + dv2 + ".reverse") == "on\n" && patternIn(r, r.clip(kit2)->pattern)->notes[0].pitch == 63);
-    r.ok("set " + r.clip(ac)->track + ".mute=true");
-    diff = worstDiff(heardL(r, "slice-kit2", 4, 8), backwards);
-    std::printf("    the reversed kit against the clip: worst difference %.2e\n", diff);
-    assert(diff < 1e-4);
     // refusals
     assert(contains(r.no("clip slice " + ac + " --every 1 --transients"), "one of"));
     assert(contains(r.no("clip slice " + ac), "one of"));
-    assert(contains(r.no("clip slice " + ac + " --transients --kit"), "--kit slices --every"));
+    assert(contains(r.no("clip slice " + ac + " --every 1 --kit"), "does not take --kit")); // R-INST-16: the Sampler is gone
     assert(contains(r.no("clip slice " + ac + " --every 1 --sensitivity 0.5"), "--sensitivity goes with --transients"));
     assert(contains(r.no("clip slice " + ac + " --every 4"), "is not shorter than"));
-    assert(contains(r.no("clip slice " + ac + " --every 0.05 --kit"), "64 at most"));
     const std::string loop = firstLine(r.ok("clip add --src " + path + " --at 20 --length 8"));
     assert(contains(r.no("clip slice " + loop + " --every 1"), "loops"));
-    assert(contains(r.no("clip slice " + kit2 + " --every 1"), "is a note clip"));
-    pass("slice (R-EDIT-1): every beat — clips playing what it did; at its hits (the DSP onsets) — cuts within a hundredth of a beat, reversed where each swell begins; a kit — a Sampler in four slices and a note clip, alone the same sound, reversed its slices reversed in its order; one edit each; refusals");
+    pass("slice (R-EDIT-1): every beat — clips playing what it did; at its hits (the DSP onsets) — cuts within a hundredth of a beat, reversed where each swell begins; one edit each; refusals (a kit no longer: the Sampler is gone)");
 }
 
 namespace
@@ -3869,10 +3662,9 @@ static void test_a_warped_clip_follows_the_tempo()
     assert(contains(r.no("clip add --src " + scratch() + "/warp-plain.wav --at 30 --warp"), "no tempo heard"));
     assert(contains(r.no("set " + plain + ".pitch=30"), "pitch (semitones)"));
     assert(contains(r.no("set " + plain + ".bpm=5"), "bpm"));
-    assert(contains(r.no("clip add --instrument synth --at 0 --warp"), "--warp is for an audio clip"));
-    const std::string notes = firstLine(r.ok("clip add --instrument synth --at 0 --length 4"));
+    assert(contains(r.no("clip add --instrument pulsar --at 0 --warp"), "--warp is for an audio clip"));
+    const std::string notes = firstLine(r.ok("clip add --instrument pulsar --at 0 --length 4"));
     assert(contains(r.no("set " + notes + ".warp=true"), "is a note clip"));
-    assert(contains(r.no("clip slice " + s + " --every 1 --kit"), "consolidate it first"));
     pass("warp (R-WARP-1): a groove dropped warped is heard at 100 bpm, its 8 beats its own; a sine warped plays its 2 beats in the song's second at 440 Hz, an octave up at 880 as long, pure; the song slowed, its beats last; .slp; split at its own beat; refusals");
 }
 
@@ -3917,7 +3709,7 @@ static void test_a_tempo_map_moves_time()
     assert(std::fabs(r.svc.model().transport.tempo - 90.0) < 1e-9);
     // the MIDI file: 120 at 0, then the glide's steps, then 120 at beat 8
     const std::string mid = scratch() + "/tempo.mid";
-    const std::string nc = firstLine(r.ok("clip add --instrument synth --at 0 --length 4"));
+    const std::string nc = firstLine(r.ok("clip add --instrument pulsar --at 0 --length 4"));
     r.ok("notes add " + r.clip(nc)->pattern + " C4@0");
     r.ok("project export-midi " + mid);
     r.ok("undo");
@@ -3981,29 +3773,29 @@ namespace
 
 static void test_presets_are_saved_loaded_and_dropped()
 {
-    // R-PRESET-1: a synth's values saved as a preset of the user's (the machine's: no edit), loaded back over others —
+    // R-PRESET-1: a Pulsar's values saved as a preset of the user's (the machine's: no edit), loaded back over others —
     // every value to its default first, ONE edit; a factory preset loaded; a drop with a preset is one line; the user's
     // of a name before the factory's; listed and deleted (a factory's refused); refusals — a missing one naming those
     // there are, a preset of another type, an unknown value (nothing changed), a name with a slash, saving over one
     fs::remove_all(scratch() + "/presets");
-    writeText(scratch() + "/presets/factory/synth/Warm.slpreset", "arstro-preset = 1\ntype = synth\nname = Warm\nosc1.wave = saw\nfilter.cutoff = 1800.0\n");
-    writeText(scratch() + "/presets/factory/reverb/Hall.slpreset", "arstro-preset = 1\ntype = reverb\nmix = 0.35\n");
+    writeText(scratch() + "/presets/factory/pulsar/Warm.slpreset", "arstro-preset = 1\ntype = pulsar\nname = Warm\nosc1.wave = saw\nfilter.cutoff = 1800.0\n");
+    writeText(scratch() + "/presets/factory/drumfactory/Hall.slpreset", "arstro-preset = 1\ntype = drumfactory\nfade.length = 120.0\n");
     Run r;
     r.ok("project new " + freshSong("presets") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");           // ch_2, dv_1
+    r.ok("clip add --instrument pulsar --at 0 --length 4");           // ch_2, dv_1
     r.ok("set dv_1.filter.cutoff=500 dv_1.amp.attack=30");
     const int depth = r.svc.model().undoDepth;
     const bool dirty = r.svc.model().dirty;
-    assert(r.ok("preset save dv_1 \"My Pad\"") == "saved synth preset \"My Pad\"\n");
-    const std::string mine = readText(scratch() + "/presets/user/synth/My Pad.slpreset");
-    assert(contains(mine, "type = synth\n") && contains(mine, "filter.cutoff = 500.0\n") && contains(mine, "amp.attack = 30.0\n"));
+    assert(r.ok("preset save dv_1 \"My Pad\"") == "saved pulsar preset \"My Pad\"\n");
+    const std::string mine = readText(scratch() + "/presets/user/pulsar/My Pad.slpreset");
+    assert(contains(mine, "type = pulsar\n") && contains(mine, "filter.cutoff = 500.0\n") && contains(mine, "amp.attack = 30.0\n"));
     assert(r.svc.model().undoDepth == depth && r.svc.model().dirty == dirty); // the machine's, not the song's
     auto has = [&](const std::string &type, const std::string &name, bool factory) {
         for (const auto &x : r.svc.model().presets)
             if (x.type == type && x.name == name && x.factory == factory) return true;
         return false;
     };
-    assert(has("synth", "My Pad", false) && has("synth", "Warm", true) && has("reverb", "Hall", true));
+    assert(has("pulsar", "My Pad", false) && has("pulsar", "Warm", true) && has("drumfactory", "Hall", true));
     // loaded over other values: the preset's, the rest at their defaults — ONE edit
     r.ok("set dv_1.filter.cutoff=2000 dv_1.volume=-3");
     const int before = r.svc.model().undoDepth;
@@ -4016,30 +3808,31 @@ static void test_presets_are_saved_loaded_and_dropped()
     r.ok("preset load dv_1 Warm");
     assert(r.ok("get dv_1.osc1.wave") == "saw\n" && r.ok("get dv_1.filter.cutoff") == "1800.0\n" && r.ok("get dv_1.amp.attack") != "30.0\n");
     // a drop with a preset: one line
-    const std::string ac = firstLine(r.ok("clip add --instrument synth --at 8 --length 4 --preset Warm"));
+    const std::string ac = firstLine(r.ok("clip add --instrument pulsar --at 8 --length 4 --preset Warm"));
     const std::string dv2 = r.svc.project()->rack(r.clip(ac)->track)->devices[0].id;
     assert(r.ok("get " + dv2 + ".filter.cutoff") == "1800.0\n");
-    const std::string fx = firstLine(r.ok("device add ch_2 --type reverb --preset Hall"));
-    assert(r.ok("get " + fx + ".mix") == "0.35\n");
+    const std::string kit = firstLine(r.ok("clip add --instrument drumfactory --at 16 --length 4 --preset Hall"));
+    const std::string fx = r.svc.project()->rack(r.clip(kit)->track)->devices[0].id;
+    assert(r.ok("get " + fx + ".fade.length") == "120.0\n");
     // yours of a name before the factory's; listed; deleted — a factory's refused
     r.ok("set dv_1.filter.cutoff=777");
     r.ok("preset save dv_1 Warm");
-    assert(has("synth", "Warm", false) && !has("synth", "Warm", true));
+    assert(has("pulsar", "Warm", false) && !has("pulsar", "Warm", true));
     r.ok("preset load " + dv2 + " Warm");
     assert(r.ok("get " + dv2 + ".filter.cutoff") == "777.0\n");
-    const std::string list = r.ok("preset list synth");
-    assert(contains(list, "synth: My Pad\n") && contains(list, "synth: Warm\n") && !contains(list, "reverb"));
-    r.ok("preset delete synth Warm");
-    assert(has("synth", "Warm", true) && !has("synth", "Warm", false));
-    assert(contains(r.no("preset delete synth Warm"), "is a factory preset"));
+    const std::string list = r.ok("preset list pulsar");
+    assert(contains(list, "pulsar: My Pad\n") && contains(list, "pulsar: Warm\n") && !contains(list, "drumfactory"));
+    r.ok("preset delete pulsar Warm");
+    assert(has("pulsar", "Warm", true) && !has("pulsar", "Warm", false));
+    assert(contains(r.no("preset delete pulsar Warm"), "is a factory preset"));
     // refusals
     assert(contains(r.no("preset save dv_1 \"My Pad\""), "--replace"));
     r.ok("preset save dv_1 \"My Pad\" --replace");
-    assert(contains(r.no("preset load dv_1 Nope"), "no synth preset `Nope` — the synth's: \"My Pad\" \"Warm\""));
-    assert(contains(r.no("preset load dv_1 Hall"), "no synth preset `Hall`"));
-    writeText(scratch() + "/presets/user/synth/Odd.slpreset", "arstro-preset = 1\ntype = reverb\nmix = 0.5\n");
-    assert(contains(r.no("preset load dv_1 Odd"), "is a reverb preset"));
-    writeText(scratch() + "/presets/user/synth/Bad.slpreset", "arstro-preset = 1\ntype = synth\nfilter.cutoff = 300.0\nfilter.cutof = 3\n");
+    assert(contains(r.no("preset load dv_1 Nope"), "no pulsar preset `Nope` — the pulsar's: \"My Pad\" \"Warm\""));
+    assert(contains(r.no("preset load dv_1 Hall"), "no pulsar preset `Hall`"));
+    writeText(scratch() + "/presets/user/pulsar/Odd.slpreset", "arstro-preset = 1\ntype = drumfactory\nfade.length = 50.0\n");
+    assert(contains(r.no("preset load dv_1 Odd"), "is a drumfactory preset"));
+    writeText(scratch() + "/presets/user/pulsar/Bad.slpreset", "arstro-preset = 1\ntype = pulsar\nfilter.cutoff = 300.0\nfilter.cutof = 3\n");
     const std::string cut = r.ok("get dv_1.filter.cutoff");
     assert(contains(r.no("preset load dv_1 Bad"), "preset `Bad`") && r.ok("get dv_1.filter.cutoff") == cut); // all or nothing
     assert(contains(r.no("preset save dv_1 a/b"), "no slash"));
@@ -4129,7 +3922,7 @@ static void test_templates_start_songs()
     r.ok("project new " + d + " --template Beat");
     std::set<std::string> names;
     for (const auto &st : r.svc.model().strips) names.insert(st.name);
-    assert(names.count("Drums") && names.count("Bass") && names.count("Pad") && names.count("Reverb") && r.svc.model().bpm == 124.0);
+    assert(names.count("Drums") && names.count("Bass") && names.count("Pad") && r.svc.model().bpm == 124.0);
     // the user's of a name first; listed; deleted, a factory's refused
     r.ok("set project.bpm=100");
     r.ok("template save Beat");
@@ -4399,8 +4192,6 @@ static void test_a_plugins_own_editor()
     assert(said);
     assert(r.ok("device editor dv_1") == "open\n" && r.ok("device editor dv_1 --close") == "closed\n" && !r.strip("ch_2")->devices[0].editor);
     // refusals
-    r.ok("device add ch_2 --type reverb");                                // dv_3
-    assert(contains(r.no("device editor dv_3"), "only a plugin has an editor of its own"));
     assert(contains(r.no("device editor dv_9"), "no device"));
     w.noDisplay = true;
     assert(contains(r.no("device editor dv_1"), "there is no display to open it on"));
@@ -4412,7 +4203,7 @@ static void test_a_plugins_own_editor()
     r.ok("transport stop");
     assert(contains(r.no("device editor dv_1"), "dv_1 is offline: it crashed (test) — `device reload dv_1` first"));
     w.crash.clear();
-    pass("a plugin's own editor (R-VST-6, N26): opened titled by plugin and strip, not an edit, said; what it turns lands as set p<id> once no command runs — a drag one step, never echoed; its own preset moves the set values; its window's close said; refused for no device, a registry device, offline, no display");
+    pass("a plugin's own editor (R-VST-6, N26): opened titled by plugin and strip, not an edit, said; what it turns lands as set p<id> once no command runs — a drag one step, never echoed; its own preset moves the set values; its window's close said; refused for no device, offline, no display");
 }
 
 static void test_midi_learn_and_the_transport_keys()
@@ -4426,7 +4217,7 @@ static void test_midi_learn_and_the_transport_keys()
     {
         Run r(settings, std::string());
         r.ok("project new " + freshSong("learn") + " --bpm 120");
-        r.ok("clip add --instrument synth --at 0 --length 4");               // ch_2, dv_1
+        r.ok("clip add --instrument pulsar --at 0 --length 4");               // ch_2, dv_1
         r.ok("project save");
         assert(r.ok("map add 74 ch_2.gain") == "74\tch_2.gain\n");
         assert(!r.svc.model().dirty);                                         // the machine's, not an edit
@@ -4459,7 +4250,7 @@ static void test_midi_learn_and_the_transport_keys()
         assert(r.ok("get ch_2.pan") == "-1.0\n");
         // a device's parameter by its taper — as its knob turns
         r.ok("map add 21 dv_1.filter.cutoff");
-        const arstro::DeviceType *t = arstro::DeviceRegistry::find("synth");
+        const arstro::DeviceType *t = arstro::DeviceRegistry::find("pulsar");
         const arstro::ParamSpec &cut = t->params[(size_t)t->paramIndex("filter.cutoff")];
         r.fake.key(0xB0, 21, 64);
         r.ok("wait 0.02");
@@ -4595,7 +4386,7 @@ static void test_a_control_surface()
     Run r;
     r.fake.withSurface = true;
     r.ok("project new " + freshSong("surface") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");
+    r.ok("clip add --instrument pulsar --at 0 --length 4");
     r.ok("clip add --src kick.wav --at 0");
     const auto &strips = r.svc.model().strips;
     const std::string a = strips[0].id, b = strips[1].id;
@@ -4697,7 +4488,7 @@ static void test_the_cpu_meter()
     // a render is never timed (its bytes the same either way: R-RENDER-1)
     Run r;
     r.ok("project new " + freshSong("cpu") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 16");
+    r.ok("clip add --instrument pulsar --at 0 --length 16");
     r.ok("notes add pt_1 \"C4@0:16 E4@0:16 G4@0:16 C5@0:16 E5@0:16\"");
     const std::string synth = r.svc.model().clips.back().track;
     const std::string bus = firstLine(r.ok("strip add --kind bus --name Empty"));
@@ -4731,7 +4522,7 @@ static void test_the_engine_on_several_threads()
     // that render (as one thread's is, DR-PLAY-1); auto and refusals
     Run r;
     r.ok("project new " + freshSong("threads") + " --bpm 120");
-    for (const char *inst : {"synth", "drums", "synth", "drums", "piano"})
+    for (const char *inst : {"pulsar", "drumfactory", "pulsar", "drumfactory", "pulsar"})
     {
         const std::string ac = firstLine(r.ok(std::string("clip add --instrument ") + inst + " --at 0 --length 8"));
         const std::string pt = r.clip(ac)->pattern;
@@ -4739,7 +4530,6 @@ static void test_the_engine_on_several_threads()
     }
     r.ok("strip add --kind bus --name Verb");
     const std::string verb = r.svc.model().strips.back().id;
-    r.ok("device add " + verb + " --type reverb");
     const auto strips = r.svc.model().strips; // a copy: each command below rebuilds the model it lives in (D-15)
     for (const auto &s : strips)
         if (s.kind == "instrument") r.ok("send add " + s.id + " --to " + verb + " --gain -6");
@@ -4764,8 +4554,9 @@ static void test_the_engine_on_several_threads()
     r.ok("render --out " + dir + "/threads-ports.wav --to 8 --bits 32f --ports");
     const auto &port = r.fake.written[dir + "/threads-ports.Main.wav"];
     const auto &live = r.fake.capture->sink;
-    bool same = port.size() == 2 && live.size() >= 2 * 90000; // (no device here is latent: no lag to allow for)
-    for (size_t i = 0; same && i < 90000; ++i) same = live[2 * i] == port[0][i] && live[2 * i + 1] == port[1][i];
+    const size_t lag = (size_t)arstro::DeviceRegistry::create("pulsar")->latency(); // heard as played; a render trims it (R-MIX-17)
+    bool same = port.size() == 2 && live.size() >= 2 * (90000 + lag);
+    for (size_t i = 0; same && i < 90000; ++i) same = live[2 * (i + lag)] == port[0][i] && live[2 * (i + lag) + 1] == port[1][i];
     assert(same);
     r.ok("settings set threads=auto");
     assert(r.svc.model().settings.threads == "auto");
@@ -4796,7 +4587,7 @@ static void test_a_video_lane()
     Run r;
     const std::string song = freshSong("video");
     r.ok("project new " + song + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 16");
+    r.ok("clip add --instrument pulsar --at 0 --length 16");
     assert(r.svc.model().video.id.empty() && r.svc.model().video.time == -1);
     assert(contains(r.no("video remove"), "the song has no video"));
     const std::string dir = scratch() + "/";                  // the song's folder: a file there is named by its name
@@ -4906,7 +4697,7 @@ static void test_a_song_shared_through_a_folder()
     const std::string song = freshSong("shared");
     Run a;
     a.ok("project new " + song + " --bpm 120");
-    a.ok("clip add --instrument synth --at 0 --length 4"); // ch_2
+    a.ok("clip add --instrument pulsar --at 0 --length 4"); // ch_2
     a.ok("project save");
     Run b;
     b.ok("project open " + song);
@@ -4954,7 +4745,7 @@ static void test_a_song_shared_through_a_folder()
     b.ok("project save");
     out = a.ok("project sync");
     std::printf("    a: %s", out.c_str());
-    assert(contains(out, "1 to answer") && contains(out, "asked ch_2: strip Basic Synth — both changed") && a.strip("ch_2")->gain == -3.0);
+    assert(contains(out, "1 to answer") && contains(out, "asked ch_2: strip Pulsar — both changed") && a.strip("ch_2")->gain == -3.0);
     {
         const auto &k = a.svc.model().sync.conflicts;
         assert(k.size() == 1 && k[0].node == "ch_2" && k[0].how == "both changed" && contains(k[0].mine, "gain=-3.0") && contains(k[0].theirs, "gain=-9.0"));
@@ -5453,122 +5244,10 @@ static void test_an_input_on_another_device_follows_the_clock()
 // R-FX-18 (REQ-device-12): a shaper on a strip follows the SONG's beat — rendered from beat 2.25 (half an eighth into
 // one), its square is open at once and closes on the next eighth, as it would rendered from the start; every eighth
 // after on the grid
-static void test_a_shaper_follows_the_songs_beat()
-{
-    Run r;
-    const std::string dir = scratch();
-    r.ok("project new " + freshSong("shaper") + " --bpm 120");
-    r.ok("clip add --src tone.wav --at 0 --length 16");               // ch_2: a 1 kHz sine at 0.5, looped
-    const std::string sh = firstLine(r.ok("device add ch_2 --type shaper"));
-    r.ok("set " + sh + ".rate=1/8 " + sh + ".shape=square " + sh + ".depth=1 " + sh + ".smooth=0");
-    assert(r.ok("get " + sh + ".rate") == "1/8\n" && r.ok("get " + sh + ".shape") == "square\n");
-    const std::string out = dir + "/shaper-mid.wav";
-    r.ok("render --out " + out + " --from 2.25 --to 6 --bits 32f");
-    const auto &x = r.fake.written[out][0];
-    const int eighth = 12000, half = 6000;                            // 120 bpm at 48 kHz: an eighth is 12 000 samples
-    auto rms = [&](int a, int b) { double e = 0; for (int i = a; i < b; ++i) e += (double)x[(size_t)i] * x[(size_t)i]; return std::sqrt(e / std::max(1, b - a)); };
-    // from beat 2.25 the eighth is half done — its second (open) half first, then each eighth closed, then open
-    assert(rms(200, half - 200) > 0.3);
-    double worstClosed = 0, worstOpen = 1;
-    for (int k = 0; half + (k + 1) * eighth <= (int)x.size() - eighth; ++k)
-    {
-        const int a = half + k * eighth;
-        worstClosed = std::max(worstClosed, rms(a + 100, a + half - 100));
-        worstOpen = std::min(worstOpen, rms(a + half + 100, a + eighth - 100));
-    }
-    assert(worstClosed < 1e-6 && worstOpen > 0.3);
-    // the same piece of the song rendered from the start: the same samples there (the grid is the song's, not the render's)
-    const std::string full = dir + "/shaper-full.wav";
-    r.ok("render --out " + full + " --to 6 --bits 32f");
-    const auto &y = r.fake.written[full][0];
-    double apart = 0;
-    for (size_t i = 0; i < x.size() && i + 54000 < y.size(); ++i) apart = std::max(apart, (double)std::fabs(x[i] - y[i + 54000]));
-    assert(apart < 1e-6);
-    pass("a shaper follows the song's beat (R-FX-18, REQ-device-12): rendered from beat 2.25 it is open at once and closed on each eighth after, sample for sample as rendered from the start");
-}
-
 // R-FX-19: a vowel filter on a synth's strip, its vowel automated A (0) for a bar, then I (2) — a sustained saw's
 // spectrum moves as a voice's does: by A, 770 Hz over 2310 Hz; by I, 2310 Hz over 770 Hz
-static void test_a_vowel_filter_speaks_on_a_strip()
-{
-    Run r;
-    const std::string dir = scratch();
-    r.ok("project new " + freshSong("vowel") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 8");              // ch_2 dv_1, pt_1
-    r.ok("set dv_1.osc1.wave=saw dv_1.osc2.level=0 dv_1.filter.cutoff=12000 dv_1.amp.sustain=1");
-    r.ok("note add pt_1 --pitch A2 --at 0 --length 8");                 // 110 Hz, held
-    const std::string vw = firstLine(r.ok("device add ch_2 --type vowel"));
-    r.ok("set " + vw + ".glide=0");
-    const std::string au = firstLine(r.ok("auto create " + vw + ".vowel"));
-    r.ok("auto point add " + au + " --at 0 --value 0 --shape hold");   // A for the first bar, then I: held, no ramp
-    r.ok("auto point add " + au + " --at 4 --value 2 --shape hold");
-    const std::string out = dir + "/vowel.wav";
-    r.ok("render --out " + out + " --to 8 --bits 32f");
-    const auto &x = r.fake.written[out][0];
-    auto at = [&](double hz, long a, long n) {
-        double re = 0, im = 0;
-        for (long i = 0; i < n; ++i) { const double w = 2 * M_PI * hz * (double)i / 48000.0; re += x[(size_t)(a + i)] * std::cos(w); im += x[(size_t)(a + i)] * std::sin(w); }
-        return 20 * std::log10(std::max(2 * std::hypot(re, im) / (double)n, 1e-12));
-    };
-    // a saw's k-th harmonic is 1/k of the first: the 21st starts 9.5 dB under the 7th — the filter's own move is over that
-    const double tilt = 20 * std::log10(21.0 / 7.0);
-    const double a7 = at(770, 24000, 48000), a21 = at(2310, 24000, 48000) + tilt;   // beats 0.5 … 1.5: A
-    const double i7 = at(770, 120000, 48000), i21 = at(2310, 120000, 48000) + tilt; // beats 5 … 6: I
-    assert(a7 - a21 > 10.0 && i21 - i7 > 10.0);
-    assert(contains(r.text(), "type=vowel"));
-    pass("a vowel filter speaks on a strip (R-FX-19): its vowel automated A → I, a held saw's 770 Hz over its 2310 Hz by A and the other way by I (each over 10 dB, the saw's own tilt taken out)");
-}
-
 // R-INST-12: the DSP library's guitar is an instrument here as its registry says — one line to drop it, its note
 // plucked at its pitch, its palm mute an address, the pattern's bend lane bending it
-static void test_the_guitar_plays_with_no_code_of_its_own()
-{
-    Run r;
-    const std::string dir = scratch();
-    r.ok("project new " + freshSong("guitar") + " --bpm 120");
-    r.ok("clip add --instrument guitar --at 0 --length 4");                // ch_2 dv_1, pt_1
-    r.ok("set dv_1.body=0");
-    r.ok("notes add pt_1 \"A2@0:2\"");                                    // 110 Hz, a second
-    const DeviceModel *d = nullptr;
-    for (const auto &st : r.svc.model().strips)
-        for (const auto &dv : st.devices)
-            if (dv.type == "guitar") d = &dv;
-    assert(d && d->instrument && d->label == "Guitar");
-    auto render = [&](const std::string &name) {
-        const std::string out = dir + "/" + name + ".wav";
-        r.ok("render --out " + out + " --to 4 --bits 32f");
-        return r.fake.written[out][0];
-    };
-    auto at = [](const std::vector<float> &x, double hz, long a, long n) {
-        double re = 0, im = 0, sw = 0;
-        for (long i = 0; i < n; ++i)
-        {
-            const double w = 0.5 - 0.5 * std::cos(2 * M_PI * (i + 0.5) / n), ph = 2 * M_PI * hz * (double)(a + i) / 48000.0;
-            re += w * x[(size_t)(a + i)] * std::cos(ph);
-            im += w * x[(size_t)(a + i)] * std::sin(ph);
-            sw += w;
-        }
-        return 2 * std::hypot(re, im) / sw;
-    };
-    auto rms = [](const std::vector<float> &x, long a, long n) {
-        double e = 0;
-        for (long i = a; i < a + n; ++i) e += (double)x[(size_t)i] * x[(size_t)i];
-        return std::sqrt(e / (double)n);
-    };
-    const auto open = render("guitar-open");
-    assert(at(open, 110, 4800, 24000) > 10 * std::max(at(open, 100, 4800, 24000), at(open, 120, 4800, 24000)));
-    r.ok("set dv_1.mute=0.6");
-    assert(r.ok("get dv_1.mute") == "0.6\n");
-    const auto muted = render("guitar-muted");
-    assert(20 * std::log10(rms(open, 28800, 9600) / std::max(rms(muted, 28800, 9600), 1e-12)) > 20.0);
-    r.ok("set dv_1.mute=0");
-    r.ok("expr set pt_1 \"0:0 0.99:0 1:1\" --lane bend");                 // +2 semitones from beat 1
-    const auto bent = render("guitar-bent");
-    assert(at(bent, 123.4708, 31200, 14400) > 5 * at(bent, 110, 31200, 14400));
-    assert(contains(r.text(), "type=guitar"));
-    pass("the guitar (R-INST-12): the DSP library's plucked string, here as its registry says — one line to drop, 110 Hz from an A2, its palm mute an address (over 20 dB shorter), the bend lane bending it two semitones");
-}
-
 // R-INST-15: Drum Factory — the DSP library's; a sound drawn elsewhere given by ONE line, kept beside the song, played
 // in tune from its root, undone as one; and refused, naming why, where it cannot be.
 static void test_drum_factory_takes_a_drawn_sound_in_one_line()
@@ -5576,7 +5255,7 @@ static void test_drum_factory_takes_a_drawn_sound_in_one_line()
     Run r;
     r.ok("project new " + freshSong("drawn") + " --bpm 120");
     r.ok("clip add --instrument drumfactory --at 0 --length 4");          // ch_2 dv_1, pt_1
-    r.ok("clip add --instrument synth --at 0 --length 4");                // ch_3 dv_2
+    r.ok("clip add --instrument pulsar --at 0 --length 4");                // ch_3 dv_2
     std::vector<float> mono;
     double rate = 0.0;
     assert(r.svc.deviceSample("dv_1", mono, rate) && mono.size() == 43200 && rate == 48000.0); // its own first kick
@@ -5612,160 +5291,6 @@ static void test_drum_factory_takes_a_drawn_sound_in_one_line()
     pass("Drum Factory (R-INST-15): its own sound read; a drawn one given by ONE `device draw` line, kept beside the song, played in tune from its root (110 / 220 Hz); one undo; refused naming why for another device, bad data, a bad rate, no device");
 }
 
-// R-INST-14: Pulsar — the DSP library's (REQ-pulsar-1…3), here as its registry says with no code of its own: one line to
-// drop it; with its rack off it renders what the analog synth renders, byte for byte; a slot is an address; the pump
-// follows the song's beat; the reverb rings on after the note; a name it does not have is refused by name.
-static void test_pulsar_is_the_analog_voice_through_its_own_rack()
-{
-    const std::string dir = scratch();
-    auto song = [&](Run &r, const std::string &type) {
-        r.ok("project new " + freshSong(type + "-rack") + " --bpm 120");
-        r.ok("clip add --instrument " + type + " --at 0 --length 8");      // ch_2 dv_1, pt_1
-        r.ok("set dv_1.osc1.unison=7 dv_1.osc1.detune=0.4 dv_1.voice.phase=reset dv_1.voice.drift=0 dv_1.filter.cutoff=4000 "
-             "dv_1.amp.sustain=1 dv_1.amp.release=30");
-        r.ok("notes add pt_1 \"A3@0:4:110\" \"E4@0:4:110\"");
-    };
-    auto render = [&](Run &r, const std::string &name, int beats = 8) {
-        const std::string out = dir + "/" + name + ".wav";
-        r.ok("render --out " + out + " --to " + std::to_string(beats) + " --bits 32f");
-        return r.fake.written[out][0];
-    };
-    auto rms = [](const std::vector<float> &x, long a, long n) {
-        double e = 0;
-        for (long i = a; i < a + n; ++i) e += (double)x[(size_t)i] * x[(size_t)i];
-        return std::sqrt(e / (double)n);
-    };
-    Run a, r;
-    song(a, "analog");
-    song(r, "pulsar");
-    const DeviceModel *d = nullptr;
-    for (const auto &st : r.svc.model().strips)
-        for (const auto &dv : st.devices)
-            if (dv.type == "pulsar") d = &dv;
-    assert(d && d->instrument && d->label == "Pulsar");
-    bool rack = false;
-    for (const auto &g : d->groups) rack |= g.prefix == "pump" && g.label == "Pump";
-    assert(rack && r.ok("get dv_1.reverb.on") == "off\n");
-    const auto ya = render(a, "rack-analog"), dry = render(r, "rack-off");
-    size_t differ = 0;
-    for (size_t i = 0; i < ya.size(); ++i) differ += ya[i] != dry[i];
-    std::printf("    rack off: %zu of %zu samples differ from the analog synth's; %.4f rms\n", differ, ya.size(), rms(dry, 24000, 24000));
-    assert(differ == 0 && rms(dry, 24000, 24000) > 0.02);
-    // the pump, a quarter note long, all the way down: just after each beat the chord is ducked, before it it is back
-    r.ok("set dv_1.pump.on=on dv_1.pump.depth=1 dv_1.pump.rate=1/4");
-    const auto pumped = render(r, "rack-pump");
-    const double ducked = rms(pumped, 48000 + 200, 1500), open = rms(pumped, 48000 - 3000, 1500);
-    std::printf("    the pump on the beat: %.4f rms just after beat 2, %.4f just before it\n", ducked, open);
-    assert(ducked < 0.4 * open);
-    // the reverb: the clip ends at beat 8 (sample 192000); a second later the dry render is silent, the wet one rings
-    r.ok("set dv_1.pump.on=off");
-    const auto tail = render(r, "rack-off-tail", 12);
-    r.ok("set dv_1.reverb.on=on dv_1.reverb.mix=0.5 dv_1.reverb.decay=4000");
-    const auto wet = render(r, "rack-reverb", 12);
-    std::printf("    a second after the clip ends: dry %.6f rms, through the reverb %.6f\n", rms(tail, 240000, 20000), rms(wet, 240000, 20000));
-    assert(rms(tail, 240000, 20000) < 1e-4 && rms(wet, 240000, 20000) > 1e-3);
-    // a refusal names what it did not understand, and nothing changed
-    assert(contains(r.no("set dv_1.reverb.om=on"), "reverb.om"));
-    assert(r.ok("get dv_1.reverb.on") == "on\n");
-    pass("Pulsar (R-INST-14): the DSP library's, one line to drop; rack off = the analog synth byte for byte; its pump ducks on the song's beat; its reverb rings after the note; an unknown slot name is refused");
-}
-
-// R-INST-13: the DSP library's analog synth is an instrument here as its registry says — one line to drop it; its note
-// ON its sample though the synth is 15 samples late inside (its latency compensated, R-MIX-17); its LFO on the song's
-// beat (the transport reaches an instrument, R-FX-18); its ladder singing at the cutoff an address sets
-static void test_the_analog_synth_plays_with_no_code_of_its_own()
-{
-    Run r;
-    const std::string dir = scratch();
-    r.ok("project new " + freshSong("analog") + " --bpm 120");
-    r.ok("clip add --instrument analog --at 0 --length 8");                // ch_2 dv_1, pt_1
-    const DeviceModel *d = nullptr;
-    for (const auto &st : r.svc.model().strips)
-        for (const auto &dv : st.devices)
-            if (dv.type == "analog") d = &dv;
-    assert(d && d->instrument && d->label == "Analog Synth");
-    r.ok("set dv_1.osc1.wave=sine dv_1.osc1.level=1 dv_1.filter.mode=off dv_1.voice.phase=reset dv_1.voice.drift=0 "
-         "dv_1.amp.attack=0 dv_1.amp.decay=0 dv_1.amp.sustain=1 dv_1.amp.release=1 dv_1.velocity=0 dv_1.volume=0");
-    assert(r.ok("get dv_1.filter.mode") == "off\n");
-    r.ok("notes add pt_1 \"A4@1:2:127\"");                               // 440 Hz from beat 1 = sample 24000
-    auto render = [&](const std::string &name) {
-        const std::string out = dir + "/" + name + ".wav";
-        r.ok("render --out " + out + " --to 8 --bits 32f");
-        return r.fake.written[out][0];
-    };
-    const auto y = render("analog-sine");
-    // the oscillator itself, on the note's own sample: sin(2π·440·(n − 24000)/48000) — not 15 samples after it
-    double worst = 0, before = 0;
-    for (long n = 24100; n < 28800; ++n)
-        worst = std::max(worst, std::abs((double)y[(size_t)n] - std::sin(2 * M_PI * 440.0 * (double)(n - 24000) / 48000.0)));
-    for (long n = 20000; n < 23980; ++n) before = std::max(before, std::abs((double)y[(size_t)n]));
-    std::printf("    a sine from beat 1: %.5f from sin at worst, %.6f before the note\n", worst, before);
-    assert(worst < 0.01 && before < 1e-4);
-    // the LFO on the beat: a square a beat long on the level — the beat's first half sounds, its second is silent
-    r.ok("set dv_1.lfo.shape=square dv_1.lfo.sync=1/4 dv_1.lfo.amp=1");
-    const auto g = render("analog-gated");
-    auto rms = [](const std::vector<float> &x, long a, long n) {
-        double e = 0;
-        for (long i = a; i < a + n; ++i) e += (double)x[(size_t)i] * x[(size_t)i];
-        return std::sqrt(e / (double)n);
-    };
-    assert(rms(g, 25000, 10000) > 0.6 && rms(g, 37000, 10000) < 0.01 && rms(g, 49000, 10000) > 0.6);
-    // the ladder, alone: no oscillator, a breath of noise, full resonance — it sings at the cutoff
-    r.ok("set dv_1.lfo.amp=0 dv_1.osc1.level=0 dv_1.sub.noise=0.001 dv_1.filter.mode=\"lowpass 24\" dv_1.filter.cutoff=1000 dv_1.filter.res=1");
-    r.ok("pattern clear pt_1");
-    r.ok("notes add pt_1 \"A4@0:8:127\"");
-    const auto z = render("analog-sings");
-    int crossings = 0;
-    for (long n = 96001; n < 144000; ++n) crossings += (z[(size_t)n - 1] < 0) != (z[(size_t)n] < 0);
-    std::printf("    the ladder at 1 kHz, resonance 1: it sings at %.1f Hz\n", crossings / 2.0);
-    assert(std::abs(crossings / 2.0 - 1000.0) < 10.0);
-    assert(contains(r.no("set dv_1.osc1.shape=saw"), "osc1.shape"));
-    pass("the analog synth (R-INST-13): the DSP library's, here as its registry says — one line to drop; a note on its own sample (the synth's 15 samples compensated); its LFO on the song's beat; its ladder singing at the cutoff");
-}
-
-static void test_the_wavetable_plays_with_no_code_of_its_own()
-{
-    // R-INST-7: the DSP library's "wavetable" is an instrument here as the registry describes it — dropped as one line,
-    // its parameters addresses, a sound given as its sample a table (`set <dv>.sample=`), the render its sound
-    Run r;
-    const std::string dir = scratch(), cycle = dir + "/square-cycle.wav";
-    std::vector<float> sq(2048);
-    for (int i = 0; i < 2048; ++i) sq[(size_t)i] = i < 1024 ? 0.8f : -0.8f;
-    r.fake.written[cycle] = {sq, sq};
-    r.ok("project new " + freshSong("wavetable") + " --bpm 120");
-    r.ok("clip add --instrument wavetable --at 0 --length 4");
-    r.ok("notes add pt_1 \"A4@0:2\"");
-    const DeviceModel *d = nullptr;
-    for (const auto &st : r.svc.model().strips)
-        for (const auto &dv : st.devices)
-            if (dv.type == "wavetable") d = &dv;
-    assert(d && d->instrument && d->takesSample && d->label == "Wavetable");
-    assert(r.ok("get dv_1.osc1.table") == "basic\n");
-    auto render = [&](const std::string &name) {
-        const std::string out = dir + "/" + name + ".wav";
-        r.ok("render --out " + out + " --to 4 --bits 32f");
-        return r.fake.written[out][0];
-    };
-    auto peakOf = [](const std::vector<float> &v) { float p = 0; for (float x : v) p = std::max(p, std::fabs(x)); return p; };
-    const auto basic = render("wt-basic");
-    assert(peakOf(basic) > 0.05f);
-    // D-26: its built-in tables sound with no sample — the audit does not call it silent; an oscillator that sounds on
-    // the "sample" table with none given is
-    assert(!contains(r.ok("audit"), "silent: dv_1"));
-    r.ok("set dv_1.osc1.table=sample");
-    assert(contains(r.ok("audit"), "silent: dv_1 (Wavetable) has no sample"));
-    r.ok("set dv_1.osc1.level=0");
-    assert(!contains(r.ok("audit"), "silent: dv_1"));
-    r.ok("set dv_1.osc1.level=1");
-    r.ok("set dv_1.sample=" + cycle + " dv_1.osc1.table=sample");
-    const auto fromSound = render("wt-sound");
-    double apart = 0;
-    for (size_t i = 0; i < basic.size() && i < fromSound.size(); ++i) apart = std::max(apart, (double)std::fabs(basic[i] - fromSound[i]));
-    assert(peakOf(fromSound) > 0.05f && apart > 0.05);
-    assert(contains(r.text(), "osc1.table=sample"));
-    pass("the wavetable (R-INST-7): the DSP library's instrument, here as its registry says — one line to drop, its parameters addresses, a sound given as its table, its render");
-}
-
 static void test_every_instrument_drops_as_one_line_and_sounds()
 {
     // R-INST-7…11, law 1: every instrument the DSP library's registry describes is one here with no code of its own —
@@ -5782,13 +5307,7 @@ static void test_every_instrument_drops_as_one_line_and_sounds()
         r.fake.written[cycle] = {tone, tone};
         r.ok("project new " + freshSong("every-" + t.name) + " --bpm 120");
         r.ok("clip add --instrument " + t.name + " --at 0 --length 4");
-        if (t.takesDefinition) // an instrument's definition: an .sfz naming the sound, beside it
-        {
-            const std::string sfz = dir + "/any-instrument.sfz";
-            { std::ofstream(sfz) << "<region> sample=any-sound.wav lokey=0 hikey=127 pitch_keycenter=60\n"; }
-            r.ok("set dv_1.sample=" + sfz);
-        }
-        else if (t.takesSample) r.ok("set dv_1.sample=" + cycle);
+        if (t.takesSample) r.ok("set dv_1.sample=" + cycle);
         const int key = t.noteNames.empty() ? 60 : t.noteNames.front().first;
         r.ok("notes add pt_1 \"" + std::to_string(key) + "@0:1\"");
         const std::string out = dir + "/every-" + t.name + ".wav";
@@ -5799,212 +5318,8 @@ static void test_every_instrument_drops_as_one_line_and_sounds()
         assert(peak > 0.01f);
         ++played;
     }
-    assert(played >= 6); // the five of before N33, the wavetable, and each one since
+    assert(played == 2); // R-INST-16: Pulsar and Drum Factory, the only two
     pass("every instrument (R-INST-7…11, law 1): each the DSP library's registry describes drops as one line and sounds, with no code here");
-}
-
-static void test_a_multisample_reads_its_sfz()
-{
-    // R-INST-9: the DSP library's "multisample" given an .sfz — its text read here, the sounds it names decoded beside
-    // it: a soft layer (220 Hz) and a loud one taking turns (330 Hz, then 440 Hz); a sound it names that is missing
-    // said and its region silent; an opcode not read said; a file that is no instrument refused; with none, the audit
-    Run r;
-    const std::string dir = scratch();
-    auto tone = [](double hz) {
-        std::vector<float> x(48000);
-        for (size_t i = 0; i < x.size(); ++i) x[i] = (float)(0.5 * std::sin(2 * M_PI * hz * (double)i / 48000.0));
-        return x;
-    };
-    for (const auto &kv : std::vector<std::pair<std::string, double>>{{"soft.wav", 220}, {"loud1.wav", 330}, {"loud2.wav", 440}})
-        r.fake.written[dir + "/kit/" + kv.first] = {tone(kv.second), tone(kv.second)};
-    std::filesystem::create_directories(dir + "/kit");
-    const std::string sfz = dir + "/kit/piano.sfz";
-    {
-        std::ofstream(sfz) << "// two layers, the loud one in turn\n<global> pitch_keycenter=57 lokey=57 hikey=57 ampeg_release=0.01\n"
-                              "<region> sample=soft.wav hivel=63\n<group> lovel=64 seq_length=2\n"
-                              "<region> sample=loud1.wav seq_position=1\n<region> sample=loud2.wav seq_position=2 amp_velcurve_1=0.3\n"
-                              "<region> sample=missing.wav key=70\n";
-    }
-    r.ok("project new " + freshSong("multisample") + " --bpm 120");
-    r.ok("clip add --instrument multisample --at 0 --length 4");
-    assert(contains(r.ok("audit"), "has no instrument — give it an .sfz"));
-    assert(contains(r.no("set dv_1.sample=" + dir + "/nothing-here.sfz"), "cannot read"));
-    r.ok("set dv_1.sample=" + sfz);
-    r.ok("notes add pt_1 \"A3@0:0.5:40 A3@1:0.5:110 A3@2:0.5:110\""); // soft, loud (1st turn), loud (2nd turn)
-    r.events.clear();
-    const std::string out = dir + "/multisample.wav";
-    r.ok("render --out " + out + " --to 3 --bits 32f");
-    bool missingSaid = false, opcodeSaid = false;
-    for (const auto &e : r.events)
-    {
-        missingSaid = missingSaid || contains(e, "cannot read missing.wav (named by");
-        opcodeSaid = opcodeSaid || contains(e, "amp_velcurve_1");
-    }
-    assert(missingSaid && opcodeSaid);
-    const auto &L = r.fake.written[out][0];
-    auto at = [&](int beat, double hz) { // the first 0.2 s of each beat (0.5 s a beat at 120)
-        double re = 0, im = 0;
-        const int from = beat * 24000 + 960, n = 9600; // 0.2 s: whole cycles of 220, 330 and 440 Hz
-        for (int i = 0; i < n; ++i)
-        {
-            const double a = 2 * M_PI * hz * (from + i) / 48000.0;
-            re += L[(size_t)(from + i)] * std::cos(a);
-            im += L[(size_t)(from + i)] * std::sin(a);
-        }
-        return 2.0 * std::hypot(re, im) / n;
-    };
-    std::printf("    beat 0 (velocity 40): 220 Hz %.3f; beat 1: 330 Hz %.3f; beat 2: 440 Hz %.3f\n", at(0, 220), at(1, 330), at(2, 440));
-    assert(at(0, 220) > 0.01 && at(0, 330) < 1e-4 && at(0, 440) < 1e-4);
-    assert(at(1, 330) > 0.05 && at(1, 220) < 1e-4 && at(1, 440) < 1e-4);
-    assert(at(2, 440) > 0.05 && at(2, 330) < 1e-4);
-    pass("a multi-sample (R-INST-9): its .sfz read here, its sounds decoded beside it — velocity layers, round robin; a missing sound and an opcode not read said; a file that is no instrument refused; none, said by the audit");
-}
-
-static void test_every_effect_drops_as_one_line_and_passes_sound()
-{
-    // R-FX-6…17, law 1: every effect the DSP library's registry describes is one here with no code of its own — added
-    // to a synth's strip as ONE line, a render finite and sounding (one that needs a key may be silent without it)
-    const std::string dir = scratch();
-    int added = 0;
-    for (const auto &t : arstro::DeviceRegistry::types())
-    {
-        if (t.kind != arstro::DeviceKind::Effect) continue;
-        Run r;
-        r.ok("project new " + freshSong("fx-" + t.name) + " --bpm 120");
-        r.ok("clip add --instrument synth --at 0 --length 4");
-        r.ok("notes add pt_1 \"C4@0:2 G4@2:2\"");
-        r.ok("device add ch_2 --type " + t.name);
-        const std::string out = dir + "/fx-" + t.name + ".wav";
-        r.ok("render --out " + out + " --to 4 --bits 32f");
-        float peak = 0;
-        bool finite = true;
-        for (const auto &ch : r.fake.written[out])
-            for (float x : ch) { finite = finite && std::isfinite(x); peak = std::max(peak, std::fabs(x)); }
-        std::printf("    %-11s %s: peak %.3f\n", t.name.c_str(), t.label.c_str(), peak);
-        assert(finite && (peak > 0.001f || t.takesKey));
-        ++added;
-    }
-    assert(added >= 23); // the eight before N34; multiband, gate, transient, de-esser, saturator, bitcrusher, phaser, flanger, imager, convolution, pitch, vocoder, tuner; the shaper (R-FX-18), the vowel (R-FX-19)
-    pass("every effect (R-FX-6…17, law 1): each the DSP library's registry describes drops onto a strip as one line and passes sound, with no code here");
-}
-
-static void test_a_convolution_reverb_takes_its_response()
-{
-    // R-FX-14: the DSP library's "convolution" dropped with its impulse response in ONE line (`device add --sample`);
-    // a response of one impulse leaves the song as it sounded, to float precision, at any mix — the device's 256
-    // samples of latency compensated (R-MIX-17) with no code here; its file the song's (`<dv>.sample`); refusals
-    const std::string dir = scratch();
-    Run r;
-    r.ok("project new " + freshSong("conv") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");
-    r.ok("notes add pt_1 \"C4@0:1 E4@1:1 G4@2:2\"");
-    const std::string dryOut = dir + "/conv-dry.wav", wetOut = dir + "/conv-wet.wav", ir = dir + "/ir.wav";
-    r.ok("render --out " + dryOut + " --to 4 --bits 32f");
-    std::vector<float> one(64, 0.0f);
-    one[0] = 1.0f;
-    r.fake.written[ir] = {one, one}; // the fake host decodes a file it wrote as what it wrote: an impulse
-    assert(r.ok("device add ch_2 --type convolution --sample " + ir) == "dv_2\n");
-    r.ok("set dv_2.mix=0.6");
-    assert(contains(r.ok("get dv_2.sample"), "ir.wav"));
-    r.ok("render --out " + wetOut + " --to 4 --bits 32f");
-    const auto &A = r.fake.written[dryOut], &B = r.fake.written[wetOut];
-    assert(A.size() == B.size() && A[0].size() == B[0].size());
-    double worst = 0, peak = 0;
-    for (size_t c = 0; c < A.size(); ++c)
-        for (size_t i = 0; i < A[c].size(); ++i)
-        {
-            worst = std::max(worst, (double)std::fabs(A[c][i] - B[c][i]));
-            peak = std::max(peak, (double)std::fabs(A[c][i]));
-        }
-    std::printf("    an impulse response: the song %.2g from itself (its peak %.3f)\n", worst, peak);
-    assert(peak > 0.05 && worst < 1e-6);
-    // refusals: a type that plays no sample; a file that is not audio
-    assert(contains(r.no("device add ch_2 --type reverb --sample " + ir), "`reverb` plays no sample"));
-    assert(contains(r.no("device add ch_2 --type convolution --sample " + dir + "/missing.wav"), "cannot read"));
-    pass("a convolution reverb (R-FX-14): dropped with its impulse response in one line; an impulse leaves the song as it was — its latency compensated with no code here; its file the song's; refusals");
-}
-
-static void test_a_vocoder_speaks_through_its_key()
-{
-    // R-FX-16: the DSP library's "vocoder" on a voice's strip, a synth on another strip its carrier through a sidechain
-    // send (R-MIX-15) — with no code here: the key reaches it as the compressor's does; it has no Sidechain switch, so
-    // the audit does not call its key unheard; the carrier muted (a muted strip sends no key), the vocoder is silent
-    const std::string dir = scratch();
-    Run r;
-    r.ok("project new " + freshSong("vocoder") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");                    // ch_2: the carrier, first in order
-    r.ok("notes add pt_1 \"C3@0:4 G3@0:4 C4@0:4\"");
-    r.ok("clip add --src voice.wav --at 0 --length 4");                       // ch_3: the "voice" (the fake: 1 kHz, 0.5 s)
-    r.ok("set ch_2.gain=-120");                                               // the carrier heard only through the key
-    r.ok("device add ch_3 --type vocoder");
-    r.ok("send add ch_2 --to ch_3 --sidechain --pre");
-    assert(!contains(r.ok("audit"), "sidechain sd_1"));                     // its key is its carrier: heard
-    auto rms = [&](const std::string &name) {
-        const std::string out = dir + "/" + name + ".wav";
-        r.ok("render --out " + out + " --to 2 --bits 32f");
-        const auto &L = r.fake.written[out][0];
-        double sum = 0;
-        for (size_t i = 2400; i < 21600; ++i) sum += (double)L[i] * L[i];  // 50 … 450 ms: while the voice sounds
-        return std::sqrt(sum / 19200.0);
-    };
-    const double spoken = rms("vocoded");
-    r.ok("set ch_2.mute=true");
-    const double unkeyed = rms("unkeyed");
-    std::printf("    the voice through the synth: RMS %.4f; the carrier muted: %.2g\n", spoken, unkeyed);
-    assert(spoken > 0.001 && unkeyed == 0.0);
-    pass("a vocoder (R-FX-16): a voice's strip speaks through a synth on another strip — its carrier a sidechain key, routed as the compressor's, heard by the audit; no key, silence");
-}
-
-static void test_a_tuner_reads_while_playing()
-{
-    // R-FX-17 (Round 12, part 2): the DSP library's "tuner" after a synth holding A4 — what it measures reaches the
-    // model and `get` while playing, from the engine that plays (its slots in the Player's ring, by generation);
-    // stopped, 0; a reading is never set. The synth's default patch has a square an octave down (osc2.octave −1):
-    // its PERIOD is A3's, and the tuner says so — with that oscillator off, A4
-    Run r;
-    r.ok("project new " + freshSong("tuner") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 8");                 // ch_2: dv_1 the synth
-    r.ok("note add pt_1 --pitch 69 --at 0 --length 8");                    // A4 throughout
-    assert(r.ok("device add ch_2 --type tuner") == "dv_2\n");
-    assert(std::stod(r.ok("get dv_2.frequency")) == 0.0);                 // stopped: nothing measured
-    assert(contains(r.no("set dv_2.frequency=440"), "dv_2.frequency is what the Tuner measures — `get` it; it cannot be set"));
-    const DeviceModel *dm = nullptr;
-    for (const auto &st : r.svc.model().strips)
-        for (const auto &d : st.devices)
-            if (d.id == "dv_2") dm = &d;
-    assert(dm && dm->readings.size() == 4 && dm->readings[0].name == "frequency" && dm->readings[0].unit == "Hz");
-    std::string stableWhilePlaying, fullWhilePlaying;
-    auto heard = [&](double &hz, double &note, double &inModel) {
-        r.fake.capture->frames = 0;
-        r.ok("transport play --from 0");
-        waitFrames(r, 48000);                                               // a second: 2048 samples heard many times over
-        r.ok("wait 0.05");
-        stableWhilePlaying = r.ok("state print --json --stable");
-        fullWhilePlaying = r.ok("state print --json");
-        hz = std::stod(r.ok("get dv_2.frequency"));
-        note = std::stod(r.ok("get dv_2.note"));
-        for (const auto &st : r.svc.model().strips)
-            for (const auto &d : st.devices)
-                if (d.id == "dv_2") inModel = d.readings[0].value;
-        r.ok("transport stop");
-    };
-    double hz = 0, note = 0, inModel = 0;
-    heard(hz, note, inModel);
-    std::printf("    the default patch's A4 (a square an octave down in it): %.3f Hz, note %.0f; the model %.3f Hz\n", hz, note, inModel);
-    assert(note == 57.0 && std::fabs(1200.0 * std::log2(hz / 220.0)) < 10.0 && std::fabs(inModel - hz) < 5.0);
-    r.ok("set dv_1.osc2.level=0");                                          // the sub off: one saw at A4
-    heard(hz, note, inModel);
-    const double cents = 1200.0 * std::log2(hz / 440.0);
-    std::printf("    its sub off: %.3f Hz (%+.2f cents), note %.0f\n", hz, cents, note);
-    assert(note == 69.0 && std::fabs(cents) < 10.0);
-    // a measurement is no part of the song's state: the readings named in the stable dump, their values not
-    auto bare = [](std::string t) { t.erase(std::remove_if(t.begin(), t.end(), [](char c) { return c == ' ' || c == '\n'; }), t.end()); return t; };
-    const std::string st = bare(stableWhilePlaying), full = bare(fullWhilePlaying);
-    assert(contains(st, "\"readings\":[{\"name\":\"frequency\",\"label\":\"Frequency\",\"unit\":\"Hz\"}"));
-    assert(contains(full, "\"name\":\"frequency\",\"label\":\"Frequency\",\"unit\":\"Hz\",\"value\":"));
-    assert(!contains(st, "\"unit\":\"Hz\",\"value\":"));
-    assert(std::stod(r.ok("get dv_2.frequency")) == 0.0);                 // stopped again: nothing
-    pass("a tuner (R-FX-17): what it measures reaches the model and `get` while playing — the default synth's A4 read as A3 (its sub-octave square sets the period), one saw as A4; stopped, 0; never set; the values not in the stable dump");
 }
 
 static void test_a_vca_moves_its_members()
@@ -6014,9 +5329,9 @@ static void test_a_vca_moves_its_members()
     const std::string dir = scratch(), song = freshSong("vca");
     Run r;
     r.ok("project new " + song + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");                 // ch_2
+    r.ok("clip add --instrument pulsar --at 0 --length 4");                 // ch_2
     r.ok("notes add pt_1 \"C4@0:2 E4@2:2\"");
-    r.ok("clip add --instrument synth --at 0 --length 4");                 // ch_3
+    r.ok("clip add --instrument pulsar --at 0 --length 4");                 // ch_3
     r.ok("notes add pt_2 \"G3@0:4\"");
     assert(r.ok("strip add --kind vca --name Synths") == "ch_4\n");
     int k = 0;
@@ -6069,7 +5384,8 @@ static void test_a_vca_moves_its_members()
     assert(r.ok("get ch_2.vca") == "ch_4\n" && r.ok("get ch_4.gain") == "-6.0\n");
     // what a VCA has not, refused naming why
     assert(contains(r.no("strip add --kind vca --out master"), "a VCA carries no sound — it has no output"));
-    assert(contains(r.no("device add ch_4 --type reverb"), "ch_4 is a VCA — it carries no sound, so it holds no device"));
+    r.ok("plugins scan");                                                   // an effect to try: another maker's (R-INST-16: ours are gone)
+    assert(contains(r.no("device add ch_4 --plugin \"Air Verb\""), "ch_4 is a VCA — it carries no sound, so it holds no device"));
     assert(contains(r.no("send add ch_4 --to master"), "a VCA — it carries no sound"));
     assert(contains(r.no("route ch_2 --to ch_4"), "a VCA — it carries no sound: it moves its members' faders"));
     for (const auto &st : r.svc.model().strips) // nor does any picker offer one, nor does it offer anywhere
@@ -6084,6 +5400,7 @@ static void test_a_vca_moves_its_members()
     // live: a member's OWN fader moved while playing carries its VCA's dB too (it once sent its own gain alone) —
     // heard as loud as the same settings rendered
     r.ok("set ch_3.mute=true ch_2.gain=-6 ch_4.gain=-20");
+    r.ok("set dv_1.osc1.wave=sine dv_1.voice.phase=reset dv_1.voice.drift=0"); // a steady sound: a peak is a level
     r.ok("notes add pt_1 \"C3@0:4\"");
     r.fake.capture->frames = 0;
     r.ok("transport play --from 0");
@@ -6092,7 +5409,7 @@ static void test_a_vca_moves_its_members()
     const long long mark = r.fake.capture->frames.load();
     waitFrames(r, mark + 24000);
     r.ok("transport stop");
-    const float heard = peakOf(r.fake.capture->sink, 2 * (size_t)(mark + 4800), 2 * (size_t)(mark + 24000));
+    const float heard = peakOf(r.fake.capture->sink, 2 * (size_t)(mark + 4800), 2 * (size_t)47000); // before beat 2: E4 begins there
     const auto offline = render();
     const float should = peakOf(offline[0], 24000 + 4800, 48000);
     std::printf("    a member's fader moved live under a −20 dB VCA: heard %.4f, rendered %.4f\n", heard, should);
@@ -6106,43 +5423,6 @@ static void test_a_vca_moves_its_members()
     pass("a VCA (R-MIX-19): its dB added to its members (as set on the member, sample-exact — a formula member too), its mute and solo theirs; the .slp; refusals for what it has not; deleted, its members their own (one undo)");
 }
 
-static void test_a_vca_muted_member_keys_nothing()
-{
-    // R-MIX-19 with R-MIX-15: a muted strip keys nothing — nor does one whose VCA is muted: a ghost kick keying a bass's
-    // compressor, under a muted VCA, renders sample-exact as the kick muted itself
-    const std::string dir = scratch();
-    Run r;
-    r.ok("project new " + freshSong("vca-key") + " --bpm 120");
-    r.ok("clip add --instrument drums --at 0 --length 4");                 // ch_2: the kick
-    for (int b = 0; b < 4; ++b) r.ok("note add pt_1 --pitch 36 --at " + std::to_string(b));
-    r.ok("clip add --src tone.wav --at 0 --length 4");                     // ch_3: the "bass"
-    r.ok("set ch_2.gain=-120");                                             // heard by the key only
-    r.ok("device add ch_3 --type compressor");
-    r.ok("set dv_2.threshold=-30 dv_2.ratio=4 dv_2.attack=1 dv_2.release=80 dv_2.sidechain=on");
-    r.ok("send add ch_2 --to ch_3 --sidechain --pre");
-    r.ok("strip add --kind vca");                                           // ch_4
-    r.ok("set ch_2.vca=ch_4 ch_4.mute=true");
-    int k = 0;
-    auto render = [&]() {
-        const std::string out = dir + "/vca-key-" + std::to_string(k++) + ".wav";
-        r.ok("render --out " + out + " --to 4 --bits 32f");
-        return r.fake.written[out];
-    };
-    const auto viaVca = render();
-    r.ok("set ch_4.mute=false ch_2.mute=true");
-    const auto own = render();
-    r.ok("set ch_2.mute=false");
-    const auto keyed = render();
-    double worst = 0, ducked = 0;
-    for (size_t i = 0; i < own[0].size(); ++i)
-    {
-        worst = std::max(worst, (double)std::fabs(viaVca[0][i] - own[0][i]));
-        ducked = std::max(ducked, (double)std::fabs(keyed[0][i] - own[0][i]));
-    }
-    assert(worst < 1e-6 && ducked > 0.01); // as muted itself — and the key, when it is not, does duck
-    pass("a VCA-muted member keys nothing (R-MIX-19, R-MIX-15): as the member muted itself, sample-exact");
-}
-
 static void test_a_vca_moves_its_members_live()
 {
     // R-MIX-19 (Round 13, part 2): while playing, the VCA's fader moves its members at once — no engine rebuilt
@@ -6151,9 +5431,9 @@ static void test_a_vca_moves_its_members_live()
     const std::string dir = scratch();
     Run r;
     r.ok("project new " + freshSong("vca-live") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 8");                 // ch_2: a held note
+    r.ok("clip add --instrument pulsar --at 0 --length 8");                 // ch_2: a held note
     r.ok("notes add pt_1 \"C3@0:8\"");
-    r.ok("clip add --instrument synth --at 0 --length 8");                 // ch_3, muted throughout
+    r.ok("clip add --instrument pulsar --at 0 --length 8");                 // ch_3, muted throughout
     r.ok("notes add pt_2 \"G3@0:8\"");
     r.ok("strip add --kind vca --name Synths");                            // ch_4
     r.ok("set ch_2.vca=ch_4 ch_4.gain=-20 ch_3.mute=true");
@@ -6200,9 +5480,9 @@ static void test_per_strip_tools()
     const std::string dir = scratch();
     Run r;
     r.ok("project new " + freshSong("tools") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");                 // ch_2
+    r.ok("clip add --instrument pulsar --at 0 --length 4");                 // ch_2
     r.ok("notes add pt_1 \"C4@0:2 E4@2:2\"");
-    r.ok("device add ch_2 --type reverb");                                  // a stereo sound: L and R apart
+    r.ok("set dv_1.reverb.on=on");                                          // Pulsar's own reverb: L and R apart
     int k = 0;
     auto render = [&]() {
         const std::string out = dir + "/tools-" + std::to_string(k++) + ".wav";
@@ -6275,36 +5555,6 @@ static void test_per_strip_tools()
     pass("per-strip tools (R-MIX-20): phase the sound negated, width 0 one channel, 200 the side doubled — sample-exact, untouched at their defaults; solo-safe a bus's; the mono check the speakers', never the render's");
 }
 
-static void test_solo_safe_keeps_a_tail()
-{
-    // R-MIX-20: a solo begun while playing silences what it does not feed — a bus's echoes cut off at once; a
-    // solo-safe bus keeps running: its echoes go on (its source silenced all the same)
-    auto run = [&](bool safe) {
-        Run r;
-        r.ok("project new " + freshSong(safe ? "safe" : "unsafe") + " --bpm 120");
-        r.ok("strip add --kind audio --name Empty");                        // ch_2: soloed later — it plays nothing
-        r.ok("clip add --instrument synth --at 0 --length 1");             // ch_3: a short note
-        r.ok("notes add pt_1 \"C4@0:0.25\"");
-        r.ok("strip add --kind bus --name Echo");                           // ch_4
-        r.ok("route ch_3 --to ch_4");
-        r.ok("device add ch_4 --type delay");                               // dv_2
-        r.ok("set dv_2.time=200 dv_2.feedback=0.9 dv_2.mix=1");
-        if (safe) r.ok("set ch_4.soloSafe=true");
-        r.fake.capture->frames = 0;
-        r.ok("transport play --from 0");
-        waitFrames(r, 24000);                                               // the note sounded; its echoes going
-        r.ok("set ch_2.solo=true");
-        const long long mark = r.fake.capture->frames.load();
-        waitFrames(r, mark + 24000);
-        r.ok("transport stop");
-        return peakOf(r.fake.capture->sink, 2 * (size_t)(mark + 4800), 2 * (size_t)(mark + 24000));
-    };
-    const float cut = run(false), kept = run(true);
-    std::printf("    after a solo begins: a bus's echoes %.2g; a solo-safe bus's %.4f\n", cut, kept);
-    assert(cut == 0.0f && kept > 0.001f);
-    pass("solo-safe (R-MIX-20): a solo begun while playing cuts a bus's echoes at once — a solo-safe bus's go on");
-}
-
 static void test_versions_of_a_song()
 {
     // R-VER-1…4 (Round 15, part 2): a version made and opened in one line; an edit on it stored as what it changes, main
@@ -6314,7 +5564,7 @@ static void test_versions_of_a_song()
     const std::string dir = scratch(), song = freshSong("versions");
     Run r;
     r.ok("project new " + song + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 8");                 // ch_2, ac_1
+    r.ok("clip add --instrument pulsar --at 0 --length 8");                 // ch_2, ac_1
     r.ok("notes add pt_1 \"C3@0:8 G3@0:8\"");
     r.ok("project save");
     int k = 0;
@@ -6417,8 +5667,8 @@ static void test_versions_of_a_song()
 
 static void test_collect_and_relink()
 {
-    // R-COLLECT-1 (Round 16, part 1): what the song names — main and every version, an .sfz's sounds too — listed;
-    // collected into Samples/ as ONE edit (two files of one name kept apart, an .sfz with its sounds, a version's own
+    // R-COLLECT-1 (Round 16, part 1): what the song names — main and every version, a drum's sound too — listed;
+    // collected into Samples/ as ONE edit (two files of one name kept apart, a drum's sound, a version's own
     // clip, a missing file named and left); a dry run changes nothing and leaves the song saved (D-23); relinked by a
     // folder search, by a file, one clip; missing[] says what is gone; Collect and Save is one line
     const std::string root = scratch() + "/collect";
@@ -6434,17 +5684,15 @@ static void test_collect_and_relink()
     put(root + "/lib/b/kick.wav", "KICK-B");
     put(root + "/lib/snare.wav", "SNARE");
     put(root + "/lib/hat.wav", "HAT");
-    put(root + "/lib/Keys/keys.sfz", "<region> sample=samples/c4.wav key=60\n<region> sample=samples/e4.wav key=64\n<region> sample=samples/gone.wav key=67\n");
-    put(root + "/lib/Keys/samples/c4.wav", "C4");
-    put(root + "/lib/Keys/samples/e4.wav", "E4");
+    put(root + "/lib/Keys/drum.wav", "DRUM");
     put(root + "/found/deep/hat.wav", "HAT, FOUND");
     fs::create_directories(root + "/song/Samples");
     put(root + "/song/Samples/kick.wav", "SOMEONE ELSE'S KICK");            // in the way: never written over
     const std::string song = root + "/song/Collect.slp";
     Run r;
     r.ok("project new " + song + " --bpm 120");
-    r.ok("clip add --instrument multisample --at 0 --length 4");            // ch_2, dv_1
-    r.ok("set dv_1.sample=" + root + "/lib/Keys/keys.sfz");
+    r.ok("clip add --instrument drumfactory --at 0 --length 4");            // ch_2, dv_1: a drum with its sound
+    r.ok("set dv_1.sample=" + root + "/lib/Keys/drum.wav");
     r.ok("clip add --src " + root + "/lib/a/kick.wav --at 0");              // ac_2
     r.ok("clip add --src " + root + "/lib/b/kick.wav --at 4");              // ac_3: another file of that name
     r.ok("version new Alt --open");
@@ -6455,7 +5703,7 @@ static void test_collect_and_relink()
     r.ok("project save");
     const std::string files = r.ok("project files");
     std::printf("%s", files.c_str());
-    assert(contains(files, root + "/lib/a/kick.wav  \xC2\xB7 outside  \xC2\xB7 ac_2") && contains(files, "keys.sfz  \xC2\xB7 outside  \xC2\xB7 dv_1"));
+    assert(contains(files, root + "/lib/a/kick.wav  \xC2\xB7 outside  \xC2\xB7 ac_2") && contains(files, "drum.wav  \xC2\xB7 outside  \xC2\xB7 dv_1"));
     assert(contains(files, "snare.wav  \xC2\xB7 outside  \xC2\xB7 vr_1:ac_4") && contains(files, "hat.wav  \xC2\xB7 missing  \xC2\xB7 ac_5"));
     assert(r.ok("project files --missing") == root + "/lib/hat.wav  \xC2\xB7 missing  \xC2\xB7 ac_5\n");
     const auto &missing = r.svc.model().missing;
@@ -6470,13 +5718,13 @@ static void test_collect_and_relink()
     const std::string out = r.ok("project collect");
     std::printf("%s", out.c_str());
     assert(contains(out, "collected 4 files into Samples/:") && contains(out, "\xE2\x86\x92 Samples/kick 2.wav") && contains(out, "\xE2\x86\x92 Samples/kick 3.wav"));
-    assert(contains(out, "\xE2\x86\x92 Samples/keys/keys.sfz (and 2 sounds)") && contains(out, "its sound samples/gone.wav is missing"));
+    assert(contains(out, "drum.wav \xE2\x86\x92 Samples/drum.wav"));
     assert(contains(out, "missing \xE2\x80\x94 relink them") && contains(out, "hat.wav \xE2\x80\x94 ac_5"));
     assert(slurp(root + "/song/Samples/kick.wav") == "SOMEONE ELSE'S KICK");
     assert(slurp(root + "/song/Samples/kick 2.wav") == "KICK-A" && slurp(root + "/song/Samples/kick 3.wav") == "KICK-B");
-    assert(slurp(root + "/song/Samples/keys/samples/e4.wav") == "E4" && slurp(root + "/song/Samples/snare.wav") == "SNARE");
+    assert(slurp(root + "/song/Samples/drum.wav") == "DRUM" && slurp(root + "/song/Samples/snare.wav") == "SNARE");
     const Project *p = r.svc.project();
-    assert(p->clip("ac_2")->src == "Samples/kick 2.wav" && p->clip("ac_3")->src == "Samples/kick 3.wav" && p->rack("ch_2")->devices[0].sample == "Samples/keys/keys.sfz");
+    assert(p->clip("ac_2")->src == "Samples/kick 2.wav" && p->clip("ac_3")->src == "Samples/kick 3.wav" && p->rack("ch_2")->devices[0].sample == "Samples/drum.wav");
     r.ok("version open Alt");
     assert(r.svc.project()->clip("ac_4")->src == "Samples/snare.wav" && r.svc.project()->clip("ac_2")->src == "Samples/kick 2.wav");
     r.ok("version open main");
@@ -6512,7 +5760,7 @@ static void test_collect_and_relink()
     assert(r.svc.model().dirty);
     assert(contains(r.ok("project collect --save"), "Samples/snare.wav \xE2\x80\x94 already there")); // the same bytes: reused
     assert(!r.svc.model().dirty && contains(slurp(song), "src=Samples/snare.wav"));
-    pass("collect and relink (R-COLLECT-1): every file named, every version's too, listed; collected into Samples/ as ONE edit — two kick.wav kept apart and a stranger's left alone, the same bytes reused, an .sfz with its sounds, a version's own clip, the missing named; a dry run changes nothing (D-23); relinked by a folder, a file, a clip; missing[]; Collect and Save one line");
+    pass("collect and relink (R-COLLECT-1): every file named, every version's too, listed; collected into Samples/ as ONE edit — two kick.wav kept apart and a stranger's left alone, the same bytes reused, a drum's sound, a version's own clip, the missing named; a dry run changes nothing (D-23); relinked by a folder, a file, a clip; missing[]; Collect and Save one line");
 }
 
 static void test_the_session_grid()
@@ -6522,7 +5770,7 @@ static void test_the_session_grid()
     // slots go with it; a pattern a slot plays is not deleted from under it; launchQuantize; on a version, its own
     Run r;
     r.ok("project new " + freshSong("session") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");                 // ch_2, pt_1, ac_1
+    r.ok("clip add --instrument pulsar --at 0 --length 4");                 // ch_2, pt_1, ac_1
     r.ok("pattern new --name Fill --length 2");                            // pt_2
     r.ok("clip add --src " + scratch() + "/loop.wav --at 0");              // ch_3 (audio), ac_2
     r.ok("strip add --kind bus --name Verb");                              // ch_4
@@ -6581,7 +5829,7 @@ static void test_launching_is_heard()
     Run r;
     const std::string dir = scratch();
     r.ok("project new " + freshSong("launch") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 32");                // ch_2, pt_1: the arrangement plays A2 each beat
+    r.ok("clip add --instrument pulsar --at 0 --length 32");                // ch_2, pt_1: the arrangement plays A2 each beat
     r.ok("set pt_1.length=1");
     r.ok("notes add pt_1 \"A2@0:0.5\"");                                   // (a note held across a return is not restarted, as after a seek)
     r.ok("set dv_1.amp.release=10");                                       // a short release: a switch is sharp to measure
@@ -6619,7 +5867,7 @@ static void test_launching_is_heard()
     assert(!r.svc.model().dirty);                                           // live: not an edit
     // an edit that rebuilds the engine: the slot plays on through the swap
     const int swaps = tr.swaps;
-    r.ok("device add ch_2 --type reverb");
+    r.ok("strip add --kind bus --name Swap");                               // a new strip: the graph rebuilt
     const size_t beatAfter = (size_t)(r.fake.capture->frames.load() / 24000 + 2) * 24000; // a beat's start, after the swap
     waitFrames(r, (long long)beatAfter + 24000);
     r.ok("wait 0.05");
@@ -6680,7 +5928,7 @@ static void test_launches_are_recorded_into_the_arrangement()
     const std::string dir = scratch();
     r.ok("project new " + freshSong("launch-rec") + " --bpm 120");
     assert(contains(r.no("transport record"), "launch slots of the session grid"));
-    r.ok("clip add --instrument synth --at 0 --length 32");                // ch_2, pt_1, ac_1: A2 A2 C3, every 3 beats
+    r.ok("clip add --instrument pulsar --at 0 --length 32");                // ch_2, pt_1, ac_1: A2 A2 C3, every 3 beats
     r.ok("set pt_1.length=3 dv_1.amp.release=10");
     r.ok("notes add pt_1 \"A2@0:0.5 A2@1:0.5 C3@2:0.5\"");                 // (8 is not a multiple of 3: the tail starts on C3)
     r.ok("pattern new --name Lead --length 1");                            // pt_2: F#5
@@ -6717,10 +5965,11 @@ static void test_launches_are_recorded_into_the_arrangement()
     const auto &L = r.fake.written[out][0];
     const auto &sink = r.fake.capture->sink;
     double worst = 0, heard = 0;
+    const size_t lag = (size_t)arstro::DeviceRegistry::create("pulsar")->latency(); // heard as played; a render trims it (R-MIX-17)
     for (size_t i = 0; i < 9 * 24000; ++i)
     {
-        worst = std::max(worst, (double)std::fabs(L[i] - sink[2 * i]));
-        heard = std::max(heard, (double)std::fabs(sink[2 * i]));
+        worst = std::max(worst, (double)std::fabs(L[i] - sink[2 * (i + lag)]));
+        heard = std::max(heard, (double)std::fabs(sink[2 * (i + lag)]));
     }
     std::printf("    rendered vs heard over 9 beats: largest difference %.3g (of %.3f)\n", worst, heard);
     assert(heard > 0.05 && worst < 1e-6);
@@ -6749,9 +5998,9 @@ static void test_per_strip_tools_live()
     // says each
     Run r;
     r.ok("project new " + freshSong("tools-live") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 8");                 // ch_2: held, through a reverb
+    r.ok("clip add --instrument pulsar --at 0 --length 8");                 // ch_2: held, through its own reverb
     r.ok("notes add pt_1 \"C3@0:8 G3@0:8\"");
-    r.ok("device add ch_2 --type reverb");
+    r.ok("set dv_1.reverb.on=on");
     r.ok("strip add --kind bus --name Verb");                               // ch_3
     auto swaps = [&] { r.ok("wait 0.02"); return r.svc.model().transport.swaps; };
     r.fake.capture->frames = 0;
@@ -6797,15 +6046,13 @@ static void test_freeze_and_bounce()
     Run r;
     const std::string song = freshSong("freeze"), dir = scratch();
     r.ok("project new " + song + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");
+    r.ok("clip add --instrument pulsar --at 0 --length 4");
     r.ok("notes add pt_1 \"C4@0:2 E4@1:2 G4@2:2\"");
     const std::string ch = r.clip("ac_1")->track;
-    r.ok("clip add --instrument synth --at 0 --length 4"); // another strip's clip: no warning of it
-    r.ok("device add " + ch + " --type chorus");
-    r.ok("device add " + ch + " --type limiter"); // its lookahead: the file is trimmed to start on time
+    r.ok("clip add --instrument pulsar --at 0 --length 4"); // another strip's clip: no warning of it
+    r.ok("set dv_1.chorus.on=on");               // Pulsar's rack; its voice's latency: the file is trimmed to start on time
     r.ok("set " + ch + ".gain=-6 " + ch + ".pan=0.3");
     const std::string verb = firstLine(r.ok("strip add --kind bus --name Verb"));
-    r.ok("device add " + verb + " --type reverb");
     r.ok("send add " + ch + " --to " + verb + " --gain -9");
     assert(contains(r.no("strip freeze " + verb), "is fed by"));
     assert(contains(r.no("strip freeze ch_99"), "no strip"));
@@ -6828,7 +6075,7 @@ static void test_freeze_and_bounce()
     for (float v : before[0]) peak = std::max(peak, std::fabs(v));
     assert(peak > 0.05f);
     const std::string said = r.ok("strip freeze " + ch);
-    const std::string file = "Frozen/Basic Synth " + ch + ".wav";
+    const std::string file = "Frozen/Pulsar " + ch + ".wav";
     assert(said == ch + " frozen into " + file + "\n" && r.strip(ch)->frozen == file && contains(r.text(), "frozen=\"" + file + "\""));
     assert(r.fake.written.count(dir + "/" + file) && r.fake.written[dir + "/" + file][0].size() > 96000); // the song and its tail
     const auto frozen = render("fz-frozen");
@@ -6857,8 +6104,8 @@ static void test_freeze_and_bounce()
     const std::string out = r.ok("strip bounce " + ch);
     assert(contains(out, "made: strip=") && r.svc.model().strips.size() == strips + 1 && r.strip(ch)->frozen.empty());
     const ClipModel *bc = r.clip(firstLine(out));
-    assert(bc && bc->src == "Bounces/Basic Synth 1.wav" && bc->at == 0.0 && bc->track != ch);
-    assert(r.fake.written.count(dir + "/Bounces/Basic Synth 1.wav"));
+    assert(bc && bc->src == "Bounces/Pulsar 1.wav" && bc->at == 0.0 && bc->track != ch);
+    assert(r.fake.written.count(dir + "/Bounces/Pulsar 1.wav"));
     // a frozen file that cannot be read: the song opens, the strip is silent, and the render says why
     r.ok("strip freeze " + ch);
     r.ok("project save");
@@ -6888,7 +6135,7 @@ static void test_scale_lock_places_and_moves_notes_on_the_scale()
     // is that degree's own triad), moved notes on to its next pitch the way they went; a move in time keeps a pitch
     Run r;
     r.ok("project new " + freshSong("scale") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");          // ch_2 dv_1 ac_1 pt_1
+    r.ok("clip add --instrument pulsar --at 0 --length 4");          // ch_2 dv_1 ac_1 pt_1
     r.ok("note add pt_1 --pitch C#4 --at 3");                       // written before the lock: it stays
     assert(r.ok("pattern scale pt_1 C major") == "C major: C D E F G A B\n");
     assert(r.ok("pattern scale pt_1 Bb dorian") == "A# dorian: A# C C# D# F G G#\n");
@@ -6935,7 +6182,7 @@ static void test_note_chance_is_rolled_per_pass_and_the_render_stays_pure()
     // two clips of one pattern apart, the song's MIDI file what the render plays; set by a token, a selection, one note
     Run r;
     r.ok("project new " + freshSong("chance") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 32");         // ch_2 dv_1 ac_1 pt_1: a 4-beat pattern, 8 passes
+    r.ok("clip add --instrument pulsar --at 0 --length 32");         // ch_2 dv_1 ac_1 pt_1: a 4-beat pattern, 8 passes
     sineSynth(r, "dv_1");
     r.ok("set dv_1.amp.release=5");
     r.ok("notes add pt_1 \"A4@0:0.25:100:0.5 A4@1:0.25:100:0.5 A4@2:0.25:100:0.5 A4@3:0.25:100:0.5\"");
@@ -6987,7 +6234,7 @@ static void test_the_note_tools_humanise_groove_legato_arpeggiate()
     // notes writes the same notes
     Run r;
     r.ok("project new " + freshSong("tools") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");          // pt_1
+    r.ok("clip add --instrument pulsar --at 0 --length 4");          // pt_1
     r.ok("notes add pt_1 \"C4@0 D4@0.5 E4@1 F4@1.5 G4@2 A4@2.5 B4@3 C5@3.5\" --vel 80");
     const std::string straight = notesText(r, "pt_1");
     // humanise: seeded, bounded, reproducible; --notes keeps the rest
@@ -7082,9 +6329,10 @@ static void test_loop_and_seek()
 {
     Run r;
     r.ok("project new " + freshSong("loop") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument drums");
+    r.ok("strip add --kind instrument --instrument drumfactory");
     r.ok("clip add --strip ch_2 --length 8");
     r.ok("note add pt_1 --pitch 36 --at 0");                    // one kick at beat 0 of a 4-beat pattern
+    r.ok("set dv_1.fade.start=0 dv_1.fade.length=200");         // the 808 faded short: gone before the next beat
     r.ok("transport loop 0 1");                                 // loop the first beat: a kick every beat
     r.ok("transport play");
     waitFrames(r, 4 * 24000 + 1000);
@@ -7107,7 +6355,7 @@ static void test_stop_returns_to_the_cue_or_stays()
 {
     Run r;
     r.ok("project new " + freshSong("cue") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument drums");
+    r.ok("strip add --kind instrument --instrument drumfactory");
     r.ok("clip add --strip ch_2 --length 16");
     const auto &t = r.svc.model().transport;
     // the time bar put at beat 6: the cue
@@ -7157,9 +6405,10 @@ static void test_a_clip_plays_looped_and_gives_the_songs_loop_back()
 {
     Run r;
     r.ok("project new " + freshSong("cliploop") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument drums");
+    r.ok("strip add --kind instrument --instrument drumfactory");
     r.ok("clip add --strip ch_2 --at 8 --length 2");             // ac_1: beats 8 … 10
     r.ok("note add pt_1 --pitch 36 --at 0");                    // a kick on the clip's first beat
+    r.ok("set dv_1.fade.start=0 dv_1.fade.length=200");         // the 808 faded short: gone before the next beat
     r.ok("transport loop 0 4");                                 // the song's own loop
     r.ok("transport play --clip ac_1");
     const auto &t = r.svc.model().transport;
@@ -7211,7 +6460,7 @@ static void test_a_bound_value_is_published_live()
     r.ok("auto create ch_2.gain");                                     // au_1: 0 dB at beats 0 and 16
     r.ok("auto point move au_1 --at 16 --value -32");                  // a ramp: −2 dB a beat
     r.ok("set project.masterGain=\"=ch_2.gain / 2\"");                 // a link reads the evaluated value: −1 dB a beat
-    r.ok("strip add --kind instrument --instrument synth");            // ch_3, dv_1: a device parameter formula too
+    r.ok("strip add --kind instrument --instrument pulsar");            // ch_3, dv_1: a device parameter formula too
     r.ok("clip add --strip ch_3 --length 16");
     r.ok("note add pt_1 --pitch 48 --at 0 --length 16");
     r.ok("set dv_1.filter.cutoff=\"=1000 + 500 * sin(beat)\"");
@@ -7363,9 +6612,9 @@ static void test_everything_made_is_said()
             assert(said);
         }
     };
-    check("strip add --kind instrument --instrument synth --name Bass", "ch_2\nmade: device=dv_1\n");
+    check("strip add --kind instrument --instrument pulsar --name Bass", "ch_2\nmade: device=dv_1\n");
     check("clip add --strip ch_2 --at 0 --length 8", "ac_1\nmade: pattern=pt_1 lane=ln_1\n");
-    check("clip add --instrument drums --at 0", "ac_2\nmade: strip=ch_3 device=dv_2 pattern=pt_2 lane=ln_2\n");
+    check("clip add --instrument drumfactory --at 0", "ac_2\nmade: strip=ch_3 device=dv_2 pattern=pt_2 lane=ln_2\n");
     check("clip add --src kick.wav --at 0", "ac_3\nmade: strip=ch_4 lane=ln_3\n");
     check("clip add --src kick.wav --at 4", "ac_4\n");                       // the same file: its strip, its lane — nothing else made
     check("clip add --strip ch_2 --pattern pt_1 --at 8", "ac_5\n");
@@ -7374,7 +6623,6 @@ static void test_everything_made_is_said()
     check("lane add Spare", "ln_4\n");
     check("auto create dv_1.filter.cutoff", "au_1\nmade: lane=ln_5 clip=ac_9\n"); // R-AUTO-14: its track and its clip
     check("send add ch_2 --to ch_1", "sd_1\n");
-    check("device add ch_2 --type reverb", "dv_3\n");
     pass("everything made is said: the id first (as before), then `made: strip=… device=… pattern=… lane=…`; each one announced by its own event (R-SVC-8)");
 }
 
@@ -7382,8 +6630,8 @@ static void test_notes_in_bulk_and_by_name()
 {
     Run r;
     r.ok("project new " + freshSong("bulk"));
-    r.ok("clip add --instrument synth --at 0 --length 8");                     // ch_2, pt_1
-    r.ok("clip add --instrument drums --at 0 --length 8");                     // ch_3, pt_2
+    r.ok("clip add --instrument pulsar --at 0 --length 8");                     // ch_2, pt_1
+    r.ok("clip add --instrument drumfactory --at 0 --length 8");                     // ch_3, pt_2
     const std::string before = r.text();
     const int depth = r.svc.model().undoDepth;
     // ONE line, one edit: names, numbers, defaults, per-note length and velocity
@@ -7401,18 +6649,14 @@ static void test_notes_in_bulk_and_by_name()
     assert(r.ok("undo") == "notes add pt_1 C2@0:0.5 Eb2@1:0.5:90 48@2 G2@3::70 Bb1@3.5\n");   // …that takes the whole line back
     assert(r.text() == before);
     r.ok("redo");
-    // a kit's pads by name — case, spaces and hyphens ignored
-    assert(r.ok("notes add pt_2 \"Kick@0 snare@1 closed-hat@0.5 OPENHAT@1.5 low_tom@3\"") == "5 notes\n");
-    std::set<int> pads;
-    for (const auto &x : r.svc.model().patterns[1].notes) pads.insert(x.pitch);
-    assert(pads == std::set<int>({36, 38, 42, 46, 41}));
+    // no instrument offered is a kit (R-INST-16): a pad's name is no pitch, on a drum too
+    assert(contains(r.no("notes add pt_2 \"Kick@0\""), "`Kick` is not a pitch"));
     // a bad token is refused BY NAME, and nothing of the line lands (no event either)
     const std::string mid = r.text();
     r.events.clear();
     assert(r.no("notes add pt_1 \"C4@0 D4@1 X9@2\"") ==
            "note 3 `X9@2`: `X9` is not a pitch (a number 0–127, or a name: C4 = 60, F#3, Bb2); pt_1 plays through no kit, so a pad name does not apply — nothing was added");
     assert(contains(r.no("notes add pt_1 C4@0 D4@x"), "note 2 `D4@x`: `D4@x`: the beat `x` is not a number"));
-    assert(contains(r.no("notes add pt_2 \"kick@0 kik@1\""), "note 2 `kik@1`: `kik` is not a pitch (60, C4, F#3) nor a pad of drums (pads: kick rim snare clap low-tom closed-hat mid-tom open-hat high-tom crash ride cowbell)"));
     assert(contains(r.no("notes add pt_1 kick@0"), "`kick` is not a pitch"));     // a synth has no pads
     assert(contains(r.no("notes add pt_9 C4@0"), "no pattern `pt_9`"));
     assert(r.text() == mid);
@@ -7422,8 +6666,6 @@ static void test_notes_in_bulk_and_by_name()
     r.ok("note move pt_1 --pitch F#4 --at 2 --to-pitch G4");
     assert(contains(r.no("note delete pt_1 --pitch F#4 --at 2"), "no note 66"));
     r.ok("note delete pt_1 --pitch G4 --at 2");
-    r.ok("note add pt_2 --pitch cowbell --at 2");
-    assert(contains(r.no("note add pt_2 --pitch bell --at 2"), "pads: kick"));
     assert(contains(r.no("note add pt_1 --pitch 128 --at 0"), "0–127"));
     // chords: one line, one edit
     const size_t had = r.svc.model().patterns[0].notes.size();
@@ -7442,16 +6684,16 @@ static void test_notes_in_bulk_and_by_name()
     assert(contains(r.no("note add pt_1 --chord Cm13 --at 0"), "unknown chord `Cm13`: after the root comes one of (major), m, 5, dim, aug"));
     assert(contains(r.no("note add pt_1 --chord C --pitch 60 --at 0"), "without --pitch"));
     assert(contains(r.no("note add pt_1 --pitch 60 --at 0 --inversion 1"), "shape a --chord"));
-    pass("notes add: many notes by name in ONE edit (one undo), a bad token refused by name with nothing landed; pads by name; pitch names in note add/delete/move; chords with --octave/--inversion (R-SVC-8)");
+    pass("notes add: many notes by name in ONE edit (one undo), a bad token refused by name with nothing landed; pitch names in note add/delete/move; chords with --octave/--inversion (R-SVC-8)");
 }
 
 static void test_steps_and_pattern_edits()
 {
     Run r;
     r.ok("project new " + freshSong("steps"));
-    r.ok("clip add --instrument drums --at 0 --length 16");                     // ch_2, pt_1
-    assert(r.ok("pattern steps pt_1 --pitch kick \"x...x...x...x...\"") == "4 notes\n");
-    assert(r.ok("pattern steps pt_1 --pitch closed-hat \"..x. ..x. ..x. ..X.\" --vel 70") == "4 notes\n");
+    r.ok("clip add --instrument drumfactory --at 0 --length 16");                     // ch_2, pt_1
+    assert(r.ok("pattern steps pt_1 --pitch 36 \"x...x...x...x...\"") == "4 notes\n");
+    assert(r.ok("pattern steps pt_1 --pitch 42 \"..x. ..x. ..x. ..X.\" --vel 70") == "4 notes\n");
     auto at = [&](int pitch) {
         std::vector<std::pair<double, int>> v;
         for (const auto &n : r.svc.model().patterns[0].notes)
@@ -7461,18 +6703,18 @@ static void test_steps_and_pattern_edits()
     assert(at(36) == (std::vector<std::pair<double, int>>{{0, 100}, {1, 100}, {2, 100}, {3, 100}}));
     assert(at(42) == (std::vector<std::pair<double, int>>{{0.5, 70}, {1.5, 70}, {2.5, 70}, {3.5, 127}})); // X = an accent
     // the row REPLACES that pitch in its span — and only that pitch, only that span
-    r.ok("pattern steps pt_1 --pitch kick \"x.x.\" --step 0.5");                 // beats 0 … 2
+    r.ok("pattern steps pt_1 --pitch 36 \"x.x.\" --step 0.5");                 // beats 0 … 2
     assert(at(36) == (std::vector<std::pair<double, int>>{{0, 100}, {1, 100}, {2, 100}, {3, 100}}));
     r.ok("pattern steps pt_1 --pitch 36 \"X..x\" --step 0.5 --at 2");            // beats 2 … 4
     assert(at(36) == (std::vector<std::pair<double, int>>{{0, 100}, {1, 100}, {2, 127}, {3.5, 100}}) && at(42).size() == 4);
     for (const auto &n : r.svc.model().patterns[0].notes)
         if (n.pitch == 36 && n.at == 3.5) assert(n.length == 0.5);               // a note lasts a step
-    assert(contains(r.no("pattern steps pt_1 --pitch kick \"x..y\""), "`y`"));
+    assert(contains(r.no("pattern steps pt_1 --pitch 36 \"x..y\""), "`y`"));
     assert(contains(r.no("pattern steps pt_1 \"x...\""), "needs --pitch"));
-    assert(contains(r.no("pattern steps pt_1 --pitch kick \"x...\" --step 0"), "--step must be more than 0"));
+    assert(contains(r.no("pattern steps pt_1 --pitch 36 \"x...\" --step 0"), "--step must be more than 0"));
     // duplicate: a NEW pattern, the same notes
     assert(r.ok("pattern duplicate pt_1") == "pt_2\n");
-    assert(r.svc.model().patterns[1].name == "Drum Machine copy" && r.svc.model().patterns[1].notes.size() == r.svc.model().patterns[0].notes.size());
+    assert(r.svc.model().patterns[1].name == "Drum Factory copy" && r.svc.model().patterns[1].notes.size() == r.svc.model().patterns[0].notes.size());
     // transpose, refused whole when a note would leave 0–127
     r.ok("pattern transpose pt_2 --semi 12");
     assert(r.svc.model().patterns[1].notes[0].pitch == 48);
@@ -7485,12 +6727,12 @@ static void test_steps_and_pattern_edits()
     assert(r.ok("pattern clear pt_2") == "8 notes removed\n" && r.svc.model().patterns[1].notes.empty());
     // the audit: an empty pattern, an unused one, notes past the end — a note written past the end grows the
     // pattern (R-ROLL-9), so the end is set back over it by hand, as a song saved before could have it
-    assert(contains(r.ok("note add pt_1 --pitch kick --at 6"), "pt_1 grew to 8 beats"));
+    assert(contains(r.ok("note add pt_1 --pitch 36 --at 6"), "pt_1 grew to 8 beats"));
     r.ok("set pt_1.length=4");
     const std::string a = r.ok("audit");
-    assert(contains(a, "empty pattern: pt_2 (Drum Machine copy) has no notes"));
-    assert(contains(a, "unused pattern: pt_2 (Drum Machine copy) — no clip plays it"));
-    assert(contains(a, "past its end: pt_1 (Drum Machine) has 1 note(s) starting at or after beat 4.0"));
+    assert(contains(a, "empty pattern: pt_2 (Drum Factory copy) has no notes"));
+    assert(contains(a, "unused pattern: pt_2 (Drum Factory copy) — no clip plays it"));
+    assert(contains(a, "past its end: pt_1 (Drum Factory) has 1 note(s) starting at or after beat 4.0"));
     // delete: refused while a clip plays it, naming the clips
     r.ok("clip duplicate ac_1");
     assert(r.no("pattern delete pt_1") == "pt_1 is played by ac_1, ac_2 — delete those clips (or `clip unique` them) first");
@@ -7504,7 +6746,7 @@ static void test_a_clip_joins_its_strips_lane()
 {
     Run r;
     r.ok("project new " + freshSong("lanes"));
-    r.ok("clip add --instrument synth --at 0 --length 4");                    // ch_2 on a new lane ln_1
+    r.ok("clip add --instrument pulsar --at 0 --length 4");                    // ch_2 on a new lane ln_1
     r.ok("clip add --strip ch_2 --at 4 --length 4");                          // no --lane: ch_2's lane, not a new one
     r.ok("clip add --src kick.wav --at 0");                                   // a new strip: a new lane ln_2
     r.ok("clip add --src kick.wav --at 2");                                   // its strip has clips: ln_2
@@ -7529,18 +6771,17 @@ static void test_an_instruments_groups_are_titled()
     // R-UI-12: the model carries the registry's group titles (REQ-device-10), so a face can draw sections
     Run r;
     r.ok("project new " + freshSong("groups"));
-    r.ok("clip add --instrument synth --at 0");                              // dv_1
-    r.ok("device add ch_2 --type reverb");                                   // dv_2, an effect
+    r.ok("clip add --instrument pulsar --at 0");                              // dv_1
     const auto &d = r.svc.model().strips[0].devices;
     auto title = [&](const DeviceModel &dm, const std::string &prefix) {
         for (const auto &g : dm.groups)
             if (g.prefix == prefix) return g.label;
         return std::string("-");
     };
-    assert(d[0].type == "synth" && title(d[0], "osc1") == "Oscillator 1" && title(d[0], "fenv") == "Filter Envelope" && title(d[0], "") == "Mix & Output");
-    assert(d[1].type == "reverb" && d[1].groups.empty());
+    assert(d[0].type == "pulsar" && title(d[0], "osc1") == "Oscillator 1" && title(d[0], "fenv") == "Filter Envelope" && title(d[0], "") == "Output" &&
+           title(d[0], "reverb") == "Reverb");
     assert(contains(r.ok("state print --json"), "\"label\": \"Filter Envelope\""));
-    pass("an instrument's parameter groups arrive titled by the registry (Oscillator 1 … Mix & Output); an effect's have none (R-UI-12)");
+    pass("an instrument's parameter groups arrive titled by the registry (Oscillator 1 … Output, its rack's Reverb) (R-UI-12)");
 }
 
 // R-CLIP-9: a copy can go to another lane in the same line — the move's rule: onto an instrument's track a MIDI copy
@@ -7549,8 +6790,8 @@ static void test_a_clip_copied_onto_another_lane()
 {
     Run r;
     r.ok("project new " + freshSong("copylane"));
-    r.ok("clip add --instrument drums --at 0 --length 4");                   // ac_1 on ch_2's track ln_1
-    r.ok("clip add --instrument synth --at 0 --length 4");                   // ac_2 on ch_3's track ln_2
+    r.ok("clip add --instrument drumfactory --at 0 --length 4");                   // ac_1 on ch_2's track ln_1
+    r.ok("clip add --instrument pulsar --at 0 --length 4");                   // ac_2 on ch_3's track ln_2
     r.ok("lane add Extra");                                                   // ln_3: a plain lane
     r.ok("clip add --src kick.wav --at 0 --lane ln_3");                     // ac_3: audio
     // a MIDI clip copied onto the synth's track: it plays through the synth, the drum pattern still linked
@@ -7577,7 +6818,7 @@ static void test_a_selection_of_clips_is_copied_and_deleted_in_one_edit()
 {
     Run r;
     r.ok("project new " + freshSong("selection"));
-    const std::string m = firstLine(r.ok("clip add --instrument synth --at 0 --length 4"));      // on ch_2's track
+    const std::string m = firstLine(r.ok("clip add --instrument pulsar --at 0 --length 4"));      // on ch_2's track
     const std::string ln = firstLine(r.ok("lane add Extra"));
     const std::string a = firstLine(r.ok("clip add --src kick.wav --at 2 --length 2 --lane " + ln)); // audio on a plain lane
     r.ok("auto create ch_2.gain");
@@ -7637,7 +6878,7 @@ static void test_midi_files()
     Run r;
     const std::string dir = scratch();
     r.ok("project new " + freshSong("midi") + " --bpm 120");
-    r.ok("clip add --instrument synth --at 0 --length 4");
+    r.ok("clip add --instrument pulsar --at 0 --length 4");
     const std::string pt = r.svc.model().clips[0].pattern;
     r.ok("notes add " + pt + " \"C4@0:1:90 E4@0.5:0.25:70 G4@1.3333:0.6667:100 C5@3.75:0.25:127\"");
     auto notesOf = [&](const std::string &id) {
@@ -7721,7 +6962,7 @@ static void test_midi_files()
     assert(onTrack);
     assert(contains(r.ok("undo"), "pattern import"));                    // one edit: the pattern and the clip together
     // on empty space: a new instrument of it
-    const std::string drums = r.ok("pattern import " + made + " --track 1 --instrument drums --at 4");
+    const std::string drums = r.ok("pattern import " + made + " --track 1 --instrument drumfactory --at 4");
     assert(contains(drums, " clip=") && contains(drums, "made: strip="));
     // the song, as it plays: a 4-beat pattern on an 8-beat clip at beat 8 is its notes twice, from beat 8
     r.ok("clip add --strip " + r.svc.model().clips[0].track + " --pattern " + pt + " --at 8 --length 8");
@@ -7751,11 +6992,11 @@ static void test_instrument_tracks()
         return nullptr;
     };
     // an instrument's first clip makes its track, which shows the strip's name — and follows a rename (D-2)
-    assert(r.ok("clip add --instrument synth --at 0 --length 4") == "ac_1\nmade: strip=ch_2 device=dv_1 pattern=pt_1 lane=ln_1\n");
-    assert(lane("ln_1")->strip == "ch_2" && !lane("ln_1")->ownName && lane("ln_1")->name == "Basic Synth");
+    assert(r.ok("clip add --instrument pulsar --at 0 --length 4") == "ac_1\nmade: strip=ch_2 device=dv_1 pattern=pt_1 lane=ln_1\n");
+    assert(lane("ln_1")->strip == "ch_2" && !lane("ln_1")->ownName && lane("ln_1")->name == "Pulsar");
     r.ok("set ch_2.name=Bass");
     assert(lane("ln_1")->name == "Bass");
-    r.ok("clip add --instrument synth --at 0 --length 4");                 // ch_3, ln_2
+    r.ok("clip add --instrument pulsar --at 0 --length 4");                 // ch_3, ln_2
     r.ok("set ch_3.name=Pad");
     assert(lane("ln_2")->strip == "ch_3");
     // put on a track: --strip implied; a pattern placed there plays through it
@@ -7779,7 +7020,7 @@ static void test_instrument_tracks()
     r.ok("clip add --src kick.wav --at 0");                                 // ch_4, its own plain lane ln_3
     assert(lane("ln_3")->strip.empty() && lane("ln_3")->name == "kick");
     assert(contains(r.no("clip move ac_5 --lane ln_1"), "ac_5 is audio — ln_1 is the track of ch_2 (Bass), an instrument"));
-    assert(contains(r.no("clip add --instrument drums --lane ln_1"), "a new instrument gets its own track: give --lane new"));
+    assert(contains(r.no("clip add --instrument drumfactory --lane ln_1"), "a new instrument gets its own track: give --lane new"));
     assert(contains(r.no("clip add --strip ch_2 --lane ln_2"), "a clip on it plays through ch_3; leave out --strip"));
     assert(contains(r.no("clip move ac_1 --lane ln_2 --strip ch_2"), "give --lane or --strip, not both"));
     // a plain lane is organisation only, as before
@@ -7795,7 +7036,7 @@ static void test_instrument_tracks()
     r.ok("set ln_5.strip=none");
     assert(lane("ln_5")->strip.empty() && lane("ln_5")->name == "Bass" && r.ok("get ln_5.strip") == "none\n");
     // relinked, its tracks go with its clips; deleted, its tracks become plain lanes
-    r.ok("clip add --instrument synth --at 0");                              // ch_5, ln_6
+    r.ok("clip add --instrument pulsar --at 0");                              // ch_5, ln_6
     r.ok("strip relink ch_3 --to ch_5");
     assert(lane("ln_2")->strip == "ch_5" && lane("ln_2")->name == "Pad");
     r.ok("strip delete ch_5 --with-clips");
@@ -7825,8 +7066,8 @@ static void test_a_song_from_before_tracks_adopts_them()
              "#atrack id=ch_2 name=Bass kind=instrument mixer=mx_1 order=0 gain=0.0 pan=0.0 out=ch_1\n"
              "#atrack id=ch_3 name=Lead kind=instrument mixer=mx_1 order=1 gain=0.0 pan=0.0 out=ch_1\n"
              "#atrack id=ch_4 name=kick kind=audio mixer=mx_1 order=2 gain=0.0 pan=0.0 out=ch_1\n"
-             "#arack track=ch_2\n  #aeffect id=dv_1 type=synth\n#arack track=ch_3\n  #aeffect id=dv_2 type=synth\n"
-             "#alane id=ln_1 name=\"Basic Synth\" order=0\n#alane id=ln_2 name=Hooks order=1\n#alane id=ln_3 name=Mixed order=2\n"
+             "#arack track=ch_2\n  #aeffect id=dv_1 type=pulsar\n#arack track=ch_3\n  #aeffect id=dv_2 type=pulsar\n"
+             "#alane id=ln_1 name=\"Pulsar\" order=0\n#alane id=ln_2 name=Hooks order=1\n#alane id=ln_3 name=Mixed order=2\n"
              "#alane id=ln_4 name=Drums order=3\n#alane id=ln_5 name=Empty order=4\n"
              "#apattern id=pt_1 name=A length=4.0\n"
              "#aclip id=ac_1 track=ch_2 lane=ln_1 pattern=pt_1 at=0.0\n#aclip id=ac_2 track=ch_2 lane=ln_1 pattern=pt_1 at=4.0\n"
@@ -7842,7 +7083,7 @@ static void test_a_song_from_before_tracks_adopts_them()
             if (l.id == id) return &l;
         return nullptr;
     };
-    assert(lane("ln_1")->strip == "ch_2" && lane("ln_1")->name == "Bass" && !lane("ln_1")->ownName); // made as "Basic Synth": now its strip's
+    assert(lane("ln_1")->strip == "ch_2" && lane("ln_1")->name == "Bass" && !lane("ln_1")->ownName); // made as "Pulsar": now its strip's
     assert(lane("ln_2")->strip == "ch_3" && lane("ln_2")->name == "Hooks" && lane("ln_2")->ownName); // a name of its own: kept
     assert(lane("ln_3")->strip.empty() && lane("ln_4")->strip.empty() && lane("ln_5")->strip.empty());
     int said = 0;
@@ -7857,29 +7098,28 @@ static void test_reading_a_song_back()
     Run r;
     const std::string song = freshSong("readback");
     r.ok("project new " + song + " --name \"Read Back\" --bpm 100");
-    r.ok("clip add --instrument synth --at 0 --length 8");                    // ch_2, dv_1, pt_1, ln_1
+    r.ok("clip add --instrument pulsar --at 0 --length 8");                    // ch_2, dv_1, pt_1, ln_1
     r.ok("notes add pt_1 \"C4@0:1 E4@1\"");
     r.ok("set dv_1.filter.cutoff=800 dv_1.osc1.wave=sine ch_2.gain=-6");
     r.ok("strip add --kind bus --name Verb");                                 // ch_3
-    r.ok("device add ch_3 --type reverb");                                    // dv_2
     r.ok("send add ch_2 --to ch_3 --gain -12");
     r.ok("project save");
     const int undo = r.svc.model().undoDepth;
     const std::string ls = r.ok("ls");
     assert(contains(ls, "song \"Read Back\" · 100.0 bpm · 4/4 · 8 beats\n"));
-    assert(contains(ls, "mixer mx_1 \"Sources\"\n  ch_2 \"Basic Synth\" instrument [synth dv_1] → ch_1 · gain -6.0 · sd_1 → ch_3 -12.0 dB\n"));
+    assert(contains(ls, "mixer mx_1 \"Sources\"\n  ch_2 \"Pulsar\" instrument [pulsar dv_1] → ch_1 · gain -6.0 · sd_1 → ch_3 -12.0 dB\n"));
     // R-MIX-4 amended (C6): a bus made on Buses is placed before Main and feeds it
-    assert(contains(ls, "mixer mx_2 \"Buses\"\n  ch_3 \"Verb\" bus [reverb dv_2] → ch_1\n  ch_1 \"Main\" bus → master\n"));
-    assert(contains(ls, "lane ln_1 \"Basic Synth\" · track of ch_2\n  ac_1 @0 len 8 pt_1 via ch_2\n")); // R-LANE-3
-    assert(contains(ls, "pattern pt_1 \"Basic Synth\" 4 beats · 2 notes · 1 clip\n"));
+    assert(contains(ls, "mixer mx_2 \"Buses\"\n  ch_3 \"Verb\" bus → ch_1\n  ch_1 \"Main\" bus → master\n"));
+    assert(contains(ls, "lane ln_1 \"Pulsar\" · track of ch_2\n  ac_1 @0 len 8 pt_1 via ch_2\n")); // R-LANE-3
+    assert(contains(ls, "pattern pt_1 \"Pulsar\" 4 beats · 2 notes · 1 clip\n"));
     const std::string dv = r.ok("show dv_1");
-    assert(contains(dv, "dv_1 synth (Basic Synth) on ch_2\n"));
-    assert(contains(dv, "  filter.cutoff 800.0 Hz  (default 2400.0)\n") && contains(dv, "  osc1.wave sine  (default saw)\n"));
+    assert(contains(dv, "dv_1 pulsar (Pulsar) on ch_2\n"));
+    assert(contains(dv, "  filter.cutoff 800.0 Hz  (default 20000.0)\n") && contains(dv, "  osc1.wave sine  (default saw)\n"));
     assert(!contains(dv, "filter.res"));                                      // a default is not shown
     assert(contains(r.ok("show ch_2"), "  gain -6.0 dB\n") && contains(r.ok("show ac_1"), "  pattern pt_1\n"));
     assert(contains(r.ok("show project"), "  bpm 100.0\n"));
     assert(r.no("show dv_9") == "no node `dv_9` (did you mean: dv_1?)");
-    assert(r.ok("pattern print pt_1") == "# pt_1 \"Basic Synth\" · 4 beats · 2 notes · played by ac_1\nC4@0:1:100  # 60\nE4@1:0.25:100  # 64\n");
+    assert(r.ok("pattern print pt_1") == "# pt_1 \"Pulsar\" · 4 beats · 2 notes · played by ac_1\nC4@0:1:100  # 60\nE4@1:0.25:100  # 64\n");
     const std::string compact = r.ok("state print --json --compact");
     assert(std::count(compact.begin(), compact.end(), '\n') == 1);            // one line
     assert(!contains(compact, "deviceTypes") && !contains(compact, "\"label\"") && !contains(compact, "\"min\"") && !contains(compact, "recents"));
@@ -7889,9 +7129,9 @@ static void test_reading_a_song_back()
     assert(!r.svc.model().dirty && r.svc.model().undoDepth == undo);
     assert(r.no("set dv_1.filter.cutoff=10") == "dv_1.filter.cutoff must be between 20.0 and 20000.0 Hz, got 10");
     assert(r.no("set dv_1.osc1.octave=1.5") == "dv_1.osc1.octave takes whole numbers, got 1.5");
-    assert(contains(r.no("set dv_1.osc1.wave=7"), "one of: sine, saw, square, triangle"));
+    assert(contains(r.no("set dv_1.osc1.wave=7"), "one of: saw, pulse, triangle, sine"));
     r.ok("set dv_1.osc1.wave=2");                                             // a choice by its index still reads
-    assert(r.ok("get dv_1.osc1.wave") == "square\n");
+    assert(r.ok("get dv_1.osc1.wave") == "triangle\n");
     Run home;
     assert(contains(home.no("ls"), "no song is open"));
     pass("ls / show / pattern print / state print --json --compact read a song back (ids, names, non-default values with units) without editing it; out-of-range values refused (R-SVC-8)");
@@ -7899,77 +7139,50 @@ static void test_reading_a_song_back()
 
 static void test_latency_is_compensated_and_a_render_starts_on_the_beat()
 {
-    // R-MIX-17. Two sources of the same tone (two files, two strips — R-MIX-2), a limiter on ONE: the other is
-    // delayed to meet it, so the mix is their sum to the bit; and a limiter on the master: the render still
-    // starts on beat 0 — the same bytes as with no limiter (under its ceiling a limiter is exactly its delay).
+    // R-MIX-17. Pulsar's voice is 15 samples late inside (its half-band, REQ-analog-1); an audio strip beside it is
+    // delayed to meet it, so the mix is their sum to the bit; the render starts on beat 0 (the lag trimmed), each stem
+    // from beat 0; live, what the device hears is the render, `outputLatency` later
     Run r;
     const std::string dir = scratch();
     r.ok("project new " + freshSong("latency") + " --bpm 120");
-    r.ok("clip add --src a.wav --at 0");                               // ch_2 → Main
-    r.ok("clip add --src b.wav --at 0");                               // ch_3 → Main, the same samples
-    r.ok("set ch_2.gain=-12 ch_3.gain=-12");                           // under every ceiling: no gain is reduced
-    auto render = [&](const std::string &name, const std::string &more = std::string()) {
-        const std::string out = dir + "/" + name + ".wav";
-        r.ok("render --out " + out + " --stems ch_2,ch_3 --ports --bits 32f" + more); // undithered: files compared to the bit
-        return std::make_tuple(r.fake.written[out], r.fake.written[dir + "/" + name + ".ch_2.wav"],
-                               r.fake.written[dir + "/" + name + ".ch_3.wav"], r.fake.written[dir + "/" + name + ".Main.wav"]);
-    };
+    r.ok("clip add --src a.wav --at 0");                               // ch_2 → Main: no latency of its own
+    r.ok("clip add --instrument pulsar --at 0 --length 2");            // ch_3, dv_1 → Main: 15 samples late inside
+    r.ok("set dv_1.osc1.wave=sine dv_1.amp.attack=0 dv_1.voice.phase=reset dv_1.voice.drift=0 ch_2.gain=-12 ch_3.gain=-12");
+    r.ok("notes add pt_1 \"A4@0:1\"");
+    const size_t lag = (size_t)arstro::DeviceRegistry::create("pulsar")->latency();
+    assert(lag == 15);
+    const std::string out = dir + "/latency.wav";
+    r.ok("render --out " + out + " --stems ch_2,ch_3 --ports --bits 32f"); // undithered: files compared to the bit
+    const auto &mix = r.fake.written[out][0], &a = r.fake.written[dir + "/latency.ch_2.wav"][0], &p = r.fake.written[dir + "/latency.ch_3.wav"][0];
+    const auto &port = r.fake.written[dir + "/latency.Main.wav"];
     auto onset = [](const std::vector<float> &x) {
         for (size_t i = 0; i < x.size(); ++i)
             if (std::fabs(x[i]) > 1e-4f) return (long long)i;
         return -1LL;
     };
-    const auto plain = render("plain");
-    r.ok("device add ch_2 --type limiter");                            // 96 samples of lookahead on ONE twin
-    const auto one = render("one");
-    const auto &mix = std::get<0>(one)[0], &a = std::get<1>(one)[0], &b = std::get<2>(one)[0];
-    assert(a == b && a == std::get<1>(plain)[0]);                       // each stem from beat 0, sample for sample
-    bool summed = mix.size() == a.size();
-    for (size_t i = 0; summed && i < mix.size(); ++i) summed = mix[i] == a[i] + b[i];
-    assert(summed && std::get<0>(one) == std::get<0>(plain));           // they meet at Main: the mix is their sum
-    r.ok("device remove dv_1");
-    r.ok("device add master --type limiter");                          // the master's lookahead: 96 samples
-    const auto master = render("master");
-    assert(onset(std::get<0>(master)[0]) == onset(std::get<0>(plain)[0]) && onset(std::get<0>(plain)[0]) < 48);
-    assert(std::get<0>(master) == std::get<0>(plain) && std::get<3>(master) == std::get<3>(plain)); // mix and port: the same bytes
-    assert(std::get<1>(master) == std::get<1>(plain));
+    std::printf("    onsets: the audio strip %lld, Pulsar's %lld\n", onset(a), onset(p));
+    assert(onset(a) >= 0 && onset(a) < 48 && std::llabs(onset(p) - onset(a)) <= 1); // each on beat 0: the lag trimmed (untrimmed: 15 later)
+    bool summed = mix.size() == a.size() && mix.size() == p.size();
+    for (size_t i = 0; summed && i < mix.size(); ++i)
+    {
+        summed = std::fabs(mix[i] - (a[i] + p[i])) < 1e-6f; // the engine sums in double; the stems are floats
+        if (!summed) std::printf("    frame %zu: mix %.9g, audio %.9g + Pulsar %.9g = %.9g\n", i, mix[i], a[i], p[i], a[i] + p[i]);
+    }
+    if (mix.size() != a.size() || mix.size() != p.size()) std::printf("    sizes: mix %zu audio %zu Pulsar %zu\n", mix.size(), a.size(), p.size());
+    assert(summed);                     // they meet at Main: the mix is their sum (a misaligned one is 1e-3 off)
     r.ok("render --out " + dir + "/exact.wav --from 1 --to 3");        // --to is exact, latency or not
     assert(r.fake.written[dir + "/exact.wav"][0].size() == 48000);
-    r.ok("render --out " + dir + "/all.wav --stems all");               // every strip a stem
-    assert(r.fake.written.count(dir + "/all.ch_1.wav") && r.fake.written.count(dir + "/all.ch_2.wav") && r.fake.written.count(dir + "/all.ch_3.wav"));
-    // live: what the device hears is the render, `outputLatency` later — the first 96 frames are the lookahead's
-    r.ok("transport play");
-    waitFrames(r, 48000);
-    r.ok("transport stop");
-    const auto &live = r.fake.capture->sink;
-    const auto &port = std::get<3>(master);
-    bool late = true;
-    for (size_t i = 0; i < 96; ++i) late &= live[2 * i] == 0.0f;
-    assert(port[0].size() == 28096);                                    // the tone's 24000 frames, a tail block
-    for (size_t i = 0; i < port[0].size(); ++i)
-    {
-        const bool same = live[2 * (i + 96)] == port[0][i] && live[2 * (i + 96) + 1] == port[1][i];
-        if (!same && late) std::printf("    frame %zu: live %g offline %g\n", i, live[2 * (i + 96)], port[0][i]);
-        late &= same;
-    }
-    assert(late);
-    // a lookahead moved WHILE playing re-plans the compensation (a new engine), never left stale: back on one
-    // twin, set to 5 ms (240 samples) as it plays, the twins still meet — what is heard is the 5 ms render, 240 late
-    r.ok("device remove dv_1");
-    r.ok("device add ch_2 --type limiter");                            // dv_1 again: ids are the document's
+    // live: the render, `lag` frames later
     r.fake.capture->sink.clear();
     r.fake.capture->frames = 0;
     r.ok("transport play --from 0");
-    r.ok("set dv_1.lookahead=5");
-    waitFrames(r, 30000);
+    waitFrames(r, 48000);
     r.ok("transport stop");
-    r.ok("render --out " + dir + "/five.wav --ports --bits 32f");
-    const auto &five = r.fake.written[dir + "/five.Main.wav"];
-    bool met = true;
-    // (the tone is periodic in 48 samples, so its END tells the twins apart: un-re-planned, one would stop 144 early)
-    for (size_t f = 20000; f < 24400; ++f) met &= live[2 * f] == five[0][f - 240] && live[2 * f + 1] == five[1][f - 240];
-    assert(met);
-    pass("latency compensated (R-MIX-17): a limiter's twin meets it at Main (the mix is their sum to the bit); a master limiter's render starts on beat 0, byte-identical to none; stems each from beat 0; live is the render, 96 frames later");
+    const auto &live = r.fake.capture->sink;
+    bool late = live.size() >= 2 * (40000 + lag);
+    for (size_t i = 0; late && i < 40000; ++i) late = live[2 * (i + lag)] == port[0][i] && live[2 * (i + lag) + 1] == port[1][i];
+    assert(late);
+    pass("latency compensated (R-MIX-17): Pulsar's 15 samples — an audio strip delayed to meet it (the mix their sum, to float rounding); the render and each stem start on beat 0; live is the render, 15 frames later");
 }
 
 static void test_delivery_formats()
@@ -8045,44 +7258,6 @@ static void test_delivery_formats()
     pass("delivery formats (R-EXPORT-1): FLAC / MP3 / Ogg / Opus by the extension or --format; the song rendered AT 44.1 kHz "
          "(88200 frames for 2 s, the tone still 1 kHz); 16 bits on the grid, dithered, the same bytes twice; --normalize gains "
          "every file alike to −20 LUFS (the meter agrees), held at a −2 dBTP ceiling; refusals name the way");
-}
-
-static void test_a_true_peak_limiter_on_the_master()
-{
-    // R-EDM-4a: the registry's `truePeak` on the master's limiter — a bright square, +6 dB on its strip and 6 more into the
-    // limiter's −1 dB: the render's
-    // true peak (the library's BS.1770 meter) at the ceiling; off, over it between samples; from beat 0 either way
-    Run r;
-    r.ok("project new " + freshSong("truepeak") + " --bpm 120");
-    r.ok("strip add --kind instrument --instrument synth");     // ch_2, dv_1
-    r.ok("clip add --strip ch_2 --length 4");
-    r.ok("note add pt_1 --pitch 100 --at 0 --length 4");         // 2.6 kHz
-    r.ok("set dv_1.osc1.wave=square dv_1.filter.cutoff=20000 ch_2.gain=6");
-    const std::string dir = scratch();
-    auto take = [&](const std::string &name, double &tpDb, long long &onset) {
-        r.ok("render --out " + dir + "/" + name + ".wav --to 4");
-        const auto &w = r.fake.written[dir + "/" + name + ".wav"];
-        arstro::TruePeakMeter m;
-        m.process(w[0].data(), w[1].data(), (int)w[0].size());
-        tpDb = m.peakDb();
-        onset = -1;
-        for (size_t i = 0; i < w[0].size() && onset < 0; ++i)
-            if (std::fabs(w[0][i]) > 1e-4f) onset = (long long)i;
-    };
-    double none = 0, off = 0, on = 0;
-    long long at0 = 0, atOff = 0, atOn = 0;
-    take("none", none, at0);
-    r.ok("device add master --type limiter");                    // dv_2
-    r.ok("set dv_2.ceiling=-1 dv_2.gain=6");
-    take("off", off, atOff);
-    r.ok("set dv_2.truePeak=on");
-    assert(r.ok("get dv_2.truePeak") == "on\n");
-    take("on", on, atOn);
-    if (!(off > -0.9 && on <= -1.0 + 1e-4)) std::printf("    none %.4f off %.4f on %.4f dBTP\n", none, off, on);
-    assert(none > -6.0 && off > -0.9 && on <= -1.0 + 1e-4 && on > -1.5); // ≈ −4, −0.52 (0.48 over between samples), −1.0000
-    assert(atOff == at0 && atOn == at0);                         // its 16 more samples are compensated too (R-MIX-17)
-    pass("a true-peak limiter (R-EDM-4a): `truePeak` on the master's limiter holds a bright square, driven into it, at −1 dBTP "
-         "by the library's meter where sample-peak limiting reads over it between samples; the render still starts on beat 0");
 }
 
 static void test_forward_is_processing_order_and_moves_renumber()
@@ -8165,9 +7340,7 @@ int main()
     test_a_bezier_gain_renders_what_eval_says_and_the_formula_says();
     test_automation_clips_place_and_repeat_an_automation();
     test_a_song_from_before_automation_clips_plays_as_it_did();
-    test_a_sidechain_key_ducks_the_bass();
-    test_strip_duck_is_one_line();
-    test_a_sampler_plays_its_sound_by_the_key();
+    test_a_sidechain_key_goes_forward_to_a_strip();
     test_routing_only_goes_forward_and_refusals_change_nothing();
     test_set_and_get_through_the_registry();
     test_patterns_are_shared_by_their_clips();
@@ -8205,7 +7378,7 @@ int main()
     test_separate_splits_a_clip_in_two();
     test_to_midi_transcribes_a_melody();
     test_chords_detect_and_clear();
-    test_slice_cuts_a_clip_or_makes_a_kit();
+    test_slice_cuts_a_clip();
     test_a_warped_clip_follows_the_tempo();
     test_a_tempo_map_moves_time();
     test_the_metronome_follows_the_tempo_map();
@@ -8222,24 +7395,11 @@ int main()
     test_the_cpu_meter();
     test_the_engine_on_several_threads();
     test_freeze_and_bounce();
-    test_the_wavetable_plays_with_no_code_of_its_own();
-    test_a_shaper_follows_the_songs_beat();
-    test_a_vowel_filter_speaks_on_a_strip();
-    test_the_guitar_plays_with_no_code_of_its_own();
-    test_the_analog_synth_plays_with_no_code_of_its_own();
-    test_pulsar_is_the_analog_voice_through_its_own_rack();
     test_drum_factory_takes_a_drawn_sound_in_one_line();
     test_every_instrument_drops_as_one_line_and_sounds();
-    test_a_multisample_reads_its_sfz();
-    test_every_effect_drops_as_one_line_and_passes_sound();
-    test_a_convolution_reverb_takes_its_response();
-    test_a_vocoder_speaks_through_its_key();
-    test_a_tuner_reads_while_playing();
     test_a_vca_moves_its_members();
     test_a_vca_moves_its_members_live();
-    test_a_vca_muted_member_keys_nothing();
     test_per_strip_tools();
-    test_solo_safe_keeps_a_tail();
     test_per_strip_tools_live();
     test_versions_of_a_song();
     test_collect_and_relink();
@@ -8278,7 +7438,6 @@ int main()
     test_a_song_from_before_tracks_adopts_them();
     test_latency_is_compensated_and_a_render_starts_on_the_beat();
     test_delivery_formats();
-    test_a_true_peak_limiter_on_the_master();
     test_forward_is_processing_order_and_moves_renumber();
     test_lanes_are_reordered();
     std::printf("\n%d passed, 0 failed\n", passed);
