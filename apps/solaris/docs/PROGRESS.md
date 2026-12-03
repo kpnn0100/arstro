@@ -17,6 +17,11 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-03 (later), the user's second list.** `[x]` Drum Factory: 157 recipes in nine kinds, the list by kind (R-UI-27; DSP
+REQ-drumfactory-7). `[x]` Pulsar: 181 presets in seven feature folders (Pulsar P-PRESET-2); its window short (672) and of
+one size (R-UI-26); Delete Instrument on a track's menu (R-LANE-6). `[ ]` WAITING ON THE USER: Pulsar's compact layout —
+four proposals in `apps/pulsar/docs/compact-options.html` (P-UI-10); do not build before they pick. Nothing heard by ear.
+
 **2026-12-03, only Pulsar and Drum Factory (R-INST-16; DSP REQ-device-14).** `[x]` The user, asked: delete every other
 instrument fully, and the effects too. The DSP registry offers the two; Solaris's defaults, metronome, menus, grammar
 (`strip duck`, `clip slice --kit` gone), templates, presets and tests follow; the demo songs and the Prelude are deleted.
