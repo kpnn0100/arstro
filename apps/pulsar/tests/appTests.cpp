@@ -11,6 +11,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <sstream>
+#include <unistd.h>
 #include <fstream>
 #include <sstream>
 
@@ -48,7 +50,7 @@ namespace
         double now = 0.0;
         std::vector<float> heard;
 
-        Rig() : engine(140.0), app(engine, presets())
+        explicit Rig(std::string userDir = std::string()) : engine(140.0), app(engine, presets(), std::move(userDir))
         {
             surf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, (int)app.width(), (int)app.height());
             cr = cairo_create(surf);
@@ -201,14 +203,14 @@ namespace
         r.settle();
         assert(r.app.browserAmount() == 1.0);
         // its folders: every category a preset names, in name order, each with its count; together, every preset
-        assert(r.app.categoryCount() == 10 && r.app.categoryName(0) == "Drum & Bass" && r.app.categoryName(9) == "Trap");
+        assert(r.app.categoryCount() == 11 && r.app.categoryName(0) == "Init" && r.app.categoryName(1) == "Drum & Bass" && r.app.categoryName(10) == "Trap");
         int sum = 0, dub = -1;
         for (int k = 0; k < r.app.categoryCount(); ++k)
         {
             sum += r.app.categorySize(k);
             if (r.app.categoryName(k) == "Dubstep") dub = k;
         }
-        assert(sum == all && dub >= 0 && r.app.categorySize(dub) == 12);
+        assert(sum == all + 1 && dub >= 0 && r.app.categorySize(dub) == 12); // the files, and the default (P-UI-8)
         // a folder clicked shows its presets; one of them clicked is loaded, and the browser shuts
         r.click(r.app.categoryRect(dub));
         assert(r.app.category() == dub && r.app.browserOpen());
@@ -237,9 +239,67 @@ namespace
         r.settle();
         // the steps (and , .) still walk the whole list, round its ends
         r.click(r.app.presetKey(1));
-        assert(r.app.preset() == (was + 1) % all);
+        assert(r.app.preset() == (was + 1) % (all + 1));
         assert(r.app.key(',', true) && r.app.preset() == was);
-        pass("the preset's name opens a browser of ten category folders (62 presets): a folder, then a preset — loaded, the face turned to it, the browser shut; a click elsewhere shuts it; the steps walk the whole list (P-UI-4, P-UI-6)");
+        pass("the preset's name opens a browser of the Init folder and ten category folders (62 presets and the default): a folder, then a preset — loaded, the face turned to it, the browser shut; a click elsewhere shuts it; the steps walk the whole list (P-UI-4, P-UI-6)");
+    }
+
+    void test_init_save_and_save_as()
+    {
+        // P-UI-8 (user request 2026-12-03: "add init (default preset), and save + save as for storing preset, default preset
+        // can not be overwrite"): Init is first and loads every default; Save on Init (or a shipped preset) asks a name —
+        // typed into the nameplate — and writes the user's own; Save on the user's own writes over it; "Init" is refused
+        namespace fs = std::filesystem;
+        const std::string dir = (fs::temp_directory_path() / ("pulsar-user-" + std::to_string((long)::getpid()))).string();
+        fs::remove_all(dir);
+        Rig r(dir);
+        r.settle();
+        assert(r.app.saveRect(0).w > 0.0 && r.app.saveRect(1).x > r.app.saveRect(0).right()); // Save · Save As after the name
+        assert(r.app.loadPreset(1) && r.engine.value("filter.cutoff") != 20000.0 + 1.0);
+        r.engine.set("filter.cutoff", 777.0);
+        assert(r.app.loadPreset(0) && r.app.presetName() == "Init" && r.engine.value("filter.cutoff") == 20000.0); // the default
+        r.engine.set("filter.cutoff", 640.0);
+        // Save on Init: a name asked in the nameplate — typed, Backspace, Enter
+        r.click(r.app.saveRect(0));
+        assert(r.app.deck().naming());
+        for (char c : std::string("My Basz")) r.app.key(c, true);
+        r.app.key(8, true);
+        r.app.key('s', true);
+        r.frame();
+        r.write("pulsar-naming");
+        r.app.key(13, true);
+        assert(!r.app.deck().naming() && r.app.presetName() == "My Bass" && r.app.lastError().empty());
+        std::ifstream f(dir + "/My Bass.slpreset");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        assert(ss.str().find("type = pulsar\n") != std::string::npos && ss.str().find("filter.cutoff = 640.0\n") != std::string::npos);
+        // Save on one's own: written over, no name asked
+        r.engine.set("filter.cutoff", 500.0);
+        r.settle(); // the engine takes a set on its next block; and a second click on Save soon after is a double-click
+        r.click(r.app.saveRect(0));
+        assert(!r.app.deck().naming());
+        std::ifstream g(dir + "/My Bass.slpreset");
+        std::stringstream gs;
+        gs << g.rdbuf();
+        assert(gs.str().find("filter.cutoff = 500.0\n") != std::string::npos);
+        // Save As "Init": refused, said where the name is; Escape lets a name go
+        r.settle();
+        r.click(r.app.saveRect(1));
+        for (int k = 0; k < 7; ++k) r.app.key(8, true);
+        for (char c : std::string("Init")) r.app.key(c, true);
+        r.app.key(13, true);
+        assert(!fs::exists(dir + "/Init.slpreset") && r.app.lastError().find("default") != std::string::npos);
+        r.settle();
+        r.click(r.app.saveRect(1));
+        r.app.key(27, true);
+        assert(!r.app.deck().naming());
+        // the one saved is in the browser, under User, and loads
+        int user = -1;
+        for (int k = 0; k < r.app.categoryCount(); ++k)
+            if (r.app.categoryName(k) == "User") user = k;
+        assert(user >= 0 && r.app.categorySize(user) == 1);
+        fs::remove_all(dir);
+        pass("Init / Save / Save As (P-UI-8): Init first, every value the default's; Save on Init asks a name in the nameplate and writes the user's own file; Save on one's own writes over it; \"Init\" refused; Escape lets go; the saved preset in User");
     }
 
     void test_a_knob_of_the_face_moves_the_engine()
@@ -279,6 +339,7 @@ int main()
     test_the_computers_keys_play_and_the_octave_moves();
     test_the_preset_keys_step_through_the_presets();
     test_a_knob_of_the_face_moves_the_engine();
+    test_init_save_and_save_as();
     std::printf("\n%d passed, 0 failed\n", gPassed);
     return 0;
 }

@@ -69,7 +69,7 @@ namespace solaris
             Render,
             MatrixPrint, Audit, StatePrint, Api,
             SettingsSet, SettingsPrint, FolderAdd, FolderRemove, FolderMove, DevicesList, Browse, RecentsRemove,
-            TransportPlay, TransportStop, TransportSeek, TransportLoop, TransportRecord, TransportMono, Wait, Audition, NotePreview,
+            TransportPlay, TransportStop, TransportSeek, TransportLoop, TransportRecord, TransportMono, Wait, Audition, NotePreview, NoteRelease,
             MetersClear, // R-METER-2
             MidiDevices, // R-MIDI-2
             AssistStart, AssistSend, AssistStop, AssistAgents // R-AGENT-1

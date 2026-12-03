@@ -134,7 +134,7 @@ namespace solaris
             case K::DevicesList: case K::Browse: case K::RecentsRemove:
             case K::AssistStart: case K::AssistSend: case K::AssistStop: case K::AssistAgents: // R-AGENT-1: a conversation, not the song
             case K::TransportPlay: case K::TransportStop: case K::TransportSeek: case K::TransportLoop: case K::TransportRecord: case K::TransportMono: case K::Wait:
-            case K::Audition: case K::NotePreview: case K::MetersClear: case K::MidiDevices: case K::StripArm: case K::TransportPunch: case K::None:
+            case K::Audition: case K::NotePreview: case K::NoteRelease: case K::MetersClear: case K::MidiDevices: case K::StripArm: case K::TransportPunch: case K::None:
             case K::Ls: case K::Show: case K::PatternPrint: // R-SVC-8: reading back
             case K::PatternExport: case K::ProjectExportMidi: // R-MIDI-1: writing a file, not the song
             case K::PresetSave: case K::PresetList: case K::PresetDelete: // R-PRESET-1: the machine's presets, not the song
@@ -345,7 +345,7 @@ namespace solaris
             ok = assistCommand(c, err); // R-AGENT-1
             break;
         case K::TransportPlay: case K::TransportStop: case K::TransportSeek: case K::TransportLoop: case K::TransportPunch: case K::TransportRecord: case K::TransportMono: case K::Wait: case K::Audition: case K::MetersClear:
-        case K::NotePreview:
+        case K::NotePreview: case K::NoteRelease:
             ok = transportCommand(c, err);
             break;
         case K::None:

@@ -443,6 +443,16 @@ namespace solaris
     {
         if (c.kind == K::Audition) return auditionCommand(c, err);
         if (c.kind == K::NotePreview) return previewCommand(c, err);
+        if (c.kind == K::NoteRelease)
+        {
+            // R-UI-25: a key let go — the preview it holds fades out; nothing held, nothing to do
+            if (!requireOpen(err)) return false;
+            bool found = false;
+            for (const auto &x : mProject.strips) found |= x.id == c.arg(0);
+            if (!found) { err = "no strip '" + c.arg(0) + "'"; return false; }
+            if (mPreview) mPreview->release();
+            return true;
+        }
         auto announce = [this]() {
             pump();
             const bool playing = mPlayer && mPlayer->running();

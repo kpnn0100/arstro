@@ -40,6 +40,16 @@ namespace
 
     /** The presets: the ones shipped with Solaris for this instrument, then the user's own (the folder Solaris's
      *  `preset save` writes) — one set of sounds for the app, the plugin's host and the DAW. */
+    /** The user's own presets — where Save writes, and Solaris's `preset save` too (R-PRESET-1). */
+    std::string userPresetDir()
+    {
+        if (const char *f = std::getenv("PULSAR_USER_PRESETS")) return f;
+        const char *xd = std::getenv("XDG_DATA_HOME"), *home = std::getenv("HOME");
+        if (xd) return std::string(xd) + "/solaris/presets/pulsar";
+        if (home) return std::string(home) + "/.local/share/solaris/presets/pulsar";
+        return std::string();
+    }
+
     std::vector<Preset> findPresets()
     {
         std::vector<std::string> dirs;
@@ -49,17 +59,22 @@ namespace
 #ifdef PULSAR_PRESETS_DIR
             dirs.push_back(PULSAR_PRESETS_DIR);
 #endif
-            const char *xd = std::getenv("XDG_DATA_HOME"), *home = std::getenv("HOME");
-            if (xd) dirs.push_back(std::string(xd) + "/solaris/presets/pulsar");
-            else if (home) dirs.push_back(std::string(home) + "/.local/share/solaris/presets/pulsar");
+            if (!userPresetDir().empty()) dirs.push_back(userPresetDir());
         }
         std::vector<Preset> out;
-        for (const auto &d : dirs)
+        for (size_t di = 0; di < dirs.size(); ++di)
         {
+            const auto &d = dirs[di];
             std::error_code ec;
             std::vector<Preset> here;
+            const bool shipped = d != userPresetDir(); // P-UI-8: the shipped are copied by Save, never written over
             for (const auto &e : fs::directory_iterator(d, ec))
-                if (e.path().extension() == ".slpreset") here.push_back({e.path().stem().string(), readText(e.path().string())});
+                if (e.path().extension() == ".slpreset")
+                {
+                    Preset p{e.path().stem().string(), readText(e.path().string())};
+                    p.factory = shipped;
+                    here.push_back(p);
+                }
             std::sort(here.begin(), here.end(), [](const Preset &a, const Preset &b) { return a.name < b.name; });
             out.insert(out.end(), here.begin(), here.end());
         }
@@ -180,7 +195,7 @@ namespace
         if (a.out.empty()) return usage();
         PulsarEngine e(a.bpm);
         if (const int r = prepare(e, a)) return r;
-        PulsarApp app(e, findPresets());
+        PulsarApp app(e, findPresets(), userPresetDir());
         if (auto *face = app.editor().panel().face()) face->setPage(a.page, false); // 0 Main · 1 Voice · 2 Matrix · 3 FX
         cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, (int)app.width(), (int)app.height());
         cairo_t *cr = cairo_create(surf);
@@ -213,7 +228,7 @@ namespace
         std::atomic<bool> running{true};
         std::thread audio, midi;
         std::string audioError;
-        Win() : engine(140.0), app(engine, findPresets()) {}
+        Win() : engine(140.0), app(engine, findPresets(), userPresetDir()) {}
     };
     double nowMs(const Win &w) { return (g_get_monotonic_time() - w.startUs) / 1000.0; }
 
@@ -255,7 +270,9 @@ namespace
     {
         auto *w = static_cast<Win *>(user);
         if (e->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK)) return FALSE;
-        const guint32 ch = gdk_keyval_to_unicode(gdk_keyval_to_lower(e->keyval));
+        // the character as typed (a preset's name keeps its case); Backspace, Enter and Escape as their codes (P-UI-8)
+        guint32 ch = e->keyval == GDK_KEY_BackSpace ? 8 : e->keyval == GDK_KEY_Return || e->keyval == GDK_KEY_KP_Enter ? 13 : e->keyval == GDK_KEY_Escape ? 27
+                                                                                                               : gdk_keyval_to_unicode(e->keyval);
         return ch > 0 && ch < 128 && w->app.key((int)ch, e->type == GDK_KEY_PRESS) ? TRUE : FALSE;
     }
 
@@ -339,7 +356,7 @@ namespace
         gtk_init(&argc, &argv);
         Win w;
         w.startUs = g_get_monotonic_time();
-        w.app.stepPreset(1); // it opens on its first preset: a sound worth hearing at the first key
+        if (!w.app.loadPreset(1)) w.app.loadPreset(0); // it opens on its first preset after Init: a sound worth hearing at the first key
 
         w.window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
         gtk_window_set_title(GTK_WINDOW(w.window), "Pulsar by arstro");

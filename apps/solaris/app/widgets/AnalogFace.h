@@ -150,8 +150,11 @@ namespace solaris_ui
         std::function<std::string()> presetName, statusText;
         std::function<void(int)> onPresetStep;
         std::function<void()> onPresetOpen;                      // the name clicked: a host's list of presets
+        std::function<void()> onPresetSave, onPresetSaveAs;      // P-UI-8: the nameplate's Save and Save As (a host's)
+        std::function<bool()> presetEditing;                     // P-UI-8: the name is being typed (drawn as a field)
         std::function<double()> level;                           // 0 … 1, linear
         artboard::Rect presetRect(int dir) const;                // −1 previous · 0 the whole bar · +1 next
+        artboard::Rect presetSaveRect(int which) const;          // P-UI-8: 0 Save · 1 Save As, after the bar (empty: no host)
         double switchH() const { return neon() ? 32.5 : kSwitchH; } // Neon's keys carry no caption under them
         artboard::Rect modDotRect(int i) const;                  // empty when nothing moves the knob
         int modSlotOf(const std::string &param) const;           // 1 … 8, the first slot moving it; 0: none

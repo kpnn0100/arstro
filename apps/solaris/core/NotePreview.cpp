@@ -90,6 +90,14 @@ namespace solaris
                 fade = 0;
                 cur = in;
             }
+            if (mReleaseAsked.exchange(false) && cur)
+            {
+                // R-UI-25: let go — it fades out under nothing, as a voice taken over does
+                if (old) retire(old);
+                old = cur;
+                fade = 0;
+                cur = nullptr;
+            }
             mSounding.store(cur != nullptr);
             const int n = mBlock;
             std::fill(mMix.begin(), mMix.end(), 0.0f);

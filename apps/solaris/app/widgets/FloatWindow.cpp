@@ -1,4 +1,6 @@
 #include "FloatWindow.h"
+#include "PulsarDeck.h"
+#include "AnalogFace.h"
 #include "DrumFactoryEditor.h"
 #include "DevicePanel.h"
 #include "PianoRoll.h"
@@ -207,6 +209,18 @@ namespace solaris_ui
         return *w;
     }
 
+    namespace
+    {
+        /** R-UI-25: Pulsar's window — the standalone's height: its tallest page, the deck under it, the title. */
+        double machineHeight(DevicePanel &panel)
+        {
+            panel.advance(0.0); // built from the model it was bound to
+            AnalogFace *f = panel.face();
+            const double face = f ? f->tallestPage(1170.0) : 760.0;
+            return face + (panel.pulsarDeck() ? PulsarDeck::kDeckH : 0.0) + panel.bodyTop() + FloatWindow::kTitleH + 2.0;
+        }
+    }
+
     FloatWindow &WindowLayer::openDevice(const std::string &dv)
     {
         const std::string key = "dev:" + dv;
@@ -235,7 +249,7 @@ namespace solaris_ui
                         drum = d.type == "drumfactory";              // R-UI-24: a designed face, its own size
                     }
             w = drum ? &place(std::make_shared<FloatWindow>(key, panel), DrumFactoryEditor::kWidth + 2.0, DrumFactoryEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
-              : machine ? &place(std::make_shared<FloatWindow>(key, panel), 1172.0, 760.0)
+              : machine ? &place(std::make_shared<FloatWindow>(key, panel), 1172.0, machineHeight(*panel))
               : instrument ? &place(std::make_shared<FloatWindow>(key, panel), 820.0, 580.0) : &place(std::make_shared<FloatWindow>(key, panel), 390.0, 520.0);
         }
         w->open();

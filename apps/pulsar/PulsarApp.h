@@ -1,17 +1,17 @@
 /*
- *  Pulsar — the window (P-UI-1…5): the instrument's face over a deck with its keys.
+ *  Pulsar — the window (P-UI-1…8): the instrument's face over its deck.
  *
  *  Platform-free: a host feeds it pointer and key input, a size and a render target each frame (GTK in
- *  `linux_main.cpp`, a Cairo image in the tests). The FACE is not Pulsar's own code: it is Solaris's
- *  InstrumentEditor — the panel generated from the registry, in its Hardware skin (Solaris R-UI-19) — the very
- *  editor the VST3 plugin shows, so the standalone, the plugin and Solaris's window are one instrument. What this
- *  class adds is the DECK under it, drawn as the same machine: a display naming the preset, keys that step through
- *  the presets, the tempo and the octave, a level meter, and a keybed played with the pointer or the computer's
- *  keys. Every control only calls the engine (`set`, `note`, `setTempo`, `loadPreset`): nothing here makes sound.
+ *  `linux_main.cpp`, a Cairo image in the tests). Neither half is Pulsar's own code: the FACE is Solaris's
+ *  InstrumentEditor — the very editor the VST3 plugin shows — and the DECK under it (wheels, keybed, the preset browser,
+ *  Init / Save / Save As) is Solaris's PulsarDeck, the one Solaris's own window draws (R-UI-25, P-UI-7). What this class
+ *  adds is the engine behind them: every act of the deck is the engine's (`set`, `note`, `setTempo`, `loadPreset`), and
+ *  a preset saved is a file in the user's folder — the one Solaris's `preset save` writes.
  */
 #pragma once
 #include "PulsarEngine.h"
 #include "InstrumentEditor.h"
+#include "widgets/PulsarDeck.h"
 #include <array>
 #include <memory>
 #include <string>
@@ -25,6 +25,7 @@ namespace pulsar
     {
         std::string name, text; // Solaris's preset text (`PulsarEngine::loadPreset`)
         std::string category;   // its `category = …` line: the folder the browser files it under ("" → "User")
+        bool factory = false;   // shipped (P-UI-8: Save writes a copy under another name)
         /** The `category` a preset's text names; "User" when it names none. */
         static std::string categoryOf(const std::string &text)
         {
@@ -41,15 +42,15 @@ namespace pulsar
     class PulsarApp
     {
     public:
-        static constexpr double kDeckH = 104.0;   // u(32): the strip under the face — two wheels and the keybed
-        static constexpr double kPanelW = 156.5;  // the wheels' box and the gap after it, left of the keybed
-        static constexpr int kFirstNote = 36;     // C2 at the keybed's left
-        static constexpr int kKeys = 49;          // four octaves and the C over them
-        static constexpr int kWhites = 29;
+        static constexpr double kDeckH = solaris_ui::PulsarDeck::kDeckH;
+        static constexpr double kPanelW = solaris_ui::PulsarDeck::kPanelW;
+        static constexpr int kFirstNote = solaris_ui::PulsarDeck::kFirstNote;
+        static constexpr int kKeys = solaris_ui::PulsarDeck::kKeys;
+        static constexpr int kWhites = solaris_ui::PulsarDeck::kWhites;
 
-        PulsarApp(PulsarEngine &engine, std::vector<Preset> presets);
+        /** `userDir`: where Save writes (the user's own presets); "" — Save refuses, saying so. */
+        PulsarApp(PulsarEngine &engine, std::vector<Preset> presets, std::string userDir = std::string());
         ~PulsarApp();
-        /** What a host should open the window at: the face's own size and the deck under it. */
         void preferredSize(double &w, double &h);
         void setSize(double w, double h);
         double width() const { return mW; }
@@ -58,73 +59,52 @@ namespace pulsar
         /** kind 0 press, 1 move, 2 release; button 0 left, 2 right. */
         void pointer(int kind, double x, double y, int button, double timeMs, bool shift = false, bool ctrl = false);
         void wheel(double x, double y, double notches, double timeMs);
-        /** A computer key by its character (lower case): the two rows A … L and W … P play an octave and a half from
-         *  the deck's octave; Z and X move the octave; , and . step the presets. True when it was Pulsar's. */
+        /** A key by its character, case kept (see PulsarDeck::key). True when it was Pulsar's. */
         bool key(int ch, bool down);
         void render(artboard::IRenderTarget &t, double nowMs);
 
         // ── what a test aims at and reads ──
         solaris_ui::InstrumentEditor &editor() { return *mEditor; }
-        artboard::Rect keyRect(int note) const;       // a key of the keybed, in the window
-        artboard::Rect presetKey(int dir) const;      // −1 previous, +1 next: the steps of the face's preset bar
-        artboard::Rect wheelRect(int which) const;    // 0 the pitch wheel, 1 the mod wheel
-        double wheelValue(int which) const { return which == 0 ? mBend.value() : mMod; } // LIVE: −1 … 1, 0 … 1
-        int preset() const { return mPreset; }        // −1: none loaded (the instrument's defaults)
-        const std::string &presetName() const { return mPresetName; }
-        const std::string &lastError() const { return mError; }
-        int octave() const { return mOctave; }
-        bool held(int note) const { return note >= 0 && note < 128 && mHeld[(size_t)note] > 0; }
-        double pressAmount(int note) const;           // LIVE: a key's travel, eased back up on release
-        bool stepPreset(int dir);                     // false: no presets, or the one it stepped to was refused
-        // ── P-UI-6: the preset browser — the name clicked opens a list filed in folders by category ──
-        bool browserOpen() const { return mBrowser; }
-        double browserAmount() const { return mBrowserFade.value(); }   // LIVE: its opacity
-        void openBrowser(bool open);
-        int categoryCount() const { return (int)mCats.size(); }
-        const std::string &categoryName(int k) const { return mCats[(size_t)k]; }
-        int category() const { return mCat; }
-        int categorySize(int k) const;
-        artboard::Rect browserRect() const;
-        artboard::Rect categoryRect(int k) const;
-        artboard::Rect presetRowRect(int row) const;  // the row-th preset of the folder shown (scrolled)
-        std::string presetRowName(int row) const;
-        bool loadPreset(int index);                   // by its place in the whole list
+        solaris_ui::PulsarDeck &deck() { return *mDeck; }
+        artboard::Rect keyRect(int note) const { return mDeck->keyRect(note); }
+        artboard::Rect presetKey(int dir) const { return mDeck->presetKey(dir); }
+        artboard::Rect saveRect(int which) const { return mDeck->saveRect(which); }
+        artboard::Rect wheelRect(int which) const { return mDeck->wheelRect(which); }
+        double wheelValue(int which) const { return mDeck->wheelValue(which); }
+        int preset() const { return mDeck->preset(); }
+        const std::string &presetName() const { return mDeck->presetName(); }
+        const std::string &lastError() const { return mDeck->lastError(); }
+        int octave() const { return mDeck->octave(); }
+        bool held(int note) const { return mDeck->held(note); }
+        double pressAmount(int note) const { return mDeck->pressAmount(note); }
+        bool stepPreset(int dir) { return mDeck->stepPreset(dir); }
+        bool browserOpen() const { return mDeck->browserOpen(); }
+        double browserAmount() const { return mDeck->browserAmount(); }
+        void openBrowser(bool open) { mDeck->openBrowser(open); }
+        int categoryCount() const { return mDeck->categoryCount(); }
+        const std::string &categoryName(int k) const { return mDeck->categoryName(k); }
+        int category() const { return mDeck->category(); }
+        int categorySize(int k) const { return mDeck->categorySize(k); }
+        artboard::Rect browserRect() const { return mDeck->browserRect(); }
+        artboard::Rect categoryRect(int k) const { return mDeck->categoryRect(k); }
+        artboard::Rect presetRowRect(int row) const { return mDeck->presetRowRect(row); }
+        std::string presetRowName(int row) const { return mDeck->presetRowName(row); }
+        bool loadPreset(int index) { return mDeck->loadPreset(index); }
         void setTempo(double bpm) { mEngine.setTempo(bpm); }
 
     private:
         class Access;
-        void deck(artboard::IRenderTarget &t, double nowMs);
-        void hold(int note, int velocity);
-        void release(int note);
-        int keyAt(double x, double y) const;
+        class Host;
         double editorH() const { return mH - kDeckH; }
-        double keysX() const;
-        double whiteW() const;
+        void place();
 
         PulsarEngine &mEngine;
-        std::vector<Preset> mPresets;
         std::unique_ptr<Access> mAccess;
+        std::unique_ptr<Host> mHost;
         std::unique_ptr<solaris_ui::InstrumentEditor> mEditor;
-        double mW = 1170.0, mH = 780.0 + kDeckH, mNowMs = 0.0;
-        int mPreset = -1, mOctave = 4;                 // the octave of the computer keys' "A" (C4)
-        std::string mPresetName = "Init", mError;
-        std::array<int, 128> mHeld{};                  // how many hands hold each note (a pointer, a key)
-        std::array<artboard::AnimatedProperty, kKeys> mPress;
-        std::array<bool, kKeys> mPressLast{};
-        int mPointerNote = -1;                         // the note the pointer holds on the keybed
-        void browser(artboard::IRenderTarget &t, double nowMs);
-        std::vector<int> inCategory(int k) const;      // the presets of a folder, by index
-        std::vector<std::string> mCats;                // the folders, in name order
-        bool mBrowser = false, mBrowserLast = false;
-        artboard::AnimatedProperty mBrowserFade{0.0};
-        int mCat = 0;
-        double mListScroll = 0.0;
-        int mWheel = -1;                               // a wheel in the hand: 0 pitch, 1 mod
-        artboard::AnimatedProperty mBend{0.0};         // the pitch wheel: the hand's while held, sprung back to 0 when let go
-        double mMod = 0.0;
+        std::unique_ptr<solaris_ui::PulsarDeck> mDeck;
+        double mW = 1170.0, mH = 780.0 + kDeckH;
         bool mInEditor = false;
-        std::array<int, 128> mKeyNote;                 // a computer key's note while it is down (−1: up)
-        artboard::AnimatedProperty mMeter{0.0};        // the nameplate's level, eased toward what the engine last heard
     };
 }
 }

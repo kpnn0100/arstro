@@ -44,6 +44,9 @@ namespace solaris_ui
     class AnalogFace;
     class DrumFactoryEditor;
     class SolarisDrumAccess;
+    class SolarisPulsarHost;
+    class PulsarDeckView;
+    class PulsarDeck;
 
     class DevicePanel : public artboard::Segment
     {
@@ -106,7 +109,8 @@ namespace solaris_ui
         /** R-UI-23: no header at all — a designed instrument in a window of its own, whose face carries its name.
          *  Opt-in, default off; only with `songControls` off. */
         bool bare = false;
-        double headerH() const { return bare && !songControls ? 0.0 : kHeaderH; }
+        double headerH() const { return (bare && !songControls) || mDeck ? 0.0 : kHeaderH; } // R-UI-25: Pulsar's face is the window
+        PulsarDeck *pulsarDeck() const { return mDeck.get(); }         // R-UI-25: Pulsar's deck, the standalone's
         double bodyTop() const { return headerH() + band + mOffline.value() * kOfflineH + readingsH(); } // the bands push the rows
         /** R-FX-17 (Round 12): a device that MEASURES (its type's readings — a tuner) shows them in a band under the
          *  header — the note large, a needle for the cents easing to each reading, the rest small; drawn from the model
@@ -139,6 +143,7 @@ namespace solaris_ui
     private:
         friend class ParamBody;
         friend class SolarisDrumAccess;
+        friend class SolarisPulsarHost;
         const solaris::DeviceModel *model() const;
         void build(const solaris::DeviceModel &d);
         void openParamMenu(int row, artboard::Point world);
@@ -151,6 +156,9 @@ namespace solaris_ui
         std::shared_ptr<AnalogFace> mFace;  // an instrument's face, in the rows' place (R-UI-12)
         std::shared_ptr<SolarisDrumAccess> mDrumAccess;
         std::shared_ptr<DrumFactoryEditor> mDrum; // R-UI-24
+        std::shared_ptr<SolarisPulsarHost> mPulsarHost; // R-UI-25
+        std::shared_ptr<PulsarDeck> mDeck;
+        std::shared_ptr<PulsarDeckView> mDeckView;
         artboard::AnimatedProperty mBypass{0.0};
         bool mBypassInit = false, mBypassLast = false;
         interstellar_v1::EasedScroll mScroll;

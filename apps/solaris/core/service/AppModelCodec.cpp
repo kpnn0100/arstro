@@ -266,6 +266,7 @@ namespace solaris
             {"tempos[].ramp", "bool", "reached gliding (linearly in beats) from the tempo before"},
             {"tempos[].seconds", "number", "where it is heard (computed through the map)"},
             {"presets", "object[]", "R-PRESET-1: every device preset — yours, then the factory's of a name you have not — by type, then name"},
+            {"presets[].category", "string", "R-PRESET-4: the folder a browser files it under (its file's `category`); \"Init\" for every type's built-in default"},
             {"presets[].type", "string", "the registry type it is for"},
             {"presets[].name", "string", ""},
             {"presets[].factory", "bool", "shipped with the app (never written or deleted)"},
@@ -829,7 +830,7 @@ namespace solaris
         for (const auto &x : m.tempos) tempos.push(Json::object().set("id", x.id).set("at", x.at).set("bpm", x.bpm).set("ramp", x.ramp).set("seconds", x.seconds));
         j.set("tempos", tempos);
         Json presets = Json::array(); // R-PRESET-1
-        for (const auto &x : m.presets) presets.push(Json::object().set("type", x.type).set("name", x.name).set("factory", x.factory));
+        for (const auto &x : m.presets) presets.push(Json::object().set("type", x.type).set("name", x.name).set("factory", x.factory).set("category", x.category));
         j.set("presets", presets);
         Json templates = Json::array(); // R-PRESET-2
         for (const auto &x : m.templates) templates.push(Json::object().set("name", x.name).set("factory", x.factory));

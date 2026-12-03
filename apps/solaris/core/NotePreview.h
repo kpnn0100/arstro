@@ -57,6 +57,8 @@ namespace solaris
         /** Hear `v` from its start, taking over from what is heard now. */
         void hear(std::unique_ptr<Voice> v);
         void stop();
+        /** R-UI-25: the voice heard now fades out (10 ms), as one taken over does; nothing heard, nothing to do. */
+        void release() { mReleaseAsked.store(true); }
         /** Free what the thread is done with — the service's thread, never the audio's. */
         void collect();
         /** A preview is being heard (or waits to be). */
@@ -73,6 +75,7 @@ namespace solaris
         int mBlock = 256;
         std::vector<float> mMix;                     // interleaved stereo, sized in `start`
         std::atomic<Voice *> mIncoming{nullptr};
+        std::atomic<bool> mReleaseAsked{false};
         std::array<std::atomic<Voice *>, 32> mRetired{};
         std::atomic<long long> mFinished{0};
     };

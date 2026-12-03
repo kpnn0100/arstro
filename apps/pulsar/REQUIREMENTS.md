@@ -62,6 +62,14 @@ mock-up is replaced.
   arrives and leaves through its opacity, and a long folder scrolls with the wheel. The steps beside the name still
   walk the whole list. The folders shipped are the GENRES asked for: Future Bass, Dubstep, Melodic Dubstep, Trap,
   House, Drum & Bass, Trance, Lo-fi, Hardstyle, Synthwave — sixty-two presets.
+- **P-UI-7 One deck for the app and for Solaris** ✅ (DP-UI-7) (user request, 2026-12-03): the deck, the browser and the
+  presets' keys are Solaris's `PulsarDeck` (apps/solaris/app/widgets) behind a host — here the engine — so Solaris's window
+  is this window (Solaris R-UI-25).
+- **P-UI-8 Init, Save, Save As** ✅ (DP-UI-8) (user request, 2026-12-03: *"add init (default preset), and save + save as for
+  storing preset, default preset can not be overwrite"*): Init first (its own folder), every value the default's; SAVE and
+  SAVE AS beside the name. Save writes over the user's own preset; on Init or a shipped preset it is Save As. Save As takes
+  a name typed into the nameplate (Enter saves, Backspace erases, Escape lets go) and writes `<name>.slpreset` into the
+  user's folder (Solaris's `preset save` folder); "Init" is refused.
 
 ## P-CLI — with no window — ✅ BUILT (DP-CLI-1)
 

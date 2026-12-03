@@ -459,6 +459,14 @@
       "requirement": "R-ROLL-7"
     },
     {
+      "verb": "note release",
+      "usage": "note release <ch>",
+      "args": "<ch>",
+      "flags": [],
+      "summary": "Let the note a preview holds go (R-UI-25: Pulsar's keybed in its window) — it fades out over 10 ms. Not an edit; nothing to let go is no refusal.",
+      "requirement": "R-UI-25"
+    },
+    {
       "verb": "note move",
       "usage": "note move <pt> [--pitch <pitch>] [--at <beats>] [--to-pitch <pitch>] [--to-at <beats>] [--length <beats>] [--vel <1-127>] [--chance <0-1>]",
       "args": "<pt>",
@@ -3477,6 +3485,12 @@
       "path": "presets",
       "type": "object[]",
       "summary": "R-PRESET-1: every device preset — yours, then the factory's of a name you have not — by type, then name",
+      "stable": true
+    },
+    {
+      "path": "presets[].category",
+      "type": "string",
+      "summary": "R-PRESET-4: the folder a browser files it under (its file's `category`); \"Init\" for every type's built-in default",
       "stable": true
     },
     {

@@ -374,6 +374,13 @@ namespace solaris_ui
         return dir < 0 ? Rect{bar.x, bar.y, 26.0, bar.h} : dir > 0 ? Rect{bar.right() - 26.0, bar.y, 26.0, bar.h} : bar;
     }
 
+    Rect AnalogFace::presetSaveRect(int which) const
+    {
+        if (!onPresetSave || presetRect(0).w <= 0.0) return Rect{};
+        const Rect bar = presetRect(0);
+        return which == 0 ? Rect{bar.right() + 6.5, bar.y, 45.5, bar.h} : Rect{bar.right() + 6.5 + 45.5 + 4.0, bar.y, 61.75, bar.h};
+    }
+
     Rect AnalogFace::modDotRect(int i) const
     {
         if (i < 0 || i >= controlCount() || !mControls[(size_t)i].knob || mControls[(size_t)i].modSlot == 0) return Rect{};
@@ -965,6 +972,8 @@ namespace solaris_ui
             if (onPresetStep && presetRect(-1).contains(local)) { onPresetStep(-1); return true; }
             if (onPresetStep && presetRect(1).contains(local)) { onPresetStep(1); return true; }
             if (onPresetOpen && presetRect(0).contains(local)) { onPresetOpen(); return true; }
+            if (onPresetSave && presetSaveRect(0).contains(local)) { onPresetSave(); return true; }      // P-UI-8
+            if (onPresetSaveAs && presetSaveRect(1).contains(local)) { onPresetSaveAs(); return true; }
             // a switch's key: that choice, one line
             const int i = controlAt(local);
             if (i < 0 || mControls[(size_t)i].knob) return true;
@@ -1538,13 +1547,37 @@ namespace solaris_ui
                         t.beginPath(); t.moveTo(ax + 3.2 * dir, ay); t.lineTo(ax - 2.4 * dir, ay - 4.0); t.lineTo(ax - 2.4 * dir, ay + 4.0); t.closePath();
                         t.fillPath();
                     }
+                    const bool typing = presetEditing && presetEditing();
+                    if (typing)
+                    {
+                        // P-UI-8: a name being typed — the bar is a field, edged in the other light
+                        roundPath(t, bar, 8.0);
+                        t.setStroke(neon::cyan(), 1.0);
+                        t.strokePath();
+                    }
                     const std::string pn = textfit::ellipsize(t, presetName(), bar.w - 60.0, 12.0, font::mono());
-                    t.setFill(neon::magenta());
+                    t.setFill(typing ? neon::cyan() : neon::magenta());
                     t.drawText(pn, bar.x + 30.0, textfit::baseline(bar.y + bar.h * 0.5, 12.0), 12.0, font::mono());
+                    double statusX = bar.right() + 13.0;
+                    for (int k = 0; k < 2 && onPresetSave; ++k)
+                    {
+                        // P-UI-8: Save · Save As — word keys of the same glass
+                        const Rect sb = presetSaveRect(k);
+                        roundPath(t, sb, 8.0);
+                        t.setFill(neon::glass(0.06));
+                        t.fillPath();
+                        roundPath(t, sb, 8.0);
+                        t.setStroke(neon::glass(0.16), 1.0);
+                        t.strokePath();
+                        const std::string w = solaris_strings::upper(tr(k == 0 ? N_("Save") : N_("Save As")));
+                        t.setFill(neon::a(neon::text(), 0.9));
+                        t.drawText(w, sb.x + (sb.w - t.measureText(w, 8.0, font::sansSemiBold()) - (double)w.size() * 0.12 * 8.0) * 0.5, textfit::baseline(sb.y + sb.h * 0.5, 8.0), 8.0, font::sansSemiBold(), 0.12 * 8.0);
+                        statusX = sb.right() + 13.0;
+                    }
                     if (statusText)
                     {
                         t.setFill(neon::a(neon::muted(), 0.85));
-                        t.drawText(statusText(), bar.right() + 13.0, textfit::baseline(bar.y + bar.h * 0.5, 9.0), 9.0, font::mono());
+                        t.drawText(statusText(), statusX, textfit::baseline(bar.y + bar.h * 0.5, 9.0), 9.0, font::mono());
                     }
                 }
                 if (level)

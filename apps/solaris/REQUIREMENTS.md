@@ -1229,6 +1229,11 @@ a process is the host's (law 12).
   folders (or `<folder>` when given) and their sub-folders — eight levels down, the first 200 found — and the
   library's tagged files wherever they are; `browse --favourites` lists the favourites. Found files are the browser's
   entries (`browser.search` says what was searched). The model publishes `library[]` (path, tags, favourite).)
+- **R-PRESET-4 Every type has a default, Init, never written over** ✅ (DR-PRESET-4) (user request, 2026-12-03: *"pulsar … add
+  init (default preset), and save + save as for storing preset, default preset can not be overwrite"*): `presets[]` lists
+  each type's "Init" first (factory, category "Init"); `preset load <dv> Init` puts every value back to the registry's
+  (one edit); `preset save … Init` and `preset delete <type> Init` are refused. A preset's file `category` is published
+  (`presets[].category`) — the folder Pulsar's browser files it under.
 - **R-VST-6 Hosting other makers' VST3** (R-EDM-17): `plugins scan` lists `~/.vst3` and the system folders;
   `device add <ch> --plugin <id>` loads one, each in its OWN process (`solaris-plughost`), audio exchanged through
   shared memory a block at a time; a plugin that crashes or overruns its budget goes offline (its strip passes
@@ -1997,6 +2002,17 @@ a process is the host's (law 12).
   guide stepped; tune, volume, velocity; a keybed (C1 … C3) that plays it from its root. **The view: Ctrl+wheel zooms at
   the pointer, the wheel moves along, Ctrl+drag or the overview strip drags it** — none of them an edit. Every drawing
   step is the working copy; the release is ONE edit (Solaris: one `device draw` line; a plugin: its host's edits).
+- **R-UI-25 Pulsar's window is the standalone's own** ✅ (DR-UI-25) (user request, 2026-12-03: *"apply exact standalone pulsar
+  and drum factory to solaris, maybe make solaris use same pulsar and drum factory source"*): ONE source — Solaris's
+  `PulsarDeck` (the deck of wheels and keys, the preset browser in folders, Init / Save / Save As, the octave and tempo
+  keys, the level) is what apps/pulsar draws under its face and what Solaris's window draws under the same face; the
+  window has no header (the face is the window, as in the standalone). Every act is one line: a key held `note preview
+  <ch> <pitch> --vel <v> --length 16`, let go `note release <ch>` (new: the held preview fades out in 10 ms); a preset
+  `preset load`; Save `preset save … --replace` over the user's own, Save As (and Save on Init or a factory preset) a name
+  asked in the rename field, then `preset save`. **Known difference:** a held key in Solaris is a preview — one at a time
+  (a new key takes over), released with a fade, not the voice's own release; the wheels move nothing in Solaris (no live
+  expression into a preview yet). Drum Factory has no standalone application: its plugin and Solaris share
+  `DrumFactoryEditor` already (R-UI-24).
 
 ## R-NFR — non-functional — 📋 SPECIFIED
 

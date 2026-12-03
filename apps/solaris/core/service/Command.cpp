@@ -192,6 +192,9 @@ namespace solaris
              "when a note is made, a key pressed). A pitch is a number, a name or the strip's kit's pad; --length "
              "beats (default 0.5), --vel (default 100). A preview started while one rings takes over with a short "
              "fade. Not an edit, never in a render.", "R-ROLL-7"},
+            {K::NoteRelease, "note release", "<ch>", 1, 1, {},
+             "Let the note a preview holds go (R-UI-25: Pulsar's keybed in its window) — it fades out over 10 ms. Not an "
+             "edit; nothing to let go is no refusal.", "R-UI-25"},
             {K::NoteMove, "note move", "<pt>", 1, 1, {"pitch=<pitch>", "at=<beats>", "to-pitch=<pitch>", "to-at=<beats>", "length=<beats>", "vel=<1-127>", "chance=<0-1>"},
              "Change the note at --pitch / --at: move it (--to-pitch, --to-at), resize it (--length), set its velocity (--vel) or "
              "its chance (--chance) — one gesture, one line. Refused onto another note. In a pattern locked to a scale, "

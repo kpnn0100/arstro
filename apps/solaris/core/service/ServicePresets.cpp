@@ -38,6 +38,21 @@ namespace solaris
             return true;
         }
 
+        /** R-PRESET-4: the default every type has — no file, never written over. */
+        const char *const kInit = "Init";
+        /** A preset file's `category = …` (the folder a browser files it under), "" for none. */
+        std::string categoryOf(const std::string &path)
+        {
+            std::ifstream f(path);
+            std::string line;
+            while (std::getline(f, line))
+            {
+                line = trim(line);
+                const size_t eq = line.find('=');
+                if (eq != std::string::npos && trim(line.substr(0, eq)) == "category") return trim(line.substr(eq + 1));
+            }
+            return std::string();
+        }
         /** A preset file: its type, and its values in order (`sample` among them for a sampler). */
         bool readPreset(const std::string &path, std::string &type, std::vector<std::pair<std::string, std::string>> &values, std::string &err)
         {
@@ -73,6 +88,8 @@ namespace solaris
         // R-PRESET-1: every preset of every registry type — the user's, then the factory's of a name the user has not
         mPresets.clear();
         for (const auto &t : DeviceRegistry::types())
+            mPresets.push_back(PresetModel{t.name, kInit, true, kInit}); // R-PRESET-4: every type's default, first, built in
+        for (const auto &t : DeviceRegistry::types())
             for (bool factory : {false, true})
             {
                 const std::string &root = factory ? mHost.factoryPresetsPath : mHost.presetsPath;
@@ -90,7 +107,7 @@ namespace solaris
                 {
                     bool shadowed = false;
                     for (const auto &x : mPresets) shadowed |= x.type == t.name && x.name == n;
-                    if (!shadowed) mPresets.push_back(PresetModel{t.name, n, factory});
+                    if (!shadowed) mPresets.push_back(PresetModel{t.name, n, factory, categoryOf(root + "/" + t.name + "/" + n + kExt)});
                 }
             }
         mPresetsScanned = true;
@@ -105,6 +122,14 @@ namespace solaris
                 if (d.id == dv) node = &d;
         if (!node) { err = "no device `" + dv + "`"; return false; }
         const std::string type = node->type;
+        if (name == kInit)
+        {
+            // R-PRESET-4: the default — every value back to the registry's, its own sound again; never a file
+            node->params.clear();
+            node->sample.clear();
+            changed("device.preset", dv);
+            return true;
+        }
         std::string path = presetFile(type, name, false);
         std::error_code ec;
         if (path.empty() || !fs::exists(path, ec)) path = presetFile(type, name, true);
@@ -149,6 +174,7 @@ namespace solaris
         {
             const std::string type = c.arg(0), name = c.arg(1);
             if (!nameOk(name, err)) return false;
+            if (name == kInit) { err = "\"Init\" is the default — it cannot be deleted"; return false; } // R-PRESET-4
             const std::string path = presetFile(type, name, false);
             std::error_code ec;
             if (path.empty() || !fs::exists(path, ec))
@@ -173,6 +199,7 @@ namespace solaris
         if (node->type == "vst3") { err = dv + " is a plugin (" + node->pluginName + ") — its presets are its own (R-VST-6)"; return false; }
         if (c.kind == K::PresetLoad) return applyPreset(dv, name, err);
         // K::PresetSave: the device's set values, as the .slp keeps them, and its sound
+        if (name == kInit) { err = "\"Init\" is the default — it cannot be overwritten: save it under another name"; return false; } // R-PRESET-4
         const std::string path = presetFile(node->type, name, false);
         if (path.empty()) { err = "this build has no folder for presets"; return false; }
         std::error_code ec;

@@ -4683,3 +4683,16 @@ now), the kit's pad names. Shots removed: piano-, wavetable-, fm-, analog-, samp
   On/Bypassed switch stands at the header's end.
 - Test: `test_a_selection_is_edited_together_and_a_delete_is_silent` (uiTests) — mutant (the double-click not cancelling
   the held preview) seen red.
+
+### DR-UI-25, DR-PRESET-4 — Pulsar's window is the standalone's; every type's Init (2026-12-03)
+
+- DR-UI-25: `app/widgets/PulsarDeck.{h,cpp}` — the deck, browser, Init / Save / Save As, keys, behind `PulsarHost`;
+  `apps/pulsar/PulsarApp.cpp` is now InstrumentEditor + PulsarDeck (its `Host`: the engine, presets as files);
+  `DevicePanel` builds, for `pulsar` with song controls, `SolarisPulsarHost` + `PulsarDeck` + `PulsarDeckView` (a layer
+  taking the pointer on the deck or the open browser), `headerH()` 0; `FloatWindow` `machineHeight` opens it at the face's
+  tallest page + the deck. `AnalogFace::presetSaveRect`, `onPresetSave`, `onPresetSaveAs`, `presetEditing` (nameplate).
+  `note release` (`core/service/Command.cpp`, `ServiceTransport.cpp`; `NotePreview::release`).
+- DR-PRESET-4: `ServicePresets.cpp` — `kInit` listed first per type, loaded as the defaults, refused to save or delete;
+  `categoryOf` fills `PresetModel::category` (`presets[].category`).
+- Tests: uiTests `test_pulsars_window_is_the_standalones`, `test_presets_in_the_window` (rewritten); serviceTests presets
+  (Init); apps/pulsar appTests `test_init_save_and_save_as`. Frames looked at: the window in Solaris against `pulsar shot`.

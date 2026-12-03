@@ -415,6 +415,7 @@ namespace solaris
     {
         std::string type, name;
         bool factory = false;
+        std::string category;   // R-PRESET-4: its file's `category` — the folder a browser files it under ("" none; "Init" the default)
     };
 
     /** R-VST-6: another maker's VST3 plugin a scan found — its class's id (UID), its name and maker, instrument or

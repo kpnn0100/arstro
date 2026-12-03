@@ -12,6 +12,7 @@
 #include "../../widgets/SettingsSheet.h"
 #include "../../widgets/DevicePanel.h"
 #include "../../widgets/DrumFactoryEditor.h"
+#include "../../widgets/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
 #include "../../widgets/VideoPanel.h"
 #include "../../widgets/ParamMenu.h"
@@ -562,6 +563,52 @@ static void test_drum_factorys_window_draws_through_the_grammar()
     r.frame();
     assert(std::fabs(d->viewSpan() - span / 1.5625) < 1e-6);
     pass("Drum Factory in Solaris (R-INST-15, R-UI-24): its own face; the device's sound drawn; a kick clicked is ONE `device draw` line kept beside the song and read back; one undo restores sound and root; Ctrl+wheel zooms");
+}
+
+static void test_pulsars_window_is_the_standalones()
+{
+    // R-UI-25 (user request 2026-12-03: "apply exact standalone pulsar and drum factory to solaris, maybe make solaris use
+    // same pulsar and drum factory source"): Pulsar's window is the standalone's own code — the face whole, its deck of
+    // wheels and keys under it, the nameplate's presets with Init, Save and Save As; each act one line of the grammar
+    sltest::Rig r("ui-pulsarwin", 1440, 1000);
+    r.cmd("project new " + r.song("PulsarWin") + ".slp --bpm 128");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2, dv_1
+    r.settle();
+    auto &wl = r.app->project().windows();
+    wl.openDevice("dv_1");
+    r.settle();
+    auto &p = *wl.devicePanel("dv_1");
+    auto *deck = p.pulsarDeck();
+    assert(deck && p.headerH() == 0.0 && deck->presetName() == "Init");
+    const artboard::Rect win = world(p, artboard::Rect{0, 0, p.width.value(), p.height.value()});
+    const artboard::Rect k60 = world(p, deck->keyRect(60));
+    assert(k60.w > 0.0 && k60.bottom() <= win.bottom() + 0.5);               // the keybed in the window, under the face
+    // a key: held, the note heard through the strip; let go, released
+    const size_t mark = r.sent.size();
+    r.app->pointer(0, cx(k60), k60.bottom() - 6.0, 0, r.now);
+    r.frame();
+    assert(deck->held(60) && r.sent.size() > mark && r.sent.back().rfind("note preview ch_2 60 --vel ", 0) == 0 && contains(r.sent.back(), "--length 16"));
+    r.app->pointer(2, cx(k60), k60.bottom() - 6.0, 0, r.now);
+    r.frame();
+    assert(!deck->held(60) && r.sent.back() == "note release ch_2");
+    // the status line: the song's tempo
+    // Init: the default, first — loaded, every value the registry's
+    r.cmd("set dv_1.filter.cutoff=900");
+    r.settle();
+    assert(deck->loadPreset(0) && sentLine(r, "preset load dv_1 \"Init\"") && r.svc->project()->rack("ch_2")->devices[0].params.empty());
+    // Save on Init: a name asked (the rename field), ONE `preset save`
+    r.click(world(p, deck->saveRect(0)));
+    r.settle();
+    artboard::KeyEvent typed;
+    typed.type = artboard::KeyEvent::Type::Text;
+    typed.text = "Glow";
+    for (int k = 0; k < 12; ++k) r.key(8);
+    r.app->key(typed);
+    r.key(13);
+    r.settle();
+    assert(sentLine(r, "preset save dv_1 \"Glow\"") && deck->presetName() == "Glow");
+    r.write("pulsar-in-solaris");
+    pass("Pulsar's window is the standalone's (R-UI-25): no header, its face and deck; a key held is `note preview … --length 16`, let go `note release`; Init loads the defaults in one line; Save on Init asks a name and saves it in one line");
 }
 
 static void test_pulsars_face_is_a_machine()
@@ -1304,14 +1351,17 @@ static void test_mixer_matrix_effects_and_device_panel()
     bool cutoff = false;
     for (const auto &l : r.sent) cutoff |= l.rfind("set " + dv + ".filter.cutoff=", 0) == 0;
     assert(cutoff);
-    // bypass, eased chip; another device opens a second window, on top
-    r.click(world(p, p.bypassRect()));
-    r.settle();
-    assert(sentLine(r, "set " + dv + ".bypass=true") && r.svc->model().strips[0].devices[0].bypass);
+    // Pulsar's window is the standalone's (R-UI-25): no header — its face, its deck; another device opens a second
+    // window, on top, and its header's switch bypasses it
+    assert(p.headerH() == 0.0 && p.pulsarDeck() != nullptr);
     const std::string fx = r.svc->model().strips[0].devices[1].id;
     wl.openDevice(fx);                                                   // (Pulsar's window, 1100 wide, covers its chip here)
     r.settle();
     assert(wl.isOpen("dev:" + fx) && wl.isOpen("dev:" + dv) && wl.children().back().get() == wl.window("dev:" + fx));
+    auto &fp = *wl.devicePanel(fx);
+    r.click(world(fp, fp.bypassRect()));
+    r.settle();
+    assert(sentLine(r, "set " + fx + ".bypass=true") && r.svc->model().strips[0].devices[1].bypass);
     wl.close("dev:" + fx);
     wl.close("dev:" + dv);
     r.settle();
@@ -4988,7 +5038,8 @@ static void test_presets_in_the_window()
     int warm = -1;
     for (int i = 0; i < br.rowCount(); ++i)
         if (br.row(i).kind == "preset" && br.row(i).label == "Warm") warm = i;
-    assert(warm >= 1 && br.row(warm - 1).kind == "header" && br.row(warm).value == "pulsar" && br.row(warm).note == "factory" && br.row(warm).role == "instrument");
+    // R-PRESET-4: Init first under the type's header, then the rest
+    assert(warm >= 2 && br.row(warm - 2).kind == "header" && br.row(warm - 1).label == "Init" && br.row(warm).value == "pulsar" && br.row(warm).note == "factory" && br.row(warm).role == "instrument");
     // dragged onto the lanes: a new instrument with its preset, one line
     auto &tl = r.app->project().timeline();
     const artboard::Rect row = world(br, br.rowRect(warm));
@@ -4997,25 +5048,36 @@ static void test_presets_in_the_window()
     r.settle();
     assert(sentLine(r, "clip add --instrument pulsar --preset Warm --at 4 --length 4 --lane new"));
     const std::string dv = r.svc->project()->racks.back().devices[0].id;
-    // its window's Presets: one loaded, one saved
+    // its window is the standalone Pulsar's (R-UI-25): the nameplate's name opens the deck's browser — a preset there is
+    // ONE `preset load`; Save As asks a name in the rename field, ONE `preset save`
     auto &wl = r.app->project().windows();
     wl.openDevice(dv);
     r.settle();
     auto &p = *wl.devicePanel(dv);
-    auto &menu = r.app->menu();
-    r.click(world(p, p.presetsRect()));
+    auto *deck = p.pulsarDeck();
+    assert(deck && deck->saveRect(1).w > 0.0);
+    const artboard::Rect bar = world(p, deck->presetKey(0));
+    r.click(bar.x + 40.0, cy(bar));
     r.settle();
-    assert(menuItem(r, "Warm  \xC2\xB7 factory") >= 0 && menuItem(r, "Save as Preset\xE2\x80\xA6") >= 0);
-    r.click(menu.itemRect(menuItem(r, "Warm  \xC2\xB7 factory")));
+    assert(deck->browserOpen());
+    int at = -1;
+    for (int k = 0; k < deck->categoryCount() && at < 0; ++k)
+    {
+        r.click(world(p, deck->categoryRect(k)));
+        r.frame();
+        for (int row = 0; row < deck->categorySize(k); ++row)
+            if (deck->presetRowName(row) == "Warm") at = row;
+    }
+    assert(at >= 0);
+    r.click(world(p, deck->presetRowRect(at)));
     r.settle();
-    assert(sentLine(r, "preset load " + dv + " \"Warm\""));
-    r.click(world(p, p.presetsRect()));
-    r.settle();
-    r.click(menu.itemRect(menuItem(r, "Save as Preset\xE2\x80\xA6")));
+    assert(sentLine(r, "preset load " + dv + " \"Warm\"") && deck->presetName() == "Warm" && !deck->browserOpen());
+    r.click(world(p, deck->saveRect(1)));
     r.settle();
     artboard::KeyEvent typed;
     typed.type = artboard::KeyEvent::Type::Text;
     typed.text = "Mine";
+    for (int k = 0; k < 8; ++k) r.key(8);                           // the field holds "Warm": erased
     r.app->key(typed);
     r.key(13);
     r.frame();
@@ -5029,7 +5091,7 @@ static void test_presets_in_the_window()
     assert(grows > 0.0 && grows < 1.0);                              // grown in, not snapped
     r.settle();
     assert(br.rowAlpha(mine) == 1.0);
-    pass("presets in the window (R-PRESET-1): the Presets tab by type, the factory's marked; dragged onto the lanes, one `clip add --instrument --preset`; a device window's Presets — a preset loads in one line, Save as preset… typed one line, the tab growing it in");
+    pass("presets in the window (R-PRESET-1, -4; R-UI-25): the Presets tab by type, Init first, the factory's marked; dragged onto the lanes, one `clip add --instrument --preset`; Pulsar's window the standalone's — its browser loads a preset in one line, Save As typed one line, the tab growing it in");
 }
 
 static void test_templates_in_the_window()
@@ -8218,6 +8280,7 @@ int main(int argc, char **argv)
     RUN(test_an_instruments_face_is_an_analog_panel);
     RUN(test_drum_factorys_window_draws_through_the_grammar);
     RUN(test_pulsars_face_is_a_machine);
+    RUN(test_pulsars_window_is_the_standalones);
     RUN(test_a_lane_is_an_instruments_track);
     RUN(test_midi_clips_are_made_looped_moved_and_listed);
     RUN(test_ruler_seek_keys_and_selection);

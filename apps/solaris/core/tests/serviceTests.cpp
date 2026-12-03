@@ -3828,7 +3828,17 @@ static void test_presets_are_saved_loaded_and_dropped()
     // refusals
     assert(contains(r.no("preset save dv_1 \"My Pad\""), "--replace"));
     r.ok("preset save dv_1 \"My Pad\" --replace");
-    assert(contains(r.no("preset load dv_1 Nope"), "no pulsar preset `Nope` — the pulsar's: \"My Pad\" \"Warm\""));
+    assert(contains(r.no("preset load dv_1 Nope"), "no pulsar preset `Nope` — the pulsar's: \"Init\" \"My Pad\" \"Warm\""));
+    // R-PRESET-4: every type's built-in default, first — loaded, every value back to the registry's; never overwritten or deleted
+    assert(has("pulsar", "Init", true) && has("drumfactory", "Init", true));
+    for (const auto &x : r.svc.model().presets)
+        if (x.name == "Init") assert(x.category == "Init");
+    r.ok("set dv_1.filter.cutoff=900");
+    r.ok("preset load dv_1 Init");
+    assert(r.ok("get dv_1.filter.cutoff") == "20000.0\n" && r.svc.project()->rack("ch_2")->devices[0].params.empty());
+    assert(contains(r.no("preset save dv_1 Init"), "is the default — it cannot be overwritten"));
+    assert(contains(r.no("preset save dv_1 Init --replace"), "is the default"));
+    assert(contains(r.no("preset delete pulsar Init"), "is the default — it cannot be deleted"));
     assert(contains(r.no("preset load dv_1 Hall"), "no pulsar preset `Hall`"));
     writeText(scratch() + "/presets/user/pulsar/Odd.slpreset", "arstro-preset = 1\ntype = drumfactory\nfade.length = 50.0\n");
     assert(contains(r.no("preset load dv_1 Odd"), "is a drumfactory preset"));

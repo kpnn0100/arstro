@@ -1,5 +1,6 @@
 #include "DevicePanel.h"
 #include "DrumFactoryEditor.h"
+#include "PulsarDeck.h"
 #include "../../../../core/DigitalSignalProcessing/src/util/SampleText.h" // the one codec (DSP REQ-drumfactory-6)
 #include "FaceLayouts.h"
 #include "AnalogFace.h"
@@ -245,6 +246,105 @@ namespace solaris_ui
         mutable int mRevision = 0;
     };
 
+    /** R-UI-25: Pulsar's deck in Solaris — the standalone's own, its acts the song's grammar: a key a preview of the note
+     *  through the strip (`note preview`, let go `note release`), a preset `preset load` / `preset save` (R-PRESET-1, -4),
+     *  a name asked in the rename field; the tempo the song's, the level the strip's meter. */
+    class SolarisPulsarHost : public PulsarHost
+    {
+    public:
+        explicit SolarisPulsarHost(DevicePanel &p) : mP(p) {}
+        void note(int pitch, int velocity) override
+        {
+            if (!mP.onCommand || mP.mStrip.empty()) return;
+            if (velocity > 0) mP.onCommand("note preview " + mP.mStrip + " " + std::to_string(pitch) + " --vel " + std::to_string(velocity) + " --length 16");
+            else mP.onCommand("note release " + mP.mStrip);
+        }
+        double tempo() const override { return mP.mModel.bpm; }
+        double level() const override
+        {
+            for (const auto &s : mP.mModel.strips)
+                if (s.id == mP.mStrip) return std::max(s.peak[0], s.peak[1]);
+            return 0.0;
+        }
+        std::vector<PulsarPreset> presets() const override
+        {
+            std::vector<PulsarPreset> v;
+            for (const auto &x : mP.mModel.presets)
+                if (x.type == "pulsar")
+                {
+                    PulsarPreset q;
+                    q.name = x.name;
+                    q.category = x.category;
+                    q.factory = x.factory;
+                    q.init = x.name == "Init";
+                    v.push_back(q);
+                }
+            return v;
+        }
+        bool loadPreset(const PulsarPreset &p, std::string &shown, std::string &err) override
+        {
+            shown = p.name;
+            if (mP.onCommand && mP.onCommand("preset load " + mP.mDevice + " \"" + p.name + "\"")) return true;
+            err = "refused";
+            return false;
+        }
+        bool savePreset(const std::string &name, bool replace, std::string &err) override
+        {
+            if (mP.onCommand && mP.onCommand("preset save " + mP.mDevice + " \"" + name + "\"" + (replace ? " --replace" : ""))) return true;
+            err = "not saved";
+            return false;
+        }
+        bool askName(const std::string &suggest, std::function<void(const std::string &)> done) override
+        {
+            if (!mP.onRename) return false;
+            const AnalogFace *f = mP.face();
+            const Rect bar = f ? f->presetRect(0) : Rect{};
+            Point at{bar.x + (f ? f->x.value() : 0.0), bar.bottom() + (f ? f->y.value() : 0.0)};
+            const Point world = mP.worldTransform().apply(at);
+            mP.onRename(suggest.empty() ? std::string("My Sound") : suggest, world, std::move(done));
+            return true;
+        }
+        std::string startName() const override
+        {
+            if (const auto *d = mP.model())
+                for (const auto &pm : d->params)
+                    if (pm.value != pm.def) return "Edited";
+            return "Init";
+        }
+
+    private:
+        DevicePanel &mP;
+    };
+
+    /** The deck as a layer of the panel: over the face, taking the pointer only on the deck strip or the open browser. */
+    class PulsarDeckView : public Segment
+    {
+    public:
+        explicit PulsarDeckView(PulsarDeck &d) : mDeck(d) {}
+        void advance(double nowMs) override { mNow = nowMs; Segment::advance(nowMs); }
+
+    protected:
+        void onPaint(IRenderTarget &t) const override { mDeck.render(t, mNow); }
+        bool hitTestSelf(const Point &p) const override { return mDeck.browserOpen() || mDeck.contains(p.x, p.y); }
+        bool handleGesture(const Gesture &g, const Point &local) override
+        {
+            switch (g.type)
+            {
+            case Gesture::Type::Down: mDeck.pointer(0, local.x, local.y, g.button == PointerButton::Left ? 0 : 2, mNow); return true;
+            case Gesture::Type::DragStart:
+            case Gesture::Type::Drag: mDeck.pointer(1, local.x, local.y, 0, mNow); return true;
+            case Gesture::Type::Up:
+            case Gesture::Type::Drop: mDeck.pointer(2, local.x, local.y, 0, mNow); return true;
+            case Gesture::Type::Scroll: mDeck.wheel(local.x, local.y, -g.delta.y / 40.0); return true;
+            default: return true;
+            }
+        }
+
+    private:
+        PulsarDeck &mDeck;
+        double mNow = 0.0;
+    };
+
     void DevicePanel::build(const solaris::DeviceModel &d)
     {
         if (d.type == "drumfactory" && analogFace)
@@ -269,6 +369,15 @@ namespace solaris_ui
             applyFaceLayout(d.type, *mFace); // R-UI-22: a designed instrument's layout
             mFace->build(d);
             addChild(mFace);
+            if (d.type == "pulsar" && songControls)
+            {
+                // R-UI-25: the standalone Pulsar exactly — its face whole (no header), its deck under it, the same code
+                mPulsarHost = std::make_shared<SolarisPulsarHost>(*this);
+                mDeck = std::make_shared<PulsarDeck>(*mPulsarHost);
+                mDeck->attach(mFace.get());
+                mDeckView = std::make_shared<PulsarDeckView>(*mDeck);
+                addChild(mDeckView);
+            }
             mBody->visible = false;
             mBuilt = true;
             return;
@@ -362,13 +471,23 @@ namespace solaris_ui
         }
         if (mFace)
         {
-            // the face flows its modules into the width; the panel scrolls it (R6)
-            mScroll.setExtent(bodyTop(), bodyH, mFace->layoutFor(W));
+            // the face flows its modules into the width; the panel scrolls it (R6) — over Pulsar's deck (R-UI-25)
+            const double faceH = mDeck ? std::max(0.0, bodyH - PulsarDeck::kDeckH) : bodyH;
+            mScroll.setExtent(bodyTop(), faceH, mFace->layoutFor(W));
             mFace->x.set(0.0);
             mFace->y.set(bodyTop());
             mFace->width.set(W);
-            mFace->height.set(bodyH);
+            mFace->height.set(faceH);
             mFace->scroll = mScroll.value();
+            if (mDeck)
+            {
+                mDeckView->x.set(0.0);
+                mDeckView->y.set(0.0);
+                mDeckView->width.set(W);
+                mDeckView->height.set(H);
+                mDeck->setGeometry(W, bodyTop() + faceH, mFace->x.value(), mFace->y.value());
+                mDeck->reloadPresets(); // the model's list, as it stands (a save, a folder read again)
+            }
             return;
         }
         mScroll.setExtent(bodyTop(), bodyH, mBody->contentH);
@@ -747,7 +866,7 @@ namespace solaris_ui
         case Gesture::Type::Move:
         {
             int h = -1;
-            if (!songControls) { mHover.setHovered(-1); return true; }
+            if (!songControls || mDeck) { mHover.setHovered(-1); return true; } // Pulsar's window: no header (R-UI-25)
             if (removeRect().contains(local)) h = 1;
             else if (bypassRect().contains(local)) h = 2;
             else if (presetsRect().contains(local)) h = 4;
@@ -758,7 +877,7 @@ namespace solaris_ui
         case Gesture::Type::Click:
         {
             const solaris::DeviceModel *d = model();
-            if (!d || !songControls) return true;
+            if (!d || !songControls || mDeck) return true;
             if (!d->plugin.empty() && d->offline && reloadRect().contains(local)) { if (onCommand) onCommand("device reload " + d->id); return true; }
             if (!d->plugin.empty() && editorRect().contains(local))
             {
@@ -805,7 +924,7 @@ namespace solaris_ui
         const double W = width.value();
         const solaris::DeviceModel *d = model();
         if (!d) return;
-        if (!songControls && bare) return; // R-UI-23: the face is the whole window
+        if ((!songControls && bare) || mDeck) return; // R-UI-23: the face is the whole window (Pulsar's in Solaris too, R-UI-25)
         if (!songControls)
         {
             // a plugin's own editor (R-VST-7): the instrument named as a window title, the suite's mark at the right
