@@ -101,6 +101,10 @@ namespace solaris_ui
         const std::vector<PulsarPreset> &presetList() const { return mPresets; }
         bool save();                                   // P-UI-8: over the user's own; the default or a factory's: Save As
         void saveAs();                                 // a name asked (or typed into the nameplate)
+        /** Save As under a name the owner already has (Pulsar's compact layout names a copy itself: no keys to type on). */
+        bool saveAsName(const std::string &name) { return commitName(name); }
+        /** The presets of folder `k`, as indexes into `presetList()`. */
+        std::vector<int> presetsIn(int k) const { return inCategory(k); }
         bool naming() const { return mNaming; }
         const std::string &draft() const { return mDraft; }
         bool browserOpen() const { return mBrowser; }

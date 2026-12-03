@@ -18,7 +18,7 @@ if(NOT TARGET solaris_instrument_editor)
   message(STATUS "pulsar: the engine only (its window needs Solaris's instrument editor: the VST3 SDK and X11)")
   return()
 endif()
-add_library(pulsar_app STATIC PulsarApp.cpp)
+add_library(pulsar_app STATIC PulsarApp.cpp PulsarCompact.cpp)
 target_include_directories(pulsar_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(pulsar_app PUBLIC pulsar_engine solaris_instrument_editor)
 

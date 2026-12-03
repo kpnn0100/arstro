@@ -96,7 +96,7 @@ namespace pulsar
         std::vector<PulsarPreset> mList;
     };
 
-    PulsarApp::PulsarApp(PulsarEngine &engine, std::vector<Preset> presets, std::string userDir) : mEngine(engine)
+    PulsarApp::PulsarApp(PulsarEngine &engine, std::vector<Preset> presets, std::string userDir, bool compact) : mEngine(engine)
     {
         mAccess = std::make_unique<Access>(*this);
         mHost = std::make_unique<Host>(engine, std::move(presets), std::move(userDir));
@@ -105,6 +105,12 @@ namespace pulsar
         preferredSize(w, h); // (this builds the face)
         mDeck = std::make_unique<PulsarDeck>(*mHost);
         mDeck->attach(mEditor->panel().face());
+        mFullW = w;
+        mFullH = h;
+        mCompactView = std::make_unique<PulsarCompact>(engine, *mDeck);
+        mCompactView->onLayout = [this](bool c) { setCompact(c); };
+        mCompact = compact;
+        preferredSize(w, h);
         setSize(w, h);
     }
 
@@ -112,8 +118,32 @@ namespace pulsar
 
     void PulsarApp::preferredSize(double &w, double &h)
     {
+        if (mCompact) { w = PulsarCompact::kDesignW; h = PulsarCompact::kDesignH; return; }
         mEditor->preferredSize(w, h);
         h += kDeckH;
+    }
+
+    void PulsarApp::setCompact(bool compact)
+    {
+        mSheet.setOpen(false);
+        mCompactView->sheet().setOpen(false);
+        if (compact == mCompact) return;
+        mCompact = compact;
+        double w = 0, h = 0;
+        preferredSize(w, h);
+        setSize(w, h);
+        mLayoutFade.set(0.0); // the other layout arrives through its opacity
+        mLayoutFade.animateTo(1.0, 220.0, artboard::Easing::EaseOutCubic, mNowMs);
+        if (onLayout) onLayout(compact);
+    }
+
+    Rect PulsarApp::gearRect() const
+    {
+        // on the nameplate, in the gap before its pages' tabs: after the tempo's reading, clear of every tab
+        const auto *face = mEditor->panel().face();
+        if (!face || face->pageCount() == 0) return Rect{mW - 60.0, 9.0, 28.0, 28.0};
+        const Rect tab = face->tabRect(0);
+        return Rect{face->x.value() + tab.x - 40.0, face->y.value() + 9.0, 28.0, 28.0};
     }
 
     void PulsarApp::place()
@@ -125,6 +155,13 @@ namespace pulsar
 
     void PulsarApp::setSize(double w, double h)
     {
+        if (mCompact)
+        {
+            mW = w;
+            mH = h;
+            mCompactView->setSize(w, h); // it scales to the screen it is given
+            return;
+        }
         mW = std::max(InstrumentEditor::kMinWidth + kPanelW, w);
         mH = std::max(InstrumentEditor::kMinHeight + kDeckH, h);
         mEditor->setSize(mW, mH - kDeckH);
@@ -133,7 +170,22 @@ namespace pulsar
 
     void PulsarApp::pointer(int kind, double x, double y, int button, double timeMs, bool shift, bool ctrl)
     {
+        mNowMs = timeMs;
+        if (mCompact) { mCompactView->pointer(kind, x, y, button, timeMs); return; }
         place();
+        if (kind == 0 && button == 0)
+        {
+            // the gear and its sheet, over the face
+            if (mSheet.open())
+            {
+                const int hit = mSheet.press(Point{x, y});
+                if (hit == 1) setCompact(true);
+                else if (hit == 0) mSheet.setOpen(false);
+                else if (hit == 2 || hit == 3) mEngine.setTempo(mEngine.tempo() + (hit == 2 ? -1.0 : 1.0));
+                return;
+            }
+            if (gearRect().contains(Point{x, y})) { mSheet.setOpen(true); return; }
+        }
         // the deck (and its browser, over the face) first; the face has the pointer from a press in it until the release,
         // wherever it goes (a knob's drag may run over the deck); a move with no button down to whichever it is over
         if (!mInEditor && mDeck->pointer(kind, x, y, button, timeMs)) return;
@@ -145,6 +197,7 @@ namespace pulsar
 
     void PulsarApp::wheel(double x, double y, double notches, double timeMs)
     {
+        if (mCompact) { mCompactView->wheel(x, y, notches); return; }
         if (mDeck->wheel(x, y, notches)) return;
         if (y < editorH()) mEditor->wheel(x, y, notches, timeMs);
     }
@@ -153,9 +206,28 @@ namespace pulsar
 
     void PulsarApp::render(IRenderTarget &t, double nowMs)
     {
-        place();
-        mEditor->render(t, nowMs);
-        mDeck->render(t, nowMs);
+        mNowMs = nowMs;
+        mLayoutFade.update(nowMs);
+        const double a = mLayoutFade.value();
+        if (a < 0.999)
+        {
+            t.setFill(neon::bgOuter());
+            t.beginPath(); t.moveTo(0, 0); t.lineTo(mW, 0); t.lineTo(mW, mH); t.lineTo(0, mH); t.closePath();
+            t.fillPath();
+            t.pushLayer(a);
+        }
+        if (mCompact) mCompactView->render(t, nowMs);
+        else
+        {
+            place();
+            mEditor->render(t, nowMs);
+            mDeck->render(t, nowMs);
+            const Rect g = gearRect();
+            drawGear(t, g, mSheet.amount());
+            mSheet.place(g.right(), g.bottom() + 8.0, 1.0);
+            mSheet.render(t, nowMs, false, mEngine.tempo());
+        }
+        if (a < 0.999) t.popLayer();
     }
 }
 }

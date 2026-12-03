@@ -78,11 +78,32 @@ mock-up is replaced.
   user's folder (Solaris's `preset save` folder); "Init" is refused.
 - **P-UI-9 A short window of one size** ✅ (DP-UI-9) (user request, 2026-12-03): 1170 × 672 (was 746) — the second row no taller
   than its modules need; never resized, in the app, the plugin or Solaris (Solaris R-UI-26).
-- **P-UI-10 A compact layout for a small touch screen** 🚧 PROPOSED, not built (user request, 2026-12-03: *"add setting for
+- **P-UI-10 A compact layout for a small touch screen** ✅ (DP-UI-10) (user request, 2026-12-03: *"add setting for
   pulsar, user now can choose compact UI UX (later will be use pulsar for small touch screen as an digital synthersizer)
-  propose me some design"*): four proposals drawn at 800 × 480 in `docs/compact-options.html` — A Pages, B Perform,
-  C Rack, D Eight; the recommendation B with A's pages as its Edit. Waiting on the user's pick, the screen's real size,
-  and whether the device has physical encoders. The setting: a gear on the nameplate, Layout — Full · Compact.
+  propose me some design"*; four proposals drawn in `docs/compact-options.html`; **the user's pick, 2026-12-03: *"B good
+  but remove the piano, for small touch screen there will be midi connect to it"***). So:
+  - **The setting**: a gear — on the full window's nameplate, in the compact bar — opens a sheet: Layout — Full ·
+    Compact, and the tempo. The window takes the layout's size; the machine remembers the choice
+    (`~/.config/pulsar/settings`, `layout = compact`); `pulsar --layout full|compact` says it for one run,
+    `--fullscreen` fills a small screen. The preset playing stays across the change. Standalone app only (the plugin
+    and Solaris keep the full face until asked otherwise).
+  - **Compact is 800 × 480**, scaled to the screen it is given, and has **no keybed and no wheels** — notes, bend and
+    modulation are a MIDI keyboard's (the computer's keys still play).
+  - **PLAY** (home): a touch pad — cutoff across, resonance up — and eight large knobs: Attack, Release, Glide,
+    Volume, Drive, Filter Env, Delay, Reverb. These are real parameters, not the four macros of the mock-up: no shipped
+    preset assigns a macro, so macro knobs would do nothing in any of the 181. An effect's knob is its mix and its
+    switch (turned down to nothing it is off).
+  - **EDIT**: every parameter of the registry, a group at a time — eight tabs along the bottom (Osc, Wave, Filter, Env,
+    LFO, Matrix, FX, Voice), the tab's groups in a row, the group's switches and knobs filling the screen. Generated
+    from the registry; a group no table names lands on a tab MORE. An LFO's own curve is not drawn here (its points
+    have no knobs): a custom curve plays as its preset set it and is edited in the full window.
+  - **Presets**: the steps; the name opens a full-screen browser — folders, the folder's presets (a tap plays one and
+    the browser stays; a drag scrolls), Save and Save As New. P-UI-8 holds: the default and a shipped preset are never
+    written over. With no keys to type on, a copy is named after its source: "<name> 2", then 3 …
+  - **For a finger**: nothing pressed is under 40 px; a knob is dragged up or down anywhere on its cell (a second tap
+    sets its default); a long choice is a display with a step either side, also dragged sideways.
+  - **Open** (the user's to say): the real screen's size (800 × 480 assumed; it scales), an on-screen keyboard for
+    naming a preset, drawing an LFO curve on the small screen, Compact in the plugin and in Solaris.
 
 ## P-CLI — with no window — ✅ BUILT (DP-CLI-1)
 

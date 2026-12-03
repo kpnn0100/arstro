@@ -7,6 +7,9 @@ UNVERIFIED.
 
 ## NEXT
 
+- `[!]` **The compact layout on its screen** (P-UI-10, built 2026-12-03): run `pulsar --layout compact` on the real
+  touch panel with a MIDI keyboard. Open, the user's to say: the panel's size, an on-screen keyboard for names, an LFO
+  curve on the small screen, Compact in the plugin / Solaris.
 - `[ ]` **The presets by ear.** Put the ten in the Sound Lab (the sound-design skill) and keep, fix or drop each on
   the approver's verdict. Nothing here has been heard by them.
 - `[!]` **The live window** (P-UI, DP-CLI-1): run `build/apps/pulsar/pulsar` on a display — the sound through the
@@ -17,6 +20,10 @@ UNVERIFIED.
   LFO and a modulation matrix are the two a sound designer will ask for first.
 
 ## Done
+
+- `[x]` 2026-12-03 **the compact layout** (P-UI-10) — the user's pick: B "Perform" with no piano. A gear's sheet
+  (Layout — Full · Compact, the tempo), remembered per machine; 800 × 480: PLAY (pad + eight knobs), EDIT (eight tabs,
+  forty groups, every parameter), a full-screen preset browser with Save / Save As New. Four tests, four mutants.
 
 - `[x]` 2026-12-02 **sixth pass** — a preset browser with category folders (P-UI-6); sixty-two presets in ten genre
   folders, thirty-two new: wobble and growl basses built on the LFOs, the envelopes and the matrix (DS Wobble Bass,

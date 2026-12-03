@@ -52,6 +52,20 @@ needs the VST3 SDK (`~/sdk/vst3sdk`) and X11. Without them the engine and its te
 | the wheels | pitch (springs back) and modulation, left of the keys |
 | a knob | drag up / down (Shift: finer), double-click for its default; a switch: click a key |
 
+## The compact layout (a small touch screen)
+
+The gear — on the nameplate, before the page tabs — opens **Layout: Full · Compact** (and the tempo). Compact is
+800 × 480 with no keybed: play it from a MIDI keyboard. The choice is remembered (`~/.config/pulsar/settings`).
+
+| | |
+|---|---|
+| start in it | `pulsar --layout compact` (once; the gear's choice is what is remembered) · `--fullscreen` fills the screen, the layout scales |
+| PLAY | the pad: cutoff across, resonance up · eight knobs: Attack, Release, Glide, Volume, Drive, Filter Env, Delay, Reverb (an effect's knob at nothing switches it off) |
+| EDIT | a tab along the bottom (Osc, Wave, Filter, Env, LFO, Matrix, FX, Voice), then a group, then its switches and knobs — every parameter |
+| a knob | drag up / down anywhere on it; tap twice for its default · a long choice: the steps either side, or drag sideways |
+| presets | ◀ ▶, or the name for the browser: a folder, then tap a preset (the browser stays; tap the name again to shut it) · SAVE writes over your own, makes "<name> 2" of a shipped one · SAVE AS NEW always makes a copy |
+| not here | drawing an LFO's curve, typing a preset's name: the full layout |
+
 ## From a shell (no window)
 
 ```bash
@@ -60,6 +74,7 @@ pulsar presets
 pulsar render --out chord.wav --preset "apps/solaris/presets/pulsar/FB Supersaw Chords.slpreset" \
               --notes 57,60,64 --hold 2 --seconds 4 --bpm 150 --set reverb.mix=0.3
 pulsar shot --out pulsar.png                              # the window drawn into a picture
+pulsar shot --out c.png --layout compact --screen edit --tab 6 --group 4   # the compact layout: play | edit | presets | settings
 ```
 
 A name or a value Pulsar does not have is refused naming it (exit 3) — never accepted quietly. For a whole song,

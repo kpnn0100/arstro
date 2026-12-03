@@ -50,6 +50,36 @@ namespace
         return std::string();
     }
 
+    /** P-UI-10: the machine's choice of layout — one line, `layout = compact`, in Pulsar's settings. */
+    std::string settingsPath()
+    {
+        if (const char *f = std::getenv("PULSAR_SETTINGS")) return f;
+        const char *xc = std::getenv("XDG_CONFIG_HOME"), *home = std::getenv("HOME");
+        if (xc) return std::string(xc) + "/pulsar/settings";
+        if (home) return std::string(home) + "/.config/pulsar/settings";
+        return std::string();
+    }
+    bool savedCompact()
+    {
+        std::ifstream in(settingsPath());
+        std::string line;
+        while (std::getline(in, line))
+        {
+            line.erase(std::remove(line.begin(), line.end(), ' '), line.end());
+            if (line == "layout=compact") return true;
+        }
+        return false;
+    }
+    void saveCompact(bool compact)
+    {
+        const std::string path = settingsPath();
+        if (path.empty()) return;
+        std::error_code ec;
+        fs::create_directories(fs::path(path).parent_path(), ec);
+        std::ofstream out(path, std::ios::binary);
+        out << "layout = " << (compact ? "compact" : "full") << "\n";
+    }
+
     std::vector<Preset> findPresets()
     {
         std::vector<std::string> dirs;
@@ -98,11 +128,14 @@ namespace
     {
         std::printf(
             "pulsar — Pulsar by arstro, the analog synth\n\n"
-            "  pulsar                                   the window: play it (keys A … L and W … P, Z / X the octave, , / . the presets)\n"
+            "  pulsar [--layout full|compact] [--fullscreen]\n"
+            "                                           the window: play it (keys A … L and W … P, Z / X the octave, , / . the presets);\n"
+            "                                           the layout is the one last chosen from the gear unless said here\n"
             "  pulsar render --out <file.wav> [--preset <file.slpreset>] [--set <name>=<value>]…\n"
             "                [--notes 57,60,64] [--hold <s>] [--seconds <s>] [--bpm <n>]\n"
             "                                           the same engine offline: the notes held, then released, 16-bit stereo\n"
             "  pulsar shot --out <file.png> [--preset <file.slpreset>] [--notes 57,60,64] [--page 0…3]\n"
+            "              [--layout compact [--screen play|edit|presets|settings] [--tab <n>] [--group <n>] [--size <w>x<h>]]\n"
             "                                           the window drawn into a picture, with no display\n"
             "  pulsar params                            every parameter: name, range, default, unit (the registry's)\n"
             "  pulsar presets                           the presets it finds\n"
@@ -112,7 +145,9 @@ namespace
 
     struct Args
     {
-        std::string out, preset;
+        std::string out, preset, layout, screen = "play";
+        int tab = 0, group = 0, width = 0, height = 0;
+        bool fullscreen = false;
         std::vector<std::string> sets;
         std::vector<int> notes{57, 60, 64};
         double hold = 2.0, seconds = 4.0, bpm = 140.0;
@@ -133,6 +168,20 @@ namespace
             else if (k == "--seconds") a.seconds = std::atof(next().c_str());
             else if (k == "--bpm") a.bpm = std::atof(next().c_str());
             else if (k == "--page") a.page = std::atoi(next().c_str());
+            else if (k == "--tab") a.tab = std::atoi(next().c_str());
+            else if (k == "--group") a.group = std::atoi(next().c_str());
+            else if (k == "--fullscreen") a.fullscreen = true;
+            else if (k == "--size") { if (std::sscanf(next().c_str(), "%dx%d", &a.width, &a.height) != 2) a.ok = false; }
+            else if (k == "--layout")
+            {
+                a.layout = next();
+                if (a.layout != "full" && a.layout != "compact") { std::fprintf(stderr, "refused: a layout is `full` or `compact`\n"); a.ok = false; }
+            }
+            else if (k == "--screen")
+            {
+                a.screen = next();
+                if (a.screen != "play" && a.screen != "edit" && a.screen != "presets" && a.screen != "settings") { std::fprintf(stderr, "refused: a screen is play, edit, presets or settings\n"); a.ok = false; }
+            }
             else if (k == "--notes")
             {
                 a.notes.clear();
@@ -195,14 +244,25 @@ namespace
         if (a.out.empty()) return usage();
         PulsarEngine e(a.bpm);
         if (const int r = prepare(e, a)) return r;
-        PulsarApp app(e, findPresets(), userPresetDir());
+        const bool compact = a.layout == "compact";
+        PulsarApp app(e, findPresets(), userPresetDir(), compact);
         if (auto *face = app.editor().panel().face()) face->setPage(a.page, false); // 0 Main · 1 Voice · 2 Matrix · 3 FX
+        if (compact)
+        {
+            if (a.width > 0 && a.height > 0) app.setSize(a.width, a.height);
+            auto &c = app.compactView();
+            if (!app.loadPreset(1)) app.loadPreset(0);
+            if (a.screen == "edit") { c.setScreen(arstro::pulsar::PulsarCompact::Edit); c.showGroup(a.tab, a.group, false); }
+            if (a.screen == "presets") c.openBrowser(true);
+        }
+        if (a.screen == "settings") app.sheet().setOpen(true);
         cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, (int)app.width(), (int)app.height());
         cairo_t *cr = cairo_create(surf);
         artboard::CairoTarget target;
         target.setContext(cr);
         std::vector<float> scratch(2 * 4800);
-        for (int n : a.notes) { const auto r = app.keyRect(n); app.pointer(0, r.x + r.w * 0.5, r.y + r.h * 0.5, 0, 0.0); break; } // one key held, as a hand would
+        if (compact) for (int n : a.notes) e.note(n, 100); // (its notes are a MIDI keyboard's)
+        else if (a.screen != "settings") for (int n : a.notes) { const auto r = app.keyRect(n); app.pointer(0, r.x + r.w * 0.5, r.y + r.h * 0.5, 0, 0.0); break; } // one key held, as a hand would
         for (int f = 0; f < 40; ++f)
         {
             e.render(scratch.data(), 800);
@@ -228,7 +288,7 @@ namespace
         std::atomic<bool> running{true};
         std::thread audio, midi;
         std::string audioError;
-        Win() : engine(140.0), app(engine, findPresets(), userPresetDir()) {}
+        explicit Win(bool compact) : engine(140.0), app(engine, findPresets(), userPresetDir(), compact) {}
     };
     double nowMs(const Win &w) { return (g_get_monotonic_time() - w.startUs) / 1000.0; }
 
@@ -351,10 +411,10 @@ namespace
     }
 #endif
 
-    int window(int argc, char **argv)
+    int window(int argc, char **argv, const Args &a)
     {
         gtk_init(&argc, &argv);
-        Win w;
+        Win w(a.layout.empty() ? savedCompact() : a.layout == "compact");
         w.startUs = g_get_monotonic_time();
         if (!w.app.loadPreset(1)) w.app.loadPreset(0); // it opens on its first preset after Init: a sound worth hearing at the first key
 
@@ -376,6 +436,21 @@ namespace
         g_signal_connect(w.area, "key-press-event", G_CALLBACK(onKey), &w);
         g_signal_connect(w.area, "key-release-event", G_CALLBACK(onKey), &w);
         gtk_container_add(GTK_CONTAINER(w.window), w.area);
+        // P-UI-10: the gear's choice — the window takes the layout's size, and the machine remembers it
+        w.app.onLayout = [&w](bool compact) {
+            saveCompact(compact);
+            double pw = 0, ph = 0;
+            w.app.preferredSize(pw, ph);
+            gtk_widget_set_size_request(w.area, (int)pw, (int)ph);
+            gtk_window_resize(GTK_WINDOW(w.window), (int)pw, (int)ph);
+        };
+        if (a.fullscreen)
+        {
+            // a small screen's whole face: the compact layout scales to it
+            gtk_widget_set_size_request(w.area, 160, 96);
+            gtk_window_set_resizable(GTK_WINDOW(w.window), TRUE);
+            gtk_window_fullscreen(GTK_WINDOW(w.window));
+        }
         gtk_widget_show_all(w.window);
         gtk_widget_grab_focus(w.area);
         gtk_widget_add_tick_callback(w.area, onTick, nullptr, nullptr); // a frame a display refresh
@@ -423,5 +498,7 @@ int main(int argc, char **argv)
         return 0;
     }
     if (!verb.empty() && verb[0] != '-') { std::fprintf(stderr, "refused: `%s` is not a pulsar command\n", verb.c_str()); return usage(); }
-    return window(argc, argv);
+    const Args a = parse(argc, argv, 1);
+    if (!a.ok) return usage();
+    return window(argc, argv, a);
 }

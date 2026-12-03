@@ -11,8 +11,10 @@
 #pragma once
 #include "PulsarEngine.h"
 #include "InstrumentEditor.h"
+#include "PulsarCompact.h"
 #include "widgets/PulsarDeck.h"
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -48,9 +50,20 @@ namespace pulsar
         static constexpr int kKeys = solaris_ui::PulsarDeck::kKeys;
         static constexpr int kWhites = solaris_ui::PulsarDeck::kWhites;
 
-        /** `userDir`: where Save writes (the user's own presets); "" — Save refuses, saying so. */
-        PulsarApp(PulsarEngine &engine, std::vector<Preset> presets, std::string userDir = std::string());
+        /** `userDir`: where Save writes (the user's own presets); "" — Save refuses, saying so. `compact`: the layout it
+         *  opens in (P-UI-10). */
+        PulsarApp(PulsarEngine &engine, std::vector<Preset> presets, std::string userDir = std::string(), bool compact = false);
         ~PulsarApp();
+        // ── P-UI-10: the layout. Full — the face over its deck, 1170 × 672; Compact — a small touch screen's, 800 × 480
+        //    (PulsarCompact). Chosen from the gear (on the nameplate; in the compact bar): the app changes what it draws
+        //    and tells its host, which sizes the window and remembers the choice. The preset playing stays.
+        bool compact() const { return mCompact; }
+        void setCompact(bool compact);
+        std::function<void(bool compact)> onLayout;
+        PulsarCompact &compactView() { return *mCompactView; }
+        artboard::Rect gearRect() const;                 // the full window's gear
+        LayoutSheet &sheet() { return mCompact ? mCompactView->sheet() : mSheet; }
+        double layoutAmount() const { return mLayoutFade.value(); }   // LIVE: a layout arriving
         void preferredSize(double &w, double &h);
         void setSize(double w, double h);
         double width() const { return mW; }
@@ -103,6 +116,12 @@ namespace pulsar
         std::unique_ptr<Host> mHost;
         std::unique_ptr<solaris_ui::InstrumentEditor> mEditor;
         std::unique_ptr<solaris_ui::PulsarDeck> mDeck;
+        std::unique_ptr<PulsarCompact> mCompactView;
+        LayoutSheet mSheet;
+        bool mCompact = false;
+        double mFullW = 1170.0, mFullH = 780.0;
+        artboard::AnimatedProperty mLayoutFade{1.0};
+        double mNowMs = 0.0;
         double mW = 1170.0, mH = 780.0 + kDeckH;
         bool mInEditor = false;
     };

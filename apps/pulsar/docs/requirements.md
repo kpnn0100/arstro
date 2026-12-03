@@ -96,4 +96,19 @@ ALSA sequencer input connected. **Not verified:** the window, its sound and MIDI
   more per folder asserted) and through `pulsar render`; rendered peaks 0.10 … 0.97 (none silent, none at full scale —
   three were, and five were under 0.1: their volumes set). appTests: eight folders (Init first), each ≥ 20. Unjudged by ear.
 - DP-UI-9: see Solaris DR-UI-26 (`FaceLayouts.h` row 2 = 186; fixed size in the app, the plugin, Solaris).
-- DP-UI-10: PROPOSED only — `docs/compact-options.html` (four layouts at 800 × 480; rendered headless and looked at).
+- DP-UI-10 (built 2026-12-03, after the user's pick "B … remove the piano"): `PulsarCompact.h/.cpp` — the compact
+  layout: `bar` (preset steps, PLAY / EDIT, level, gear), `play` (the pad: `padRect`, `padDot`; `mPlay[8]`,
+  `setPlayTurn` — an effect's knob switches it), `edit` (`kGroups` the one table: group → tab; `layoutPage` flows a
+  group's switches then grids its knobs; `Ctl` Knob / Keys / Step), `browser` (`saveAsNew` names the copy), `Swap`
+  (a screen or a page fades out, then the next in), `follow` (every drawn value eased toward the engine's; the hand's
+  is exact). `LayoutSheet` + `drawGear`: the gear's sheet, shared with the full window (`PulsarApp::gearRect`, in the
+  gap before the nameplate's tabs). `PulsarApp::setCompact` / `onLayout` / `preferredSize`; the deck stays the one
+  owner of the presets (`PulsarDeck::presetsIn`, `saveAsName`). `linux_main.cpp`: `settingsPath`, `savedCompact`,
+  `saveCompact`, `--layout`, `--fullscreen`, `shot --layout compact --screen play|edit|presets|settings --tab --group
+  --size`. Tests (appTests, four): no keys — a press where the keybed was plays nothing, a MIDI note is heard; the pad
+  and a knob under the hand, eased from elsewhere, double-tap default, the effect switch; EDIT walks 8 tabs / 40
+  groups — every parameter on exactly one page (51 curve points apart), every control inside the screen, ≥ 40 px, none
+  over another; a switch, a knob, a long choice by hand; the browser, Save / copy naming into a temp folder; the gear
+  both ways, the preset kept, a 1024 × 600 screen scaled. Mutants seen red: the effect switch removed; easing made
+  instant; curve points not skipped; the page's fade-out made instant. Looked at: Play, Edit (Osc, Wave, LFO, FX,
+  Matrix), presets, both sheets. **Not verified:** on a real touch screen, with a real MIDI keyboard, by hand.
