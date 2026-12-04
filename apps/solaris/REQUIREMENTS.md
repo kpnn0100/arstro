@@ -2141,6 +2141,11 @@ a process is the host's (law 12).
   ones — the number must be the address; a BOUND value is drawn as it plays (the binding's live value, R-MIX-16), so a
   band following a formula is seen to move; the spectrum is drawn only while the song plays (the playing engine's
   device, through a tap that outlives an engine swap) and sinks away when it stops; one size, 1000 × 432.
+  **AMENDED (user request, 2026-12-04: *"when right click on the value should show option for param"*):** a value
+  right-clicked — the chosen band's frequency, gain, Q, what it hears, its shape, an address row, its switch, the mode —
+  opens that parameter's menu, the SAME one the generated list and the dock offer (R-WIN-3: Create Automation,
+  Formula…, Clear Binding, Reset to Default, Learn MIDI CC, Copy Address / Value / as Formula; a choice has no formula).
+  The right button on a DOT still puts its band out (the dot is the band, not one value).
 - **R-AUTO-15 A formula can read a strip's level** ✅ (DR-AUTO-15) (user request, 2026-12-04: *"expose all param so that i
   can link a band amplitude [to] a side chain using formula of solaris"*). Formulas read automations and addresses, never
   sound (R-AUTO-2) — so one more thing to read: **`<strip>.level`**, the envelope of what the strip puts out (after its

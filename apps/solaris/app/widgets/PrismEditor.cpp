@@ -20,7 +20,8 @@ namespace solaris_ui
         constexpr double kFloorDb = -84.0;      // the spectrum's floor: the plot's bottom (0 dB its top)
         constexpr double kCurveRate = 48000.0;  // the curves are drawn as at 48 kHz (they differ only near Nyquist)
         constexpr int kCurvePoints = 251;       // one every 3 px
-        enum { kHoverMode = 100, kHoverHears = 110, kHoverShape = 120, kHoverRemove = 130, kHoverOn = 131 };
+        enum { kHoverMode = 100, kHoverHears = 110, kHoverShape = 120, kHoverRemove = 130, kHoverOn = 131, kHoverValue = 140 };
+        const char *const kValueFields[3] = {"freq", "gain", "q"};
 
         const char *const kShapeNames[6] = {N_("Bell"), N_("Low shelf"), N_("High shelf"), N_("Low cut"), N_("High cut"), N_("Notch")};
         const char *const kHearsNames[3] = {N_("Stereo"), N_("Mid"), N_("Side")};
@@ -99,6 +100,34 @@ namespace solaris_ui
         const double w = (r.w - 2.0 * kPad - 4.0) / 3.0;
         return Rect{r.x + kPad + 2.0 + (s % 3) * w, r.y + 178.0 + (s / 3) * 26.0, w - 2.0, 22.0};
     }
+    Rect PrismEditor::valueRect(const std::string &field) const
+    {
+        const Rect r = inspector();
+        const double x0 = r.x + kPad - 4.0, w = r.w - 2.0 * kPad + 8.0;
+        if (field == "freq") return Rect{x0, r.y + 33.0, w, 26.0};
+        if (field == "gain") return Rect{x0, r.y + 64.0, w, 16.0};
+        if (field == "q") return Rect{x0, r.y + 80.0, w, 16.0};
+        if (field == "hears") return Rect{r.x + kPad, r.y + 120.0, r.w - 2.0 * kPad, 26.0};
+        if (field == "shape") return Rect{r.x + kPad, r.y + 176.0, r.w - 2.0 * kPad, 52.0};
+        return Rect{0, 0, 0, 0};
+    }
+    Rect PrismEditor::addressRect(int row) const
+    {
+        const Rect r = inspector();
+        return Rect{r.x + kPad - 4.0, r.y + 258.0 + row * 16.0, r.w - 2.0 * kPad + 8.0, 16.0};
+    }
+    std::string PrismEditor::paramAt(const Point &local) const
+    {
+        if (Rect{kPad, 5.0, 96.0, 22.0}.contains(local)) return "mode";
+        if (mSel < 0) return std::string();
+        if (onRect().contains(local)) return name(mSel, "on");
+        for (const char *f : {"freq", "gain", "q", "hears", "shape"})
+            if (valueRect(f).contains(local)) return name(mSel, f);
+        for (int i = 0; i < 3; ++i)
+            if (addressRect(i).contains(local)) return name(mSel, kValueFields[i]);
+        return std::string();
+    }
+
     Rect PrismEditor::removeRect() const { const Rect r = inspector(); return Rect{r.x + kPad, r.bottom() - kPad - 26.0, r.w - 2.0 * kPad, 26.0}; }
 
     double PrismEditor::xOf(double hz) const { const Rect p = plotRect(); return p.x + std::log(std::max(1.0, hz) / 20.0) / std::log(1000.0) * p.w; }
@@ -308,6 +337,11 @@ namespace solaris_ui
                 for (int i = 0; i < 6; ++i)
                     if (shapeRect(i).contains(local)) h = kHoverShape + i;
                 if (removeRect().contains(local)) h = kHoverRemove;
+                for (int i = 0; i < 3; ++i)
+                {
+                    if (valueRect(kValueFields[i]).contains(local)) h = kHoverValue + i;
+                    if (addressRect(i).contains(local)) h = kHoverValue + 3 + i;
+                }
                 if (onRect().contains(local)) h = kHoverOn;
             }
             mHover.setHovered(h);
@@ -381,6 +415,9 @@ namespace solaris_ui
         }
         case Gesture::Type::RightClick:
         {
+            // a value: its parameter's menu
+            const std::string param = paramAt(local);
+            if (!param.empty()) { mAccess.menu(param, g.pos); return true; }
             const int b = plot.contains(local) ? bandAt(local) : -1;
             if (b < 0) return true;
             mAccess.set({{name(b, "on"), 0.0}});
@@ -564,6 +601,12 @@ namespace solaris_ui
             const Rect o = onRect();
             const double hv = mHover.amount(kHoverOn);
             drawCircle(t, o.x + 0.5 * o.w, o.y + 0.5 * o.h, 4.5, Paint::filledStroked(fade(palette::secondaryForeground(), a * b.on.value()), fade(lerpColor(palette::secondaryForeground(), palette::foreground(), hv), a), 1.0));
+        }
+        // the values with a menu: a wash under the hand
+        for (int i = 0; i < 6; ++i)
+        {
+            const double hv = mHover.amount(kHoverValue + i);
+            if (hv > 0.001) drawRoundedRect(t, i < 3 ? valueRect(kValueFields[i]) : addressRect(i - 3), radius::control(), Paint::filled(palette::whiteAlpha(0.07 * hv * a)));
         }
         text(t, hzText(std::exp(b.logHz.value())), x0, r.y + 46.0, 18.0, font::monoMedium(), fg, -0.02 * 18.0);
         label(t, tr(N_("Gain")), x0, r.y + 72.0, dim);

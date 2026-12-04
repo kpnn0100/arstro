@@ -4827,7 +4827,8 @@ Curves are `Biquad::design` + `magnitudeDb` of the values DRAWN (`Band::co`), a 
 `advance`: every value eased toward the host (`kCatchUpMs`) except the first placement, a value in the hand and a band not
 yet lit; the spectrum read every 30 ms and drawn quick up (35 ms), slow down (260 ms). Gestures: `addBand` (ONE `set` of
 on, shape, freq, gain, q, hears on the first band off), a drag (freq absolute, gain by travel at the live scale), Scroll
-(Q), RightClick and Remove (`on=0`), the segmented cells, the mode. `Theme.h` `prism::` (stereo, mid, side).
+(Q), RightClick on a dot and Remove (`on=0`), RightClick on a value → `paramAt` (`valueRect`, `addressRect`, the mode) →
+`PrismAccess::menu` → `DevicePanel::openParamMenuFor` (the shared ParamMenu, R-WIN-3), the segmented cells, the mode. `Theme.h` `prism::` (stereo, mid, side).
 Solaris: `DevicePanel` builds it for `prism` (`SolarisPrismAccess` — the model's params, bindings and their `live`),
 `FloatWindow` sizes and fixes its window. The spectrum: `Engine::deviceTap` → `SolarisService::mLiveTaps` (filled in
 `buildLive`, cleared on stop) → `deviceSpectrum` → `AppHooks::deviceSpectrum` → `FloatWindow` → `DevicePanel::readSpectrum`;

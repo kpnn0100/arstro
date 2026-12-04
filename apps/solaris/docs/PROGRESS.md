@@ -11,7 +11,7 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-12-04 — Prism, the equaliser: the device (R-FX-20); its face (R-UI-29), and `<strip>.level` in formulas — the side chain (R-AUTO-15).*
+*Last updated: 2026-12-04 — Prism, the equaliser: the device (R-FX-20); its face (R-UI-29, a value right-clicked opens its parameter menu), and `<strip>.level` in formulas — the side chain (R-AUTO-15).*
 
 ---
 

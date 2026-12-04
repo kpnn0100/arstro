@@ -251,6 +251,12 @@ namespace solaris_ui
                 if (b.address == a) return b.formula;
             return std::string();
         }
+        void menu(const std::string &param, Point world) override
+        {
+            if (const auto *d = mP.model())
+                for (const auto &pm : d->params)
+                    if (pm.name == param) { mP.openParamMenuFor(pm, (int)std::lround(pm.value), world); return; }
+        }
         bool live(const std::string &param, double &value) const override
         {
             const std::string a = address(param);

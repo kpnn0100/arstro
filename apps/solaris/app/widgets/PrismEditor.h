@@ -16,6 +16,8 @@
  *               gain dragged by travel never jumps as the scale moves under it.
  *    BESIDE     the chosen band: its frequency, gain and Q; what it hears; its shape; its addresses and what each is
  *               bound to; Remove.
+ *    A VALUE    right-clicked — the band's frequency, gain, Q, what it hears, its shape, an address row, the mode —
+ *               opens the parameter's menu (`PrismAccess::menu`: in Solaris the shared ParamMenu, R-WIN-3).
  *
  *  Every control is a parameter of the registry's `prism` (law 2); the curves are the DSP library's own (`Biquad::design`
  *  and `magnitudeDb` — REQ-prism-5), from the values DRAWN, so a curve eases with its dot. Host-free: `PrismAccess`.
@@ -46,6 +48,8 @@ namespace solaris_ui
         /** A bound parameter's value as it PLAYS now (its formula's, R-MIX-16) — false when it is not bound: its own
          *  value is what plays. A band whose gain follows a side chain is drawn where the formula puts it. */
         virtual bool live(const std::string &param, double &value) const { (void)param; (void)value; return false; }
+        /** A value right-clicked: the host's menu for that parameter, at a window point (R-WIN-3). */
+        virtual void menu(const std::string &param, artboard::Point world) { (void)param; (void)world; }
         /** The formula it is bound to, "" for none (R-AUTO-1). */
         virtual std::string bound(const std::string &param) const { (void)param; return std::string(); }
     };
@@ -67,6 +71,12 @@ namespace solaris_ui
         artboard::Rect hearsRect(int hears) const;           // stereo, mid, side
         artboard::Rect shapeRect(int shape) const;           // the registry's six
         artboard::Rect removeRect() const;
+        /** A value of the chosen band that has a menu — `field` one of freq, gain, q, hears, shape — or an address row
+         *  (0 freq, 1 gain, 2 q); the mode's on the bar. */
+        artboard::Rect valueRect(const std::string &field) const;
+        artboard::Rect addressRect(int row) const;
+        /** The parameter whose value is at `local` (`band2.gain`, `mode`), "" for none. */
+        std::string paramAt(const artboard::Point &local) const;
         artboard::Point bandPoint(int band) const;           // LIVE: where band (0-based) is drawn
         double xOf(double hz) const;
         double hzAt(double x) const;

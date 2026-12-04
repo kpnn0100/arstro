@@ -653,6 +653,45 @@ static void test_prisms_window_is_its_face()
     }
     assert(mark && address && formula && std::fabs(e->shownGain(1) + 3.0) < 1e-9 && get("band2.gain") != -3.0); // drawn where the formula puts it
     r.write(r.dir + "/prism.png");
+    // a value right-clicked: its parameter's menu — the shared one (R-WIN-3). Band 2's bound gain offers Clear Binding,
+    // which is ONE line; the mode's (a choice) offers no formula
+    auto &menu = r.app->menu();
+    auto itemAt = [&](const std::string &label) {
+        for (int i = 0; i < menu.itemCount(); ++i)
+            if (menu.item(i).label == label) return i;
+        return -1;
+    };
+    auto mid = [](const artboard::Rect &q) { return artboard::Point{q.x + 0.5 * q.w, q.y + 0.5 * q.h}; };
+    assert(e->paramAt(mid(e->valueRect("gain"))) == "band2.gain" && e->paramAt(mid(e->addressRect(0))) == "band2.freq" && e->paramAt(mid(e->modeRect(1))) == "mode");
+    r.click(world(*e, e->valueRect("gain")), 2);
+    r.settle();
+    assert(menu.isOpen() && itemAt("Create Automation") >= 0 && itemAt("Formula\xE2\x80\xA6") >= 0 && itemAt("Copy Address") >= 0);
+    r.write(r.dir + "/prism-menu.png");
+    const int clear = itemAt("Clear Binding");
+    assert(clear >= 0);
+    r.click(menu.itemRect(clear));
+    r.settle();
+    assert(!menu.isOpen() && sentLine(r, "bind clear " + dv + ".band2.gain"));
+    r.click(world(*e, e->valueRect("q")), 2);
+    r.settle();
+    const int reset = itemAt("Reset to Default");
+    assert(menu.isOpen() && reset >= 0);
+    r.click(menu.itemRect(reset));
+    r.settle();
+    assert(sentLine(r, "set " + dv + ".band2.q=0.7071") && std::fabs(get("band2.q") - 0.7071) < 1e-9);
+    r.click(world(*e, e->valueRect("shape")), 2);
+    r.settle();
+    assert(menu.isOpen() && itemAt("Formula\xE2\x80\xA6") < 0 && itemAt("Reset to Default") >= 0); // a choice: no formula
+    r.click(5.0, 890.0);
+    r.settle();
+    r.click(world(*e, e->modeRect(0)), 2);
+    r.settle();
+    assert(menu.isOpen() && itemAt("Copy Address") >= 0);
+    r.click(5.0, 890.0);
+    r.settle();
+    assert(!menu.isOpen() && get("band2.on") == 1.0); // a menu dismissed: nothing changed, the band still there
+    r.cmd("set " + dv + ".band2.gain==0-3");                 // bound again, for what follows
+    r.settle();
     // while it plays: what comes out is drawn behind the curve — it rises, eased; stopped, it sinks away
     r.cmd("notes add pt_1 \"C3@0:4 E3@0:4 G3@0:4\"");
     r.cmd("transport play");
@@ -687,7 +726,7 @@ static void test_prisms_window_is_its_face()
     r.click(world(*e, e->removeRect()));
     r.settle();
     assert(get("band1.on") == 0.0 && e->litBands() == 0 && e->selected() == -1);
-    pass("Prism (R-UI-29): its window its face — a double-click lights the first band off in one line (grown in); a dot dragged: frequency the pointer's, gain its travel; past +12 dB the scale opens to ±24 eased and the gain holds; a shell's value eases, the scale closes; the wheel its Q; hears and shape beside it (the mid's curve lets go, eased); IIR | FIR; a bound gain marked ƒ with its address; the output's spectrum while it plays; the right button and Remove put a band out");
+    pass("Prism (R-UI-29): its window its face — a double-click lights the first band off in one line (grown in); a dot dragged: frequency the pointer's, gain its travel; past +12 dB the scale opens to ±24 eased and the gain holds; a shell's value eases, the scale closes; the wheel its Q; hears and shape beside it (the mid's curve lets go, eased); IIR | FIR; a bound gain marked ƒ with its address; a value right-clicked opens its parameter menu (Clear Binding, Reset to Default, no formula for a choice); the output's spectrum while it plays; the right button and Remove put a band out");
 }
 
 static void test_true_positions_window_is_the_plugins_face()
