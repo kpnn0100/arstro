@@ -1236,3 +1236,22 @@ An equaliser of up to 24 bands — bell, shelves, cuts, notch — each hearing t
 | `band24.gain` | -24.0 … 24.0 dB | 0.0 dB |
 | `band24.q` | 0.1 … 18.0 | 0.7071 |
 | `band24.hears` | stereo · mid · side | stereo |
+
+### `entangle` — Entangle (effect)
+
+A reverb: a pre-delay, twelve early reflections and an eight-line feedback delay network whose tail rings longer in the lows (bass ×) and dies faster above the damping frequency; modulated, widened, cut and mixed with the dry sound.
+
+| parameter | range | default |
+|---|---|---|
+| `predelay` | 0.0 … 250.0 ms | 20.0 ms |
+| `size` | 0.0 … 100.0 % | 60.0 % |
+| `diffusion` | 0.0 … 100.0 % | 80.0 % |
+| `decay` | 0.2 … 12.0 s | 2.4 s |
+| `bass` | 0.5 … 2.0 x | 1.15 x |
+| `damping` | 1000.0 … 20000.0 Hz | 6000.0 Hz |
+| `lowcut` | 20.0 … 1000.0 Hz | 120.0 Hz |
+| `highcut` | 2000.0 … 20000.0 Hz | 14000.0 Hz |
+| `width` | 0.0 … 100.0 % | 100.0 % |
+| `modulation` | 0.0 … 100.0 % | 15.0 % |
+| `dry` | 0.0 … 100.0 % | 100.0 % |
+| `wet` | 0.0 … 100.0 % | 30.0 % |

@@ -314,6 +314,20 @@ int main()
         sc.points = {{7001, t.paramIndex("band1.gain"), 0.2}, {19003, t.paramIndex("band3.on"), 0.0}};
         scene(sc);
     }
+    // Entangle (REQ-entangle-7): an effect — two tones in, a long decay, the size and the damping moved off the block's
+    // grid (the lines' lengths glide), modulation on
+    {
+        Scene sc;
+        sc.type = "entangle";
+        sc.bundle = "ArstroEntangle";
+        sc.effect = true;
+        const DeviceType &t = *DeviceRegistry::find("entangle");
+        for (const auto &p : t.params) sc.values.push_back(p.def);
+        auto set = [&](const char *name, double v) { sc.values[(size_t)t.paramIndex(name)] = v; };
+        set("decay", 4.0); set("modulation", 60.0); set("wet", 50.0);
+        sc.points = {{6007, t.paramIndex("size"), 0.2}, {18001, t.paramIndex("damping"), 0.3}};
+        scene(sc);
+    }
     // Pulsar (REQ-pulsar-4): the analog voice with its whole rack switched on — a supersaw chord released into the
     // delay and the reverb, the cutoff and the reverb's mix automated off the block's grid
     {

@@ -7,9 +7,11 @@
  *    analog <mode>        Pulsar's analog voice: 0 a seven-voice supersaw, 1 the ladder singing at 1 kHz
  *    prism <mode>         an impulse in the left channel through Prism (0 IIR, 1 FIR) — stereo
  *    trueposition <x>     an impulse through True Position, the source at x — stereo
+ *    entangle <decay>     an impulse through Entangle, wet only, the decay in seconds — stereo, 6 s
  */
 #include "synth_dsp.h"
 #include "pulsar/device/PulsarDevice.h"
+#include "entangle/dsp/Entangle.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -160,6 +162,25 @@ static void renderTruePosition(double x, std::vector<double> &L, std::vector<dou
     R.assign(r.begin(), r.end());
 }
 
+// REQ-entangle-3: an impulse through the catalog's "entangle", wet only, flat (bass 1, damping and cuts wide open)
+static void renderEntangle(double decay, std::vector<double> &L, std::vector<double> &R)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("entangle");
+    d->setParam("dry", 0.0); d->setParam("wet", 100.0); d->setParam("decay", decay); d->setParam("bass", 1.0);
+    d->setParam("damping", 20000.0); d->setParam("lowcut", 20.0); d->setParam("highcut", 20000.0); d->setParam("modulation", 0.0);
+    std::vector<Sample> l(6 * kSampleRate, 0.0), r(6 * kSampleRate, 0.0);
+    l[0] = r[0] = 0.5;
+    for (size_t pos = 0; pos < l.size(); pos += 128)
+    {
+        Sample *io[2] = {l.data() + pos, r.data() + pos};
+        d->process(io, 2, (int)std::min<size_t>(128, l.size() - pos));
+    }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3)
@@ -169,11 +190,12 @@ int main(int argc, char **argv)
     }
     const std::string scenario = argv[1], out = argv[2];
     const double arg = argc > 3 ? std::atof(argv[3]) : 0.0;
-    if (scenario == "prism" || scenario == "trueposition")
+    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle")
     {
         std::vector<double> L, R;
         if (scenario == "prism") renderPrism(arg, L, R);
-        else renderTruePosition(arg, L, R);
+        else if (scenario == "trueposition") renderTruePosition(arg, L, R);
+        else renderEntangle(arg, L, R);
         writeWavStereo16(out, L, R, kSampleRate);
         return 0;
     }

@@ -546,6 +546,33 @@ namespace
         pass("Prism's plugin editor is Prism's face, one size; a band added on the plot and FIR chosen are the host's edits of its parameters (R-UI-29)");
     }
 
+    void test_entangles_editor_is_its_face()
+    {
+        // R-UI-31, REQ-entangle-7: Entangle's plugin opens on Entangle's face, at its one size; a knob dragged up and the decay
+        // handle dragged right are the host's edits of their parameters
+        using arstro::solaris_ui::EntangleEditor;
+        Rig r("entangle");
+        r.settle();
+        EntangleEditor *e = r.editor.entangle();
+        double w = 0, h = 0;
+        r.editor.preferredSize(w, h);
+        assert(e && w == EntangleEditor::kWidth && h == EntangleEditor::kHeight && r.editor.fixedSize());
+        const auto &t = *arstro::DeviceRegistry::find("entangle");
+        const int wet = t.paramIndex("wet"), decay = t.paramIndex("decay");
+        const double ox = e->x.value(), oy = e->y.value();
+        const artboard::Rect k = e->knobRect(5);
+        r.rec.performed.clear();
+        r.dragV(ox + k.x + 0.5 * k.w, oy + k.y + 0.5 * k.h, oy + k.y + 0.5 * k.h - 40.0, 4);
+        bool knob = false;
+        for (const auto &pv : r.rec.performed) knob |= pv.first == wet;
+        assert(knob && r.access.value(wet) > 30.0);
+        const auto p = e->handlePoint(EntangleEditor::Decay);
+        const double d0 = r.access.value(decay);
+        r.drag(ox + p.x, oy + p.y, ox + p.x + 50.0, 6);
+        assert(r.access.value(decay) > d0);
+        pass("Entangle's plugin editor is Entangle's face, one size; a knob and the decay handle are the host's edits of their parameters (R-UI-31)");
+    }
+
     void test_drum_factorys_list_shows_a_kind_at_a_time()
     {
         // R-UI-27 (user request 2026-12-03: "add a lot more base preset, more like punchy kick, dubstep kick, hi hat, snare,
@@ -684,6 +711,7 @@ int main()
     test_drum_factorys_editor_draws_in_tune();
     test_true_positions_editor_is_the_plugins_face();
     test_prisms_editor_is_its_face();
+    test_entangles_editor_is_its_face();
     test_drum_factorys_list_shows_a_kind_at_a_time();
     test_pulsars_editor_is_the_machine();
     test_a_drag_is_the_hosts_edit_with_the_shared_mapping();

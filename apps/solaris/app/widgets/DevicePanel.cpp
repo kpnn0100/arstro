@@ -6,6 +6,7 @@
 #include "drumfactory/face/DrumFactoryInSolaris.h"
 #include "trueposition/face/TruePositionInSolaris.h"
 #include "prism/face/PrismInSolaris.h"
+#include "entangle/face/EntangleInSolaris.h"
 #include "ParamMenu.h"
 #include "ParamFormat.h"
 #include "../../../interstellar/app/widgets/Glyphs.h"
@@ -228,6 +229,16 @@ namespace solaris_ui
 
     void DevicePanel::build(const solaris::DeviceModel &d)
     {
+        if (d.type == "entangle" && analogFace)
+        {
+            // R-UI-31: the reverb's own face — in the list's place
+            mEntangleAccess = std::make_shared<SolarisEntangleAccess>(*this);
+            mEntangle = std::make_shared<EntangleEditor>(*mEntangleAccess);
+            addChild(mEntangle);
+            mBody->visible = false;
+            mBuilt = true;
+            return;
+        }
         if (d.type == "prism" && analogFace)
         {
             // R-UI-29: the equaliser's own face — in the list's place
@@ -363,6 +374,12 @@ namespace solaris_ui
     {
         const double W = width.value(), H = height.value();
         const double bodyH = std::max(0.0, H - bodyTop());
+        if (mEntangle)
+        {
+            mEntangle->x.set(std::max(0.0, std::floor((W - EntangleEditor::kWidth) * 0.5))); // R-UI-31: one size, centred
+            mEntangle->y.set(bodyTop());
+            return;
+        }
         if (mPrism)
         {
             mPrism->x.set(std::max(0.0, std::floor((W - PrismEditor::kWidth) * 0.5))); // R-UI-29: one size, centred

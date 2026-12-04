@@ -21,6 +21,7 @@
 #include "drumfactory/face/DrumFactoryEditor.h"
 #include "trueposition/face/TruePositionEditor.h"
 #include "prism/face/PrismEditor.h"
+#include "entangle/face/EntangleEditor.h"
 #include "input/GestureRecognizer.h"
 #include "device/Device.h"
 #include <map>
@@ -124,6 +125,7 @@ namespace solaris_ui
         DrumFactoryEditor *drum() { return mDrum.get(); }
         TruePositionEditor *position() { return mPosition.get(); } // R-UI-28: True Position's face
         PrismEditor *prism() { return mPrism.get(); }              // R-UI-29: Prism's face
+        EntangleEditor *entangle() { return mEntangle.get(); }     // R-UI-31: Entangle's face
         const solaris::AppModel &model() const { return mModel; }
         const DeviceType &type() const { return mType; }
 
@@ -143,6 +145,8 @@ namespace solaris_ui
         std::shared_ptr<TruePositionEditor> mPosition;
         std::unique_ptr<PrismAccess> mPrismAccess;
         std::shared_ptr<PrismEditor> mPrism;
+        std::unique_ptr<EntangleAccess> mEntangleAccess;
+        std::shared_ptr<EntangleEditor> mEntangle;
         artboard::GestureRecognizer mRecognizer;
         solaris::AppModel mModel;
         std::vector<double> mShown;     // the values the model was built from

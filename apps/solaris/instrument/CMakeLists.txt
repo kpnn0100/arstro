@@ -6,7 +6,7 @@
 # Catalog.cpp defining DeviceRegistry::types(), find() and create() over a list of instruments:
 #   arstro_instruments           the defaults, ARSTRO_INSTRUMENTS, in the order Solaris offers them (Solaris links it)
 #   arstro_instrument_catalog()  writes a catalog of any list (each plugin offers only its own instrument)
-set(ARSTRO_INSTRUMENTS pulsar drumfactory trueposition prism CACHE STRING "The instruments built and offered by default, in their order")
+set(ARSTRO_INSTRUMENTS pulsar drumfactory trueposition prism entangle CACHE STRING "The instruments built and offered by default, in their order")
 set(ARSTRO_INSTRUMENT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" CACHE INTERNAL "")
 set(ARSTRO_INSTRUMENT_PLUGINS "" CACHE INTERNAL "the instruments' VST3 targets (the editor is attached by apps/solaris/plugins)")
 set(ARSTRO_INSTRUMENT_BUNDLES "" CACHE INTERNAL "")

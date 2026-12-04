@@ -4881,3 +4881,24 @@ Verified: the DSP library alone 222 unit + 49 integration (its drum analysis sce
 instrument 21 / 5 / 6 / 10 unit tests, 7 catalog checks, 3 integration checks; 4 validators; every plugin equals its
 device; plugin editor 8; the whole tree's ctest 80 of 80; solaris_app_ui 117.
 
+### DR-FX-21 Entangle, the device (R-FX-21, 2026-12-04)
+
+`apps/solaris/instrument/entangle/` — `dsp/Entangle.{h,cpp}` (E1)–(E12), `device/EntangleDevice.cpp` (`instrument::entangle()`),
+`vst3/plugin.cmake` (`ArstroEntangle.vst3`); `entangle` added to `ARSTRO_INSTRUMENTS` (after `prism`: "+ Effect" lists True
+Position, Prism, Entangle). Verified by `tests/entangleTests.cpp` (7), `integration_checks.py` (RT60 1.85 s for 2 s),
+`instrument_catalog` (every parameter at both ends finite, quiet on the audio path), `vst3_validate_entangle`,
+`vst3_equivalence` (0 of 96 000 differ), `test_mixer_matrix_effects_and_device_panel` (the menu's three effects).
+
+### DR-UI-31 Entangle's face (R-UI-31, 2026-12-04)
+
+`instrument/entangle/face/EntangleEditor.{h,cpp}` behind `EntangleAccess` (value, set, menu): `knobRect` (2 × 3 in
+`kKnobsW` 196), `fieldRect`, `spanS` (the time axis from the drawn pre-delay, decay and bass), `xOfTime` / `yOfHz` /
+`hzAtY`, `handlePoint`, `rt60` (`Entangle::rt60At` of the drawn values), `computeField` (a 140 × 64 RGBA picture keyed by the
+drawn values, registered once per target and updated when it changed), `paintKnob`, `paintField`. Gestures: a knob by its
+drag (normalised through the device's taper), a handle by time (pre-delay; decay and bass as RT60 ratios, (E6)/(E7) make
+RT60 ∝ decay) or frequency (damping, cuts); DoubleClick → default; RightClick → `EntangleAccess::menu`. Solaris:
+`EntangleInSolaris.h`, `DevicePanel::build` / `layout`, `FloatWindow`. Plugin: `EntangleInPlugin.h`, `InstrumentEditor`.
+Verified by `test_entangles_window_is_its_face` (the knobs left of the field in two columns; a knob's `set` lines; the
+decay handle lengthens the decay and redraws the field; a shell's value eases; the damping handle; a double-click; the
+menu; frames looked at) and plugin `test_entangles_editor_is_its_face`.
+

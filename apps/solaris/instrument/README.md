@@ -12,6 +12,7 @@ instrument of its own.
 | `drumfactory/` | `drumfactory` | instrument | `ArstroDrumFactory.vst3` | `arstro.instrument.drumfactory` |
 | `trueposition/` | `trueposition` | effect | `ArstroTruePosition.vst3` | `arstro.instrument.trueposition` |
 | `prism/` | `prism` | effect | `ArstroPrism.vst3` | `arstro.instrument.prism` |
+| `entangle/` | `entangle` | effect (reverb) | `ArstroEntangle.vst3` | `arstro.instrument.entangle` |
 
 In each: `dsp/` (the sound; `README.md` its math) · `device/` (its parameters; `arstro::instrument::<name>()`) ·
 `face/` (`<Name>Editor`, `<Name>InSolaris.h`, `<Name>InPlugin.h`) · `vst3/plugin.cmake` (its frozen ids) · `tests/` ·

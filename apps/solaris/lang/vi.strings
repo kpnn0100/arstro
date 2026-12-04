@@ -620,3 +620,12 @@
 "Addresses" = "Địa chỉ";
 "{1} by arstro" = "{1} by arstro";
 "on {1}" = "trên {1}";
+"Size" = "Kích thước";
+"Diffusion" = "Khuếch tán";
+"Modulation" = "Điều biến";
+"Dry" = "Khô";
+"Wet" = "Ướt";
+"Pre-delay" = "Trễ trước";
+"Decay" = "Tắt dần";
+"Bass" = "Trầm";
+"Damping" = "Giảm âm cao";

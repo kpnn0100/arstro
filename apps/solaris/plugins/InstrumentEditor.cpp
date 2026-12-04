@@ -9,6 +9,7 @@
 #include "drumfactory/face/DrumFactoryInPlugin.h"
 #include "trueposition/face/TruePositionInPlugin.h"
 #include "prism/face/PrismInPlugin.h"
+#include "entangle/face/EntangleInPlugin.h"
 
 namespace arstro
 {
@@ -58,6 +59,14 @@ namespace solaris_ui
             mPanel->visible = false;
             mRoot->addChild(mPosition);
         }
+        if (type.name == "entangle")
+        {
+            // R-UI-31: Entangle's face, in the panel's place
+            mEntangleAccess = std::make_unique<PluginEntangleAccess>(type, access);
+            mEntangle = std::make_shared<EntangleEditor>(*mEntangleAccess);
+            mPanel->visible = false;
+            mRoot->addChild(mEntangle);
+        }
         if (type.name == "prism")
         {
             // R-UI-29: Prism's face, in the panel's place
@@ -74,6 +83,7 @@ namespace solaris_ui
     {
         if (mPosition) { w = TruePositionEditor::kWidth; h = TruePositionEditor::kHeight; return; } // R-UI-28: one size
         if (mPrism) { w = PrismEditor::kWidth; h = PrismEditor::kHeight; return; }                  // R-UI-29: one size
+        if (mEntangle) { w = EntangleEditor::kWidth; h = EntangleEditor::kHeight; return; }         // R-UI-31: one size
         if (mDrum) { w = DrumFactoryEditor::kWidth; h = DrumFactoryEditor::kHeight; return; } // a designed face: one size
         mPanel->advance(0.0); // built from the model the constructor bound
         if (AnalogFace *f = mPanel->face())
@@ -87,7 +97,7 @@ namespace solaris_ui
         h = kHeight;
     }
 
-    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPosition != nullptr || mPrism != nullptr || mPanel->bare; }
+    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPosition != nullptr || mPrism != nullptr || mEntangle != nullptr || mPanel->bare; }
 
     void InstrumentEditor::setSize(double w, double h)
     {
@@ -335,6 +345,11 @@ namespace solaris_ui
         mPanel->width.set(mW);
         mPanel->height.set(mH);
         mPanel->layout();
+        if (mEntangle)
+        {
+            mEntangle->x.set(std::max(0.0, std::floor((mW - EntangleEditor::kWidth) * 0.5)));
+            mEntangle->y.set(std::max(0.0, std::floor((mH - EntangleEditor::kHeight) * 0.5)));
+        }
         if (mPrism)
         {
             mPrism->x.set(std::max(0.0, std::floor((mW - PrismEditor::kWidth) * 0.5)));

@@ -9733,6 +9733,134 @@
           "default": "stereo"
         }
       ]
+    },
+    {
+      "type": "entangle",
+      "label": "Entangle",
+      "kind": "effect",
+      "summary": "A reverb: a pre-delay, twelve early reflections and an eight-line feedback delay network whose tail rings longer in the lows (bass ×) and dies faster above the damping frequency; modulated, widened, cut and mixed with the dry sound.",
+      "params": [
+        {
+          "name": "predelay",
+          "label": "Pre-delay",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 250.0,
+          "default": 20.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "size",
+          "label": "Size",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 60.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "diffusion",
+          "label": "Diffusion",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 80.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "decay",
+          "label": "Decay",
+          "unit": "s",
+          "min": 0.2,
+          "max": 12.0,
+          "default": 2.4,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "bass",
+          "label": "Bass",
+          "unit": "x",
+          "min": 0.5,
+          "max": 2.0,
+          "default": 1.15,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "damping",
+          "label": "Damping",
+          "unit": "Hz",
+          "min": 1000.0,
+          "max": 20000.0,
+          "default": 6000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "lowcut",
+          "label": "Low Cut",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 1000.0,
+          "default": 120.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "highcut",
+          "label": "High Cut",
+          "unit": "Hz",
+          "min": 2000.0,
+          "max": 20000.0,
+          "default": 14000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "width",
+          "label": "Width",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 100.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "modulation",
+          "label": "Modulation",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 15.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "dry",
+          "label": "Dry",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 100.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "wet",
+          "label": "Wet",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 30.0,
+          "integer": false,
+          "log": false
+        }
+      ]
     }
   ],
   "notation": {

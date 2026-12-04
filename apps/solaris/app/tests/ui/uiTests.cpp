@@ -14,6 +14,7 @@
 #include "drumfactory/face/DrumFactoryEditor.h"
 #include "trueposition/face/TruePositionEditor.h"
 #include "prism/face/PrismEditor.h"
+#include "entangle/face/EntangleEditor.h"
 #include "pulsar/face/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
 #include "../../widgets/VideoPanel.h"
@@ -525,6 +526,88 @@ static void test_midi_clips_are_made_looped_moved_and_listed()
     r.settle();
     assert(sentLine(r, "pattern delete pt_5"));
     pass("MIDI clips: a double-click on a track makes one there (its menu too); an end dragged is the pointer's, one `set .length` on release, a shell's eases; moved onto another track it plays through it; the Song tab lists the MIDI, New MIDI grows in, a pattern dropped on a track or below plays through the right instrument, unplayed off a track says so, a double-click opens its roll (R-CLIP-6…8, R-BROWSE-4)");
+}
+
+static void test_entangles_window_is_its_face()
+{
+    // R-UI-31 (user request 2026-12-04: "option A good but make the UI smaller in width and put all knob to the left in 2
+    // column, implement the vst3 and add to solaris"): Entangle's window is its face — six knobs in two columns on the left,
+    // the decay field on the right; a knob dragged up is ONE `set` line a step; a handle dragged moves its parameter and the
+    // field is drawn again from the values, eased; a double-click its default; the right button its parameter menu
+    using arstro::solaris_ui::EntangleEditor;
+    sltest::Rig r("ui-entangle", 1440, 900);
+    r.cmd("project new " + r.song("Verb") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");      // ch_2
+    r.cmd("device add ch_2 --type entangle");
+    r.settle();
+    std::string dv;
+    for (const auto &s : r.svc->model().strips)
+        if (s.id == "ch_2")
+            for (const auto &x : s.devices)
+                if (x.type == "entangle") dv = x.id;
+    assert(!dv.empty());
+    auto &wl = r.app->project().windows();
+    wl.openDevice(dv);
+    r.settle();
+    auto *p = wl.devicePanel(dv);
+    EntangleEditor *e = p ? p->entangle() : nullptr;
+    assert(e && wl.window("dev:" + dv)->width.value() >= EntangleEditor::kWidth && wl.window("dev:" + dv)->width.value() < 800.0);
+    assert(wl.window("dev:" + dv)->title() == "Entangle by arstro \xE2\x80\x94 on Pulsar");
+    auto get = [&](const std::string &param) {
+        for (const auto &s : r.svc->model().strips)
+            for (const auto &x : s.devices)
+                if (x.id == dv)
+                    for (const auto &pm : x.params)
+                        if (pm.name == param) return pm.value;
+        return -99.0;
+    };
+    // the knobs: two columns, three rows, all left of the field
+    for (int k = 0; k < EntangleEditor::kKnobs; ++k)
+        assert(e->knobRect(k).right() <= e->fieldRect().x + 0.5 && (k % 2 == 0 ? e->knobRect(k).x < e->knobRect(k + 1).x : true));
+    assert(e->knobRect(0).y == e->knobRect(1).y && e->knobRect(2).y > e->knobRect(0).y && e->knobRect(4).y > e->knobRect(2).y);
+    const int rev0 = e->fieldRevision();
+    r.write(r.dir + "/entangle.png");
+    // a knob (Size) dragged up: its parameter up, one `set` line a step
+    const artboard::Rect k0 = world(*e, e->knobRect(0));
+    size_t n0 = r.sent.size();
+    r.drag(cx(k0), cy(k0), cx(k0), cy(k0) - 40.0, 4);
+    r.settle();
+    bool line = false;
+    for (size_t i = n0; i < r.sent.size(); ++i) line |= contains(r.sent[i], "set " + dv + ".size=");
+    assert(line && get("size") > 60.0);
+    // the decay handle dragged right: a longer decay; the field drawn again; a shell's value eases there
+    auto at = [&](artboard::Point q) { const auto w = world(*e, artboard::Rect{q.x, q.y, 0, 0}); return artboard::Point{w.x, w.y}; };
+    const double d0 = get("decay");
+    const artboard::Point h = at(e->handlePoint(EntangleEditor::Decay));
+    r.drag(h.x, h.y, h.x + 60.0, 6);
+    r.settle();
+    assert(get("decay") > d0 && e->fieldRevision() > rev0);
+    r.cmd("set " + dv + ".decay=6");
+    r.frame();
+    r.frame();
+    assert(e->shown("decay") > d0 && e->shown("decay") < 6.0); // on its way
+    r.settle();
+    assert(std::fabs(e->shown("decay") - 6.0) < 1e-9 && std::fabs(e->rt60(1000.0) - 6.0) / 6.0 < 0.1);
+    // the damping handle dragged down: a lower damping frequency
+    const double dm0 = get("damping");
+    const artboard::Point dh = at(e->handlePoint(EntangleEditor::Damping));
+    r.drag(dh.x, dh.y, dh.x, dh.y + 30.0, 4);
+    r.settle();
+    assert(get("damping") < dm0);
+    // a double-click on a knob: its default; the right button: its parameter menu
+    r.click(cx(k0), cy(k0));
+    r.click(cx(k0), cy(k0));
+    r.settle();
+    assert(get("size") == 60.0);
+    r.click(world(*e, e->knobRect(5)), 2);
+    r.settle();
+    bool automation = false;
+    for (int i = 0; i < r.app->menu().itemCount(); ++i) automation |= r.app->menu().item(i).label == "Create Automation";
+    assert(r.app->menu().isOpen() && automation);
+    r.click(5.0, 890.0);
+    r.settle();
+    r.write(r.dir + "/entangle-after.png");
+    pass("Entangle (R-UI-31): its window its face, under 800 wide — six knobs in two columns left of the decay field; a knob dragged is `set` lines; the decay handle lengthens the decay and the field is drawn again; a shell's value eases; the damping handle moves damping; a double-click its default; the right button its parameter menu");
 }
 
 static void test_prisms_window_is_its_face()
@@ -1656,8 +1739,8 @@ static void test_mixer_matrix_effects_and_device_panel()
     // + Effect with nothing scanned: our own effects alone (R-INST-16 amended: True Position, R-UI-28; Prism, R-FX-20)
     r.click(world(r.app->project().dock(), r.app->project().dock().chipRect("ch_2", r.app->project().dock().chipSlots("ch_2") - 1)));
     r.settle();
-    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 2 && r.app->menu().item(0).label == "True Position" && r.app->menu().item(0).enabled &&
-           r.app->menu().item(1).label == "Prism" && r.app->menu().item(1).enabled);
+    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 3 && r.app->menu().item(0).label == "True Position" && r.app->menu().item(0).enabled &&
+           r.app->menu().item(1).label == "Prism" && r.app->menu().item(1).enabled && r.app->menu().item(2).label == "Entangle");
     r.click(5.0, 790.0);
     r.settle();
     r.cmd("plugins scan");
@@ -7738,7 +7821,7 @@ static void test_the_table_has_every_word_the_window_says()
     // N_ — is a line of lang/vi.strings, and every line of it is one the code still says; the table and the code
     // cannot drift apart (as the API document cannot)
     std::set<std::string> code;
-    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face"}) // R-UI-30: the instruments' words too
+    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string ext = e.path().extension().string();
@@ -8487,7 +8570,7 @@ static void test_small_things_the_frames_showed()
         if (d.text == "Recent songs") heading = std::fabs(d.x - world(r.app->home(), artboard::Rect{r.app->home().headingTextLeft(), 0, 0, 0}).x) < 0.5; // after its clock (R-FAM-7)
     assert(heading);
     // no widget draws a raw hex: every colour is a token (Theme.h names the app's own)
-    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face"}) // R-UI-30: the instruments' words too
+    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string name = e.path().filename().string(), ext = e.path().extension().string();
@@ -8959,6 +9042,7 @@ int main(int argc, char **argv)
     RUN(test_an_instruments_face_is_an_analog_panel);
     RUN(test_true_positions_window_is_the_plugins_face);
     RUN(test_prisms_window_is_its_face);
+    RUN(test_entangles_window_is_its_face);
     RUN(test_drum_factorys_window_draws_through_the_grammar);
     RUN(test_pulsars_face_is_a_machine);
     RUN(test_pulsars_window_is_the_standalones);

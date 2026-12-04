@@ -2154,6 +2154,20 @@ a process is the host's (law 12).
   opens that parameter's menu, the SAME one the generated list and the dock offer (R-WIN-3: Create Automation,
   Formula…, Clear Binding, Reset to Default, Learn MIDI CC, Copy Address / Value / as Formula; a choice has no formula).
   The right button on a DOT still puts its band out (the dot is the band, not one value).
+- **R-FX-21 Entangle, the reverb** ✅ the device (DR-FX-21) (user request, 2026-12-04: *"now do reverb, give me design option,
+  reverb will named Entangle by arstro"*). `apps/solaris/instrument/entangle/` (REQ-entangle-1…7): pre-delay, early
+  reflections, an eight-line network whose decay differs by band (bass ×, damping), modulation, width, wet cuts, dry and
+  wet — twelve parameters, each an address. Offered by "+ Effect" after Prism; `ArstroEntangle.vst3`. For Sugary Side's
+  sixteen Fruity Reeverb 2 (two buses).
+- **R-UI-31 Entangle's face** ✅ (DR-UI-31) (the user picked option A of four, 2026-12-04: *"option A good but make the UI
+  smaller in width and put all knob to the left in 2 column, implement the vst3 and add to solaris"*). 760 × 330: six knobs
+  in two columns on the left (Size, Diffusion · Width, Modulation · Dry, Wet); on the right the DECAY FIELD — time across,
+  frequency up, the brightness how loud the tail still is there, computed from the engine's own RT60 (`rt60At`), less the
+  wet cuts; the line where each frequency reaches −60 dB; handles on it for pre-delay, decay (its 1 kHz point), bass (its
+  100 Hz point), damping, low cut and high cut. A knob: a drag up (Shift finer), a double-click its default; a knob or a
+  handle right-clicked: the parameter menu (R-WIN-3). Every value eased toward the host's; the one in the hand drawn as it
+  is. In the plugin the same face, no menu.
+
 - **R-UI-30 An instrument is arstro's, and lives in one folder** ✅ (DR-UI-30) (user request, 2026-12-04: *"why true
   position and prism have name pulsar, it should belong to arstro … put all instrument and effect inside solaris folder
   under sub folder name instrument"*). **Its name:** our device's window is titled `<Label> by arstro — on <strip>` and

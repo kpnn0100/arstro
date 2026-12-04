@@ -17,6 +17,10 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-04 (Entangle).** `[x]` the reverb, Entangle by arstro — design A narrowed, knobs left in two columns (R-FX-21,
+R-UI-31, REQ-entangle-1…7), `ArstroEntangle.vst3`, in "+ Effect". `[!]` not heard by the user; the window and the plugin
+not tried by hand. NEXT: the user's test (step 5 of `arstro.solaris.instrument.development.remaining`).
+
 **2026-12-04 (one folder each).** `[x]` every instrument WHOLE in `apps/solaris/instrument/<name>/` — sound, device,
 face, VST3, tests, docs, skill; the DSP library is the building blocks and offers nothing; Solaris offers the catalog of
 `ARSTRO_INSTRUMENTS` (R-UI-30 amended, R-DSP-1/-2 amended). `[x]` `ArstroPrism.vst3`. `[!]` Prism's plugin not tried in a
