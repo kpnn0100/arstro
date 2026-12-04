@@ -243,6 +243,8 @@ namespace engine
         int mTapCap = 0;
         long long mPos = 0;
         std::vector<double> mVars, mBindValues, mApplied;   // sized at build: evaluation never allocates
+        std::vector<double> mLevelValues;                   // R-AUTO-15: each read strip's level, as the last control period left it
+        double mLevelUp = 1.0, mLevelDown = 1.0;            // … its envelope's attack and release, a sample
         bool mMasterBound = false;
         double mMasterA = 1, mMasterB = 1;
         long long mMasterRamp = 0;

@@ -10,6 +10,17 @@ namespace arstro
 {
 namespace solaris
 {
+    bool levelRead(const Project &p, const std::string &name, std::string &strip)
+    {
+        static const std::string kTail = ".level";
+        if (name.size() <= kTail.size() || name.compare(name.size() - kTail.size(), kTail.size(), kTail) != 0) return false;
+        const std::string id = name.substr(0, name.size() - kTail.size());
+        const Strip *s = p.strip(id);
+        if (!s || s->kind == "vca") return false;
+        strip = id;
+        return true;
+    }
+
     bool describeAddress(const Project &p, const std::string &address, AddressSpec &out, std::string &err)
     {
         out = AddressSpec{};
@@ -134,6 +145,8 @@ namespace solaris
                     ob.reads.push_back(name);
                     continue;
                 }
+                std::string heard;
+                if (levelRead(p, name, heard)) { ob.reads.push_back(name); continue; } // R-AUTO-15: a strip's level
                 AddressSpec other;
                 std::string why;
                 if (describeAddress(p, name, other, why)) { ob.reads.push_back(name); continue; }

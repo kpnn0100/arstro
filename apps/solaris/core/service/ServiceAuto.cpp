@@ -350,9 +350,9 @@ namespace solaris
         const CompileResult cr = compile(mProject, [](const std::string &) { return std::shared_ptr<const engine::Pcm>(); });
         const engine::MixGraph &g = cr.graph;
         const long long sample = std::llround(g.clock.map.isConstant() ? at * g.clock.samplesPerBeat : g.clock.map.sampleAt(at)); // R-TEMPO-1
-        std::vector<double> vars(engine::kClockSlots + g.curves.size() + g.binds.size(), 0.0), values(g.binds.size(), 0.0);
+        std::vector<double> vars(engine::varSlots(g.curves.size(), g.levels.size(), g.binds.size()), 0.0), values(g.binds.size(), 0.0);
         for (size_t b = 0; b < g.binds.size(); ++b) values[b] = g.binds[b].own;
-        engine::evaluateBinds(g.clock, g.curves, g.binds, sample, vars.data(), values.data());
+        engine::evaluateBinds(g.clock, g.curves, g.binds, sample, vars.data(), values.data(), nullptr, g.levels.size()); // a shell hears nothing: levels are 0
         int bi = -1;
         for (size_t b = 0; b < cr.bindAddresses.size(); ++b)
             if (cr.bindAddresses[b] == address) bi = (int)b;
@@ -398,6 +398,11 @@ namespace solaris
                     {
                         v = values[(size_t)(bj - cr.bindAddresses.begin())];
                         what = "a link — its formula " + mProject.binding(name)->formula;
+                    }
+                    else if (std::string heard; levelRead(mProject, name, heard))
+                    {
+                        v = 0.0; // R-AUTO-15
+                        what = "the level of " + heard + " — heard only while the song plays or renders; 0 here";
                     }
                     else
                     {

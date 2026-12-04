@@ -37,6 +37,10 @@ namespace solaris
         int paramIndex = -1;      // DeviceParam: the registry index
     };
 
+    /** R-AUTO-15: `name` is `<strip>.level` — a strip's output level, 0 … 1, which a formula may READ (nothing sets it):
+     *  true, and the strip's id. A VCA puts out no sound, so it has none. */
+    bool levelRead(const Project &p, const std::string &name, std::string &strip);
+
     /** False + `err` (naming why) when `address` is not a number a formula can drive. */
     bool describeAddress(const Project &p, const std::string &address, AddressSpec &out, std::string &err);
 

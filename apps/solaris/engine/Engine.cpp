@@ -23,6 +23,8 @@ namespace engine
         size_t nextControl = 0;                   // R-MIDI-3: the first wheel event at or after it
         double sumSq[2] = {0, 0};
         long long counted = 0;
+        double level = 0.0;                       // R-AUTO-15: its output's envelope, for a formula that reads it
+        bool followed = false;                    // … kept only when one does
         // bound gain / pan / sends ramp from A to B across one control period starting at `ramp`
         bool gainBound = false, panBound = false;
         double gainA = 1, gainB = 1, panA = 0, panB = 0;
@@ -260,7 +262,13 @@ namespace engine
         mMasterMeter = Meter{};
         mCaptured.clear();
         mPos = 0;
-        mVars.assign(kClockSlots + mGraph.curves.size() + mGraph.binds.size(), 0.0);
+        mVars.assign(varSlots(mGraph.curves.size(), mGraph.levels.size(), mGraph.binds.size()), 0.0);
+        // R-AUTO-15: the strips a formula listens to keep an envelope of what they put out
+        mLevelValues.assign(mGraph.levels.size(), 0.0);
+        for (int si : mGraph.levels)
+            if (si >= 0 && si < (int)mStrips.size()) mStrips[(size_t)si]->followed = true;
+        mLevelUp = 1.0 - std::exp(-1000.0 / (kLevelAttackMs * mGraph.clock.rate));
+        mLevelDown = 1.0 - std::exp(-1000.0 / (kLevelReleaseMs * mGraph.clock.rate));
         mBindValues.assign(mGraph.binds.size(), 0.0);
         mApplied.assign(mGraph.binds.size(), std::nan(""));
         mMasterBound = false;
@@ -376,7 +384,14 @@ namespace engine
     void Engine::evalBinds(long long sample, bool immediate)
     {
         if (mGraph.binds.empty()) return;
-        evaluateBinds(mGraph.clock, mGraph.curves, mGraph.binds, sample, mVars.data(), mBindValues.data());
+        // R-AUTO-15: a level is read as the samples BEFORE this boundary left it — whatever the strips' order, and the same
+        // however time is chopped (pieces end on control boundaries)
+        for (size_t l = 0; l < mGraph.levels.size(); ++l)
+        {
+            const int si = mGraph.levels[l];
+            mLevelValues[l] = si >= 0 && si < (int)mStrips.size() ? mStrips[(size_t)si]->level : 0.0;
+        }
+        evaluateBinds(mGraph.clock, mGraph.curves, mGraph.binds, sample, mVars.data(), mBindValues.data(), mLevelValues.data(), mLevelValues.size());
         for (size_t b = 0; b < mGraph.binds.size(); ++b)
         {
             const Bind &bd = mGraph.binds[b];
@@ -551,6 +566,7 @@ namespace engine
                 st.rack[0]->modWheel(mod);
             }
         }
+        for (auto &st : mStrips) st->level = 0.0; // R-AUTO-15: a jump is heard from silence
         evalBinds(mPos, true); // a jump has no value to ramp from
     }
 
@@ -1025,6 +1041,12 @@ namespace engine
                 route(d.out, st.outL.data(), st.outR.data(), n, 1.0, out, off, &st.outDelay);
         }
         meter(mStripMeters[si], st.outL.data(), st.outR.data(), n);
+        if (st.followed) // R-AUTO-15: the louder channel's envelope — up in 2 ms, down in 120
+            for (int i = 0; i < n; ++i)
+            {
+                const double x = std::max(std::fabs(st.outL[i]), std::fabs(st.outR[i]));
+                st.level += (x - st.level) * (x > st.level ? mLevelUp : mLevelDown);
+            }
         for (int i = 0; i < n; ++i) { st.sumSq[0] += st.outL[i] * st.outL[i]; st.sumSq[1] += st.outR[i] * st.outR[i]; }
         st.counted += n;
         for (size_t k = 0; k < mCapture.size(); ++k)

@@ -585,6 +585,17 @@ namespace solaris
         std::vector<std::string> problems;
         const auto ordered = orderBindings(p, problems);
         for (const auto &x : problems) r.warnings.push_back("binding " + x + " — inert, its own value plays");
+        // R-AUTO-15: the strip levels the formulas read — their slots sit between the curves' and the binds', so they are
+        // all found before any bind is placed
+        std::map<std::string, int> levelOf;
+        for (const auto &ob : ordered)
+            for (const auto &name : ob.formula.names)
+            {
+                std::string heard;
+                if (levelOf.count(name) || curveOf.count(name) || !levelRead(p, name, heard) || !stripIndex.count(heard)) continue;
+                levelOf[name] = (int)g.levels.size();
+                g.levels.push_back(stripIndex.at(heard));
+            }
         std::map<std::string, int> bindOf;
         for (const auto &ob : ordered)
         {
@@ -634,13 +645,14 @@ namespace solaris
             b.integer = sp.integer;
             b.own = sp.value;
             b.expr = ob.formula.expr;
-            const int bindBase = engine::kClockSlots + (int)g.curves.size();
+            const int levelBase = engine::kClockSlots + (int)g.curves.size(), bindBase = levelBase + (int)g.levels.size();
             for (auto &o : b.expr.ops)
             {
                 if (o.kind != engine::ExprOp::Var || o.index >= 0) continue;
                 const std::string &name = ob.formula.names[(size_t)(-o.index - 1)];
                 if (curveOf.count(name)) o.index = engine::kClockSlots + curveOf[name];
                 else if (bindOf.count(name)) o.index = bindBase + bindOf[name];
+                else if (levelOf.count(name)) o.index = levelBase + levelOf[name];
                 else
                 {
                     // a link to an address nothing drives: its own value, a constant

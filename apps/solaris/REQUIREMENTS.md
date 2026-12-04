@@ -2141,11 +2141,18 @@ a process is the host's (law 12).
   ones — the number must be the address; a BOUND value is drawn as it plays (the binding's live value, R-MIX-16), so a
   band following a formula is seen to move; the spectrum is drawn only while the song plays (the playing engine's
   device, through a tap that outlives an engine swap) and sinks away when it stops; one size, 1000 × 432.
-- **R-AUTO-15 A formula can read a strip's level** 📋 SPECIFIED, not built (the same request: *"link a band amplitude [to]
-  a side chain using formula of solaris"*). Formulas read automations and addresses, never sound (R-AUTO-2). `level(<strip>)`
-  — the strip's envelope, 0 … 1, with an attack and a release — makes `dv_3.band1.gain = -9 * level(ch_1)` a band ducked
-  by the kick. To settle while building: where in the block's order the level is read (the strip must be processed
-  before what reads it — forward only, R-MIX-4), and that a render stays byte-identical (R-RENDER-1).
+- **R-AUTO-15 A formula can read a strip's level** ✅ (DR-AUTO-15) (user request, 2026-12-04: *"expose all param so that i
+  can link a band amplitude [to] a side chain using formula of solaris"*). Formulas read automations and addresses, never
+  sound (R-AUTO-2) — so one more thing to read: **`<strip>.level`**, the envelope of what the strip puts out (after its
+  fader; the louder channel), 0 … 1 linear, up in 2 ms and down in 120. `dv_3.band1.gain==0-9*ch_1.level` is a Prism band
+  ducked by the kick; any bindable address may read it (a strip's gain, a send, a device parameter). **AMENDED while
+  building (2026-12-04): written `ch_1.level`, not `level(ch_1)`** — the language already reads addresses by name, so a
+  level is an address that is read and never set (`set ch_1.level=…` is refused; a VCA has none). **Order:** a level is
+  read at each control boundary (64 samples) as the samples before it left it, so ANY strip may read any other's —
+  earlier or later, R-MIX-4 does not apply — at the cost of one control period (1.3 ms). **Deterministic** (R-RENDER-1):
+  it is the render's own signal, the same however time is chopped; a seek starts it from silence. **A shell hears
+  nothing:** `eval` and the model's stopped `live` read it as 0, and `--explain` says so. The attack and release are fixed
+  (a formula has no memory to smooth with); a slower pump is the formula's to shape (`min`, `pow`).
 
 ## R-NFR — non-functional — 📋 SPECIFIED
 

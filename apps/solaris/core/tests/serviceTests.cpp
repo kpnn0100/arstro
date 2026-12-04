@@ -1091,6 +1091,51 @@ static void test_formulas_bind_numbers_and_refuse_what_cannot_be_read()
     pass("formulas: auto create names, ranges and binds; links, the clock, quoting; unreadable formulas and loops refused; numbers clear; eval explains (R-AUTO-1…5, 8)");
 }
 
+static void test_a_formula_reads_a_strips_level()
+{
+    // R-AUTO-15 (user request 2026-12-04: "expose all param so that i can link a band amplitude [to] a side chain using
+    // formula of solaris"): `<strip>.level` in a formula — here a Prism band's gain on a tone, ducked 12 dB while a
+    // synth on ANOTHER strip sounds and back at 0 dB once it has died away; measured from the rendered stem
+    Run r;
+    const std::string dir = scratch();
+    const std::string song = freshSong("level");
+    r.ok("project new " + song + " --bpm 120");
+    r.ok("clip add --src tone.wav --at 0 --length 8");            // ch_2: a 1 kHz sine at 0.5 for 8 beats — what is ducked
+    r.ok("clip add --instrument pulsar --at 0 --length 4");       // ch_3, dv_1, pt_1: the "kick" — a note two beats long, once
+    r.ok("notes add pt_1 \"A2@0:2\"");
+    r.ok("device add ch_2 --type prism");                         // dv_2: a bell at the tone's 1 kHz
+    r.ok("set dv_2.band1.on=1 dv_2.band1.freq=1000 dv_2.band1.q=1");
+    // a level is read, never set; a strip that is not there is named
+    assert(contains(r.no("set dv_2.band1.gain==0-12*ch_9.level"), "ch_9"));
+    assert(contains(r.no("set ch_3.level=0.5"), "level"));
+    r.ok("set dv_2.band1.gain==0-12*min(1,ch_3.level*1000)");
+    bool reads = false;
+    for (const auto &b : r.svc.model().bindings)
+        if (b.address == "dv_2.band1.gain")
+            for (const auto &x : b.reads) reads |= x == "ch_3.level";
+    assert(reads);
+    assert(contains(r.ok("eval dv_2.band1.gain --explain"), "the level of ch_3")); // a shell hears nothing: it says so, and reads 0
+    const std::string out = dir + "/level.wav";
+    r.ok("render --out " + out + " --stems ch_2 --bits 32f");
+    const std::vector<float> L = r.fake.written[dir + "/level.ch_2.wav"][0];
+    auto dbAround = [&](long long s) {
+        double sum = 0;
+        for (long long i = s - 1200; i < s + 1200; ++i) sum += (double)L[(size_t)i] * L[(size_t)i];
+        return 20.0 * std::log10(std::sqrt(sum / 2400.0) / (0.5 / std::sqrt(2.0)));
+    };
+    const double b1 = dbAround(24000), b7 = dbAround(168000);
+    std::printf("    the tone through the band: %.3f dB while the synth sounds (beat 1), %.3f dB after it (beat 7)\n", b1, b7);
+    assert(std::fabs(b1 + 12.0) < 0.3 && std::fabs(b7) < 0.1);
+    // the same bytes again (R-RENDER-1): the level is the render's own, not a clock's
+    r.ok("render --out " + out + " --stems ch_2 --bits 32f");
+    assert(r.fake.written[dir + "/level.ch_2.wav"][0] == L);
+    // saved and opened: the formula is kept
+    r.ok("project save");
+    r.ok("project open " + song);
+    assert(contains(r.ok("get dv_2.band1.gain"), "ch_3.level"));
+    pass("a formula reads a strip's level (R-AUTO-15): a Prism band on a tone ducked 12 dB while another strip's synth sounds and back at 0 dB after it; an unknown strip named, a level never set; explained; the same bytes twice; kept in the file");
+}
+
 static void test_an_automated_gain_renders_its_curve()
 {
     Run r;
@@ -7597,6 +7642,7 @@ int main()
     test_undo_and_redo_every_edit();
     test_history_is_a_tree();
     test_formulas_bind_numbers_and_refuse_what_cannot_be_read();
+    test_a_formula_reads_a_strips_level();
     test_an_automated_gain_renders_its_curve();
     test_a_bezier_gain_renders_what_eval_says_and_the_formula_says();
     test_automation_clips_place_and_repeat_an_automation();

@@ -264,15 +264,24 @@ namespace engine
     };
     constexpr int kClockSlots = 4;
 
-    /** Evaluate every binding at `sample`, in order, into `vars` (sized 4 + curves + binds) and
-     *  `values` (one per bind; on entry the last good value, kept when a result is not finite). */
+    /** R-AUTO-15: a strip's level as a formula reads it — its envelope's attack and release. Fixed: a formula has no
+     *  state of its own to smooth with, and these are a compressor's usual (quick to catch a kick, slow enough to pump). */
+    constexpr double kLevelAttackMs = 2.0, kLevelReleaseMs = 120.0;
+
+    /** The slots a graph's evaluation needs: the clock, a curve each, a strip level each (R-AUTO-15), a bind each. */
+    inline size_t varSlots(size_t curves, size_t levels, size_t binds) { return (size_t)kClockSlots + curves + levels + binds; }
+
+    /** Evaluate every binding at `sample`, in order, into `vars` (sized `varSlots`) and `values` (one per bind; on entry
+     *  the last good value, kept when a result is not finite). `levels`: the `nLevels` strip levels heard now (R-AUTO-15)
+     *  — nullptr where nothing plays (a shell's `eval`): each reads 0. */
     inline void evaluateBinds(const Clock &clock, const std::vector<Curve> &curves, const std::vector<Bind> &binds,
-                              long long sample, double *vars, double *values)
+                              long long sample, double *vars, double *values, const double *levels = nullptr, size_t nLevels = 0)
     {
         clock.fill(vars, sample);
         const long long at = clock.curveSample(sample);
         for (size_t c = 0; c < curves.size(); ++c) vars[kClockSlots + c] = curves[c].valueAt(at);
-        const size_t base = kClockSlots + curves.size();
+        for (size_t l = 0; l < nLevels; ++l) vars[kClockSlots + curves.size() + l] = levels ? levels[l] : 0.0;
+        const size_t base = kClockSlots + curves.size() + nLevels;
         for (size_t b = 0; b < binds.size(); ++b)
         {
             double v = binds[b].expr.eval(vars);

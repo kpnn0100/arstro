@@ -165,7 +165,7 @@ code{font:400 10px var(--mono);color:var(--fg)}
     <div class="dec">
       <div><h3>Bands: add freely, up to 24</h3><p>A device's parameters are a fixed list (the registry, and a VST3 host stores their ids). So Prism holds 24 slots — <code>band1…band24</code>, each <code>on · type · freq · gain · q · channel</code> — and "add a band" lights the next free one. The face only ever shows the lit ones.</p></div>
       <div><h3>Every parameter is an address</h3><p><code>dv_3.band2.gain</code>, <code>dv_3.band2.freq</code>, <code>dv_3.band2.q</code> … so a Solaris formula can drive any of them, and an automation can too.</p></div>
-      <div><h3>The side chain needs one new thing</h3><p>Formulas today read automations and other addresses, not sound. To write <code>dv_3.band1.gain = -9 * level(ch_1)</code> Solaris needs a <code>level(strip)</code> source (a strip's envelope, with attack and release). I would add that with Prism.</p></div>
+      <div><h3>The side chain needs one new thing</h3><p>Formulas today read automations and other addresses, not sound. Built with Prism: a formula can read <code>ch_1.level</code> (a strip's envelope, up in 2 ms, down in 120), so <code>dv_3.band1.gain = -9 * ch_1.level</code> ducks a band by the kick.</p></div>
       <div><h3>Three colours, and why</h3><p>Stereo is the neutral foreground, mid the Solaris orange, side a cyan. Two hues beyond the accent because mid and side must be told apart at a glance on one plot — meaning, not decoration.</p></div>
       <div><h3>Shapes</h3><p>Bell, low shelf, high shelf, low cut, high cut, notch — the six Sugary Side's EQs use. Cuts at 12 dB/oct here; say if you want 24 and 48.</p></div>
       <div><h3>IIR or FIR</h3><p>IIR: the biquads themselves, no latency, the phase bends. FIR: the same curve as a linear-phase filter — 4096 taps, about 53 ms, which Solaris compensates. A band moved by a formula redraws the FIR at control rate, cross-faded.</p></div>
@@ -205,7 +205,7 @@ function curve(ch,f){let s=0;for(const b of S.bands)if(b.ch==='stereo'||b.ch===c
 const fmtF=f=>f<1000?f.toFixed(f<100?1:0)+' Hz':(f/1000).toFixed(2)+' kHz';
 const fmtG=g=>(g>=0?'+':'−')+Math.abs(g).toFixed(1)+' dB';
 const slot=b=>S.bands.filter(x=>!x.dead).indexOf(b)+1;
-const formula=b=>b.link?`${b.link.depth} * level(${b.link.src})`.replace('-','−'):'';
+const formula=b=>b.link?`${b.link.depth} * ${b.link.src}.level`.replace('-','−'):'';
 const byId=id=>S.bands.find(b=>b.id===id&&!b.dead);
 
 class Graph{

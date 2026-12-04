@@ -4835,3 +4835,19 @@ the DSP's `SpectrumTap` is shared, so a read never touches a freed engine. Words
 Verified by `test_prisms_window_is_its_face` (each transition caught mid-tween; frames looked at: `prism-empty`,
 `prism-wide`, `prism`, `prism-playing`). Mutants seen red: the scale set, not eased; the gain by the pointer's place, not its
 travel; "hears" set, not eased. Not built: the face in a plugin (no `ArstroPrism.vst3` yet), typing a value, `level()`.
+
+### DR-AUTO-15 A strip's level in a formula (R-AUTO-15, 2026-12-04)
+
+`core/Bindings.cpp` `levelRead` (`<strip>.level`, the strip there and no VCA) — accepted by `orderBindings` as a read,
+never by `describeAddress` (so it is not set, got, automated or bound). `core/Compile.cpp`: the levels the formulas read
+are found first (`g.levels`, strip indices), their slots between the curves' and the binds' (`levelBase`, `bindBase`).
+`engine/Expr.h`: `varSlots`, `evaluateBinds(…, levels, nLevels)` (nullptr: zeros), `kLevelAttackMs` 2, `kLevelReleaseMs`
+120. `engine/Engine.cpp`: `StripState::level`, kept only where `followed`, updated in `routeStrip` from the strip's
+post-fader output (max of the two channels, one-pole up / down); `evalBinds` copies them into `mLevelValues` before
+evaluating; a seek zeroes them. `ServiceAuto.cpp` (`eval --explain`: "the level of ch_3 — heard only while the song plays
+or renders; 0 here"), `ServiceModel.cpp` (`evaluateLive`: 0 when stopped; while playing `bindings[].live` is the engine's).
+`ApiDoc.cpp`: the formula row names it. Verified by `test_a_formula_reads_a_strips_level` — a Prism band on a 1 kHz tone
+bound to `0-12*min(1,ch_3.level*1000)`: −12.000 dB while ch_3's synth sounds, 0.000 dB after it, the same bytes twice,
+an unknown strip named, a level never set, kept in the file. Mutant seen red: no strip followed. Not built: a level of the
+master or of a port; a choice of attack and release; carrying a level across an engine swap while playing (it restarts
+from 0 on a structural edit).

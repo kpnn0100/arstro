@@ -552,11 +552,11 @@ namespace solaris
         // the engine's evaluator over the engine's compiled data, as `eval` does: a script and the screen agree
         const CompileResult cr = compile(mProject, [](const std::string &) { return std::shared_ptr<const engine::Pcm>(); });
         const engine::MixGraph &g = cr.graph;
-        std::vector<double> vars(engine::kClockSlots + g.curves.size() + g.binds.size(), 0.0), values(g.binds.size(), 0.0);
+        std::vector<double> vars(engine::varSlots(g.curves.size(), g.levels.size(), g.binds.size()), 0.0), values(g.binds.size(), 0.0);
         for (size_t b = 0; b < g.binds.size(); ++b) values[b] = g.binds[b].own;
         // R-TEMPO-1: the beat's sample through the map (the evaluator reads the beat back through it)
         engine::evaluateBinds(g.clock, g.curves, g.binds, std::llround(g.clock.map.isConstant() ? beat * g.clock.samplesPerBeat : g.clock.map.sampleAt(beat)), vars.data(),
-                              values.data());
+                              values.data(), nullptr, g.levels.size()); // R-AUTO-15: stopped, a level reads 0
         for (auto &bm : mModel.bindings)
         {
             const auto it = std::find(cr.bindAddresses.begin(), cr.bindAddresses.end(), bm.address);

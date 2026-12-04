@@ -11,7 +11,7 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-12-04 — Prism, the equaliser: the device (R-FX-20); and its face (R-UI-29); `level()` specified (R-AUTO-15).*
+*Last updated: 2026-12-04 — Prism, the equaliser: the device (R-FX-20); its face (R-UI-29), and `<strip>.level` in formulas — the side chain (R-AUTO-15).*
 
 ---
 
@@ -21,9 +21,9 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 `[x]` DSP `prism` (REQ-prism-1…7): 24 bands, mid / side, IIR or linear-phase FIR, the output's spectrum; offered by
 "+ Effect" with the generated panel (R-FX-20). `[x]` Prism's own face (R-UI-29) — design D, picked from
 `docs/prism/design-options.html` (serve the folder and open it; the page is the reference for layout, colours and the
-gestures), with the IIR / FIR switch, the spectrum behind the curve and the ±12 → ±24 dB scale. `[ ]` **NEXT: `level(strip)`
-in formulas (R-AUTO-15)**, so a band's gain can follow a side chain — the face already draws a bound band where its formula
-puts it. `[ ]` then `ArstroPrism.vst3` (the face needs a `PluginPrismAccess` in `plugins/InstrumentEditor`). `[ ]` then the
+gestures), with the IIR / FIR switch, the spectrum behind the curve and the ±12 → ±24 dB scale. `[x]` `<strip>.level`
+in formulas (R-AUTO-15): `dv_3.band1.gain==0-9*ch_1.level` ducks a band by the kick — the face draws a bound band where its
+formula puts it. `[ ]` **NEXT: `ArstroPrism.vst3`** (the face needs a `PluginPrismAccess` in `plugins/InstrumentEditor`). `[ ]` then the
 next effect for the Sugary Side remake (reverb, compressor, limiter, delay). `[!]` Prism not heard by the user, its window
 not tried by hand. `[!]` `test_the_cpu_in_the_song_bar` is timing-dependent: it failed about half its runs while the
 machine's load was over 20 (another session's work), and passes otherwise.

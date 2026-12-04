@@ -160,7 +160,8 @@ namespace engine
         // automation and formulas (R-AUTO-7): evaluated every Engine::kControl samples at absolute positions
         Clock clock;
         std::vector<Curve> curves;        // automation curves, slot kClockSlots + i
-        std::vector<Bind> binds;          // in evaluation order: a link reads only an earlier one
+        std::vector<int> levels;          // R-AUTO-15: the strips whose level a formula reads, slot kClockSlots + curves + i
+        std::vector<Bind> binds;          // in evaluation order: a link reads only an earlier one (slots after the levels)
     };
 }
 }

@@ -201,7 +201,7 @@ A line is `<verb…> <positional…> [--flag value]…`; chain lines with ` : ` 
 | `<device>.<reading>` (read only, R-FX-17) | what a device that measures reads now while playing — a tuner's `frequency`, `note`, `cents`, `level`; 0 stopped; a `set` is refused |
 | `<plugin device>.p<id>` (type `vst3`, R-VST-6) | 0 … 1 — another maker's plugin's parameter by its id (its title is `devices[].params[].label`); read: also `.plugin` (its class id) |
 | `<automation>.name` · `.unit` · `.min` · `.max` · `.length` · `.rest` (read: also `.from` · `.points` · `.of`) | text · text · number · number · beats > 0 (its own time; a clip longer repeats it) · in its range (before its first clip) — R-AUTO-14; `.loop`/`.at` refused (R-AUTO-12 withdrawn) |
-| any NUMBER above (a strip's gain/pan, a send's gain, `project.masterGain`, a numeric device parameter) `=<formula>` | binds it (R-AUTO-1): numbers, `+ - * / ^ ( )`, `sin cos tan abs sign min max clamp lerp pow exp log sqrt floor ceil round frac`, `pi`, `beat bar bpm t`, an automation id (`au_1`), another numeric address (a link). `get` prints the formula; a plain number clears it |
+| any NUMBER above (a strip's gain/pan, a send's gain, `project.masterGain`, a numeric device parameter) `=<formula>` | binds it (R-AUTO-1): numbers, `+ - * / ^ ( )`, `sin cos tan abs sign min max clamp lerp pow exp log sqrt floor ceil round frac`, `pi`, `beat bar bpm t`, an automation id (`au_1`), another numeric address (a link), a strip's LEVEL (`ch_1.level`: its output's envelope, 0 … 1, up in 2 ms and down in 120 — read only, heard only while the song plays or renders, R-AUTO-15: `dv_3.band1.gain==0-9*ch_1.level` ducks a band by a kick). `get` prints the formula; a plain number clears it |
 
 ## Notation (R-SVC-8)
 
