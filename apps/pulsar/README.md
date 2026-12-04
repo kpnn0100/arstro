@@ -1,31 +1,23 @@
-# Pulsar — an analog synthesiser
+# Pulsar — the standalone app
 
-Pulsar is one instrument in three places:
+**Pulsar by arstro** on its own: the synth in a window, with a keybed, presets, sound through the sound server and a
+MIDI keyboard — and a compact layout for a small touch screen. This folder is the APP only; it is the current Pulsar,
+not an old copy. Pulsar is one instrument in four places:
 
 | where | what it is |
 |---|---|
-| **this application** (`pulsar`) | the synth on its own: its hardware face, a keybed, presets, sound through the sound server, a MIDI keyboard |
-| **a VST3 plugin** (`ArstroPulsar.vst3`, listed as "Pulsar by arstro") | the same instrument and the same face inside any VST3 host |
+| **its sound** — `core/DigitalSignalProcessing` | the registry device `pulsar`: the analog voice, a wavetable layer, a rack of thirteen effects, an eight-slot matrix (`src/instrument/README.md`) |
+| **its face** — `apps/solaris/instrument/pulsar/` | `PulsarDeck`, the neon deck — shared by this app, Solaris and the plugin; with its skill `arstro.instrument.pulsar` |
+| **this application** (`pulsar`) | the deck in a window of its own, the compact touch layout (`PulsarCompact`), the shell commands below |
+| **a VST3 plugin** (`ArstroPulsar.vst3`, "Pulsar by arstro") | the same instrument and face in any VST3 host |
 | **Solaris** (`clip add --instrument pulsar`) | the same instrument on a strip of the DAW, every parameter an address |
 
-All three play the DSP library's registry device `pulsar`:
-
-- **the voice** — the analog synth's: two alias-free oscillators with the JP-8000's seven-voice unison, a sub, noise, a
-  four-pole ladder, three envelopes, a beat-locked LFO, mono / legato glide;
-- **a wavetable layer** beside it — seven tables, a position the envelope or the matrix moves, its own unison and filter;
-- **a rack of thirteen effects**, each with a switch, in this order: Distortion · Crusher · Vowel · FX Filter ·
-  Multiband · Pump · Phaser · Flanger · Chorus · Delay · Reverb · Tone · Width;
-- **a modulation matrix** — eight slots; sources LFO 1 … 3, Env 1 … 3, Macro 1 … 4 and the mod wheel; a destination is
-  any continuous parameter. **Drag an Env or LFO tab onto a knob** to connect them; the knob's cyan dot is the
-  amount (drag it; double-click to disconnect).
-
-The face has four pages — **Main · Voice · Matrix · FX** — in a fixed design; the window is one size. No sound lives in this directory. The face is Solaris's generated instrument panel in its Hardware
-skin, so a parameter the DSP library adds appears here with no code.
+No sound lives in this directory. Developing Pulsar: load the skills `arstro.instrument` and `arstro.instrument.pulsar`.
 
 - What it must do: [`REQUIREMENTS.md`](REQUIREMENTS.md) · what it does today: [`docs/requirements.md`](docs/requirements.md)
   · status: [`docs/PROGRESS.md`](docs/PROGRESS.md)
 - The sound: `core/DigitalSignalProcessing/src/instrument/README.md` (## AnalogSynth, ## Pulsar) · the plugin:
-  `core/DigitalSignalProcessing/apps/vst3/README.md` · the face: Solaris R-UI-19
+  `core/DigitalSignalProcessing/apps/vst3/README.md` · the face: `apps/solaris/instrument/pulsar/` (Solaris R-UI-21, R-UI-23, R-UI-25)
 
 ## Build, test, run
 
