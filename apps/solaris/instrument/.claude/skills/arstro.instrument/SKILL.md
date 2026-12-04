@@ -138,5 +138,7 @@ that its skill does not reflect is unfinished.**
 | `arstro.instrument.trueposition` | `trueposition` | effect | `ArstroTruePosition.vst3` |
 | `arstro.instrument.prism` | `prism` | effect | `ArstroPrism.vst3` |
 
-The user's larger goal (2026-12-04): remake their song **Sugary Side** in Solaris; they ask for the missing effects one
-at a time (reverb, compressor, limiter / master chain, delay, a sampled piano are still to come), design options first.
+The user's larger goal (2026-12-04): remake their song **Sugary Side** in Solaris. What it still needs, its state, and
+the user's six-step loop (tell what is left → they choose → design options → they choose → build → they test and accept
+→ record it) are the skill **`arstro.solaris.instrument.development.remaining`** — read it before suggesting the next
+instrument, and update it at every step.

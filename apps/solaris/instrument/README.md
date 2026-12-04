@@ -27,4 +27,6 @@ cmake --build build --target vst3_install                  # the plugins → ~/.
 DISPLAY= ctest --test-dir build -R 'instrument|vst3|editor' # each instrument, the catalog, integration, the plugins
 ```
 
-How an instrument is developed — new or changed — is the skill `arstro.instrument` (`.claude/skills/` here).
+How an instrument is developed — new or changed — is the skill `arstro.instrument` (`.claude/skills/` here). What is
+still to build for the Sugary Side remake, and the loop each one goes through, is the skill
+`arstro.solaris.instrument.development.remaining`.

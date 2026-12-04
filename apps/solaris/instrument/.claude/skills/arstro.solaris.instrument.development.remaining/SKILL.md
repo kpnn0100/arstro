@@ -1,0 +1,76 @@
+---
+name: arstro.solaris.instrument.development.remaining
+description: Use when the user asks what is left to build to open / remake their song Sugary Side in Solaris, which effect or instrument to do next, or when one of them is chosen, designed, built, tested or accepted. Holds THE list of effects and instruments the Sugary Side FL Studio project uses and the state of each in Solaris (accepted, built awaiting the user's test, to do, needs the user's input, not needed), and the user's six-step loop — tell what is left → the user chooses → design options on localhost → the user chooses a design, then build → the user tests and accepts → write it here. Update this file at every step. Invoke for "what is left", "what effect next", "list remaining", "sugary side", "I accept Prism", "next effect".
+---
+
+# arstro.solaris.instrument.development.remaining — what Sugary Side still needs
+
+The user's goal (2026-12-04): **open and remake their song Sugary Side in Solaris** — the FL Studio project
+`/home/namdln/1.workspace/m.yspace/music/sugaryside-20261204T014709Z-1-001/sugaryside/sugaryside.flp` (170 BPM, A major /
+F♯ minor, 167.5 bars; read with PyFLP — a venv with `pyflp` was in the session scratchpad; recreate one if it is gone:
+`python3 -m venv v && v/bin/pip install pyflp`, then read `p.mixer` inserts' `slots` and `p.channels`).
+
+**This file is the record of what is left.** Read it before answering "what is left"; change it at every step of the loop.
+
+## The loop — the user's order (2026-12-04, their words: *"the order is: tell me what is left · i choose what to implement ·
+## you design show me design option in local host · i choose design, you implement · i test and accept · you write to doc
+## so you know what left to implement"*)
+
+| step | who | what you do |
+|---|---|---|
+| 1. **Tell what is left** | you | From the table below: every row not ✅, grouped by state, the 📋 rows in the suggested order with how much of the song each one unlocks (the inserts it sits on). Short. Then stop — the choice is theirs. |
+| 2. **The user chooses** | user | Mark the row 🎨 **designing**, dated. Ask nothing they already answered. |
+| 3. **Design options on localhost** | you | Load `arstro.instrument` (§3.1): a live page `apps/solaris/instrument/<name>/docs/design-options.html`, three or four options sharing one state, Arstro tokens, served on 127.0.0.1, checked headless; recommend one; list what you assumed. Never publish it. **Build nothing yet.** |
+| 4. **The user chooses a design → you build** | both | Mark 🔨 **building** with the option picked and the features they added. Build it the `arstro.instrument` way: its folder, its sound from the DSP building blocks, its device, its face, its VST3, its tests, its skill; commit and push. Then mark 🧪 **built — awaiting your test**, with how to try it (the menu, the window, the plugin). |
+| 5. **The user tests and accepts** | user | They try it by hand / by ear. A change they ask for goes back to step 4 (the row stays 🔨 / 🧪). Only their word moves a row to ✅. |
+| 6. **Write it here** | you | Mark ✅ **accepted**, dated, with the commit; move anything they deferred into "Open" of the instrument's own skill. Commit this file. |
+
+States: ✅ accepted · 🧪 built, awaiting the user's test · 🔨 building · 🎨 designing · 📋 to do · ❓ needs the user's input ·
+➖ not needed to open the song.
+
+## What Sugary Side uses, and where Solaris is
+
+Read from the project 2026-12-04: 139 channels (about 65 used), 75 mixer inserts. Counts are inserts / channels using it.
+
+### Effects
+
+| FL Studio plugin | used on | Solaris answer | state | note |
+|---|---|---|---|---|
+| Fruity Parametric EQ 2 ×≈49, FabFilter Pro-Q 3 ×5 (master ×2) | nearly every insert; 9 Pro-Q band-frequency automations | **Prism** (`prism`) | 🧪 built 2026-12-04 — awaiting your test | window, IIR/FIR, mid/side, spectrum, right-click menus, `ArstroPrism.vst3`; automate `dv_n.bandN.freq` |
+| TruePosition ×2 (ins 10, 38) | a pad, a snare | **True Position** (`trueposition`) | 🧪 built 2026-12-04 — awaiting your test | the user's own plugin, ported; the head-shadow choice is still theirs (its skill) |
+| Fruity Peak Controller ×1 (Main Vocal) | ducking by the vocal | a formula reading **`ch_n.level`** (R-AUTO-15) | 🧪 built 2026-12-04 — awaiting your test | `set <address>==0-9*ch_1.level` |
+| Youlean Loudness Meter 2 (master) | metering | Solaris's loudness window (LUFS) | ✅ exists | not an effect |
+| Fruity Reeverb 2 ×16 | ins 4, 10, 12, 15, 23, 26, 27, 29, 30, 32, 38, 45, 46, 47, 50 ("reverb" bus), 61 ("short verb" bus) | a **reverb** | 📋 to do — suggested 1st | DSP block `reverb/Reverb` (FDN, decorrelated) exists to build from |
+| Fruity Compressor ×16, FabFilter Pro-C 2 ×1 | ins 0, 1, 6, 12, 15, 23, 24, 28, 29, 32, 36 (kick, Pro-C), 47, 48, 53, 58, 63, 71 | a **compressor** (with a sidechain key) | 📋 to do — suggested 2nd | DSP block `effects/Compressor` (sidechain key) exists |
+| Fruity Limiter (master), Maximus (ins 6), Fruity Balance (master) | the master chain | a **limiter / maximizer** (and gain-pan, which a strip already has) | 📋 to do — suggested 3rd | no limiter block now (the old one was deleted 2026-12-03): new block; `effects/MultibandCompressor` exists for Maximus's bands |
+| Fruity Delay 3 ×2 | ins 29, 59 | a **delay** (tempo-synced, ping-pong) | 📋 to do | DSP block `effects/Repeater` exists |
+| Fruity Stereo Shaper ×3 | ins 11, 30, 63 | a **stereo shaper** (width, mid/side, L/R mix) | 📋 to do | DSP block `effects/Imager` exists |
+| Fruity Chorus ×1 | ins 25 | a **chorus** | 📋 to do | DSP block `effects/Chorus` exists |
+| Fruity Soft Clipper ×1 | ins 74 (a vocal) | a **clipper** | 📋 to do | small; `effects/Overdrive` (tanh) is near it |
+| Effector ×1 | ins 63 ("Your", a vocal chop) | a **multi-effect** (filter / distortion / bitcrush / delay…) — or the blocks one by one | 📋 to do | which Effector mode the song uses: read its state, or ask |
+| Auto-Tune Pro ×2 | ins 23 (Serum #3), 64 (a vocal) | **pitch correction** | 📋 to do — the largest | no block (the tuner and the pitch shifter were deleted 2026-12-03): pitch detection + correction to new blocks |
+| six unnamed VST slots | ins 1, 46, 48 (Main Vocal), 51, 58, master | unknown — FL Studio stored no name | ❓ needs your input | the user to say what they are, or open the project in FL Studio and look |
+| Edison ×5 | ins 29, 30, 32, 50, 64 | — | ➖ not needed | a recorder / editor, no sound of its own in playback |
+
+### Instruments and sounds
+
+| FL Studio | used on | Solaris answer | state | note |
+|---|---|---|---|---|
+| Serum ×32 channels, Massive ×4, 3x Osc ×2, GMS ×3 | basses (reese, horn), arps, chords, leads, FX | **Pulsar** patches — sound design, judged by ear (`arstro.solaris.sound.design`) | 📋 to do (per sound) | if a patch needs what Pulsar lacks (a Serum wavetable, an FX), that is a Pulsar change through its skill |
+| DirectWave "Close Grand" (88 samples, present in the project folder) | the piano | a **sampled piano** — a multisample player over those 88 files (or the DSP's physical `Piano` block re-offered) | 📋 to do | |
+| Samplers: drums, FX, 11 vocal stems (208.8 s each) | many | Solaris audio clips | ✅ exists | |
+| `Kick_Hunk.wav`, `Tag Im not.wav` | ins 70, a tag | — | ❓ needs your input | missing from the project folder: the user to supply them |
+
+### Suggested order (by how much of the song each one opens)
+
+1. Reverb (16 inserts, two buses) · 2. Compressor (17) · 3. Limiter / maximizer (the master) · 4. Delay ·
+5. Stereo shaper · 6. Sampled piano · 7. Chorus · 8. Clipper · 9. Effector · 10. Pitch correction — then the Pulsar
+patches, sound by sound. The user chooses; this is only a suggestion.
+
+## History (step 6 writes here)
+
+| date | what | state | commit |
+|---|---|---|---|
+| 2026-12-04 | Prism (EQ), design D + IIR/FIR, ±24 dB scale, spectrum; right-click menus; its VST3 | 🧪 built | c415bdf, fd9a899, f467f3a, 06430d4 |
+| 2026-12-04 | `ch_n.level` in formulas (the Peak Controller's job) | 🧪 built | 3163529 |
+| 2026-12-04 | True Position (ported from the user's JUCE plugin) | 🧪 built | 03a13d9 |
