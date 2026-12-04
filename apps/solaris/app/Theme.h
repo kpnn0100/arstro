@@ -176,5 +176,14 @@ namespace solaris_ui
         }
         inline artboard::Color a(artboard::Color c, double alpha) { c.a = alpha; return c; }
     }
+
+    // Prism's three (R-UI-29): what a band hears, told apart on one plot — a domain adaptation, meaning only. The whole
+    // signal is the neutral foreground, the mid the accent, the side a cyan; nothing outside that face uses the cyan.
+    namespace prism
+    {
+        inline artboard::Color stereo() { return palette::foreground(); }
+        inline artboard::Color mid() { return palette::primary(); }
+        inline artboard::Color side() { return artboard::Color::hex(0x4FB8D6); }
+    }
 }
 }

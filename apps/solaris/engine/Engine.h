@@ -36,6 +36,10 @@
 
 namespace arstro
 {
+    class SpectrumTap; // the DSP library's (REQ-prism-6)
+}
+namespace arstro
+{
 class Device;
 namespace solaris
 {
@@ -145,6 +149,9 @@ namespace engine
         }
         /** A device's latency now (strip −1 = the master's rack); 0 when there is no such device. */
         int deviceLatency(int strip, int device) const;
+        /** R-UI-29: that device's output spectrum (DSP REQ-prism-6), nullptr when it shows none — a handle that outlives
+         *  this engine, read from any thread. */
+        std::shared_ptr<const SpectrumTap> deviceTap(int strip, int device) const;
 
         const std::vector<Meter> &stripMeters() const { return mStripMeters; }
         const Meter &masterMeter() const { return mMasterMeter; }

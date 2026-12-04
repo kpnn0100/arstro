@@ -4814,5 +4814,24 @@ No Solaris code: `core/DigitalSignalProcessing/src/equalizer/Prism.{h,cpp}` and 
 parameters — `mode`, `gain`, `band1…24` × `on`, `shape`, `freq`, `gain`, `q`, `hears`); the dock's "+ Effect" lists it after
 True Position (the registry's order), its window is the generated panel (a section a band), its parameters are addresses
 and `.slp` keys, and `docs/API.md` lists them. Verified by: DSP `unittest/prismTests.cpp` and `check_prism_curve`;
-`test_mixer_matrix_effects_and_device_panel` (the menu's two effects). Not built: its own face (R-UI-29), `level()` (R-AUTO-15),
+`test_mixer_matrix_effects_and_device_panel` (the menu's two effects). Its face: DR-UI-29. Not built: `level()` (R-AUTO-15),
 a VST3 plugin.
+
+### DR-UI-29 Prism's face (R-UI-29, 2026-12-04)
+
+`app/widgets/PrismEditor.{h,cpp}` behind `PrismAccess` (value by name; `set` of several at once; `spectrum`; `address`;
+`bound`; `live`): `plotRect` (750 × 400), `xOf` / `hzAt` (20 Hz … 20 kHz, log), `yOf` at the eased `mRange` (±12 ↔ ±24,
+`kReflowMs`, opened past 12 and closed under 11), `paintPlot` (grid, the spectrum, the chosen band's own shape, the mid's
+and the side's bodies, the lines crossing from one neutral to two by `split`, the dots), `paintInspector`, `paintBar`.
+Curves are `Biquad::design` + `magnitudeDb` of the values DRAWN (`Band::co`), a changed shape cross-faded (`shapeMix`).
+`advance`: every value eased toward the host (`kCatchUpMs`) except the first placement, a value in the hand and a band not
+yet lit; the spectrum read every 30 ms and drawn quick up (35 ms), slow down (260 ms). Gestures: `addBand` (ONE `set` of
+on, shape, freq, gain, q, hears on the first band off), a drag (freq absolute, gain by travel at the live scale), Scroll
+(Q), RightClick and Remove (`on=0`), the segmented cells, the mode. `Theme.h` `prism::` (stereo, mid, side).
+Solaris: `DevicePanel` builds it for `prism` (`SolarisPrismAccess` — the model's params, bindings and their `live`),
+`FloatWindow` sizes and fixes its window. The spectrum: `Engine::deviceTap` → `SolarisService::mLiveTaps` (filled in
+`buildLive`, cleared on stop) → `deviceSpectrum` → `AppHooks::deviceSpectrum` → `FloatWindow` → `DevicePanel::readSpectrum`;
+the DSP's `SpectrumTap` is shared, so a read never touches a freed engine. Words in `lang/vi.strings`.
+Verified by `test_prisms_window_is_its_face` (each transition caught mid-tween; frames looked at: `prism-empty`,
+`prism-wide`, `prism`, `prism-playing`). Mutants seen red: the scale set, not eased; the gain by the pointer's place, not its
+travel; "hears" set, not eased. Not built: the face in a plugin (no `ArstroPrism.vst3` yet), typing a value, `level()`.

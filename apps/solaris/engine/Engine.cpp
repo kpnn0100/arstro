@@ -637,6 +637,13 @@ namespace engine
         return rack[(size_t)device]->latency();
     }
 
+    std::shared_ptr<const SpectrumTap> Engine::deviceTap(int strip, int device) const
+    {
+        const auto &rack = strip < 0 ? mMasterRack : (strip < (int)mStrips.size() ? mStrips[(size_t)strip]->rack : mMasterRack);
+        if (strip >= (int)mStrips.size() || device < 0 || device >= (int)rack.size()) return nullptr;
+        return rack[(size_t)device]->spectrumTap();
+    }
+
     bool Engine::setMasterDeviceParam(int device, const std::string &name, double value)
     {
         if (device < 0 || device >= (int)mMasterRack.size()) return false;

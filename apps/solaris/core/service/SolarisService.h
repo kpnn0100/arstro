@@ -132,6 +132,9 @@ namespace solaris
         /** R-INST-15: the sound a device that plays one holds now, mono, and its rate — its sample file decoded (at the
          *  song's rate), or, with none, the device's own (Drum Factory's first kick). What its window draws. */
         bool deviceSample(const std::string &dv, std::vector<float> &mono, double &rate);
+        /** R-UI-29: the spectrum of what comes out of a device that shows one (Prism), while it plays — `points` levels in
+         *  dB at 20 Hz … 20 kHz. False (nothing written) when stopped or for a device that shows none. */
+        bool deviceSpectrum(const std::string &dv, float *db, int points) const;
         void subscribe(std::function<void(const Event &)> sink) { mSinks.push_back(std::move(sink)); }
         /** The open document (null on Home) — for tests and the host's title bar. */
         const Project *project() const { return mOpen ? &mProject : nullptr; }
@@ -473,6 +476,7 @@ namespace solaris
         int mPlayGen = 0;                                             // … the one a play started with (transport.swaps)
         bool mMono = false;                                           // R-MIX-20: the mono check — the listener's
         std::vector<double> mLiveValues;                              // the player's, read in `pump`
+        std::map<std::string, std::shared_ptr<const SpectrumTap>> mLiveTaps; // R-UI-29: device id → its output's spectrum, while playing
         std::map<std::string, int> mLiveLatency;                      // device id → its latency in the playing engine (R-MIX-17)
         std::map<std::string, std::shared_ptr<Device>> mLatencyProbes; // per type: what its stored values make its latency
         int latencyOf(const DeviceNode &d);

@@ -715,6 +715,14 @@ namespace solaris
         return true;
     }
 
+    bool SolarisService::deviceSpectrum(const std::string &dv, float *db, int points) const
+    {
+        const auto it = mLiveTaps.find(dv);
+        if (it == mLiveTaps.end() || !mPlayer || !db || points <= 0) return false;
+        it->second->read(db, points);
+        return true;
+    }
+
     bool SolarisService::deviceSample(const std::string &dv, std::vector<float> &mono, double &rate)
     {
         DeviceNode *d = mProject.device(dv);

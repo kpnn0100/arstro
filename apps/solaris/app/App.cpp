@@ -134,6 +134,9 @@ namespace solaris_ui
         mProject->windows().deviceSample = [this](const std::string &dv, std::vector<float> &mono, double &rate) { // R-INST-15
             return mHooks.deviceSample && mHooks.deviceSample(dv, mono, rate);
         };
+        mProject->windows().deviceSpectrum = [this](const std::string &dv, float *db, int points) { // R-UI-29
+            return mHooks.deviceSpectrum && mHooks.deviceSpectrum(dv, db, points);
+        };
         mProject->windows().videoFrame = [this](const std::string &file, double t, int bw, int bh, VideoImage &out) { // R-VIDEO-1
             return onVideoFrame && onVideoFrame(file, t, bw, bh, out);
         };

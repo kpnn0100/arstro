@@ -57,6 +57,7 @@ namespace solaris
         mLiveDevices.clear();
         mLiveBinds.clear();
         mLiveReadings.clear();
+        mLiveTaps.clear();
     }
 
     bool SolarisService::buildLive(std::unique_ptr<engine::Engine> &out, std::string &err)
@@ -82,6 +83,9 @@ namespace solaris
         for (const auto &d : cr.graph.masterRack) measures(d);
         mLiveLatency.clear();
         for (const auto &d : cr.devices) mLiveLatency[d.first] = eng->deviceLatency(d.second.first, d.second.second);
+        mLiveTaps.clear(); // R-UI-29
+        for (const auto &d : cr.devices)
+            if (auto tap = eng->deviceTap(d.second.first, d.second.second)) mLiveTaps[d.first] = std::move(tap);
         ++mLiveGen; // its live values are told apart from the engine it replaces
         out = std::move(eng);
         return true;

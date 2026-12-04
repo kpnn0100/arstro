@@ -3,6 +3,7 @@
 #include "AnalogFace.h"
 #include "DrumFactoryEditor.h"
 #include "TruePositionEditor.h"
+#include "PrismEditor.h"
 #include "DevicePanel.h"
 #include "PianoRoll.h"
 #include "AutomationPanel.h"
@@ -238,9 +239,10 @@ namespace solaris_ui
             panel->onCopy = [this](const std::string &text) { if (onCopy) onCopy(text); };
             panel->idsAmount = [this] { return idsAmount ? idsAmount() : 0.0; };
             panel->readSample = [this](const std::string &d, std::vector<float> &mono, double &rate) { return deviceSample && deviceSample(d, mono, rate); };
+            panel->readSpectrum = [this](const std::string &d, float *db, int points) { return deviceSpectrum && deviceSpectrum(d, db, points); };
             panel->bind(mModel, mInteracting);
             // an instrument's window opens wide enough for its face's modules, three a row (R-UI-12); an effect's list is narrow
-            bool instrument = false, machine = false, drum = false, position = false;
+            bool instrument = false, machine = false, drum = false, position = false, prism = false;
             for (const auto &s : mModel.strips)
                 for (const auto &d : s.devices)
                     if (d.id == dv)
@@ -249,12 +251,14 @@ namespace solaris_ui
                         machine = instrument && d.type == "pulsar"; // R-UI-19: a hardware face is larger — it opens with room for it
                         drum = d.type == "drumfactory";              // R-UI-24: a designed face, its own size
                         position = d.type == "trueposition" && panel->analogFace; // R-UI-28: likewise
+                        prism = d.type == "prism" && panel->analogFace;              // R-UI-29: likewise
                     }
-            w = position ? &place(std::make_shared<FloatWindow>(key, panel), TruePositionEditor::kWidth + 2.0, TruePositionEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
+            w = prism ? &place(std::make_shared<FloatWindow>(key, panel), PrismEditor::kWidth + 2.0, PrismEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
+              : position ? &place(std::make_shared<FloatWindow>(key, panel), TruePositionEditor::kWidth + 2.0, TruePositionEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
               : drum ? &place(std::make_shared<FloatWindow>(key, panel), DrumFactoryEditor::kWidth + 2.0, DrumFactoryEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
               : machine ? &place(std::make_shared<FloatWindow>(key, panel), 1172.0, machineHeight(*panel))
               : instrument ? &place(std::make_shared<FloatWindow>(key, panel), 820.0, 580.0) : &place(std::make_shared<FloatWindow>(key, panel), 390.0, 520.0);
-            if (machine || drum || position) w->setFixedSize(true); // R-UI-26: a designed face, one size
+            if (machine || drum || position || prism) w->setFixedSize(true); // R-UI-26: a designed face, one size
         }
         w->open();
         bind(mModel, mInteracting); // its title, now

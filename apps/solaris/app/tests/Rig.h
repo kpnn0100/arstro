@@ -307,6 +307,7 @@ namespace sltest
             arstro::solaris_ui::AppHooks hooks;
             hooks.model = [this]() -> const arstro::solaris::AppModel & { return svc->model(); };
             hooks.deviceSample = [this](const std::string &dv, std::vector<float> &mono, double &rate) { return svc->deviceSample(dv, mono, rate); }; // R-INST-15
+            hooks.deviceSpectrum = [this](const std::string &dv, float *db, int points) { return svc->deviceSpectrum(dv, db, points); };             // R-UI-29
             hooks.dispatch = [this](const std::string &line, std::string &err) {
                 sent.push_back(line);
                 return svc->dispatchText(line, err);

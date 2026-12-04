@@ -13,6 +13,7 @@
 #include "../../widgets/DevicePanel.h"
 #include "../../widgets/DrumFactoryEditor.h"
 #include "../../widgets/TruePositionEditor.h"
+#include "../../widgets/PrismEditor.h"
 #include "../../widgets/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
 #include "../../widgets/VideoPanel.h"
@@ -524,6 +525,169 @@ static void test_midi_clips_are_made_looped_moved_and_listed()
     r.settle();
     assert(sentLine(r, "pattern delete pt_5"));
     pass("MIDI clips: a double-click on a track makes one there (its menu too); an end dragged is the pointer's, one `set .length` on release, a shell's eases; moved onto another track it plays through it; the Song tab lists the MIDI, New MIDI grows in, a pattern dropped on a track or below plays through the right instrument, unplayed off a track says so, a double-click opens its roll (R-CLIP-6…8, R-BROWSE-4)");
+}
+
+static void test_prisms_window_is_its_face()
+{
+    // R-UI-29 (user request 2026-12-04: "Option D is nice, but add feature for kind of processing, iir or fir and if a
+    // band is too low, expand the scale to twice … also show the output audio spectrum in the background"): Prism's
+    // window is its face — a double-click lights the first band that is off, ONE `set` line; a dot dragged: its
+    // frequency the pointer's, its gain the pointer's travel; past ±12 dB the scale opens to ±24, eased, and the gain
+    // does not jump; the wheel its Q; what it hears and its shape picked beside it; IIR | FIR; a bound gain marked ƒ;
+    // the output's spectrum behind the curve while it plays; the right button puts a band out
+    using arstro::solaris_ui::PrismEditor;
+    sltest::Rig r("ui-prism", 1440, 900);
+    r.cmd("project new " + r.song("Prism") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");      // ch_2, dv_1, pt_1
+    r.cmd("device add ch_2 --type prism");
+    r.settle();
+    std::string dv, pt;
+    for (const auto &s : r.svc->model().strips)
+        if (s.id == "ch_2")
+            for (const auto &x : s.devices)
+                if (x.type == "prism") dv = x.id;
+    assert(!dv.empty());
+    auto &wl = r.app->project().windows();
+    wl.openDevice(dv);
+    r.settle();
+    auto *p = wl.devicePanel(dv);
+    PrismEditor *e = p ? p->prism() : nullptr;
+    assert(e && wl.window("dev:" + dv)->width.value() >= PrismEditor::kWidth);
+    auto get = [&](const std::string &param) {
+        for (const auto &s : r.svc->model().strips)
+            for (const auto &x : s.devices)
+                if (x.id == dv)
+                    for (const auto &pm : x.params)
+                        if (pm.name == param) return pm.value;
+        return -99.0;
+    };
+    auto at = [&](double lx, double ly) { const auto w = world(*e, artboard::Rect{lx, ly, 0, 0}); return artboard::Point{w.x, w.y}; };
+    auto dot = [&](int b) { const auto q = e->bandPoint(b); return at(q.x, q.y); };
+    assert(e->litBands() == 0 && e->selected() == -1 && e->rangeDb() == 12.0 && e->spectrumLit() == 0.0);
+    r.write(r.dir + "/prism-empty.png");
+    // a double-click at 1 kHz, +6 dB: band 1 there — the first that is off — in ONE line; it grows in, never pops
+    const artboard::Point c0 = at(e->xOf(1000.0), e->yOf(6.0));
+    size_t n0 = r.sent.size();
+    r.click(c0.x, c0.y);
+    r.click(c0.x, c0.y);
+    r.frame();
+    r.frame();
+    assert(e->lit(0) > 0.0 && e->lit(0) < 1.0); // mid-tween
+    r.settle();
+    bool one = false;
+    for (size_t i = n0; i < r.sent.size(); ++i) one |= contains(r.sent[i], dv + ".band1.on=") && contains(r.sent[i], dv + ".band1.freq=") && contains(r.sent[i], dv + ".band1.gain=");
+    assert(one && get("band1.on") == 1.0 && std::fabs(get("band1.freq") - 1000.0) < 15.0 && std::fabs(get("band1.gain") - 6.0) < 0.2 && get("band2.on") == 0.0);
+    assert(e->selected() == 0 && e->lit(0) == 1.0 && e->litBands() == 1);
+    assert(std::fabs(e->curveDb(false, get("band1.freq")) - get("band1.gain")) < 0.01 && std::fabs(e->curveDb(true, get("band1.freq")) - get("band1.gain")) < 0.01); // stereo: both
+    // dragged left and up: its frequency is the pointer's, its gain the pointer's travel (40 px of a ±12 scale)
+    artboard::Point d0 = dot(0);
+    const double g0 = get("band1.gain"), perPx = 12.0 / (0.5 * e->plotRect().h - 14.0);
+    const double x200 = at(e->xOf(200.0), 0).x;
+    // taken 5 px under its centre: it does not jump to the pointer — it moves as far as the pointer does
+    r.drag(d0.x, d0.y + 5.0, x200, d0.y - 35.0, 6, false);
+    assert(std::fabs(dot(0).x - x200) < 1.0 && std::fabs(dot(0).y - (d0.y - 40.0)) < 1.0); // x the pointer's, y its travel
+    r.app->pointer(2, x200, d0.y - 35.0, 0, r.now);
+    r.settle();
+    assert(std::fabs(get("band1.freq") - 200.0) < 3.0 && std::fabs(get("band1.gain") - (g0 + 40.0 * perPx)) < 0.05 && e->rangeDb() == 12.0);
+    // dragged past +12 dB: the scale opens to ±24 — eased, caught mid-way — and the gain never jumps as it moves
+    d0 = dot(0);
+    r.drag(d0.x, d0.y, d0.x, d0.y - 60.0, 6, false);
+    const double held = get("band1.gain");
+    assert(held > 12.0);
+    bool between = false;
+    for (int k = 0; k < 40; ++k) { r.frame(); between |= e->rangeDb() > 12.5 && e->rangeDb() < 23.5; }
+    assert(between && get("band1.gain") == held);
+    r.app->pointer(2, d0.x, d0.y - 60.0, 0, r.now);
+    r.settle();
+    assert(e->rangeDb() == 24.0 && get("band1.gain") == held);
+    r.write(r.dir + "/prism-wide.png");
+    // a value set from a shell eases there; a dB inside ±12 the scale closes again
+    r.cmd("set " + dv + ".band1.gain=5");
+    r.frame();
+    r.frame();
+    assert(e->shownGain(0) > 5.0 && e->shownGain(0) < held && e->rangeDb() > 12.0); // on its way
+    r.settle();
+    assert(e->shownGain(0) == 5.0 && e->rangeDb() == 12.0);
+    // the wheel on the dot: its Q — up narrows it
+    d0 = dot(0);
+    const double q0 = get("band1.q");
+    r.app->wheel(d0.x, d0.y, 1.0, false, false, false);
+    r.settle();
+    const double q1 = get("band1.q");
+    r.app->wheel(d0.x, d0.y, -2.0, false, false, false);
+    r.settle();
+    assert(q1 != q0 && (get("band1.q") - q1) * (q1 - q0) < 0.0);
+    // beside the plot: it hears the SIDE — the mid's curve lets go of it, eased; its shape a low shelf
+    r.click(world(*e, e->hearsRect(2)));
+    r.frame();
+    r.frame();
+    const double f = get("band1.freq");
+    assert(get("band1.hears") == 2.0 && e->curveDb(false, f) > 0.05 && e->curveDb(false, f) < 4.95); // the mid on its way down
+    r.settle();
+    assert(std::fabs(e->curveDb(false, f)) < 1e-6 && std::fabs(e->curveDb(true, f) - 5.0) < 0.01);
+    r.click(world(*e, e->shapeRect(1)));
+    r.settle();
+    assert(get("band1.shape") == 1.0 && sentLine(r, "set " + dv + ".band1.shape=1"));
+    // IIR | FIR: one line; the fill crosses, eased
+    assert(get("mode") == 0.0 && e->modeLit(0) == 1.0);
+    r.click(world(*e, e->modeRect(1)));
+    r.frame();
+    r.frame();
+    assert(get("mode") == 1.0 && e->modeLit(1) > 0.0 && e->modeLit(1) < 1.0);
+    r.settle();
+    assert(e->modeLit(1) == 1.0 && sentLine(r, "set " + dv + ".mode=1"));
+    // a second band by a double-click: band 2; its gain bound to a formula — ƒ beside its dot and in its addresses
+    const artboard::Point c1 = at(e->xOf(3000.0), e->yOf(-4.0));
+    r.click(c1.x, c1.y);
+    r.click(c1.x, c1.y);
+    r.settle();
+    assert(get("band2.on") == 1.0 && e->selected() == 1 && e->litBands() == 2);
+    r.cmd("set " + dv + ".band2.gain==0-3");
+    r.settle();
+    bool mark = false, address = false, formula = false;
+    for (const auto &w : r.wordsOf(*e))
+    {
+        mark |= w.text == "\xC6\x92";
+        address |= w.text == dv + ".band2.gain";
+        formula |= contains(w.text, "0-3");
+    }
+    assert(mark && address && formula && std::fabs(e->shownGain(1) + 3.0) < 1e-9 && get("band2.gain") != -3.0); // drawn where the formula puts it
+    r.write(r.dir + "/prism.png");
+    // while it plays: what comes out is drawn behind the curve — it rises, eased; stopped, it sinks away
+    r.cmd("notes add pt_1 \"C3@0:4 E3@0:4 G3@0:4\"");
+    r.cmd("transport play");
+    bool rising = false, heard = false;
+    for (int k = 0; k < 200 && !heard; ++k)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        r.frame();
+        rising |= e->spectrumLit() > 0.0 && e->spectrumLit() < 1.0;
+        double top = -200.0;
+        for (int i = 0; i < PrismEditor::kSpectrum; ++i) top = std::max(top, e->spectrumShown(i));
+        heard = e->spectrumLit() == 1.0 && top > -60.0;
+    }
+    assert(rising && heard);
+    r.write(r.dir + "/prism-playing.png");
+    r.cmd("transport stop");
+    r.pump(1500.0);
+    assert(e->spectrumLit() == 0.0);
+    // the right button on a dot: that band out — it shrinks away, eased; the other stays
+    const artboard::Point d1 = dot(1);
+    r.click(d1.x, d1.y, 2);
+    r.frame();
+    r.frame();
+    assert(get("band2.on") == 0.0 && e->lit(1) > 0.0 && e->lit(1) < 1.0);
+    r.settle();
+    assert(e->lit(1) == 0.0 && e->litBands() == 1 && e->selected() == -1 && get("band1.on") == 1.0);
+    // Remove, beside the plot: the chosen band out
+    const artboard::Point d2 = dot(0);
+    r.click(d2.x, d2.y);
+    r.settle();
+    assert(e->selected() == 0);
+    r.click(world(*e, e->removeRect()));
+    r.settle();
+    assert(get("band1.on") == 0.0 && e->litBands() == 0 && e->selected() == -1);
+    pass("Prism (R-UI-29): its window its face — a double-click lights the first band off in one line (grown in); a dot dragged: frequency the pointer's, gain its travel; past +12 dB the scale opens to ±24 eased and the gain holds; a shell's value eases, the scale closes; the wheel its Q; hears and shape beside it (the mid's curve lets go, eased); IIR | FIR; a bound gain marked ƒ with its address; the output's spectrum while it plays; the right button and Remove put a band out");
 }
 
 static void test_true_positions_window_is_the_plugins_face()
@@ -8750,6 +8914,7 @@ int main(int argc, char **argv)
     RUN(test_instrument_drop_and_clip_drag);
     RUN(test_an_instruments_face_is_an_analog_panel);
     RUN(test_true_positions_window_is_the_plugins_face);
+    RUN(test_prisms_window_is_its_face);
     RUN(test_drum_factorys_window_draws_through_the_grammar);
     RUN(test_pulsars_face_is_a_machine);
     RUN(test_pulsars_window_is_the_standalones);

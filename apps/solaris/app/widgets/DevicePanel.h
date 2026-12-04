@@ -44,6 +44,8 @@ namespace solaris_ui
     class AnalogFace;
     class DrumFactoryEditor;
     class TruePositionEditor;
+    class PrismEditor;
+    class SolarisPrismAccess;
     class SolarisDrumAccess;
     class SolarisPositionAccess;
     class SolarisPulsarHost;
@@ -133,8 +135,10 @@ namespace solaris_ui
         std::function<void(const std::string &text)> onCopy;    // the host's clipboard (R-UI-11)
         /** R-INST-15: the sound a device holds, from the host (Drum Factory's face draws and edits it). */
         std::function<bool(const std::string &device, std::vector<float> &mono, double &rate)> readSample;
+        std::function<bool(const std::string &device, float *db, int points)> readSpectrum; // R-UI-29: a device's output, drawn behind Prism's curve
         DrumFactoryEditor *drum() const { return mDrum.get(); }  // R-UI-24: Drum Factory's face, in the list's place
         TruePositionEditor *position() const { return mPosition.get(); } // R-UI-28: True Position's face, likewise
+        PrismEditor *prism() const { return mPrism.get(); }              // R-UI-29: Prism's face, likewise
         std::function<double()> idsAmount;                      // View › Show IDs, eased by the screen (R-UI-11)
         double idsShown() const { return idsAmount ? idsAmount() : 0.0; }
 
@@ -147,6 +151,7 @@ namespace solaris_ui
         friend class ParamBody;
         friend class SolarisDrumAccess;
         friend class SolarisPositionAccess;
+        friend class SolarisPrismAccess;
         friend class SolarisPulsarHost;
         const solaris::DeviceModel *model() const;
         void build(const solaris::DeviceModel &d);
@@ -162,6 +167,8 @@ namespace solaris_ui
         std::shared_ptr<DrumFactoryEditor> mDrum; // R-UI-24
         std::shared_ptr<TruePositionEditor> mPosition; // R-UI-28
         std::shared_ptr<SolarisPositionAccess> mPositionAccess;
+        std::shared_ptr<PrismEditor> mPrism; // R-UI-29
+        std::shared_ptr<SolarisPrismAccess> mPrismAccess;
         std::shared_ptr<SolarisPulsarHost> mPulsarHost; // R-UI-25
         std::shared_ptr<PulsarDeck> mDeck;
         std::shared_ptr<PulsarDeckView> mDeckView;

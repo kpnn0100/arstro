@@ -26,6 +26,9 @@ namespace solaris_ui
         /** R-INST-15: the sound a device that plays one holds (Drum Factory's window draws it) — the service's
          *  `deviceSample`. Unset: such a window shows no sound. */
         std::function<bool(const std::string &device, std::vector<float> &mono, double &rate)> deviceSample;
+        /** R-UI-29: the spectrum of what comes out of a device that shows one (Prism's window draws it behind its curve) —
+         *  the service's `deviceSpectrum`. Unset, or false: none drawn. */
+        std::function<bool(const std::string &device, float *db, int points)> deviceSpectrum;
     };
 }
 }

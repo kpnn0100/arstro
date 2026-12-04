@@ -2126,7 +2126,7 @@ a process is the host's (law 12).
   (`dv_n.band7.gain`, `.freq`, `.q`, `.on`, `.shape`, `.hears`; `dv_n.mode`, `dv_n.gain`), so any of them takes an
   automation or a formula (R-AUTO-1). With no Solaris code (law 1): the `.slp` keys, the addresses, the API document and
   a generated panel follow from the registry; its own face is R-UI-29.
-- **R-UI-29 Prism's face** 📋 CHOSEN, not built (the user picked design D of four shown on a local page, 2026-12-04 —
+- **R-UI-29 Prism's face** ✅ (DR-UI-29) (the user picked design D of four shown on a local page, 2026-12-04 —
   `docs/prism/design-options.html` — *"Option D is nice, but add feature for kind of processing, iir or fir and if a band
   is too low, expand the scale to twice, example when band 7 go to pass -12 db, the scale expand to +-24; also show the
   output audio spectrum in the background so user can see what happening"*). One plot, 20 Hz … 20 kHz: the mid's curve
@@ -2136,7 +2136,11 @@ a process is the host's (law 12).
   adds a band, a drag moves its frequency and gain, the wheel its Q, the right button removes it. **The scale is ±12 dB
   and opens to ±24 when any band's gain passes ±12, closing again a dB inside** — eased; the gain is dragged by the
   pointer's travel so a value never jumps as the scale moves. Beside the plot the chosen band: its frequency, gain and
-  Q, what it hears, its shape, its addresses and what each is bound to. On the bar: IIR or FIR, with the latency.
+  Q, what it hears, its shape, its addresses and what each is bound to. On the bar: IIR or FIR, and what that means.
+  **Decided while building:** a band's number is the registry's (band 7 is `band7.gain`), not its place among the lit
+  ones — the number must be the address; a BOUND value is drawn as it plays (the binding's live value, R-MIX-16), so a
+  band following a formula is seen to move; the spectrum is drawn only while the song plays (the playing engine's
+  device, through a tap that outlives an engine swap) and sinks away when it stops; one size, 1000 × 432.
 - **R-AUTO-15 A formula can read a strip's level** 📋 SPECIFIED, not built (the same request: *"link a band amplitude [to]
   a side chain using formula of solaris"*). Formulas read automations and addresses, never sound (R-AUTO-2). `level(<strip>)`
   — the strip's envelope, 0 … 1, with an attack and a release — makes `dv_3.band1.gain = -9 * level(ch_1)` a band ducked

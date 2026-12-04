@@ -1,6 +1,7 @@
 #include "DevicePanel.h"
 #include "DrumFactoryEditor.h"
 #include "TruePositionEditor.h"
+#include "PrismEditor.h"
 #include "PulsarDeck.h"
 #include "../../../../core/DigitalSignalProcessing/src/util/SampleText.h" // the one codec (DSP REQ-drumfactory-6)
 #include "FaceLayouts.h"
@@ -221,6 +222,47 @@ namespace solaris_ui
         DevicePanel &mP;
     };
 
+    /** R-UI-29: Prism's face edits the song's device — each step ONE `set` line of what it moved; a parameter's address
+     *  is the song's (`dv_3.band7.gain`), what it is bound to the model's bindings', its spectrum the playing engine's. */
+    class SolarisPrismAccess : public PrismAccess
+    {
+    public:
+        explicit SolarisPrismAccess(DevicePanel &p) : mP(p) {}
+        double value(const std::string &param) const override
+        {
+            if (const auto *d = mP.model())
+                for (const auto &pm : d->params)
+                    if (pm.name == param) return pm.value;
+            return 0.0;
+        }
+        void set(const std::vector<std::pair<std::string, double>> &values) override
+        {
+            if (!mP.onCommand || values.empty()) return;
+            std::string line = "set";
+            for (const auto &kv : values) line += " " + mP.mDevice + "." + kv.first + "=" + storeText(kv.second, false);
+            mP.onCommand(line);
+        }
+        bool spectrum(float *db, int points) const override { return mP.readSpectrum && mP.readSpectrum(mP.mDevice, db, points); }
+        std::string address(const std::string &param) const override { return mP.mDevice + "." + param; }
+        std::string bound(const std::string &param) const override
+        {
+            const std::string a = address(param);
+            for (const auto &b : mP.mModel.bindings)
+                if (b.address == a) return b.formula;
+            return std::string();
+        }
+        bool live(const std::string &param, double &value) const override
+        {
+            const std::string a = address(param);
+            for (const auto &b : mP.mModel.bindings)
+                if (b.address == a && b.ok) { value = b.live; return true; }
+            return false;
+        }
+
+    private:
+        DevicePanel &mP;
+    };
+
     class SolarisDrumAccess : public DrumAccess
     {
     public:
@@ -372,6 +414,16 @@ namespace solaris_ui
 
     void DevicePanel::build(const solaris::DeviceModel &d)
     {
+        if (d.type == "prism" && analogFace)
+        {
+            // R-UI-29: the equaliser's own face — in the list's place
+            mPrismAccess = std::make_shared<SolarisPrismAccess>(*this);
+            mPrism = std::make_shared<PrismEditor>(*mPrismAccess);
+            addChild(mPrism);
+            mBody->visible = false;
+            mBuilt = true;
+            return;
+        }
         if (d.type == "trueposition" && analogFace)
         {
             // R-UI-28: the user's own plugin's face — in the list's place
@@ -497,6 +549,12 @@ namespace solaris_ui
     {
         const double W = width.value(), H = height.value();
         const double bodyH = std::max(0.0, H - bodyTop());
+        if (mPrism)
+        {
+            mPrism->x.set(std::max(0.0, std::floor((W - PrismEditor::kWidth) * 0.5))); // R-UI-29: one size, centred
+            mPrism->y.set(bodyTop());
+            return;
+        }
         if (mPosition)
         {
             mPosition->x.set(std::max(0.0, std::floor((W - TruePositionEditor::kWidth) * 0.5))); // R-UI-28: one size, centred
