@@ -17,6 +17,10 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-04.** `[x]` the dock's cards fit its height, the wheel sideways (R-MIX-21); `[x]` Settings › Audio: CPU limit and
+engine threads (R-PERF-4); `[x]` a silent Pulsar costs nothing (DSP (A23)); `[x]` `build/` at -O2. `[ ]` OFFERED: a GPU
+drawing back end for the window (Artboard has only Cairo and Canvas2D). `[!]` the live window not tried by hand.
+
 **2026-12-03 (third list).** `[x]` a note edit while playing keeps what sounds (R-PLAY-4); `[x]` Shift once makes a drag a
 copy, notes and clips (R-ROLL-12, R-CLIP-9 amended); `[x]` Duplicate Instrument, `strip duplicate` (R-LANE-7); `[x]` the
 right button erases what it passes in the roll (R-ROLL-17); `[x]` the roll's play no longer loops unless its loop key is

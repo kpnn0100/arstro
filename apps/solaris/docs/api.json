@@ -4225,7 +4225,19 @@
     {
       "path": "settings.threads",
       "type": "string",
-      "summary": "R-PERF-2: auto (the cores but one, at most 8) | 1 … 16 — the engine's threads, live and in a render",
+      "summary": "R-PERF-2: auto (cpuPercent of the cores, never all of them, at most 16) | 1 … 16 — the engine's threads, live and in a render",
+      "stable": true
+    },
+    {
+      "path": "settings.cpuPercent",
+      "type": "number",
+      "summary": "R-PERF-4: the share of the machine's cores `auto` threads may take, 1 … 100 (the sheet offers 25 / 50 / 75 / 100)",
+      "stable": true
+    },
+    {
+      "path": "settings.engineThreads",
+      "type": "number",
+      "summary": "R-PERF-4: the threads the engine will use, as the two settings resolve on this machine",
       "stable": true
     },
     {

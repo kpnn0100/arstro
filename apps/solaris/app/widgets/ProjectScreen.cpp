@@ -100,7 +100,7 @@ namespace solaris_ui
             const double h = height.value() - toLocal(Point{0.0, worldY}).y;
             mDockOpen = true;
             mDockDragged = true; // from here it is the user's height, whatever the window does
-            mDockWant = std::max(MixerDock::kTabsH + 97.5, h);
+            mDockWant = std::max(MixerDock::kTabsH + MixerDock::kMinBodyH, h); // R-MIX-21: a card always fits
             mDockLast = dockTarget();
             mDockH.set(mDockLast);
         };

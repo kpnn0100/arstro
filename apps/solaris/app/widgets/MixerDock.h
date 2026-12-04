@@ -69,7 +69,9 @@ namespace solaris_ui
         static constexpr double kStripW = 84.5;      // space::u(26)
         static constexpr double kMasterW = 97.5;     // space::u(30)
         static constexpr double kFoldW = 29.25;      // space::u(9): an open group's header
-        static constexpr double kMinBodyH = 370.5;   // space::u(114): shorter, and the page scrolls (the fader keeps 100 px)
+        /** R-MIX-21: the least a card is drawn at — name, pan, a 24 px fader, the readout, M / S, the output. Above it a card is
+         *  the body's height exactly (its rack band giving way first); the dock is never made shorter than this. */
+        static constexpr double kMinBodyH = 162.5;   // space::u(50)
         static constexpr double kRowHeadW = 117.0;   // the matrix's row header = the lanes' header column
         static constexpr double kColHeadH = 39.0;    // space::u(12)
         static constexpr double kCellW = 61.75;      // space::u(19)

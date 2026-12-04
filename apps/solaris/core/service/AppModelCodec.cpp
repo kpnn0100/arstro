@@ -386,7 +386,9 @@ namespace solaris
             {"settings.mappings[].inert", "bool", "the open song has no such address"},
             {"settings.surface", "string", "R-CTRL-2: none | mcu (Mackie Control) | hui — `settings set surface=…`"},
             {"settings.surfacePort", "string", "… the MIDI port it is on, in and out (the keyboard never listens there)"},
-            {"settings.threads", "string", "R-PERF-2: auto (the cores but one, at most 8) | 1 … 16 — the engine's threads, live and in a render"},
+            {"settings.threads", "string", "R-PERF-2: auto (cpuPercent of the cores, never all of them, at most 16) | 1 … 16 — the engine's threads, live and in a render"},
+            {"settings.cpuPercent", "number", "R-PERF-4: the share of the machine's cores `auto` threads may take, 1 … 100 (the sheet offers 25 / 50 / 75 / 100)"},
+            {"settings.engineThreads", "number", "R-PERF-4: the threads the engine will use, as the two settings resolve on this machine"},
             {"devices", "object[]", "from the last `devices list`"},
             {"devices[].id", "string", "what `settings set output=` takes"},
             {"devices[].name", "string", ""},
@@ -887,7 +889,7 @@ namespace solaris
                               }())
                               .set("showIds", m.settings.showIds).set("agent", m.settings.agent).set("autosave", m.settings.autosave).set("driver", m.settings.driver).set("midiInputs", m.settings.midiInputs).set("recordQuantize", m.settings.recordQuantize)
                               .set("countIn", m.settings.countIn).set("keys", keys).set("mappings", mappings)
-                              .set("surface", m.settings.surface).set("surfacePort", m.settings.surfacePort).set("threads", m.settings.threads));
+                              .set("surface", m.settings.surface).set("surfacePort", m.settings.surfacePort).set("threads", m.settings.threads).set("cpuPercent", m.settings.cpuPercent).set("engineThreads", m.settings.engineThreads));
         if (!stable) // R-AGENT-1: a conversation with a process is not a property of the song
         {
             Json msgs = Json::array(), choices = Json::array();

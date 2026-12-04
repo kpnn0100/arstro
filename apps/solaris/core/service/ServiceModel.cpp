@@ -10,6 +10,7 @@
 #include "Notation.h"
 #include "RegistryModel.h"
 #include "SolarisService.h"
+#include "WorkerPool.h"
 #include "Strings.h"
 #include "Versions.h"
 #include "device/Device.h"
@@ -161,6 +162,8 @@ namespace solaris
         mModel.settings.surface = mSettings.surface; // R-CTRL-2
         mModel.settings.surfacePort = mSettings.surfacePort;
         mModel.settings.threads = mSettings.threads; // R-PERF-2
+        mModel.settings.cpuPercent = mSettings.cpuPercent; // R-PERF-4
+        mModel.settings.engineThreads = WorkerPool::threadsFor(mSettings.threads, mSettings.cpuPercent);
         mModel.surface.protocol = mSettings.surface;
         mModel.surface.connected = mSurfaceIn != nullptr;
         mModel.surface.why = mSurfaceWhy;

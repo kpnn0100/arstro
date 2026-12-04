@@ -3262,6 +3262,46 @@ static void test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last()
     pass("The roll copies by Shift-drag (R-ROLL-12): a note or the selection, ONE `notes add` keeping each copy's length, velocity and chance, the copy look eased in with Shift — once seen in a drag it stays a copy, Shift let go or not — the copies selected; without Shift it moves. A click makes a note like the note last pressed (R-ROLL-14), following a shell's edit of it, kept once it is gone");
 }
 
+static void test_the_dock_cards_fit_its_height()
+{
+    // R-MIX-21: a card is always the dock's body height. A short dock: the rack's band gives way from its foot — the sends,
+    // then the effects, then the generator — every part left inside the card, a part gone takes no click; a tall dock:
+    // all of it, the fader the longer
+    sltest::Rig r("ui-dockfit", 1280, 1000);
+    r.cmd("project new " + r.song("DockFit") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");          // ch_2
+    r.cmd("strip add --kind bus --name Verb");
+    r.cmd("send add ch_2 --to " + r.svc->model().strips.back().id + " --gain -6");
+    r.settle();
+    auto &dock = r.app->project().dock();
+    const std::string ch = "ch_2";
+    auto check = [&](bool rackWhole) {
+        const artboard::Rect c = dock.cardRect(ch);
+        assert(c.y == arstro::solaris_ui::MixerDock::kTabsH && std::fabs(c.bottom() - dock.height.value()) < 0.5);
+        for (const artboard::Rect &part : {dock.faderRect(ch), dock.panRect(ch), dock.muteRect(ch), dock.soloRect(ch), dock.outRect(ch)})
+            assert(part.w > 0 && part.y >= c.y && part.bottom() <= c.bottom() + 0.5);
+        assert((dock.sendRect(ch, 0).w > 0) == rackWhole);
+        for (int k = 0; k < 3; ++k)
+        {
+            const artboard::Rect chip = dock.chipRect(ch, k);
+            if (chip.w > 0) assert(chip.bottom() <= dock.panRect(ch).y); // nothing of the band left lies over the pan
+        }
+        return dock.faderRect(ch).h;
+    };
+    const double tall = check(true);
+    r.resize(1280, 640);                                            // the dock gives way to the lanes
+    r.settle();
+    assert(dock.height.value() - arstro::solaris_ui::MixerDock::kTabsH < 332.0);
+    const double shortFader = check(false);
+    assert(shortFader <= tall && dock.chipRect(ch, 0).w > 0);       // the generator is the last to go
+    r.frame();
+    r.write(r.dir + "/dock-fit-short.png");
+    r.resize(1280, 1000);
+    r.settle();
+    check(true);
+    pass("The dock's cards fit its height (R-MIX-21): a short dock hides the sends first and keeps pan, fader, M / S and the output inside the card; a tall one shows the whole rack");
+}
+
 static void test_an_instrument_is_duplicated_from_its_menu()
 {
     // R-LANE-7 (user request 2026-12-03: "need option to duplicate instrument"): the track's header menu and the mixer
@@ -7902,17 +7942,29 @@ static void test_the_lanes_show_where_they_are_and_fit_the_song()
     r.app->wheel(lanes.x + 400.0, lanes.y + 200.0, -2.0);
     r.settle();
     assert(tl.rowRect(0).y < y0 && tl.scrollXLive() == sx);
-    // the dock, the SAME rule: a plain wheel scrolls its strips down (they are taller than the dock), Shift sideways
+    // R-MIX-21 (user request 2026-12-03: "the sources and buses need to fit to the height, scroll will use for horizontal
+    // scroll"): the dock's cards are its body's height — every part of a card inside it, whatever the dock's height — and
+    // the wheel, plain or with Shift, walks them sideways; nothing scrolls down
     const artboard::Rect dk = world(dock, artboard::Rect{0, 0, dock.width.value(), dock.height.value()});
     const std::string ch = r.svc->model().strips[1].id;
+    auto fits = [&](const std::string &id) {
+        const artboard::Rect c = dock.cardRect(id);
+        assert(c.y == MixerDock::kTabsH && std::fabs(c.bottom() - dock.height.value()) < 0.5);
+        for (const artboard::Rect &part : {dock.faderRect(id), dock.panRect(id), dock.muteRect(id), dock.soloRect(id), dock.outRect(id)})
+            assert(part.y >= c.y && part.bottom() <= c.bottom() + 0.5);
+    };
+    fits(ch);
     const double top0 = dock.cardRect(ch).y, cx0 = dock.cardRect(ch).x;
     r.app->wheel(dk.x + 300.0, dk.y + 150.0, -2.0);
+    r.frame();
+    r.frame();
+    const double dockMidX = dock.cardRect(ch).x;
     r.settle();
-    assert(dock.cardRect(ch).y < top0 && dock.cardRect(ch).x == cx0);
-    const double top1 = dock.cardRect(ch).y;
+    assert(dock.cardRect(ch).x < dockMidX && dockMidX < cx0 && dock.cardRect(ch).y == top0); // sideways, eased: caught on the way
+    const double cx1 = dock.cardRect(ch).x;
     r.app->wheel(dk.x + 300.0, dk.y + 150.0, -2.0, false, true);
     r.settle();
-    assert(dock.cardRect(ch).x < cx0 && dock.cardRect(ch).y == top1);
+    assert(dock.cardRect(ch).x < cx1 && dock.cardRect(ch).y == top0);
     // View › Zoom to Fit: the zoom and the scroll ease to where the whole song shows; the thumb fades out
     auto &ms = r.app->project().bar().menus();
     r.click(world(ms, ms.titleRect(3)));
@@ -8551,6 +8603,7 @@ int main(int argc, char **argv)
     RUN(test_a_selection_is_edited_together_and_a_delete_is_silent);
     RUN(test_an_instrument_is_deleted_from_its_menu);
     RUN(test_an_instrument_is_duplicated_from_its_menu);
+    RUN(test_the_dock_cards_fit_its_height);
     RUN(test_the_right_button_erases_what_it_passes_and_an_edit_is_silent_while_playing);
     RUN(test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last);
     RUN(test_the_length_a_click_makes_and_a_window_resized);

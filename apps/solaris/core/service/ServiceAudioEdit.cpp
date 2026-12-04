@@ -357,7 +357,7 @@ namespace solaris
         CompileResult cr = compile(q, [this](const std::string &src) { return pcmFor(src); }, [this](const std::string &s, std::string &t, std::string &w) { return textFor(s, t, w); });
         attachPlugins(cr, q, PluginUse::Render); // R-VST-6: its own instances
         engine::Engine eng;
-        WorkerPool pool(WorkerPool::threadsFor(mSettings.threads));
+        WorkerPool pool(WorkerPool::threadsFor(mSettings.threads, mSettings.cpuPercent));
         eng.setParallel(&pool);
         if (!eng.build(cr.graph, err)) return false;
         eng.seek(0);

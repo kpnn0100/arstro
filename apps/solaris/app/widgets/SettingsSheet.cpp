@@ -34,14 +34,14 @@ namespace solaris_ui
         std::string q(const std::string &s) { return s.find_first_of(" \t\"") == std::string::npos && !s.empty() ? s : "\"" + s + "\""; }
         const char *kLabels[SettingsSheet::kRows] = {N_("Output"), N_("Input"), N_("Sample rate"), N_("Buffer"), N_("Metronome"), N_("Click level"),
                                                      N_("Preview level"), N_("Tempo"), N_("Meter"), N_("Reduced motion"), N_("Autosave"), N_("Driver"), N_("MIDI input"), N_("Record quantize"), N_("Count-in"),
-                                                     N_("Control surface"), N_("Surface port"), N_("UI scale"), N_("High contrast"), N_("Language")};
+                                                     N_("Control surface"), N_("Surface port"), N_("UI scale"), N_("High contrast"), N_("Language"), N_("CPU limit"), N_("Engine threads")};
         const char *kKeys[SettingsSheet::kRows] = {"output", "input", "sampleRate", "bufferSize", "metronome", "metronomeLevel",
                                                    "auditionLevel", "newBpm", "newSig", "reducedMotion", "autosave", "driver", "midiInputs", "recordQuantize", "countIn",
-                                                   "surface", "surfacePort", "uiScale", "highContrast", "language"};
+                                                   "surface", "surfacePort", "uiScale", "highContrast", "language", "cpuPercent", "threads"};
         // the sections (R-SET-3, R-SET-5) and the rows each page holds
         const char *kTitles[SettingsSheet::kSections] = {N_("Audio"), N_("Playback"), N_("New songs"), N_("Sample folders"), N_("Interface"), N_("Keyboard"), N_("MIDI")};
         const std::vector<int> kPageRows[SettingsSheet::kSections] = {
-            {SettingsSheet::kOutput, SettingsSheet::kInput, SettingsSheet::kRate, SettingsSheet::kBuffer, SettingsSheet::kDriver, SettingsSheet::kMidiIn},
+            {SettingsSheet::kOutput, SettingsSheet::kInput, SettingsSheet::kRate, SettingsSheet::kBuffer, SettingsSheet::kCpu, SettingsSheet::kThreads, SettingsSheet::kDriver, SettingsSheet::kMidiIn}, // R-PERF-4: the CPU beside the buffer
             {SettingsSheet::kMetronome, SettingsSheet::kClickLevel, SettingsSheet::kPreviewLevel, SettingsSheet::kRecQuant, SettingsSheet::kCountIn},
             {SettingsSheet::kNewBpm, SettingsSheet::kNewSig},
             {},
@@ -225,6 +225,9 @@ namespace solaris_ui
         mChips[kRecQuant] = {Chip{say("Off"), "off"}, Chip{"1/4", "1/4"}, Chip{"1/8", "1/8"}, Chip{"1/16", "1/16"}, Chip{"1/32", "1/32"}};
         mChips[kCountIn] = {Chip{say("None"), "0"}};
         for (int b : {1, 2, 4}) mChips[kCountIn].push_back(Chip{sayn(b, "{1} bar", "{1} bars", b), std::to_string(b)});
+        for (int c : {25, 50, 75, 100}) mChips[kCpu].push_back(Chip{std::to_string(c) + " %", std::to_string(c)}); // R-PERF-4: Cosmo's steps
+        mChips[kThreads] = {Chip{say("Auto"), "auto"}};
+        for (int n : {1, 2, 4, 8, 12, 16}) mChips[kThreads].push_back(Chip{std::to_string(n), std::to_string(n)});
         for (int u : {75, 90, 100, 125, 150, 175, 200}) mChips[kUiScale].push_back(Chip{std::to_string(u) + " %", std::to_string(u)}); // R-ACCESS-1: cosmo's steps
         mChips[kAutosave] = {Chip{say("Off"), "off"}, Chip{say("Every 30 s"), "30"}, Chip{say("Every minute"), "60"}, Chip{say("Every 2 minutes"), "120"}, Chip{say("Every 5 minutes"), "300"}};
         mChips[kOutput] = mChips[kInput] = {Chip{say("System default"), ""}};
@@ -510,6 +513,8 @@ namespace solaris_ui
         case kNewSig: return mSettings.newSig;
         case kMotion: return mSettings.reducedMotion ? "on" : "off";
         case kUiScale: return std::to_string(mSettings.uiScale);       // R-ACCESS-1
+        case kCpu: return std::to_string(mSettings.cpuPercent);        // R-PERF-4
+        case kThreads: return mSettings.threads;
         case kContrast: return mSettings.highContrast ? "on" : "off";
         case kAutosave: return mSettings.autosave > 0 ? std::to_string(mSettings.autosave) : std::string("off");
         case kDriver: return mSettings.driver;
@@ -1104,6 +1109,8 @@ namespace solaris_ui
         if (r == kMotion) note = N_("every tween collapses \xE2\x80\x94 the system's own setting counts too");
         if (r == kAutosave) note = N_("an unsaved song is kept beside it \xE2\x80\x94 recovered if Solaris stops");
         if (r == kUiScale) note = N_("the whole window, drawn larger or smaller \xE2\x80\x94 it zooms there");
+        if (r == kCpu) note = N_("the share of the cores the engine may use when its threads are Auto");
+        if (r == kThreads) note = N_("how many cores play and render the song at once");
         if (r == kContrast) note = N_("white on black, solid borders, brighter quiet text");
         if (r == kDriver) note = N_("PipeWire for small buffers and counted xruns \xE2\x80\x94 PulseAudio if it will not open");
         if (r == kMidiIn) note = N_("the keyboard an armed strip plays");

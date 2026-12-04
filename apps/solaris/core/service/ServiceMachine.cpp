@@ -196,6 +196,12 @@ namespace solaris
                     next.surface = v;
                 }
                 else if (k == "surfacePort") next.surfacePort = v; // a port's name; "" none
+                else if (k == "cpuPercent")
+                {
+                    // R-PERF-4: the share of the cores "auto" threads may take — the next play and every render
+                    if (!parseNumber(v, x) || x < 1 || x > 100 || x != std::floor(x)) { err = "cpuPercent is a whole number 1 … 100"; return false; }
+                    next.cpuPercent = (int)x;
+                }
                 else if (k == "threads")
                 {
                     // R-PERF-2: the engine's threads — the next play and every render use them
@@ -240,9 +246,9 @@ namespace solaris
                 else
                 {
                     err = "no setting `" + k + "`";
-                    const auto near = nearest(k, {"sampleRate", "bufferSize", "output", "input", "metronome", "metronomeLevel", "auditionLevel", "newBpm", "newSig", "reducedMotion", "showIds", "autosave", "driver", "midiInputs", "recordQuantize", "countIn", "surface", "surfacePort", "threads", "uiScale", "highContrast", "language"});
+                    const auto near = nearest(k, {"sampleRate", "bufferSize", "output", "input", "metronome", "metronomeLevel", "auditionLevel", "newBpm", "newSig", "reducedMotion", "cpuPercent", "showIds", "autosave", "driver", "midiInputs", "recordQuantize", "countIn", "surface", "surfacePort", "threads", "uiScale", "highContrast", "language"});
                     err += near.empty() ? std::string(" (settings: sampleRate, bufferSize, output, input, port.<name>, metronome, "
-                                                      "metronomeLevel, auditionLevel, newBpm, newSig, reducedMotion, uiScale, highContrast, language, showIds, autosave, driver, midiInputs, recordQuantize, countIn, surface, surfacePort, threads, key.<action>)")
+                                                      "metronomeLevel, auditionLevel, newBpm, newSig, reducedMotion, cpuPercent, uiScale, highContrast, language, showIds, autosave, driver, midiInputs, recordQuantize, countIn, surface, surfacePort, threads, key.<action>)")
                                         : " (did you mean: " + near[0] + "?)";
                     return false;
                 }

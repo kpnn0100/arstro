@@ -39,7 +39,7 @@ namespace solaris
         CompileResult cr = compile(mProject, [this](const std::string &src) { return pcmFor(src); }, [this](const std::string &s, std::string &t, std::string &w) { return textFor(s, t, w); });
         const auto plugins = attachPlugins(cr, mProject, PluginUse::Render);
         engine::Engine eng;
-        WorkerPool pool(WorkerPool::threadsFor(mSettings.threads));
+        WorkerPool pool(WorkerPool::threadsFor(mSettings.threads, mSettings.cpuPercent));
         eng.setParallel(&pool);
         if (!eng.build(cr.graph, err)) return false;
         eng.seek(0);

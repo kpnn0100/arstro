@@ -57,10 +57,24 @@ namespace solaris_ui
             Rect arm;              // R-REC-1: an armable strip's R (empty for a bus and the master)
             Rect clip;             // R-METER-2: the clip light, over the meters (its hit area: `clipHit`)
             double readoutY = 0;
+            // R-MIX-21: the rack's band (titles, generator, effects, sends) — as much of it as the dock's height leaves
+            double rackTop = 0, rackH = 0, rackA = 1;
         };
-        Geo geoOf(double x, double w, double by, double bh)
+        /** R-MIX-21 (user request 2026-12-03: "the sources and buses need to fit to the height, scroll will use for horizontal
+         *  scroll"): a card is ALWAYS the body's height — never scrolled. Shorter than its full layout, the rack's band
+         *  (generator, effects, sends: 154 px) gives way first, from its foot — the sends, then the last effects, then the
+         *  generator — so pan, fader, M / S and the output keep their places relative to the foot; below that the fader's
+         *  zone shrinks to its least. `hit`: a part not wholly in what is left of the band is EMPTY (no click lands on it);
+         *  painting asks with `hit` false and clips to the band instead. */
+        constexpr double kRackBand = 154.0;          // by+38 … by+192: titles, generator, effects, sends
+        constexpr double kFullBody = 214.0 + 78.0 + 40.0;
+        Geo geoOf(double x, double w, double by, double bh, bool hit = true)
         {
             Geo g;
+            const double rackH = std::clamp(bh - (kFullBody - kRackBand), 0.0, kRackBand), lift = kRackBand - rackH;
+            g.rackTop = by + 38.0;
+            g.rackH = rackH;
+            g.rackA = std::clamp(rackH / 46.0, 0.0, 1.0); // the last of it fades as it goes
             for (int k = 0; k < kSlots; ++k) g.chips[k] = Rect{x + 6.5, by + 38.0 + k * kChipStep, w - 13.0, kChipH};
             // R-FX-5b: a title, the generator; a title, the effects — the rest of the card 22 px lower than before, the
             // fader's zone (the flexible part) giving the room
@@ -69,14 +83,24 @@ namespace solaris_ui
             g.titles[1] = Rect{x + 6.5, by + 73.0, w - 13.0, kTitleH};
             for (int k = 0; k < kFxSlots; ++k) g.fx[k] = Rect{x + 6.5, by + 84.5 + k * kChipStep, w - 13.0, kChipH};
             for (int k = 0; k < 2; ++k) g.sends[k] = Rect{x + 6.5, by + 154.0 + k * kSendH, w - 13.0, kSendH};
-            g.pan = Rect{x + 9.75, by + 192.0, w - 19.5, 13.0};
-            g.zone = Rect{x + 6.5, by + 214.0, w - 13.0, std::max(40.0, bh - 214.0 - 78.0)};
+            g.pan = Rect{x + 9.75, by + 192.0 - lift, w - 19.5, 13.0};
+            g.zone = Rect{x + 6.5, by + 214.0 - lift, w - 13.0, std::max(24.0, bh - (214.0 - lift) - 78.0)};
             g.readoutY = g.zone.bottom() + 14.0;
             const double bw = (w - 13.0 - 3.25) * 0.5;
             g.mute = Rect{x + 6.5, g.zone.bottom() + 22.0, bw, 19.5};
             g.solo = Rect{g.mute.right() + 3.25, g.mute.y, bw, 19.5};
             g.out = Rect{x + 6.5, g.zone.bottom() + 45.5, w - 13.0, 19.5};
             g.clip = Rect{g.zone.x + g.zone.w * 0.62, g.zone.y + 0.5, 8.0, 3.25}; // above the meters (paintFader's mx)
+            if (hit)
+            {
+                const double foot = g.rackTop + rackH + 0.5;
+                auto cut = [&](Rect &r) { if (r.bottom() > foot) r.w = 0.0; };
+                for (auto &r : g.chips) cut(r);
+                for (auto &r : g.fx) cut(r);
+                for (auto &r : g.sends) cut(r);
+                for (auto &r : g.titles) cut(r);
+                cut(g.gen);
+            }
             return g;
         }
         /** R-FX-5b: a rack as a card shows it — its generator (an instrument, first) apart, then the effects' slots: every
@@ -434,7 +458,7 @@ namespace solaris_ui
     // ── geometry ─────────────────────────────────────────────────────────────────────────────
 
     double MixerDock::stripsRight() const { return std::max(0.0, width.value() - kMasterW); }
-    double MixerDock::bodyH() const { return std::max(height.value() - kTabsH, kMinBodyH); }
+    double MixerDock::bodyH() const { return std::max(height.value() - kTabsH, kMinBodyH); } // R-MIX-21: the dock's own
     double MixerDock::bodyTop() const { return kTabsH - mScrollY.value(); }
 
     const MixerDock::Page *MixerDock::shownPage() const
@@ -877,7 +901,13 @@ namespace solaris_ui
                               const Color &col) const
     {
         // R-FX-5b: two labelled sections — where the sound comes from, then what shapes it
-        const Geo g = geoOf(x, w, bodyTop(), bodyH());
+        const Geo g = geoOf(x, w, bodyTop(), bodyH(), false);
+        if (g.rackH <= 0.5) return;
+        a *= g.rackA;
+        ra *= g.rackA;
+        t.save();
+        t.clipRect(x, g.rackTop, w, g.rackH); // R-MIX-21: what the dock's height leaves of the band
+        struct Restore { IRenderTarget &t; ~Restore() { t.restore(); } } restoreAtEnd{t};
         const RackView rv = rackOf(devs);
         const double ids = idsShown(), px = 9.0, tracking = 0.13 * px;
         for (int sct = 0; sct < 2; ++sct)
@@ -1769,10 +1799,9 @@ namespace solaris_ui
         }
         case Gesture::Type::Scroll:
             if (onMatrix()) return g.shift ? mMxX.scrollBy(g.delta.y) : mMxY.scrollBy(g.delta.y);
-            // R-UI-17: the lanes' rule — the wheel scrolls vertically where there is something to scroll vertically, else
-            // sideways; Shift+wheel sideways (it was the other way round here)
-            if (g.shift || !mScrollY.scrollable()) return mScrollX.scrollBy(g.delta.y);
-            return mScrollY.scrollBy(g.delta.y);
+            // R-MIX-21 (user request 2026-12-03: "scroll will use for horizontal scroll"): the cards fit the height, so the
+            // wheel walks the strips sideways — Shift too
+            return mScrollX.scrollBy(g.delta.y);
         default:
             return Segment::handleGesture(g, local);
         }
@@ -1854,7 +1883,7 @@ namespace solaris_ui
         const Live *l = liveOf(id);
         if (!l || w < 1.0) return;
         const double by = bodyTop(), bh = bodyH();
-        Geo g = geoOf(x, w, by, bh);
+        Geo g = geoOf(x, w, by, bh, false);
         if (armable(s)) armRow(g); // R-REC-1: M | S | R
         t.save();
         t.clipRect(x, kTabsH, w, height.value() - kTabsH); // a card narrowing (a fold, a removal) clips, never spills
@@ -1915,7 +1944,7 @@ namespace solaris_ui
         const int slots = isVca ? 0 : chipSlots(id);
         const double fz = l->frozen.value(), ra = ca * (1.0 - 0.65 * fz); // its devices idle: they recede
         if (!isVca) paintRack(t, id, s->devices, x, w, ca, ra, col);
-        if (fz > 0.001 && slots > 0)
+        if (fz > 0.001 && slots > 0 && g.rackH >= kRackBand - 0.5)
         {
             const Rect &top = g.gen, last = slotRect(g, rackOf(s->devices), slots - 1);
             const double cy = (top.y + last.y + last.h) * 0.5, px = 9.0, tr = 0.13 * px;
@@ -1927,9 +1956,11 @@ namespace solaris_ui
             t.setFill(fade(palette::primary(), fz * ca));
             t.drawText(word, pill.x + (pill.w - tw) * 0.5, textfit::baseline(cy, px), px, font::sansSemiBold(), tr);
         }
-        // sends
+        // sends — in the rack's band, as much of it as is left (R-MIX-21)
         const int ns = (int)s->sends.size();
-        for (int k = 0; k < std::min(ns, 2); ++k)
+        t.save();
+        t.clipRect(x, g.rackTop, w, g.rackH);
+        for (int k = 0; k < std::min(ns, 2) && g.rackH > 0.5; ++k)
         {
             const Rect r = g.sends[k];
             const double hv = mHover.amount(hoverId((int)Part::Send, id + ">", k));
@@ -1964,6 +1995,7 @@ namespace solaris_ui
                 t.drawText("\xC6\x92", r.right() - 3.0 - gw, textfit::baseline(cyS, 9.0), 9.0, font::mono());
             }
         }
+        t.restore();
         // pan: from the centre
         if (!isVca)
         {
@@ -2060,7 +2092,7 @@ namespace solaris_ui
         const Live *l = liveOf("master");
         if (!l || a <= 0.001) return;
         const double x = stripsRight(), w = kMasterW, by = bodyTop(), bh = bodyH();
-        const Geo g = geoOf(x, w, by, bh);
+        const Geo g = geoOf(x, w, by, bh, false);
         t.save();
         t.clipRect(x, kTabsH, w, height.value() - kTabsH);
         drawRoundedRect(t, Rect{x, by, w, bh}, 0.0, Paint::filled(fade(palette::popover(), a)));

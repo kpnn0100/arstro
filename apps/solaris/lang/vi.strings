@@ -168,6 +168,11 @@
 "UI scale" = "Cỡ giao diện";
 "High contrast" = "Tương phản cao";
 "Language" = "Ngôn ngữ";
+"CPU limit" = "Giới hạn CPU";
+"Engine threads" = "Luồng xử lý";
+"the share of the cores the engine may use when its threads are Auto" = "phần lõi CPU mà bộ máy được dùng khi số luồng là Tự động";
+"how many cores play and render the song at once" = "số lõi cùng lúc phát và xuất bài hát";
+"Auto" = "Tự động";
 "the clock — every other device follows it" = "đồng hồ — mọi thiết bị khác theo nó";
 "where a recording comes from" = "nơi bản thu đến từ";
 "new songs start here" = "bài hát mới bắt đầu ở đây";

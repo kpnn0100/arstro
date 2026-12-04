@@ -4755,3 +4755,23 @@ strip added are not. Mutant seen red: the notes-only path switched off.
 `DrumFactory::kicks()` by kind (`mutates`: reading), `deviceDraw` renders `DrumFactory::renderKick(recipe, sampleRate)`
 in place of `--data` and sets `root` to `Kick::root()` (or `--root`). Test: serviceTests
 `test_a_drum_is_asked_for_by_name`. Used by the sound-design skill's `scripts/festival.py`.
+
+### DR-MIX-21 The dock's cards fit its height (R-MIX-21, 2026-12-03)
+
+`MixerDock.cpp` `geoOf(x, w, by, bh, hit)`: `kRackBand` 154, `kFullBody` 332; `rackH = clamp(bh − 178, 0, 154)`, every
+part under the band lifted by `154 − rackH`, the fader's zone at least 24; `hit` (the default) empties a band part not
+wholly inside; painting passes `false` and clips (`paintRack`, the sends) to `rackTop … rackTop + rackH`, fading the last
+46 px (`rackA`); the frozen pill only with the whole band. `kMinBodyH` 162.5 (`MixerDock.h`), the dock's least height in
+`ProjectScreen` (`kTabsH + kMinBodyH`). `handleGesture` Scroll: `mScrollX` always, the matrix aside. Tests: uiTests
+`test_the_dock_cards_fit_its_height` (a 640 px window: the parts inside the card, the send gone, the generator kept; tall:
+all) and `test_the_lanes_show_where_they_are_and_fit_the_song` (the wheel sideways, eased). Frame looked at (short).
+
+### DR-PERF-4 A CPU limit, and silence that costs nothing (R-PERF-4, 2026-12-03)
+
+`Settings` `cpuPercent` (75; `cpuPercent = n` in the file); `WorkerPool::threadsFor(threads, cpuPercent)` — Auto =
+clamp(min(round(cores × % / 100), cores − 1), 1, 16); every caller passes both (`ServiceTransport`, `ServiceRender`,
+`ServiceAudioEdit`, `ServiceAnalysis`). `settings set cpuPercent=` (`ServiceMachine.cpp`); `AppModel` `settings.cpuPercent`,
+`settings.engineThreads`. `SettingsSheet` rows `kCpu`, `kThreads` on the Audio page (chips 25 / 50 / 75 / 100 %; Auto, 1, 2,
+4, 8, 12, 16). DSP: `AnalogSynth::render` (A23) skips the decimator while no voice is active and `mQuiet ≥ kTaps`; test
+`Analog_silence_is_skipped_and_changes_nothing` (mutant seen red: the volume's ease skipped too). The checkout's `build/`
+compiles its Debug type at -O2 (`CMAKE_CXX_FLAGS_DEBUG`, asserts kept): a machine setting, not the repository's.

@@ -644,7 +644,7 @@ namespace solaris
                 mPlayer->addFollower(std::make_unique<Follower>(std::move(o.out), fc), followRoutes[o.dev]);
             }
             mPlayer->setClockDelay(clockDelay);
-            mPlayer->setThreads(WorkerPool::threadsFor(mSettings.threads)); // R-PERF-2
+            mPlayer->setThreads(WorkerPool::threadsFor(mSettings.threads, mSettings.cpuPercent)); // R-PERF-2
             if (mMidiQ) { mPlayer->setMidi(mMidiQ.get()); mPlayer->setArmed(armedIn(mLiveStrips)); }
             attachInput(*mPlayer, mLiveStrips, true, false); // R-REC-1: an armed audio line's input, beside the output
             mPlayer->setCountIn(mCountInFrames); // R-MIDI-2: a recording's count-in, else none

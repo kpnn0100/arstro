@@ -1380,6 +1380,17 @@ a process is the host's (law 12).
   service's answer, not the widget's), "Unfreeze" when it is frozen — each one line. A frozen strip's rack recedes (its
   devices idle) under a "FROZEN" pill in the accent; both ease in and out, never snap. A freeze renders before it
   answers, as an export does.)
+- **R-PERF-4 A CPU limit, and silence that costs nothing** ✅ (DR-PERF-4) (user request, 2026-12-03: *"setting should have
+  cpu cap and UI size like cosmo too … some peak point is really lag, try optimize it by using multi core"*). Settings ›
+  Audio has **CPU limit** — 25 / 50 / 75 / 100 % (Cosmo's row, R-CPU-3), default 75 — and **Engine threads** beside it
+  (Auto, 1 … 16). Auto is now that share of the machine's cores, never all of them (one is the window's), at most 16 —
+  **AMENDS R-PERF-2's "the cores but one, at most 8"**; a number is that many. `settings set cpuPercent=1…100`; the model
+  publishes `settings.cpuPercent` and `settings.engineThreads` (what they come to here). An instrument with nothing
+  sounding costs nothing past its effects' tails (DSP (A23)). UI size stays where it was: Settings › Interface › UI
+  scale, 75 … 200 % (R-ACCESS-1). GPU: the sound is not moved to a GPU — a block is a few milliseconds and a GPU's
+  round trip alone is longer; the window's drawing is Cairo on the CPU, and a GPU drawing back end is a separate project
+  (offered, not built). Measured on this machine (24 threads), the festival song's drop, 25.6 s of audio: 20.6 s of one
+  core in the Debug build, 4.3 s optimised; 1.9 s wall with Auto threads.
 - **R-DEV-1/2/4 Several devices** (R-EDM-19, P2): a port on a second device played clocked to the first,
   drift-corrected (R-DEV-2), latency aligned (R-DEV-4). (**Detailed before building it, N32 — 2026-10-17, discussion
   Round 11:** a FOLLOWER is every device other than the clock that an output port of the playing song is mapped to;
@@ -1466,6 +1477,14 @@ a process is the host's (law 12).
   what the speakers get to mono, never a render or the song; a bus may be solo-safe — a solo never silences it, its
   mute still does; a line that is not a bus is refused. Seen in the strip's menu and on its card; the master's Mono
   lit while on. Not yet: a width automated or bound; polarity per channel.)
+- **R-MIX-21 The dock's cards fit its height; the wheel walks sideways** ✅ (DR-MIX-21) (user request, 2026-12-03: *"fix
+  the UI, the sources and buses need to fit to the height, scroll will use for horizontal scroll"*). A card is always
+  exactly the dock's body: never scrolled up or down. Shorter than its whole layout, the rack's band (generator,
+  effects, sends) gives way from its foot — the sends, then the last effects, then the generator — clipped and fading,
+  a part that is gone taking no click; pan, fader, readout, M / S / R and the output keep their places at the foot; the
+  fader's zone shrinks last, to 24 px. The dock is never dragged shorter than that least card (`kMinBodyH`). The wheel
+  over a mixer page scrolls its strips sideways, plain or with Shift (**AMENDS R-UI-17's rule for the dock**; the
+  matrix keeps its two directions).
 - **R-VER build** (R-VER-1…4): versions of a song — built (N37, DR-VER-1).
 - **R-COLLECT-1 Collect and save**: `project collect` copies every file the song uses into its folder and rewrites
   the paths; a relink window for missing files (`clip relink <ac> <file>`, or a folder searched).

@@ -84,7 +84,7 @@ namespace solaris_ui
     {
     public:
         enum Row { kOutput = 0, kInput, kRate, kBuffer, kMetronome, kClickLevel, kPreviewLevel, kNewBpm, kNewSig, kMotion, kAutosave, kDriver, kMidiIn, kRecQuant, kCountIn,
-                   kSurface, kSurfacePort, kUiScale, kContrast, kLanguage, kRows }; // kSurface…: R-CTRL-2, the MIDI page; kUiScale, kContrast: R-ACCESS-1; kLanguage: R-ACCESS-2
+                   kSurface, kSurfacePort, kUiScale, kContrast, kLanguage, kCpu, kThreads, kRows }; // kSurface…: R-CTRL-2, the MIDI page; kUiScale, kContrast: R-ACCESS-1; kLanguage: R-ACCESS-2
         enum Section { kAudio = 0, kPlayback, kNewSongs, kFolders, kInterface, kKeyboard, kMidi, kSections }; // kMidi: R-CTRL-1
         static constexpr double kCardW = 900.0, kCardH = 700.0; // at most (R-UI-18: it was a fixed 720 × 520, its hints cut off)
         /** The sheet's card (local): min(kCardW, the window − kMargin) × min(kCardH, the window − kMargin), centred (R-UI-18). */

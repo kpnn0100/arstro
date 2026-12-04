@@ -1,5 +1,6 @@
 #include "WorkerPool.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <string>
 #if defined(__SSE__) || defined(__x86_64__)
@@ -31,12 +32,13 @@ namespace solaris
         }
     }
 
-    int WorkerPool::threadsFor(const std::string &setting)
+    int WorkerPool::threadsFor(const std::string &setting, int cpuPercent)
     {
         if (setting == "auto" || setting.empty())
         {
-            const int cores = (int)std::thread::hardware_concurrency();
-            return std::clamp(cores - 1, 1, 8);
+            const int cores = std::max(1, (int)std::thread::hardware_concurrency());
+            const int share = (int)std::lround(cores * std::clamp(cpuPercent, 1, 100) / 100.0);
+            return std::clamp(std::min(share, cores - 1), 1, 16);
         }
         return std::clamp(std::atoi(setting.c_str()), 1, 16);
     }

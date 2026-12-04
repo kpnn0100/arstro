@@ -209,7 +209,7 @@ namespace solaris
         }
 
         engine::Engine eng;
-        WorkerPool pool(WorkerPool::threadsFor(mSettings.threads)); // R-PERF-2: byte-identical to one thread
+        WorkerPool pool(WorkerPool::threadsFor(mSettings.threads, mSettings.cpuPercent)); // R-PERF-2: byte-identical to one thread
         eng.setParallel(&pool);
         if (!eng.build(cr.graph, err)) return false;
         double from = 0, to = -1;

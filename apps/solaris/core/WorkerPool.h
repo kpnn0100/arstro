@@ -28,7 +28,9 @@ namespace solaris
         void run(int count, void (*fn)(void *ctx, int i), void *ctx) override;
         int threads() const { return (int)mWorkers.size() + 1; }
         /** `auto` (the cores but one, at most 8) or a number 1 … 16 → how many threads. */
-        static int threadsFor(const std::string &setting);
+        /** R-PERF-2, R-PERF-4: "auto" is `cpuPercent` of the machine's cores (at least one, never all: one is the UI's), at
+         *  most 16; a number is that many, whatever the share. */
+        static int threadsFor(const std::string &setting, int cpuPercent = 75);
 
     private:
         struct Job

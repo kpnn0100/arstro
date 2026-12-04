@@ -313,6 +313,8 @@ namespace solaris
         std::string surface = "none";            // R-CTRL-2: none | mcu | hui
         std::string surfacePort;                 // … its port, in and out
         std::string threads = "auto";            // R-PERF-2: auto | 1 … 16
+        int cpuPercent = 75;                     // R-PERF-4: the share of the cores "auto" may take
+        int engineThreads = 1;                   // … what that comes to on this machine
     };
 
     /** R-ARR-1: a named place in the song, and where its section ends (computed: its length, else the next marker). */
