@@ -18,8 +18,8 @@
  */
 #pragma once
 #include "widgets/DevicePanel.h"
-#include "widgets/DrumFactoryEditor.h"
-#include "widgets/TruePositionEditor.h"
+#include "drumfactory/DrumFactoryEditor.h"
+#include "trueposition/TruePositionEditor.h"
 #include "input/GestureRecognizer.h"
 #include "device/Device.h"
 #include <map>

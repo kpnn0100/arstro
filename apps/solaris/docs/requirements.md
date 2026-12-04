@@ -4616,7 +4616,7 @@ A2 and 220.000 at A3; one undo); the refusal list of `clip add --instrument flut
 `device draw dv_1 --data … --root 45` → `song-dv_1-drawn-1.wav`, rendered at 109.997 / 220.004 Hz.
 
 ### DR-UI-24 Drum Factory's face (R-UI-24)
-`app/widgets/DrumFactoryEditor.*`: `DrumAccess` (value / set by parameter name, sample / sampleRate / sampleRevision,
+`instrument/drumfactory/DrumFactoryEditor.*`: `DrumAccess` (value / set by parameter name, sample / sampleRate / sampleRevision,
 `commit(mono, rate, root)`, play) — the plugin's `PluginDrumAccess` (`plugins/InstrumentEditor.cpp`: an edit is
 begin/perform/end, a sound the controller's `setSample` and a `root` edit) and Solaris's `SolarisDrumAccess`
 (`widgets/DevicePanel.cpp`: `set` lines, one `device draw` line, `note preview`, the sound through the panel's
@@ -4686,7 +4686,7 @@ now), the kit's pad names. Shots removed: piano-, wavetable-, fm-, analog-, samp
 
 ### DR-UI-25, DR-PRESET-4 — Pulsar's window is the standalone's; every type's Init (2026-12-03)
 
-- DR-UI-25: `app/widgets/PulsarDeck.{h,cpp}` — the deck, browser, Init / Save / Save As, keys, behind `PulsarHost`;
+- DR-UI-25: `instrument/pulsar/PulsarDeck.{h,cpp}` — the deck, browser, Init / Save / Save As, keys, behind `PulsarHost`;
   `apps/pulsar/PulsarApp.cpp` is now InstrumentEditor + PulsarDeck (its `Host`: the engine, presets as files);
   `DevicePanel` builds, for `pulsar` with song controls, `SolarisPulsarHost` + `PulsarDeck` + `PulsarDeckView` (a layer
   taking the pointer on the deck or the open browser), `headerH()` 0; `FloatWindow` `machineHeight` opens it at the face's
@@ -4796,7 +4796,7 @@ choice kept).
 
 ### DR-UI-28 True Position's face (R-UI-28, R-INST-16 amended, 2026-12-04)
 
-`app/widgets/TruePositionEditor.{h,cpp}` behind `PositionAccess` (value by name; `set` of several values at once): the cards
+`instrument/trueposition/TruePositionEditor.{h,cpp}` behind `PositionAccess` (value by name; `set` of several values at once): the cards
 (`padCard`, `sizeCard`, `mixCard`, `reverbCard`, `cutCard`), `cubeDims` + `project` (XyzPad's projection, zRatio
 (1/√2)/(1/√2 + 2)), `paintPad`, `paintSize` (CleanSlider), `paintKnob` (LookAndFeelOfTruePosition's rotary, 1.2π … 2.8π),
 `paintBoxIcon`; ranges and tapers from `DeviceRegistry::find("trueposition")`; `mShown` eased (kCatchUpMs) toward the host,
@@ -4819,7 +4819,7 @@ a VST3 plugin.
 
 ### DR-UI-29 Prism's face (R-UI-29, 2026-12-04)
 
-`app/widgets/PrismEditor.{h,cpp}` behind `PrismAccess` (value by name; `set` of several at once; `spectrum`; `address`;
+`instrument/prism/PrismEditor.{h,cpp}` behind `PrismAccess` (value by name; `set` of several at once; `spectrum`; `address`;
 `bound`; `live`): `plotRect` (750 × 400), `xOf` / `hzAt` (20 Hz … 20 kHz, log), `yOf` at the eased `mRange` (±12 ↔ ±24,
 `kReflowMs`, opened past 12 and closed under 11), `paintPlot` (grid, the spectrum, the chosen band's own shape, the mid's
 and the side's bodies, the lines crossing from one neutral to two by `split`, the dots), `paintInspector`, `paintBar`.
@@ -4852,3 +4852,18 @@ bound to `0-12*min(1,ch_3.level*1000)`: −12.000 dB while ch_3's synth sounds, 
 an unknown strip named, a level never set, kept in the file. Mutant seen red: no strip followed. Not built: a level of the
 master or of a port; a choice of attack and release; carrying a level across an engine swap while playing (it restarts
 from 0 on a structural edit).
+
+### DR-UI-30 An instrument is arstro's, and lives in one folder (R-UI-30, 2026-12-04)
+
+The name: `app/widgets/FloatWindow.cpp` (the title: `say("{1} by arstro", label)` for a registry device, then
+`say("on {1}", strip)`), `app/widgets/DevicePanel.cpp` (the header, the same words). The folder: `apps/solaris/instrument/`
+— `pulsar/` (`PulsarDeck.{h,cpp}`, `PulsarInSolaris.h`), `drumfactory/` (`DrumFactoryEditor.{h,cpp}`,
+`DrumFactoryInSolaris.h`, `DrumFactoryInPlugin.h`), `trueposition/` (`TruePositionEditor.{h,cpp}`, `TruePositionInSolaris.h`,
+`TruePositionInPlugin.h`), `prism/` (`PrismEditor.{h,cpp}`, `PrismInSolaris.h`, `design-options.html`); `README.md` the index.
+The `…InSolaris.h` adapters were classes in `DevicePanel.cpp` and are included by it alone (its friends); the
+`…InPlugin.h` ones were in `plugins/InstrumentEditor.cpp` and are included by it alone. Built by `app/CMakeLists.txt`
+(`instrument/*/*.cpp` in `solaris_app`, `instrument/` a public include directory: `"prism/PrismEditor.h"`); `apps/pulsar`
+includes `"pulsar/PulsarDeck.h"`. Skills: `instrument/.claude/skills/arstro.instrument`, and
+`instrument/<name>/.claude/skills/arstro.instrument.<name>`. Verified by the whole build and every Solaris test (no code
+changed in the move), and `test_mixer_matrix_effects_and_device_panel` (the title `Pulsar by arstro — on Pulsar`).
+

@@ -140,4 +140,4 @@ set dv_1.pump.on=on dv_1.pump.rate=1/4 dv_1.pump.shape=pump dv_1.pump.depth=0.8
 | a shipped Pulsar preset | `apps/pulsar/tools/make_presets.py` → `apps/solaris/presets/pulsar/*.slpreset` |
 | Pulsar's face (the full window) | `apps/solaris/app/widgets/AnalogFace.cpp`, layout `FaceLayouts.h`, the deck `PulsarDeck.cpp` |
 | Pulsar's compact touch layout | `apps/pulsar/PulsarCompact.cpp` (`kGroups`: which group is on which tab) |
-| Drum Factory's window | `apps/solaris/app/widgets/DrumFactoryEditor.cpp` |
+| Drum Factory's window | `apps/solaris/instrument/drumfactory/DrumFactoryEditor.cpp` |

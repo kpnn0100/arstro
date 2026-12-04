@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cmath>
 #include <mutex>
+#include "drumfactory/DrumFactoryInPlugin.h"
+#include "trueposition/TruePositionInPlugin.h"
 
 namespace arstro
 {
@@ -16,60 +18,7 @@ namespace solaris_ui
 
     namespace
     {
-        /** R-UI-24: Drum Factory's face over the plugin's parameters and its sound — a value by its registry name, an
-         *  edit the host's (begin, perform, end), a drawn sound the controller's (and its root, one more edit). */
-        /** R-UI-28: True Position's face edits the plugin's parameters — each value one begin / perform / end, so a host
-         *  records the gesture as automation. */
-        class PluginPositionAccess : public PositionAccess
-        {
-        public:
-            PluginPositionAccess(const DeviceType &t, ParamAccess &a) : mT(t), mA(a) {}
-            double value(const std::string &p) const override { const int i = mT.paramIndex(p); return i >= 0 ? mA.value(i) : 0.0; }
-            void set(const std::vector<std::pair<std::string, double>> &values) override
-            {
-                for (const auto &kv : values)
-                {
-                    const int i = mT.paramIndex(kv.first);
-                    if (i < 0) continue;
-                    mA.begin(i);
-                    mA.perform(i, kv.second);
-                    mA.end(i);
-                }
-            }
-
-        private:
-            const DeviceType &mT;
-            ParamAccess &mA;
-        };
-
-        class PluginDrumAccess : public DrumAccess
-        {
-        public:
-            PluginDrumAccess(const DeviceType &t, ParamAccess &a) : mT(t), mA(a) {}
-            double value(const std::string &p) const override { const int i = mT.paramIndex(p); return i >= 0 ? mA.value(i) : 0.0; }
-            void set(const std::string &p, double v) override
-            {
-                const int i = mT.paramIndex(p);
-                if (i < 0) return;
-                mA.begin(i);
-                mA.perform(i, v);
-                mA.end(i);
-            }
-            const std::vector<float> &sample() const override { const auto *s = mA.sample(); return s ? *s : mEmpty; }
-            double sampleRate() const override { return mA.sampleRate(); }
-            int sampleRevision() const override { return mA.sampleRevision(); }
-            void commit(const std::vector<float> &mono, double rate, int root) override
-            {
-                mA.setSample(mono, rate);
-                if ((int)std::lround(value("root")) != root) set("root", root);
-            }
-            void play(int pitch, int velocity) override { mA.play(pitch, velocity); }
-
-        private:
-            const DeviceType &mT;
-            ParamAccess &mA;
-            std::vector<float> mEmpty;
-        };
+        // the instruments' adapters: apps/solaris/instrument/<name>/<Name>InPlugin.h (included above)
     }
 
     InstrumentEditor::InstrumentEditor(const DeviceType &type, ParamAccess &access) : mType(type), mAccess(access)

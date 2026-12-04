@@ -1,11 +1,11 @@
 #include "DevicePanel.h"
-#include "DrumFactoryEditor.h"
-#include "TruePositionEditor.h"
-#include "PrismEditor.h"
-#include "PulsarDeck.h"
 #include "../../../../core/DigitalSignalProcessing/src/util/SampleText.h" // the one codec (DSP REQ-drumfactory-6)
 #include "FaceLayouts.h"
 #include "AnalogFace.h"
+#include "pulsar/PulsarInSolaris.h"
+#include "drumfactory/DrumFactoryInSolaris.h"
+#include "trueposition/TruePositionInSolaris.h"
+#include "prism/PrismInSolaris.h"
 #include "ParamMenu.h"
 #include "ParamFormat.h"
 #include "../../../interstellar/app/widgets/Glyphs.h"
@@ -195,199 +195,7 @@ namespace solaris_ui
         return nullptr;
     }
 
-    /** R-UI-24: Drum Factory's face over Solaris's grammar — a value the model's, an edit one `set` line, a drawn sound
-     *  ONE `device draw` line (kept as a file beside the song: undo gives the sound before), a key `note preview`. The
-     *  sound is the host's decode of the device's sample; its revision moves when the model names another file. */
-    /** R-UI-28: True Position's face edits the song's device — each step ONE `set` line of what it moved. */
-    class SolarisPositionAccess : public PositionAccess
-    {
-    public:
-        explicit SolarisPositionAccess(DevicePanel &p) : mP(p) {}
-        double value(const std::string &param) const override
-        {
-            if (const auto *d = mP.model())
-                for (const auto &pm : d->params)
-                    if (pm.name == param) return pm.value;
-            return 0.0;
-        }
-        void set(const std::vector<std::pair<std::string, double>> &values) override
-        {
-            if (!mP.onCommand || values.empty()) return;
-            std::string line = "set";
-            for (const auto &kv : values) line += " " + mP.mDevice + "." + kv.first + "=" + storeText(kv.second, false);
-            mP.onCommand(line);
-        }
-
-    private:
-        DevicePanel &mP;
-    };
-
-    /** R-UI-29: Prism's face edits the song's device — each step ONE `set` line of what it moved; a parameter's address
-     *  is the song's (`dv_3.band7.gain`), what it is bound to the model's bindings', its spectrum the playing engine's. */
-    class SolarisPrismAccess : public PrismAccess
-    {
-    public:
-        explicit SolarisPrismAccess(DevicePanel &p) : mP(p) {}
-        double value(const std::string &param) const override
-        {
-            if (const auto *d = mP.model())
-                for (const auto &pm : d->params)
-                    if (pm.name == param) return pm.value;
-            return 0.0;
-        }
-        void set(const std::vector<std::pair<std::string, double>> &values) override
-        {
-            if (!mP.onCommand || values.empty()) return;
-            std::string line = "set";
-            for (const auto &kv : values) line += " " + mP.mDevice + "." + kv.first + "=" + storeText(kv.second, false);
-            mP.onCommand(line);
-        }
-        bool spectrum(float *db, int points) const override { return mP.readSpectrum && mP.readSpectrum(mP.mDevice, db, points); }
-        std::string address(const std::string &param) const override { return mP.mDevice + "." + param; }
-        std::string bound(const std::string &param) const override
-        {
-            const std::string a = address(param);
-            for (const auto &b : mP.mModel.bindings)
-                if (b.address == a) return b.formula;
-            return std::string();
-        }
-        void menu(const std::string &param, Point world) override
-        {
-            if (const auto *d = mP.model())
-                for (const auto &pm : d->params)
-                    if (pm.name == param) { mP.openParamMenuFor(pm, (int)std::lround(pm.value), world); return; }
-        }
-        bool live(const std::string &param, double &value) const override
-        {
-            const std::string a = address(param);
-            for (const auto &b : mP.mModel.bindings)
-                if (b.address == a && b.ok) { value = b.live; return true; }
-            return false;
-        }
-
-    private:
-        DevicePanel &mP;
-    };
-
-    class SolarisDrumAccess : public DrumAccess
-    {
-    public:
-        explicit SolarisDrumAccess(DevicePanel &p) : mP(p) {}
-        double value(const std::string &param) const override
-        {
-            if (const auto *d = mP.model())
-                for (const auto &pm : d->params)
-                    if (pm.name == param) return pm.value;
-            return 0.0;
-        }
-        void set(const std::string &param, double v) override
-        {
-            if (mP.onCommand) mP.onCommand("set " + mP.mDevice + "." + param + "=" + storeText(v, false));
-        }
-        const std::vector<float> &sample() const override { refresh(); return mSample; }
-        double sampleRate() const override { refresh(); return mRate; }
-        int sampleRevision() const override { refresh(); return mRevision; }
-        void commit(const std::vector<float> &mono, double rate, int root) override
-        {
-            if (!mP.onCommand) return;
-            char r[32];
-            std::snprintf(r, sizeof r, "%.0f", rate);
-            mP.onCommand("device draw " + mP.mDevice + " --data " + encodePcm16(mono) + " --rate " + r + " --root " + std::to_string(root));
-        }
-        void play(int pitch, int velocity) override
-        {
-            if (mP.onCommand && !mP.mStrip.empty()) mP.onCommand("note preview " + mP.mStrip + " " + std::to_string(pitch) + " --vel " + std::to_string(std::max(1, velocity)));
-        }
-
-    private:
-        void refresh() const
-        {
-            const auto *d = mP.model();
-            const std::string file = d ? d->sample : std::string();
-            if (mRead && file == mFile) return;
-            mRead = true;
-            mFile = file;
-            mSample.clear();
-            if (mP.readSample) mP.readSample(mP.mDevice, mSample, mRate);
-            ++mRevision;
-        }
-        DevicePanel &mP;
-        mutable std::vector<float> mSample;
-        mutable double mRate = 48000.0;
-        mutable std::string mFile;
-        mutable bool mRead = false;
-        mutable int mRevision = 0;
-    };
-
-    /** R-UI-25: Pulsar's deck in Solaris — the standalone's own, its acts the song's grammar: a key a preview of the note
-     *  through the strip (`note preview`, let go `note release`), a preset `preset load` / `preset save` (R-PRESET-1, -4),
-     *  a name asked in the rename field; the tempo the song's, the level the strip's meter. */
-    class SolarisPulsarHost : public PulsarHost
-    {
-    public:
-        explicit SolarisPulsarHost(DevicePanel &p) : mP(p) {}
-        void note(int pitch, int velocity) override
-        {
-            if (!mP.onCommand || mP.mStrip.empty()) return;
-            if (velocity > 0) mP.onCommand("note preview " + mP.mStrip + " " + std::to_string(pitch) + " --vel " + std::to_string(velocity) + " --length 16");
-            else mP.onCommand("note release " + mP.mStrip);
-        }
-        double tempo() const override { return mP.mModel.bpm; }
-        double level() const override
-        {
-            for (const auto &s : mP.mModel.strips)
-                if (s.id == mP.mStrip) return std::max(s.peak[0], s.peak[1]);
-            return 0.0;
-        }
-        std::vector<PulsarPreset> presets() const override
-        {
-            std::vector<PulsarPreset> v;
-            for (const auto &x : mP.mModel.presets)
-                if (x.type == "pulsar")
-                {
-                    PulsarPreset q;
-                    q.name = x.name;
-                    q.category = x.category;
-                    q.factory = x.factory;
-                    q.init = x.name == "Init";
-                    v.push_back(q);
-                }
-            return v;
-        }
-        bool loadPreset(const PulsarPreset &p, std::string &shown, std::string &err) override
-        {
-            shown = p.name;
-            if (mP.onCommand && mP.onCommand("preset load " + mP.mDevice + " \"" + p.name + "\"")) return true;
-            err = "refused";
-            return false;
-        }
-        bool savePreset(const std::string &name, bool replace, std::string &err) override
-        {
-            if (mP.onCommand && mP.onCommand("preset save " + mP.mDevice + " \"" + name + "\"" + (replace ? " --replace" : ""))) return true;
-            err = "not saved";
-            return false;
-        }
-        bool askName(const std::string &suggest, std::function<void(const std::string &)> done) override
-        {
-            if (!mP.onRename) return false;
-            const AnalogFace *f = mP.face();
-            const Rect bar = f ? f->presetRect(0) : Rect{};
-            Point at{bar.x + (f ? f->x.value() : 0.0), bar.bottom() + (f ? f->y.value() : 0.0)};
-            const Point world = mP.worldTransform().apply(at);
-            mP.onRename(suggest.empty() ? std::string("My Sound") : suggest, world, std::move(done));
-            return true;
-        }
-        std::string startName() const override
-        {
-            if (const auto *d = mP.model())
-                for (const auto &pm : d->params)
-                    if (pm.value != pm.def) return "Edited";
-            return "Init";
-        }
-
-    private:
-        DevicePanel &mP;
-    };
+    // the instruments' adapters — each in its own folder, apps/solaris/instrument/<name>/<Name>InSolaris.h (included above)
 
     /** The deck as a layer of the panel: over the face, taking the pointer only on the deck strip or the open browser. */
     class PulsarDeckView : public Segment
@@ -1050,9 +858,10 @@ namespace solaris_ui
         t.setFill(palette::mutedForeground());
         // a sampler names its sound where the others name their type (R-EDM-8); a plugin, itself (R-VST-6)
         // … and its id is an ID: after them, in the accent, as far as View › Show IDs is on (R-UI-18 — it was always there)
-        const std::string what = d->takesSample ? sampleText() : (plugin ? d->label : d->type);
+        // R-UI-30: ours named as arstro's ("Prism by arstro"), then where it sits ("on Pulsar" — the strip, not its owner)
+        const std::string what = d->takesSample ? sampleText() : (plugin ? d->label : fillIn(tr("{1} by arstro"), d->label));
         const double headRoom = std::max(0.0, pr.x - 2.0 * space::padX());
-        const std::string head = textfit::ellipsize(t, ::arstro::solaris_ui::shown(mOwner) + " \xC2\xB7 " + what, headRoom, 10.0, font::mono());
+        const std::string head = textfit::ellipsize(t, what + " \xC2\xB7 " + fillIn(tr("on {1}"), ::arstro::solaris_ui::shown(mOwner)), headRoom, 10.0, font::mono());
         t.drawText(head, space::padX(), textfit::baseline(by.y + by.h * 0.5, 10.0), 10.0, font::mono());
         if (const double ids = idsShown(); ids > 0.001)
         {

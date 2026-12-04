@@ -23,7 +23,7 @@
  */
 #pragma once
 #include "PulsarEngine.h"
-#include "widgets/PulsarDeck.h"
+#include "pulsar/PulsarDeck.h"
 #include <functional>
 #include <string>
 #include <vector>

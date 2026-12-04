@@ -20,7 +20,7 @@
  *  drawn from what the host holds; a sound replaced from outside (a preset, undo) arrives by its revision.
  */
 #pragma once
-#include "../Theme.h"
+#include "../../app/Theme.h"
 #include "../../../cosmo/widgets/HoverFade.h"
 #include <functional>
 #include <string>

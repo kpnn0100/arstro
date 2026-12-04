@@ -54,7 +54,8 @@ set(SL_COSMO_SOURCES
     ${SL_COSMO_DIR}/widgets/MarkdownText.cpp   # … and how it draws an agent's reply
     ${SL_COSMO_DIR}/widgets/PillButton.cpp)    # … and its buttons
 
-file(GLOB SL_APP_SOURCES CONFIGURE_DEPENDS ${SL_APP_DIR}/*.cpp ${SL_APP_DIR}/widgets/*.cpp)
+# each instrument's Solaris side — its face and its adapters — lives in apps/solaris/instrument/<name>/ (its sound in the DSP library)
+file(GLOB SL_APP_SOURCES CONFIGURE_DEPENDS ${SL_APP_DIR}/*.cpp ${SL_APP_DIR}/widgets/*.cpp ${SL_APP_DIR}/../instrument/*/*.cpp)
 add_library(solaris_app STATIC
   ${SL_APP_SOURCES}
   ${SL_COSMO_SOURCES}
@@ -62,6 +63,7 @@ add_library(solaris_app STATIC
   ${SL_EMBEDDED_FONTS})
 target_include_directories(solaris_app PUBLIC
   ${SL_APP_DIR}
+  ${SL_APP_DIR}/../instrument   # "prism/PrismEditor.h", "pulsar/PulsarDeck.h", …
   ${SL_COSMO_DIR}
   ${SL_APP_DIR}/../core/service
   ${SL_APP_DIR}/../engine

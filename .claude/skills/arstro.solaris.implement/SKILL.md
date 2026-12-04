@@ -175,6 +175,9 @@ room (the side-chain release that lets the bass back), the Sound Lab, and the ta
 choosing a patch. A sound the devices cannot make is a DSP task, never a sample in a script.
 
 ### A new instrument or effect (the commonest task)
+**Load `arstro.instrument` first** (and `arstro.instrument.<name>` for Pulsar, Drum Factory, True Position, Prism):
+the map of where an instrument lives — its Solaris side in `apps/solaris/instrument/<name>/` — the order of work
+(design options on localhost first) and each instrument's decisions. Then:
 In `core/DigitalSignalProcessing` (`arstro.dsp.implement`): search `src/*/README.md` and compose
 before writing math; derive and document; implement; unit + integration tests; a `REQ-` id; the
 `DeviceRegistry` entry (type, kind, every parameter with unit / range / default / choices / taper) and

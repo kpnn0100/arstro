@@ -2127,7 +2127,7 @@ a process is the host's (law 12).
   automation or a formula (R-AUTO-1). With no Solaris code (law 1): the `.slp` keys, the addresses, the API document and
   a generated panel follow from the registry; its own face is R-UI-29.
 - **R-UI-29 Prism's face** ✅ (DR-UI-29) (the user picked design D of four shown on a local page, 2026-12-04 —
-  `docs/prism/design-options.html` — *"Option D is nice, but add feature for kind of processing, iir or fir and if a band
+  `instrument/prism/design-options.html` — *"Option D is nice, but add feature for kind of processing, iir or fir and if a band
   is too low, expand the scale to twice, example when band 7 go to pass -12 db, the scale expand to +-24; also show the
   output audio spectrum in the background so user can see what happening"*). One plot, 20 Hz … 20 kHz: the mid's curve
   and the side's as two tinted bodies (mid the accent, side a cyan, a stereo-only curve the neutral foreground — a domain
@@ -2146,6 +2146,18 @@ a process is the host's (law 12).
   opens that parameter's menu, the SAME one the generated list and the dock offer (R-WIN-3: Create Automation,
   Formula…, Clear Binding, Reset to Default, Learn MIDI CC, Copy Address / Value / as Formula; a choice has no formula).
   The right button on a DOT still puts its band out (the dot is the band, not one value).
+- **R-UI-30 An instrument is arstro's, and lives in one folder** ✅ (DR-UI-30) (user request, 2026-12-04: *"why true
+  position and prism have name pulsar, it should belong to arstro … put all instrument and effect inside solaris folder
+  under sub folder name instrument"*). **Its name:** our device's window is titled `<Label> by arstro — on <strip>` and
+  its panel header reads `<Label> by arstro · on <strip>` — the strip is WHERE it sits, never its owner (a strip is often
+  named after the instrument on it, so "Prism — Pulsar" read as Prism belonging to Pulsar); another maker's plugin keeps
+  its own name. **Its folder:** everything Solaris has of an instrument — its face and its adapters for Solaris and for
+  the VST3 editor, its design page, its skill — is in `apps/solaris/instrument/<name>/` (`pulsar`, `drumfactory`,
+  `trueposition`, `prism`). **Conflict noted, resolved:** the SOUND stays in the DSP library (R-DSP-1, the user's
+  *"make sure all the core of those instruments and basic filters is in dsp"*; the VST3s and the Pulsar app build from it
+  too) — each instrument's folder and skill point to its DSP files. **Its skill:** `arstro.instrument` (how any
+  instrument is developed) and one per instrument, `arstro.instrument.<name>`, kept in its folder, kept current.
+
 - **R-AUTO-15 A formula can read a strip's level** ✅ (DR-AUTO-15) (user request, 2026-12-04: *"expose all param so that i
   can link a band amplitude [to] a side chain using formula of solaris"*). Formulas read automations and addresses, never
   sound (R-AUTO-2) — so one more thing to read: **`<strip>.level`**, the envelope of what the strip puts out (after its

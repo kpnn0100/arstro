@@ -23,7 +23,7 @@
  *  and `magnitudeDb` — REQ-prism-5), from the values DRAWN, so a curve eases with its dot. Host-free: `PrismAccess`.
  */
 #pragma once
-#include "../Theme.h"
+#include "../../app/Theme.h"
 #include "../../../cosmo/widgets/HoverFade.h"
 #include <array>
 #include <string>

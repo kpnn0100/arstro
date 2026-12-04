@@ -11,10 +11,10 @@
 #include "../../widgets/AutomationPanel.h"
 #include "../../widgets/SettingsSheet.h"
 #include "../../widgets/DevicePanel.h"
-#include "../../widgets/DrumFactoryEditor.h"
-#include "../../widgets/TruePositionEditor.h"
-#include "../../widgets/PrismEditor.h"
-#include "../../widgets/PulsarDeck.h"
+#include "drumfactory/DrumFactoryEditor.h"
+#include "trueposition/TruePositionEditor.h"
+#include "prism/PrismEditor.h"
+#include "pulsar/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
 #include "../../widgets/VideoPanel.h"
 #include "../../widgets/ParamMenu.h"
@@ -652,6 +652,11 @@ static void test_prisms_window_is_its_face()
         formula |= contains(w.text, "0-3");
     }
     assert(mark && address && formula && std::fabs(e->shownGain(1) + 3.0) < 1e-9 && get("band2.gain") != -3.0); // drawn where the formula puts it
+    r.frame(); // wordsOf painted the face at the origin: a clean frame before the picture
+    bool header = false; // R-UI-30: the panel's header names it arstro's, on its strip — words, not a template
+    for (const auto &w : r.wordsOf(*p)) header |= w.text == "Prism by arstro \xC2\xB7 on Pulsar";
+    r.frame();
+    assert(header);
     r.write(r.dir + "/prism.png");
     // a value right-clicked: its parameter's menu — the shared one (R-WIN-3). Band 2's bound gain offers Clear Binding,
     // which is ONE line; the mode's (a choice) offers no formula
@@ -1682,7 +1687,7 @@ static void test_mixer_matrix_effects_and_device_panel()
     assert(p.device() == dv && p.rowCount() == (int)r.svc->model().strips[0].devices[0].params.size());
     auto *face = p.face();                                               // an instrument: its analog face (R-UI-12)
     assert(face && face->isKnob(face->controlIndex("filter.cutoff")) && !face->isKnob(face->controlIndex("osc1.wave"))); // a choice is a switch
-    assert(contains(w->title(), "Pulsar"));
+    assert(w->title() == "Pulsar by arstro \xE2\x80\x94 on Pulsar"); // R-UI-30: arstro's, on the strip named after it
     // a knob dragged up is `set <dv>.<param>=…` in its unit (a log taper: cutoff moves in ratios)
     p.reveal("filter.cutoff");                                           // scroll to it when the window is short
     r.settle();
@@ -7733,7 +7738,7 @@ static void test_the_table_has_every_word_the_window_says()
     // N_ — is a line of lang/vi.strings, and every line of it is one the code still says; the table and the code
     // cannot drift apart (as the API document cannot)
     std::set<std::string> code;
-    for (const char *sub : {"", "widgets"})
+    for (const char *sub : {"", "widgets", "../instrument/pulsar", "../instrument/drumfactory", "../instrument/trueposition", "../instrument/prism"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string ext = e.path().extension().string();
@@ -8482,7 +8487,7 @@ static void test_small_things_the_frames_showed()
         if (d.text == "Recent songs") heading = std::fabs(d.x - world(r.app->home(), artboard::Rect{r.app->home().headingTextLeft(), 0, 0, 0}).x) < 0.5; // after its clock (R-FAM-7)
     assert(heading);
     // no widget draws a raw hex: every colour is a token (Theme.h names the app's own)
-    for (const char *sub : {"", "widgets"})
+    for (const char *sub : {"", "widgets", "../instrument/pulsar", "../instrument/drumfactory", "../instrument/trueposition", "../instrument/prism"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string name = e.path().filename().string(), ext = e.path().extension().string();

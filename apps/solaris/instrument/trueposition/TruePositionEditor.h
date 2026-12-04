@@ -21,7 +21,7 @@
  *  Every value drawn is eased toward what the host holds; the one in the hand follows the pointer exactly.
  */
 #pragma once
-#include "../Theme.h"
+#include "../../app/Theme.h"
 #include "../../../cosmo/widgets/HoverFade.h"
 #include <map>
 #include <string>

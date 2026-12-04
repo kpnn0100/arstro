@@ -1,9 +1,9 @@
 #include "FloatWindow.h"
-#include "PulsarDeck.h"
+#include "pulsar/PulsarDeck.h"
 #include "AnalogFace.h"
-#include "DrumFactoryEditor.h"
-#include "TruePositionEditor.h"
-#include "PrismEditor.h"
+#include "drumfactory/DrumFactoryEditor.h"
+#include "trueposition/TruePositionEditor.h"
+#include "prism/PrismEditor.h"
 #include "DevicePanel.h"
 #include "PianoRoll.h"
 #include "AutomationPanel.h"
@@ -471,13 +471,16 @@ namespace solaris_ui
             {
                 auto &panel = static_cast<DevicePanel &>(w.content());
                 panel.bind(m, interacting);
-                // titled by the device and its strip; a device removed by anyone takes its window with it
+                // titled by the device — ours as arstro's ("Prism by arstro", R-UI-30), another maker's plugin by its own
+                // name — and where it sits ("on Pulsar": the strip, which is often named after its instrument); a device
+                // removed by anyone takes its window with it
                 std::string title = kv.first.substr(4);
+                auto named = [](const solaris::DeviceModel &d) { return d.plugin.empty() ? say("{1} by arstro", d.label) : d.label; };
                 for (const auto &s : m.strips)
                     for (const auto &d : s.devices)
-                        if (d.id == panel.device()) title = d.label + " \xE2\x80\x94 " + s.name;
+                        if (d.id == panel.device()) title = named(d) + " \xE2\x80\x94 " + say("on {1}", s.name);
                 for (const auto &d : m.masterDevices)
-                    if (d.id == panel.device()) title = d.label + " \xE2\x80\x94 " + say("Master");
+                    if (d.id == panel.device()) title = named(d) + " \xE2\x80\x94 " + say("on {1}", say("Master"));
                 w.setTitle(title);
                 if (!panel.present() && w.isOpen()) w.close();
             }

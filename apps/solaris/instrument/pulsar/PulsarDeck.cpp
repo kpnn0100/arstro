@@ -1,5 +1,5 @@
 #include "PulsarDeck.h"
-#include "AnalogFace.h"
+#include "../../app/widgets/AnalogFace.h"
 #include "../../../interstellar/app/widgets/TextFit.h"
 #include <algorithm>
 #include <cmath>

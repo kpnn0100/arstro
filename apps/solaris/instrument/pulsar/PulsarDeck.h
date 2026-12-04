@@ -12,7 +12,7 @@
  *  whole width `W`; the browser opens under the nameplate's preset bar, over the face.
  */
 #pragma once
-#include "../Theme.h"
+#include "../../app/Theme.h"
 #include <array>
 #include <functional>
 #include <string>

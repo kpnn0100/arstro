@@ -17,10 +17,14 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-04 (instruments).** `[x]` every instrument's Solaris side in `apps/solaris/instrument/<name>/`; a
+window names our device `<Name> by arstro — on <strip>` (R-UI-30); skills `arstro.instrument` + `arstro.instrument.<name>`
+(pulsar, drumfactory, trueposition, prism) in those folders — keep each current with its instrument.
+
 **2026-12-04 (Prism).** The user is remaking a song (Sugary Side) and asked for its effects one at a time, the EQ first.
 `[x]` DSP `prism` (REQ-prism-1…7): 24 bands, mid / side, IIR or linear-phase FIR, the output's spectrum; offered by
 "+ Effect" with the generated panel (R-FX-20). `[x]` Prism's own face (R-UI-29) — design D, picked from
-`docs/prism/design-options.html` (serve the folder and open it; the page is the reference for layout, colours and the
+`instrument/prism/design-options.html` (serve the folder and open it; the page is the reference for layout, colours and the
 gestures), with the IIR / FIR switch, the spectrum behind the curve and the ±12 → ±24 dB scale. `[x]` `<strip>.level`
 in formulas (R-AUTO-15): `dv_3.band1.gain==0-9*ch_1.level` ducks a band by the kick — the face draws a bound band where its
 formula puts it. `[ ]` **NEXT: `ArstroPrism.vst3`** (the face needs a `PluginPrismAccess` in `plugins/InstrumentEditor`). `[ ]` then the

@@ -12,7 +12,7 @@
 #include "PulsarEngine.h"
 #include "InstrumentEditor.h"
 #include "PulsarCompact.h"
-#include "widgets/PulsarDeck.h"
+#include "pulsar/PulsarDeck.h"
 #include <array>
 #include <functional>
 #include <memory>
