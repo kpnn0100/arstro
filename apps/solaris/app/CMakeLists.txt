@@ -55,7 +55,7 @@ set(SL_COSMO_SOURCES
     ${SL_COSMO_DIR}/widgets/PillButton.cpp)    # … and its buttons
 
 # each instrument's Solaris side — its face and its adapters — lives in apps/solaris/instrument/<name>/ (its sound in the DSP library)
-file(GLOB SL_APP_SOURCES CONFIGURE_DEPENDS ${SL_APP_DIR}/*.cpp ${SL_APP_DIR}/widgets/*.cpp ${SL_APP_DIR}/../instrument/*/*.cpp)
+file(GLOB SL_APP_SOURCES CONFIGURE_DEPENDS ${SL_APP_DIR}/*.cpp ${SL_APP_DIR}/widgets/*.cpp ${SL_APP_DIR}/../instrument/*/face/*.cpp)
 add_library(solaris_app STATIC
   ${SL_APP_SOURCES}
   ${SL_COSMO_SOURCES}
@@ -69,7 +69,7 @@ target_include_directories(solaris_app PUBLIC
   ${SL_APP_DIR}/../engine
   ${SL_REPO_DIR}/core/Artboard/src
   ${SL_REPO_DIR}/core/Artboard/include)
-target_link_libraries(solaris_app PUBLIC artboard_core solaris_strings PkgConfig::SL_CAIRO PkgConfig::SL_FREETYPE) # R-ACCESS-2: the window's words
+target_link_libraries(solaris_app PUBLIC arstro_instruments artboard_core solaris_strings PkgConfig::SL_CAIRO PkgConfig::SL_FREETYPE) # R-ACCESS-2: the window's words
 # R-FAM-7: the version Home shows is the build's, as cosmo's COSMO_VERSION is — never a literal in a widget
 if(NOT DEFINED SOLARIS_VERSION)
   set(SOLARIS_VERSION "0.1.0")

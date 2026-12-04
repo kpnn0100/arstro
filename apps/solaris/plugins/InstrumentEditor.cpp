@@ -6,8 +6,9 @@
 #include <algorithm>
 #include <cmath>
 #include <mutex>
-#include "drumfactory/DrumFactoryInPlugin.h"
-#include "trueposition/TruePositionInPlugin.h"
+#include "drumfactory/face/DrumFactoryInPlugin.h"
+#include "trueposition/face/TruePositionInPlugin.h"
+#include "prism/face/PrismInPlugin.h"
 
 namespace arstro
 {
@@ -57,6 +58,14 @@ namespace solaris_ui
             mPanel->visible = false;
             mRoot->addChild(mPosition);
         }
+        if (type.name == "prism")
+        {
+            // R-UI-29: Prism's face, in the panel's place
+            mPrismAccess = std::make_unique<PluginPrismAccess>(type, access);
+            mPrism = std::make_shared<PrismEditor>(*mPrismAccess);
+            mPanel->visible = false;
+            mRoot->addChild(mPrism);
+        }
         mRecognizer.setSink([this](const Gesture &g) { mRoot->onGesture(g); });
         refresh();
     }
@@ -64,6 +73,7 @@ namespace solaris_ui
     void InstrumentEditor::preferredSize(double &w, double &h)
     {
         if (mPosition) { w = TruePositionEditor::kWidth; h = TruePositionEditor::kHeight; return; } // R-UI-28: one size
+        if (mPrism) { w = PrismEditor::kWidth; h = PrismEditor::kHeight; return; }                  // R-UI-29: one size
         if (mDrum) { w = DrumFactoryEditor::kWidth; h = DrumFactoryEditor::kHeight; return; } // a designed face: one size
         mPanel->advance(0.0); // built from the model the constructor bound
         if (AnalogFace *f = mPanel->face())
@@ -77,7 +87,7 @@ namespace solaris_ui
         h = kHeight;
     }
 
-    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPosition != nullptr || mPanel->bare; }
+    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPosition != nullptr || mPrism != nullptr || mPanel->bare; }
 
     void InstrumentEditor::setSize(double w, double h)
     {
@@ -325,6 +335,11 @@ namespace solaris_ui
         mPanel->width.set(mW);
         mPanel->height.set(mH);
         mPanel->layout();
+        if (mPrism)
+        {
+            mPrism->x.set(std::max(0.0, std::floor((mW - PrismEditor::kWidth) * 0.5)));
+            mPrism->y.set(std::max(0.0, std::floor((mH - PrismEditor::kHeight) * 0.5)));
+        }
         if (mPosition)
         {
             mPosition->x.set(std::max(0.0, std::floor((mW - TruePositionEditor::kWidth) * 0.5)));

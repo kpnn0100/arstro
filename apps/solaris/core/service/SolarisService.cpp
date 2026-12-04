@@ -7,7 +7,7 @@
 #include "Compile.h"
 #include "Format.h"
 #include "device/Device.h"
-#include "instrument/DrumFactory.h"
+#include "drumfactory/dsp/DrumFactory.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>

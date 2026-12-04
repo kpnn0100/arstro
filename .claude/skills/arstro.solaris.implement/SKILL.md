@@ -46,7 +46,8 @@ anything — the reproduction and the guarding test are already written there.
 
 | directory | library | depends on | what lives there |
 |---|---|---|---|
-| `core/DigitalSignalProcessing/src/` | `arstro_dsp` (submodule, `feature/1.0.0`) | — | **all sound**: `Oscillator`, `Biquad`/`ParametricEQ`, `StateVariableFilter`, `Noise`, `DecayEnvelope`, `ADSREnvelope`, `BasicSynth`, `DrumMachine`, the effects, `Device` + `DeviceRegistry` (one description per parameter) |
+| `core/DigitalSignalProcessing/src/` | `arstro_dsp` (submodule, `feature/1.0.0`) | — | **the building blocks** (no instrument, 2026-12-04): `Oscillator`, `Biquad`/`ParametricEQ`, `StateVariableFilter`, `Noise`, `DecayEnvelope`, `ADSREnvelope`, `BasicSynth`, `DrumMachine`, the effects, `Device` + `DeviceRegistry` (one description per parameter) |
+| `apps/solaris/instrument/<name>/` | `arstro_instrument_<name>`, `Arstro<Name>.vst3`; the catalog `arstro_instruments` | `arstro_dsp` | **each instrument, whole** (R-UI-30): `dsp/` its sound, `device/` its parameters, `face/` its window (+ its Solaris and plugin adapters), `vst3/` its plugin and frozen ids, `tests/`, `docs/`, its skill; `ARSTRO_INSTRUMENTS` the defaults — skill `arstro.instrument` |
 | `core/DigitalSignalProcessing/apps/` | demos, plugins | `arstro_dsp` (+ the VST3 SDK for `vst3`) | `kitchen_sink`, `piano_demo`, `wav_demo`; `vst3` — Basic Synth and Drum Machine as VST3 plugins (B8, its README), the editor seam `Editor.h` (REQ-vst-6), `vst3_editorhost` |
 | `apps/solaris/plugins/` | `solaris_instrument_editor` + `X11View.cpp` linked INTO the plugin modules | `solaris_app`, the SDK, X11 | the plugins' own editor (R-VST-7): Solaris's DevicePanel over a one-device model (`deviceModelOf`), the host's edits through `ParamAccess`; `solaris_plugin_editor` |
 | `apps/solaris/model/` | `solaris_model` | — | `Project` (.slp parse / serialize fixed point / validate / repair / `newProject`), `feedsForward` + `targetsOf` (the forward-only rule, ONCE), `Format` |
@@ -65,14 +66,14 @@ the ledger; build it (it is probably NEXT) or say it is missing.
 
 ## 1. The laws (each one is a requirement, a decision or a defect already paid for)
 
-1. **The sound is the DSP library's** (R-DSP-1). A new instrument or effect is built in
-   `core/DigitalSignalProcessing` under `arstro.dsp.implement` (compose existing primitives first,
-   derive the math, `## Math` in its README, unit + integration tests, a `REQ-` id), then given a
-   `DeviceRegistry` entry there. Solaris then has it with **no Solaris code**: the registry drives
-   the `.slp` keys, the address space, the API document and the generated device panel (R-DSP-2,
-   R-UI-5).
-2. **The registry is the only description of a parameter** — name, label, unit, range, default,
-   choices, `logScale`, `integer`, once, in the DSP library. Never restate a range in Solaris or in a
+1. **No sound in Solaris's engine, service or widgets** (R-DSP-1, amended 2026-12-04). The BUILDING BLOCKS are the DSP
+   library's; an INSTRUMENT or EFFECT is one folder, `apps/solaris/instrument/<name>/` — its sound (`dsp/`, under
+   `arstro.dsp.implement`'s rules: compose the blocks, `## Math`, unit + integration tests, `REQ-` ids in its
+   `docs/`), its device and parameters (`device/`), its face, its VST3, its skill. **Load `arstro.instrument`.** Named
+   in `ARSTRO_INSTRUMENTS`, Solaris then has it with **no other Solaris code**: its device drives the `.slp` keys, the
+   address space, the API document and the generated device panel (R-DSP-2, R-UI-5).
+2. **The device is the only description of a parameter** — name, label, unit, range, default,
+   choices, `logScale`, `integer`, once, in the instrument's `device/` (or the DSP library's for a part). Never restate a range in Solaris or in a
    plugin wrapper; read it. A VST3 parameter's normalised 0…1 is a MAPPING of that description, done
    by one shared function, so the plugin, the service and the panel agree to the last digit.
 3. **A channel IS a strip** (R-MIX-1); **every sample file gets its own strip** (R-MIX-2) and the same

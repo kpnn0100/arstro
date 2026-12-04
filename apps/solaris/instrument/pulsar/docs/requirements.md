@@ -1,0 +1,94 @@
+# Pulsar — requirements
+
+Moved 2026-12-04 from the DSP library's `docs/requirements.md` with the instrument (each arstro instrument is one folder:
+Solaris R-UI-30). The ids are unchanged. Its math: [`../dsp/README.md`](../dsp/README.md). Solaris's side of it: the
+R- lines named here, in `apps/solaris/REQUIREMENTS.md`.
+
+## Analog synth (source: user request 2026-11-27 — *"the synth you use is scrap … create me a synth that replicate an analog synth … learn from serum, massive … physical base (math base) and follow music industrial standard"*)
+
+- `REQ-analog-1` — **Oscillators free of audible aliasing.** `AnalogSynth`: two oscillators (saw, pulse with width,
+  triangle, sine), a sub oscillator and white noise. Saw and pulse are corrected at every step by a two-point
+  polynomial band-limited step, the triangle at every corner by its integral, and the whole voice runs at TWICE the
+  sample rate and is brought down by a 63-tap half-band filter, its 15-sample delay reported. Measured: a 3 kHz saw's
+  strongest alias is at least 70 dB under its fundamental. `instrument/README.md` (A1)–(A5).
+- `REQ-analog-2` — **A supersaw as the JP-8000 made it** (Szabo 2010): up to seven unison voices an oscillator, free-
+  running from random phases; their detune by Szabo's measured offsets and eleventh-order detune curve; the centre and
+  side levels by his mix law, normalised to one voice's power; the sum high-passed at the note's fundamental; the
+  sides spread left and right. (A6)–(A9).
+- `REQ-analog-3` — **A four-pole ladder low-pass with zero-delay feedback** (Zavalishin's topology-preserving
+  transform): four one-pole stages, the feedback resolved within the sample, a tanh at the input for the drive and to
+  bound self-oscillation; 24 and 12 dB low-pass, 12 dB band-pass and high-pass from the stages; resonance to self-
+  oscillation AT the cutoff; cutoff moved in octaves by its envelope, the key, the velocity and the LFO. (A10)–(A14).
+- `REQ-analog-4` — **Envelopes that move as a capacitor charges**: amp and filter ADSRs whose attack aims past its
+  peak and whose decay and release fall exponentially (the time named is the time to −60 dB); a pitch envelope
+  (semitones, decaying to the note). (A15)–(A17).
+- `REQ-analog-5` — **Modulation and voice**: an LFO (sine, triangle, saw, square, random; in Hz or locked to the
+  song's beat; fading in; to pitch, cutoff, level and pulse width); the mod wheel's vibrato and the pitch wheel as the
+  other instruments have them; poly, mono and legato with glide; a drift that lets each voice wander a few cents.
+  Sixteen voices; the same notes from `reset` render the same samples however a host chops time; nothing is allocated
+  after construction. (A18)–(A22).
+- `REQ-analog-6` — **The registry's "analog"**: every parameter above with its unit and range, grouped (Oscillator 1,
+  Oscillator 2, Sub & Noise, Filter, Filter Envelope, Amp Envelope, Pitch Envelope, LFO, Voice, Vibrato), its latency,
+  and the song's beat handed to its LFO.
+
+### Pulsar — the analog voice through its own rack (source: user request, 2026-12-02: *"make pulsa like an analog synth … a professional vst3 synth that can use for most of the case, focus on future bass, dubstep, melodic dubstep, festival trap"*)
+
+- `REQ-analog-7` — **Silence costs nothing** (2026-12-04, from Solaris R-PERF-4: an idle Pulsar on a song's track took a
+  core's tenth): with no voice active and the decimator's history all zeros, `render` does not run the 63-tap filter —
+  its output is exactly zero — and only steps the volume's ease, so every render is the same samples however chopped
+  (`instrument/README.md` (A23); test `Analog_silence_is_skipped_and_changes_nothing`).
+- `REQ-pulsar-1` — **The registry's "pulsar" is a composition.** An instrument made only of devices the registry
+  already has: the `analog` synth as its voice, then a rack of eight slots in signal order — Distortion (`drive`),
+  Vowel (`vowel`), Multiband (`multiband`), Pump (`shaper`), Chorus (`chorus`), Delay (`delay`), Reverb (`reverb`),
+  Tone (`eq`) — each created by `DeviceRegistry::create` and driven through the `Device` face. No oscillator, filter,
+  envelope or effect is written for it (rule 1). Its parameters are the analog synth's, by its names and in its
+  order, then for each slot `<slot>.on` (off / on, default off) and the controls a synth's panel should carry, each
+  the child's own `ParamSpec` (range, unit, taper) under Pulsar's name, with a default chosen for a synth where the
+  child's is an insert's. One Pulsar control may write several of a child's (the Multiband's Threshold and Ratio move
+  all three bands). Listed with the instruments, after `analog`. Every group is titled.
+- `REQ-pulsar-2` — **With every slot off it IS the analog synth, to the bit**; a slot on changes the sound; a slot
+  switched off forgets its tail, so on again it starts clean. Its latency is the voice's (no slot holds a latent
+  effect — which is why the distortion is `drive`, not the oversampled `saturator`).
+- `REQ-pulsar-3` — **Deterministic and allocation-free**: the same notes give the same samples however a host cuts
+  time, the whole rack on; `process` allocates nothing. The song's beat (`setTransport`) reaches the voice's LFO and
+  the Pump at every piece it renders.
+- `REQ-pulsar-4` — **A VST3 instrument**, `ArstroPulsar.vst3` ("Arstro Pulsar", Instrument + Synth), by the wrapper
+  every registry instrument uses (REQ-vst-2…5): frozen class ids, parameters by index, state as text, the SDK's
+  validator, and equality with the device sample for sample with the whole rack on.
+- `REQ-pulsar-5` — **Thirteen slots, and it only grows at its end** (source: user request, 2026-12-02: *"add feature so
+  that it can use for most case … refer xfer serum"*). Five more slots — Crusher (`bitcrusher`), FX Filter (`filter`),
+  Phaser, Flanger, Width (`imager`) — placed in the SIGNAL where they belong (distortion, crusher, vowel, FX filter,
+  multiband, pump, phaser, flanger, chorus, delay, reverb, tone, width) while their PARAMETERS come after the first
+  release's ninety-one: a plugin's parameter id is its index (REQ-vst-3), so nothing that shipped moves.
+- `REQ-pulsar-6` — **A wavetable layer**: the registry's `wavetable` as a second source under the same keys — its first
+  oscillator (table, position, the envelope's pull on the position, tuning, unison, level) and its filter — following
+  the voice's envelopes, mode, glide, bend, vibrato, volume and velocity (one value written to both), delayed by the
+  voice's latency so the two start together, mixed before the rack. Off by default: REQ-pulsar-2 holds.
+- `REQ-pulsar-7` — **A modulation matrix**: eight slots of source → destination × amount (−1 … 1). Sources: LFO 2,
+  LFO 3, Macro 1 … 4, the mod wheel. A destination is ANY continuous parameter of Pulsar by its own name — except the
+  voice's `volume` and the Tone's two shelves, which ramp a write over the call that follows it and so would make a
+  render depend on how a host cuts time (measured: 18 864, 18 944 and 7 656 of 19 200 samples). A destination's value
+  is its own (the base) moved in its own taper: `normalized(base) + Σ amount·source`, clamped, mapped back. The base
+  stays what a host stores and a panel shows. Applied on a grid of 64 samples counted from `reset`, and at a note
+  struck on a grid point, so the same notes give the same samples however time is cut; with no slot active nothing is
+  written and REQ-pulsar-2 holds.
+- `REQ-pulsar-8` — **Two global LFOs and four macros**: `lfo2`, `lfo3` — sine, triangle, saw down (the peak first), saw
+  up, square, random (one value a cycle, the same on every machine) — in Hz from `reset`, or a note value on the song's
+  beat (the voice's list); `macro.1 … 4`, 0 … 1, which a player or a host's automation moves. Neither makes sound: they
+  are the matrix's sources.
+- `REQ-pulsar-9` — **Envelopes of the keys, a third LFO, and LFOs numbered from one** (source: user request,
+  2026-12-02: *"like serum where i can drag and drop lfo and env directly to filter … env1 2 3 should be in a tab … lfo
+  too"*). Three more matrix sources `env 1 … 3` (`env1…3.attack|decay|sustain|release`): one envelope each for the
+  whole instrument, 0 … 1, linear stages stepped on the matrix's grid — every key struck starts it again from where it
+  is, the last key let go releases it. And `lfo3` (shape, rate, sync), source `lfo 3`. Parameters and source choices
+  are APPENDED (a host's indices hold). **AMENDS REQ-pulsar-8, the day it was written:** the matrix's LFOs are named
+  `lfo1`, `lfo2`, `lfo3` and their sources `lfo 1 … 3` (they were `lfo2`, `lfo3` / `lfo 2`, `lfo 3`, numbered after the
+  voice's own `lfo`, which a panel now titles "Voice LFO"); same indices, new names — a state text written in those
+  hours with `lfo2.*` now addresses the second LFO. The thirty presets were rewritten.
+- `REQ-pulsar-10` — **An LFO plays a curve drawn by hand** (source: user request, 2026-12-02: *"LFO should be able to
+  custom draw curve like curve in cosmo"*). A seventh shape, `custom`, for each of the matrix's three LFOs, and its
+  curve: `<lfo>.points` (2 … 8) and `<lfo>.p1x`, `.p1y` … `.p8x`, `.p8y` (x 0 … 1 across one cycle, y −1 … 1). The
+  curve is `functional/MonotoneCurve.h` — piecewise cubic Hermite with Fritsch–Carlson tangents: through every point,
+  flat at a turning point, never outside two neighbours' values, a step where two points share an x; before the first
+  point its value, after the last the last's; an x behind its neighbour is held at it. Header-only, so a panel draws
+  the function the engine plays. Parameters appended; the shape's choice appended to its list.

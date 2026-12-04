@@ -11,10 +11,10 @@
 #include "../../widgets/AutomationPanel.h"
 #include "../../widgets/SettingsSheet.h"
 #include "../../widgets/DevicePanel.h"
-#include "drumfactory/DrumFactoryEditor.h"
-#include "trueposition/TruePositionEditor.h"
-#include "prism/PrismEditor.h"
-#include "pulsar/PulsarDeck.h"
+#include "drumfactory/face/DrumFactoryEditor.h"
+#include "trueposition/face/TruePositionEditor.h"
+#include "prism/face/PrismEditor.h"
+#include "pulsar/face/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
 #include "../../widgets/VideoPanel.h"
 #include "../../widgets/ParamMenu.h"
@@ -7738,7 +7738,7 @@ static void test_the_table_has_every_word_the_window_says()
     // N_ — is a line of lang/vi.strings, and every line of it is one the code still says; the table and the code
     // cannot drift apart (as the API document cannot)
     std::set<std::string> code;
-    for (const char *sub : {"", "widgets", "../instrument/pulsar", "../instrument/drumfactory", "../instrument/trueposition", "../instrument/prism"}) // R-UI-30: the instruments' words too
+    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string ext = e.path().extension().string();
@@ -8487,7 +8487,7 @@ static void test_small_things_the_frames_showed()
         if (d.text == "Recent songs") heading = std::fabs(d.x - world(r.app->home(), artboard::Rect{r.app->home().headingTextLeft(), 0, 0, 0}).x) < 0.5; // after its clock (R-FAM-7)
     assert(heading);
     // no widget draws a raw hex: every colour is a token (Theme.h names the app's own)
-    for (const char *sub : {"", "widgets", "../instrument/pulsar", "../instrument/drumfactory", "../instrument/trueposition", "../instrument/prism"}) // R-UI-30: the instruments' words too
+    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string name = e.path().filename().string(), ext = e.path().extension().string();

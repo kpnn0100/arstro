@@ -97,7 +97,7 @@ endif()
 # pulsar: the analog synth as its own application. AFTER apps/solaris: its face is Solaris's instrument editor
 # (`solaris_instrument_editor`, the one the VST3 plugin shows) and its presets are Solaris's for the `pulsar` device.
 if(ARSTRO_BUILD_PULSAR AND ARSTRO_BUILD_DSP)
-  add_subdirectory(apps/pulsar)
+  add_subdirectory(apps/solaris/instrument/pulsar/app) # Pulsar's standalone app lives with Pulsar (R-UI-30)
 endif()
 
 # interstellar: a video colour tool with an editor attached. AFTER apps/cosmo, because its rack

@@ -4493,7 +4493,7 @@ reads. Tests: L2 `test_pulsar_is_the_analog_voice_through_its_own_rack` (`core/t
 after beat 2 against 0.095 before it; a second after the clip ends the dry render is silent and the one through the
 reverb rings at 0.0036 rms; `set dv_1.reverb.om=on` refused naming `reverb.om`); the refusal list of
 `clip add --instrument flute` names `pulsar`; every shipped preset loads, sounds and stays under full scale with four
-keys down (`apps/pulsar/tests/engineTests.cpp`). **Not verified:** the presets by ear (the Sound Lab's job).
+keys down (`apps/solaris/instrument/pulsar/app/tests/engineTests.cpp`). **Not verified:** the presets by ear (the Sound Lab's job).
 
 ### DR-UI-19 The Hardware face (R-UI-19)
 `AnalogFace::Skin` (`app/widgets/AnalogFace.h`): `Flat` (every instrument) and `Hardware`, set by
@@ -4551,7 +4551,7 @@ returns: `paintChassis` (the room's radial light, the two rails, the nameplate),
 while the module's lamp key is off), `paintKnobHardware` (track, three passes of glow, the ring, the cap, the dot),
 `paintSwitchHardware`, `paintSelector`, `paintPower`, `paintTabs` (the sliding pill), `paintGlass`; `paintScreen`
 draws its trace through `trace()` (the accent, or `neon::cyan`). Tokens: `Theme.h` `neon::`. The application's deck:
-`apps/pulsar/PulsarApp.cpp` `deck()`. No geometry, gesture or line changed: the tests of R-UI-19 / R-UI-20 pass
+`apps/solaris/instrument/pulsar/app/PulsarApp.cpp` `deck()`. No geometry, gesture or line changed: the tests of R-UI-19 / R-UI-20 pass
 unedited. Frames `neon0.png`, `neon4.png` (`pulsar shot --page`) and shot `pulsar-window` looked at.
 
 ### DR-UI-22 A designed layout, stacks, modulation by hand (R-UI-22)
@@ -4587,7 +4587,7 @@ cell; `customCurve`, `curvePoints`, `curvePoint`, `curveHandleRect(section, k)`,
 `monotoneCurve` (the DSP library's header, included) over one cycle and a handle a point; Down on a handle then
 drag → `set <dv>.<lfo>.pKx=… <dv>.<lfo>.pKy=…` (x clamped between its neighbours, three decimals); a double-click →
 `sendCurve` (`points=` and every point) or `shape=custom`. **Dragging**: `sourceRect(section)` IS `stackTabRect(section)`.
-**The application** (`apps/pulsar/PulsarApp.cpp`): the hooks wired after the face is built; `wheelRect(0|1)`,
+**The application** (`apps/solaris/instrument/pulsar/app/PulsarApp.cpp`): the hooks wired after the face is built; `wheelRect(0|1)`,
 `wheelValue`; `deck()` draws the wheels' pane and the keybed; `kDeckH` 104. Tests: `test_pulsars_editor_is_the_machine`
 (a double-click makes LFO 1 custom — the host's edit, shape 6; a handle dragged moves p2 between its neighbours; a
 double-click on the curve: five points in order; on a handle: four; the points have no cell; the tab dragged onto the
@@ -4687,7 +4687,7 @@ now), the kit's pad names. Shots removed: piano-, wavetable-, fm-, analog-, samp
 ### DR-UI-25, DR-PRESET-4 — Pulsar's window is the standalone's; every type's Init (2026-12-03)
 
 - DR-UI-25: `instrument/pulsar/PulsarDeck.{h,cpp}` — the deck, browser, Init / Save / Save As, keys, behind `PulsarHost`;
-  `apps/pulsar/PulsarApp.cpp` is now InstrumentEditor + PulsarDeck (its `Host`: the engine, presets as files);
+  `apps/solaris/instrument/pulsar/app/PulsarApp.cpp` is now InstrumentEditor + PulsarDeck (its `Host`: the engine, presets as files);
   `DevicePanel` builds, for `pulsar` with song controls, `SolarisPulsarHost` + `PulsarDeck` + `PulsarDeckView` (a layer
   taking the pointer on the deck or the open browser), `headerH()` 0; `FloatWindow` `machineHeight` opens it at the face's
   tallest page + the deck. `AnalogFace::presetSaveRect`, `onPresetSave`, `onPresetSaveAs`, `presetEditing` (nameplate).
@@ -4695,7 +4695,7 @@ now), the kit's pad names. Shots removed: piano-, wavetable-, fm-, analog-, samp
 - DR-PRESET-4: `ServicePresets.cpp` — `kInit` listed first per type, loaded as the defaults, refused to save or delete;
   `categoryOf` fills `PresetModel::category` (`presets[].category`).
 - Tests: uiTests `test_pulsars_window_is_the_standalones`, `test_presets_in_the_window` (rewritten); serviceTests presets
-  (Init); apps/pulsar appTests `test_init_save_and_save_as`. Frames looked at: the window in Solaris against `pulsar shot`.
+  (Init); apps/solaris/instrument/pulsar/app appTests `test_init_save_and_save_as`. Frames looked at: the window in Solaris against `pulsar shot`.
 
 ### DR-LANE-6 Delete Instrument (R-LANE-6, 2026-12-03)
 
@@ -4810,10 +4810,10 @@ its double-click, Keep gain eased, a shell's value eased; frames looked at), `te
 
 ### DR-FX-20 Prism, the device (R-FX-20, R-INST-16 amended, 2026-12-04)
 
-No Solaris code: `core/DigitalSignalProcessing/src/equalizer/Prism.{h,cpp}` and its registry entry (`prism`, 146
+No Solaris code: `apps/solaris/instrument/prism/dsp/Prism.{h,cpp}` and its registry entry (`prism`, 146
 parameters — `mode`, `gain`, `band1…24` × `on`, `shape`, `freq`, `gain`, `q`, `hears`); the dock's "+ Effect" lists it after
 True Position (the registry's order), its window is the generated panel (a section a band), its parameters are addresses
-and `.slp` keys, and `docs/API.md` lists them. Verified by: DSP `unittest/prismTests.cpp` and `check_prism_curve`;
+and `.slp` keys, and `docs/API.md` lists them. Verified by: DSP `prism/tests/prismTests.cpp` and `check_prism_curve`;
 `test_mixer_matrix_effects_and_device_panel` (the menu's two effects). Its face: DR-UI-29. Not built: `level()` (R-AUTO-15),
 a VST3 plugin.
 
@@ -4862,8 +4862,22 @@ The name: `app/widgets/FloatWindow.cpp` (the title: `say("{1} by arstro", label)
 `TruePositionInPlugin.h`), `prism/` (`PrismEditor.{h,cpp}`, `PrismInSolaris.h`, `design-options.html`); `README.md` the index.
 The `…InSolaris.h` adapters were classes in `DevicePanel.cpp` and are included by it alone (its friends); the
 `…InPlugin.h` ones were in `plugins/InstrumentEditor.cpp` and are included by it alone. Built by `app/CMakeLists.txt`
-(`instrument/*/*.cpp` in `solaris_app`, `instrument/` a public include directory: `"prism/PrismEditor.h"`); `apps/pulsar`
+(`instrument/*/*.cpp` in `solaris_app`, `instrument/` a public include directory: `"prism/PrismEditor.h"`); `apps/solaris/instrument/pulsar/app`
 includes `"pulsar/PulsarDeck.h"`. Skills: `instrument/.claude/skills/arstro.instrument`, and
 `instrument/<name>/.claude/skills/arstro.instrument.<name>`. Verified by the whole build and every Solaris test (no code
 changed in the move), and `test_mixer_matrix_effects_and_device_panel` (the title `Pulsar by arstro — on Pulsar`).
+
+**DR-UI-30 AMENDED (2026-12-04, each instrument whole in its folder).** The DSP library gave up `AnalogSynth`,
+`DrumFactory`, `TruePosition`, `Prism`, their devices (out of `DeviceRegistry.cpp`, whose helpers became the public
+`device/DeviceKit.h`), their tests, scenarios, integration checks, README math and REQ- sections — each now in
+`apps/solaris/instrument/<name>/{dsp,device,tests,docs}`; `DeviceRegistry::types()/find()/create()` became the HOST's
+(the DSP's tests: `unittest/TestCatalog.cpp`, offering nothing). `apps/solaris/instrument/CMakeLists.txt`:
+`ARSTRO_INSTRUMENTS`, `arstro_instrument_catalog()` (the generated catalog), `arstro_instrument()` (a library),
+`arstro_instrument_tests()`, `arstro_instrument_vst3()` (over the DSP's generic `arstro_vst3_plugin`, its identity from
+`vst3/plugin.cmake`); `arstro_instruments` (the defaults' catalog) is linked by `solaris_engine`, `solaris_app`, the
+plugin editor and Pulsar's app (`instrument/pulsar/app/`, moved from `apps/pulsar`). The validator, `vst3_equivalence`
+(now with Prism) and `vst3_install` are declared there; `ArstroPrism.vst3` new (REQ-prism-8, `PluginPrismAccess`).
+Verified: the DSP library alone 222 unit + 49 integration (its drum analysis scenarios play a drum of their own); per
+instrument 21 / 5 / 6 / 10 unit tests, 7 catalog checks, 3 integration checks; 4 validators; every plugin equals its
+device; plugin editor 8; the whole tree's ctest 80 of 80; solaris_app_ui 117.
 

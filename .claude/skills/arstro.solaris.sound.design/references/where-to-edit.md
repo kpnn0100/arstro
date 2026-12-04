@@ -132,12 +132,12 @@ set dv_1.pump.on=on dv_1.pump.rate=1/4 dv_1.pump.shape=pump dv_1.pump.depth=0.8
 
 | to change | the file |
 |---|---|
-| what a Pulsar parameter is called, its range, default, group, page | `core/DigitalSignalProcessing/src/device/DeviceRegistry.cpp` (`PulsarDevice`, its part table) — the one description; Solaris, the plugin and the standalone read it |
-| how the voice sounds (oscillators, unison, filter, envelopes) | `core/DigitalSignalProcessing/src/instrument/AnalogSynth.cpp` (math: `instrument/README.md` ## AnalogSynth) |
-| an effect section | its class under `src/effects/`, `src/reverb/`, `src/equalizer/` (each README's `## Math`); Pulsar's order is the `chain` rank in the registry |
-| the matrix, the LFOs, the layer | `PulsarDevice` in `DeviceRegistry.cpp` (math: `instrument/README.md` ## Pulsar, (P1)–(P7)) |
-| a drum recipe, a new kind | `core/DigitalSignalProcessing/src/instrument/DrumFactory.cpp` (`recipes()`, builders `kick/snare/clap/hat/perc`; math (D1)–(D9)) |
-| a shipped Pulsar preset | `apps/pulsar/tools/make_presets.py` → `apps/solaris/presets/pulsar/*.slpreset` |
+| what a Pulsar parameter is called, its range, default, group, page | `apps/solaris/instrument/pulsar/device/PulsarDevice.cpp` (`PulsarDevice`, `pulsarSlots`, `pulsarSpecs`; the analog voice's: `analogPart`) — the one description; Solaris, the plugin and the standalone read it |
+| how the voice sounds (oscillators, unison, filter, envelopes) | `apps/solaris/instrument/pulsar/dsp/AnalogSynth.cpp` (math: `instrument/README.md` ## AnalogSynth) |
+| an effect section | its class under `src/effects/`, `src/reverb/`, `src/equalizer/` (each README's `## Math`); Pulsar's order is the `chain` rank in `pulsarSlots()` (`instrument/pulsar/device/`) |
+| the matrix, the LFOs, the layer | `PulsarDevice` in `apps/solaris/instrument/pulsar/device/PulsarDevice.cpp` (math: `instrument/pulsar/dsp/README.md` ## Pulsar, (P1)–(P7)) |
+| a drum recipe, a new kind | `apps/solaris/instrument/drumfactory/dsp/DrumFactory.cpp` (`recipes()`, builders `kick/snare/clap/hat/perc`; math (D1)–(D9)) |
+| a shipped Pulsar preset | `apps/solaris/instrument/pulsar/app/tools/make_presets.py` → `apps/solaris/presets/pulsar/*.slpreset` |
 | Pulsar's face (the full window) | `apps/solaris/app/widgets/AnalogFace.cpp`, layout `FaceLayouts.h`, the deck `PulsarDeck.cpp` |
-| Pulsar's compact touch layout | `apps/pulsar/PulsarCompact.cpp` (`kGroups`: which group is on which tab) |
+| Pulsar's compact touch layout | `apps/solaris/instrument/pulsar/app/PulsarCompact.cpp` (`kGroups`: which group is on which tab) |
 | Drum Factory's window | `apps/solaris/instrument/drumfactory/DrumFactoryEditor.cpp` |

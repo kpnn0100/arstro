@@ -50,12 +50,20 @@ dsp."*
 - **R-DSP-1 Every instrument and every effect is a module of `core/DigitalSignalProcessing`**, built,
   documented (`## Math`) and tested there under `arstro.dsp.implement`. Solaris contains **no**
   oscillator, filter, envelope, dynamics, delay or reverb math. Its engine *hosts* devices; it does
-  not *implement* them. A DSP routine found in `apps/solaris/` is a defect.
+  not *implement* them. A DSP routine found in `apps/solaris/` is a defect. **AMENDED (user request, 2026-12-04: *"make
+  those instrument a source that can be build to vst3 and import to solaris as default so the structure is more
+  clear"* — the user chose that the instruments' sound moves out of the DSP library):** the DSP library holds the
+  BUILDING BLOCKS (oscillators, filters, envelopes, dynamics, delays, reverbs, FFT, the `Device` framework, the generic
+  VST3 wrapper); an INSTRUMENT — its sound, its device, its face, its plugin — is one folder,
+  `apps/solaris/instrument/<name>/` (R-UI-30), its `dsp/` built from those blocks under `arstro.dsp.implement`'s rules
+  (math, tests, requirement ids in the folder). Still a defect: DSP math anywhere else in `apps/solaris/` — the engine,
+  the service, a widget.
 - **R-DSP-2 One device interface and one registry, in the DSP library.** Every instrument and
   effect is reachable through a uniform `Device` (process a block in place; notes for instruments;
   parameters by index) and described by a registry entry: its type name, kind
   (instrument | effect), and each parameter's name, unit, range, default and — for a choice — its
-  values. Solaris's address space, its `.slp` keys, its API document and its UI's knobs are all
+  values. **AMENDED (2026-12-04):** the interface and `part()` stay in the DSP library; WHICH devices are offered is
+  Solaris's catalog (`apps/solaris/instrument/`, generated from `ARSTRO_INSTRUMENTS`). Solaris's address space, its `.slp` keys, its API document and its UI's knobs are all
   **read from that registry**, never restated (was SR-RACK-2, SR-PARAM-1).
 - **R-DSP-3 Parameters are stored in engineering units** (Hz, dB, ms, semitones, 0–1 for a mix) and
   validated against the registry's range. (**Changes SR-PARAM-2**, which normalised to 0..1: a
@@ -151,7 +159,7 @@ OSC."*
   to solaris for me"*). The DSP library's `pulsar` (REQ-pulsar-1…4): the analog synth's voice (R-INST-13), then eight
   slots — Distortion, Vowel, Multiband, Pump (on the song's beat), Chorus, Delay, Reverb, Tone — each with a switch.
   A synth that is a whole sound on one strip, and the SAME instrument as its VST3 plugin (R-VST-9) and as the Pulsar
-  application (`apps/pulsar`). Solaris has it with no engine or service code of its own (R-DSP-2):
+  application (`apps/solaris/instrument/pulsar/app`). Solaris has it with no engine or service code of its own (R-DSP-2):
   `clip add --instrument pulsar`, its parameters addresses (`<dv>.reverb.on`, `<dv>.pump.rate`, …), its latency
   compensated, the song's beat handed to its LFO and its pump. With its rack off it renders what the analog synth
   renders, byte for byte, so a song may move a strip from one to the other. **Factory presets** ship for the four
@@ -2008,7 +2016,7 @@ a process is the host's (law 12).
   curve instead of a gap. (e) The modules of a paged type are in the registry's group order (a rack in its signal's
   order). All in the machine skins (Hardware, Neon); the Flat face is unchanged. (**AMENDED (the user's choice,
   2026-12-02):** the look is settled by R-UI-21.)
-- **R-UI-21 Pulsar's face is NEON** (user, 2026-12-02, shown five styles in `apps/pulsar/docs/face-options.html` —
+- **R-UI-21 Pulsar's face is NEON** (user, 2026-12-02, shown five styles in `apps/solaris/instrument/pulsar/app/docs/face-options.html` —
   Arstro, wavetable modern, vintage hardware, studio light, festival neon: *"festival neon look good, go with that"*).
   A third skin, `Neon`, with the Hardware skin's layout and behaviour (R-UI-19's insets and metrics, R-UI-20's pages,
   selectors and lamp keys) and its own drawing: the panel a dark room lit violet from its upper left, a rail of light
@@ -2045,7 +2053,7 @@ a process is the host's (law 12).
 - **R-UI-23 Pulsar's face is the demo's; an LFO is drawn; a tab is what is dragged** (user, 2026-12-02: *"LFO should
   be able to custom draw curve like curve in cosmo, drag and drop should be drag and drop directly the env tab or lfo
   tab item remove mod button"*, and: *"the UI is still far off from the scene you show me, i need it to be exactly
-  100% the demo"* — the Festival neon board of `apps/pulsar/docs/face-options.html`).
+  100% the demo"* — the Festival neon board of `apps/solaris/instrument/pulsar/app/docs/face-options.html`).
   (a) **The demo, element by element** (Neon skin): a lamp before every module's name — for a module with a switch
   the lamp IS the switch (lit: on; a ring: off), no key at the right; a switch's keys carry WORDS (SAW · PULSE · TRI ·
   SINE; LP24 · LP12 · BP · HP · OFF), never glyphs, and neither keys nor selectors a caption under them; the knobs of
@@ -2085,7 +2093,7 @@ a process is the host's (law 12).
 - **R-UI-25 Pulsar's window is the standalone's own** ✅ (DR-UI-25) (user request, 2026-12-03: *"apply exact standalone pulsar
   and drum factory to solaris, maybe make solaris use same pulsar and drum factory source"*): ONE source — Solaris's
   `PulsarDeck` (the deck of wheels and keys, the preset browser in folders, Init / Save / Save As, the octave and tempo
-  keys, the level) is what apps/pulsar draws under its face and what Solaris's window draws under the same face; the
+  keys, the level) is what apps/solaris/instrument/pulsar/app draws under its face and what Solaris's window draws under the same face; the
   window has no header (the face is the window, as in the standalone). Every act is one line: a key held `note preview
   <ch> <pitch> --vel <v> --length 16`, let go `note release <ch>` (new: the held preview fades out in 10 ms); a preset
   `preset load`; Save `preset save … --replace` over the user's own, Save As (and Save on Init or a factory preset) a name
@@ -2156,8 +2164,14 @@ a process is the host's (law 12).
   `trueposition`, `prism`). **Conflict noted, resolved:** the SOUND stays in the DSP library (R-DSP-1, the user's
   *"make sure all the core of those instruments and basic filters is in dsp"*; the VST3s and the Pulsar app build from it
   too) — each instrument's folder and skill point to its DSP files. **Its skill:** `arstro.instrument` (how any
-  instrument is developed) and one per instrument, `arstro.instrument.<name>`, kept in its folder, kept current.
-
+  instrument is developed) and one per instrument, `arstro.instrument.<name>`, kept in its folder, kept current. **AMENDED (user request, 2026-12-04: *"so the source is fragmentation? can you make those
+  instrument a source that can be build to vst3 and import to solaris as default so the structure is more clear"*;
+  asked, the user chose to MOVE the sound into the folder):** the folder is the WHOLE instrument — `dsp/` (its sound,
+  its math), `device/` (its parameters; `arstro::instrument::<name>()`), `face/`, `vst3/plugin.cmake` (its plugin and
+  frozen ids), `tests/`, `docs/requirements.md` (its REQ- ids), `app/` (Pulsar's standalone), its skill. Each builds its
+  own library (`arstro_instrument_<name>`) and its own VST3 (`Arstro<Name>.vst3`, a catalog of itself alone); Solaris
+  links the catalog of `ARSTRO_INSTRUMENTS` (`pulsar drumfactory trueposition prism`, its order the order offered) — the
+  defaults. Prism gained its plugin (`ArstroPrism.vst3`, REQ-prism-8, its face in the plugin's editor).
 - **R-AUTO-15 A formula can read a strip's level** ✅ (DR-AUTO-15) (user request, 2026-12-04: *"expose all param so that i
   can link a band amplitude [to] a side chain using formula of solaris"*). Formulas read automations and addresses, never
   sound (R-AUTO-2) — so one more thing to read: **`<strip>.level`**, the envelope of what the strip puts out (after its

@@ -1,0 +1,187 @@
+/*
+ *  The instruments' render harness — what their integration checks render (apps/solaris/instrument/tests/integration.py):
+ *  each scenario a device of the CATALOG, rendered and written as a 16-bit WAV for Python to measure against the math in
+ *  the instrument's dsp/README.md. Moved 2026-12-04 from the DSP library's tests/render_harness.cpp with the instruments.
+ *
+ *  Usage:  instrument_render <scenario> <out.wav> [arg]
+ *    analog <mode>        Pulsar's analog voice: 0 a seven-voice supersaw, 1 the ladder singing at 1 kHz
+ *    prism <mode>         an impulse in the left channel through Prism (0 IIR, 1 FIR) — stereo
+ *    trueposition <x>     an impulse through True Position, the source at x — stereo
+ */
+#include "synth_dsp.h"
+#include "pulsar/device/PulsarDevice.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+using namespace arstro;
+
+static std::unique_ptr<Device> makePart(const char *name)
+{
+    if (std::string(name) == "analog") return instrument::analogPart().create(instrument::analogPart());
+    const DeviceType *t = DeviceRegistry::part(name);
+    return t ? t->create(*t) : nullptr;
+}
+
+static const int kSampleRate = 48000;
+
+static int16_t toPcm(double s)
+{
+    if (s > 1.0) s = 1.0;
+    if (s < -1.0) s = -1.0;
+    return static_cast<int16_t>(std::lround(s * 32767.0));
+}
+
+static void writeWavMono16(const std::string &path, const std::vector<double> &samples, int sr)
+{
+    std::vector<int16_t> pcm(samples.size());
+    for (size_t i = 0; i < samples.size(); ++i) pcm[i] = toPcm(samples[i]);
+
+    const uint32_t dataBytes = static_cast<uint32_t>(pcm.size() * sizeof(int16_t));
+    const uint32_t byteRate = static_cast<uint32_t>(sr) * 1 * 2;
+    FILE *f = std::fopen(path.c_str(), "wb");
+    if (!f) { std::perror("fopen"); std::exit(2); }
+
+    auto u32 = [&](uint32_t v){ std::fwrite(&v, 4, 1, f); };
+    auto u16 = [&](uint16_t v){ std::fwrite(&v, 2, 1, f); };
+
+    std::fwrite("RIFF", 1, 4, f);  u32(36 + dataBytes);  std::fwrite("WAVE", 1, 4, f);
+    std::fwrite("fmt ", 1, 4, f);  u32(16);  u16(1);     // PCM
+    u16(1);                                              // mono
+    u32(static_cast<uint32_t>(sr));  u32(byteRate);  u16(2);  u16(16);
+    std::fwrite("data", 1, 4, f);  u32(dataBytes);
+    std::fwrite(pcm.data(), sizeof(int16_t), pcm.size(), f);
+    std::fclose(f);
+}
+
+static void writeWavStereo16(const std::string &path,
+                             const std::vector<double> &L, const std::vector<double> &R, int sr)
+{
+    const size_t frames = L.size();
+    std::vector<int16_t> pcm(frames * 2);
+    for (size_t i = 0; i < frames; ++i) { pcm[2 * i] = toPcm(L[i]); pcm[2 * i + 1] = toPcm(R[i]); }
+
+    const uint32_t dataBytes = static_cast<uint32_t>(pcm.size() * sizeof(int16_t));
+    const uint32_t byteRate = static_cast<uint32_t>(sr) * 2 * 2;
+    FILE *f = std::fopen(path.c_str(), "wb");
+    if (!f) { std::perror("fopen"); std::exit(2); }
+    auto u32 = [&](uint32_t v){ std::fwrite(&v, 4, 1, f); };
+    auto u16 = [&](uint16_t v){ std::fwrite(&v, 2, 1, f); };
+    std::fwrite("RIFF", 1, 4, f);  u32(36 + dataBytes);  std::fwrite("WAVE", 1, 4, f);
+    std::fwrite("fmt ", 1, 4, f);  u32(16);  u16(1);     // PCM
+    u16(2);                                              // stereo
+    u32(static_cast<uint32_t>(sr));  u32(byteRate);  u16(4);  u16(16);
+    std::fwrite("data", 1, 4, f);  u32(dataBytes);
+    std::fwrite(pcm.data(), sizeof(int16_t), pcm.size(), f);
+    std::fclose(f);
+}
+
+// Mono burst through the STEREO reverb; returns L and R (must decorrelate at width 1).
+// The registry's "analog" (REQ-analog-2, -3), A4 for 2 s. mode 0: a seven-voice supersaw at detune 0.9, all at the
+// centre, the filter off; mode 1: no oscillator, a breath of noise, the ladder at 1 kHz and full resonance.
+static std::vector<double> renderAnalog(double mode)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = makePart("analog");
+    d->setParam("volume", -6.0);
+    d->setParam("voice.drift", 0.0);
+    d->setParam("amp.sustain", 1.0);
+    if (mode < 0.5)
+    {
+        d->setParam("osc1.unison", 7); d->setParam("osc1.detune", 0.9); d->setParam("osc1.blend", 1.0);
+        d->setParam("osc1.spread", 0.0); d->setParam("filter.mode", 4);
+    }
+    else
+    {
+        d->setParam("osc1.level", 0.0); d->setParam("sub.noise", 0.001);
+        d->setParam("filter.cutoff", 1000.0); d->setParam("filter.res", 1.0);
+    }
+    d->noteOn(69, 127);
+    std::vector<Sample> L(2 * kSampleRate, 0.0), R(2 * kSampleRate, 0.0);
+    for (int at = 0; at < 2 * kSampleRate; at += 256)
+    {
+        Sample *o[2] = {L.data() + at, R.data() + at};
+        d->process(o, 2, std::min(256, 2 * kSampleRate - at));
+    }
+    return std::vector<double>(L.begin(), L.end());
+}
+
+// REQ-prism-1…4: an impulse in the LEFT channel alone (half mid, half side) through the registry's "prism" — a stereo
+// bell, a high shelf on the mid, a low cut on the side; mode = arg (0 IIR, 1 FIR). 0.5 s of each channel
+static void renderPrism(double mode, std::vector<double> &L, std::vector<double> &R)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("prism");
+    d->setParam("mode", mode);
+    d->setParam("band1.on", 1); d->setParam("band1.freq", 1000); d->setParam("band1.gain", 6); d->setParam("band1.q", 1);
+    d->setParam("band2.on", 1); d->setParam("band2.shape", 2); d->setParam("band2.freq", 5000); d->setParam("band2.gain", -6);
+    d->setParam("band2.hears", 1);
+    d->setParam("band3.on", 1); d->setParam("band3.shape", 3); d->setParam("band3.freq", 400); d->setParam("band3.hears", 2);
+    std::vector<Sample> l(24000, 0.0), r(24000, 0.0);
+    l[0] = 0.5;
+    for (size_t pos = 0; pos < l.size(); pos += 128)
+    {
+        Sample *io[2] = {l.data() + pos, r.data() + pos};
+        d->process(io, 2, (int)std::min<size_t>(128, l.size() - pos));
+    }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+
+// REQ-trueposition-1…6: an impulse through the registry's "trueposition" — a 4 × 3 × 5 m room, the source at x = arg
+// (−1 the left wall), level with the ears and between them front to back; the direct path alone, 0.5 s of each ear
+static void renderTruePosition(double x, std::vector<double> &L, std::vector<double> &R)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("trueposition");
+    d->setParam("room.x", 4.0);
+    d->setParam("room.y", 3.0);
+    d->setParam("room.z", 5.0);
+    d->setParam("source.x", x);
+    d->setParam("source.y", 0.0);
+    d->setParam("source.z", 0.0);
+    d->setParam("mix.wet", 0.0);
+    d->setParam("reverb.mix", 0.0);
+    std::vector<Sample> l(24000, 0.0), r(24000, 0.0);
+    l[0] = r[0] = 1.0;
+    for (size_t pos = 0; pos < l.size(); pos += 128)
+    {
+        Sample *io[2] = {l.data() + pos, r.data() + pos};
+        d->process(io, 2, (int)std::min<size_t>(128, l.size() - pos));
+    }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 3)
+    {
+        std::fprintf(stderr, "usage: %s <scenario> <out.wav> [arg]\n", argv[0]);
+        return 1;
+    }
+    const std::string scenario = argv[1], out = argv[2];
+    const double arg = argc > 3 ? std::atof(argv[3]) : 0.0;
+    if (scenario == "prism" || scenario == "trueposition")
+    {
+        std::vector<double> L, R;
+        if (scenario == "prism") renderPrism(arg, L, R);
+        else renderTruePosition(arg, L, R);
+        writeWavStereo16(out, L, R, kSampleRate);
+        return 0;
+    }
+    if (scenario == "analog")
+    {
+        writeWavMono16(out, renderAnalog(arg), kSampleRate);
+        return 0;
+    }
+    std::fprintf(stderr, "unknown scenario: %s\n", scenario.c_str());
+    return 1;
+}

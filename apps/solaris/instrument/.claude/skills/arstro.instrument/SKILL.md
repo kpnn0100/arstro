@@ -1,109 +1,142 @@
 ---
 name: arstro.instrument
-description: Use FIRST whenever an arstro instrument or effect is developed, changed, fixed, restyled or added — Pulsar, Drum Factory, True Position, Prism, or a new one (a reverb, compressor, limiter, delay, piano…). Says where each part of an instrument lives (its sound in the DSP library, its face and adapters in apps/solaris/instrument/<name>/, its VST3, its standalone), the order to work in (design options on localhost first, then DSP, registry, face, plugin, tests, docs), how they are named ("<Name> by arstro"), and that each instrument has its own skill — arstro.instrument.pulsar, .drumfactory, .trueposition, .prism — to load next. Invoke for "change Pulsar's filter", "Drum Factory's window", "True Position's reverb", "Prism's bands", "make a reverb", "add an effect to Solaris", "the plugin's editor".
+description: Use FIRST whenever an arstro instrument or effect is developed, changed, fixed, restyled or added — Pulsar, Drum Factory, True Position, Prism, or a new one (a reverb, compressor, limiter, delay, piano…). Each instrument is ONE folder, apps/solaris/instrument/<name>/ — its sound (dsp/), its device and parameters (device/), its face (face/), its VST3 with frozen ids (vst3/), its tests, docs and skill — built from the DSP library's building blocks and offered by Solaris through a generated catalog. Says where each part lives, the order of work (design options on localhost first), how they are named ("<Name> by arstro"), how to build, test and commit, and that each instrument has its own skill — arstro.instrument.pulsar, .drumfactory, .trueposition, .prism — to load next. Invoke for "change Pulsar's filter", "Drum Factory's window", "True Position's reverb", "Prism's bands", "make a reverb", "add an effect to Solaris", "the plugin's editor", "build the VST3".
 ---
 
 # arstro.instrument
 
-**Every arstro instrument and effect is ONE thing in up to four places.** This skill is the map and the order of
-work for all of them; each instrument's own skill (in its folder) holds what is particular to it — its files, its
-requirements, what the user decided about it, what is still open. **Load both: this one, then
+**Every arstro instrument and effect is ONE folder** — `apps/solaris/instrument/<name>/` — that builds its own library,
+its own VST3, its own tests, and is offered by Solaris by default. The user, 2026-12-04: *"make those instrument a source
+that can be build to vst3 and import to solaris as default so the structure is more clear"* (choosing that the sound
+moves INTO the folder, out of the DSP library). This skill is the map and the order of work for all of them; each
+instrument's own skill (in its folder) holds what is particular to it. **Load both: this one, then
 `arstro.instrument.<name>`.** For a new instrument, write its skill as part of the work (§5).
 
 > Invoke `arstro.rule` first, `arstro.rule.design` for any pixel, `arstro.rule.animation` for any motion,
-> `arstro.dsp.implement` for any sample of sound, `arstro.solaris.implement` for Solaris itself. This skill does not
-> repeat them; it says where they apply to an instrument.
+> `arstro.dsp.implement` for any sample of sound (its six rules bind an instrument's `dsp/` too), `arstro.solaris.implement`
+> for Solaris itself.
 
-## 1. Where an instrument lives
+## 1. One folder
 
-| part | where | rule |
+```
+apps/solaris/instrument/
+  CMakeLists.txt        ARSTRO_INSTRUMENTS (the defaults, in the order Solaris offers them), the catalog generator,
+                        arstro_instrument() / _tests() / _vst3(), the catalog, integration and plugin tests
+  tests/                catalogTests.cpp (every offered device: finite at both ends of every range, quiet on the audio
+                        path, groups titled), render.cpp + integration.py (the integration checks' harness and runner),
+                        vst3Equivalence.cpp (each plugin = its device, sample for sample), TestMain.cpp, helpers.py
+  <name>/
+    CMakeLists.txt      arstro_instrument(<name> dsp/… device/…), arstro_instrument_tests(<name> tests/…), include(vst3/plugin.cmake)
+    dsp/                its SOUND — built only from the DSP library's building blocks; README.md = its `## Math`
+    device/             its Device + DeviceType: every parameter once (the ONLY description of a parameter);
+                        `arstro::instrument::<name>()` returns its type — what a catalog calls
+    face/               <Name>Editor (host-free, behind <Name>Access), <Name>InSolaris.h (Solaris's access — included by
+                        app/widgets/DevicePanel.cpp only), <Name>InPlugin.h (the VST3 editor's — plugins/InstrumentEditor.cpp only)
+    vst3/plugin.cmake   arstro_instrument_vst3(<name> Arstro<Name> TYPE NAME CATEGORY PROCESSOR CONTROLLER) — ids FROZEN
+    tests/              <name>Tests.cpp (MiniTest), integration_checks.py (CHECKS, measured against dsp/README.md)
+    docs/               requirements.md (REQ-<name>-n), design-options.html (+ fonts link)
+    app/                its standalone, if it has one (Pulsar)
+    .claude/skills/arstro.instrument.<name>/SKILL.md
+```
+
+| what | where it is NOT any more | why |
 |---|---|---|
-| **its sound** | `core/DigitalSignalProcessing/src/<module>/` — the DSP library (a submodule, the user's own repo, branch `feature/1.0.0`) | ALL sound is here (the user, 2026-10: *"make sure all the core of those instruments and basic filters is in dsp"*). Never an oscillator, filter, envelope or effect in `apps/`. |
-| **its parameters** | `core/DigitalSignalProcessing/src/device/DeviceRegistry.cpp` — a `DeviceType` (name, label, kind, every parameter once) and its `Device` adapter | The registry is the ONLY description of a parameter. Solaris's addresses, `.slp` keys, API document, panels and the VST3's parameters are all read from it. |
-| **its face and adapters in Solaris** | `apps/solaris/instrument/<name>/` — the face (`<Name>Editor` / `PulsarDeck`), `<Name>InSolaris.h` (its access over the song's grammar, included by `app/widgets/DevicePanel.cpp` only), `<Name>InPlugin.h` (its access in the VST3 editor, included by `plugins/InstrumentEditor.cpp` only), its design-options page, its skill | The user asked (2026-12-04): *"put all instrument and effect inside solaris folder under sub folder name instrument"*. The face is host-free: it reads and edits through a `<Name>Access` interface; Solaris and the plugin each implement it. |
-| **its VST3** | `core/DigitalSignalProcessing/apps/vst3/` (`factory.cpp` frozen ids, `arstro_vst3_plugin(... kind)` in its CMakeLists) + the editor from `apps/solaris/plugins/` | Ids, once shipped, never change. The plugin's audio equals the device's render sample for sample (`vst3_equivalence`). |
-| **its standalone** | `apps/<name>/` — Pulsar only today | |
+| an instrument's sound, device, tests, REQ- lines | `core/DigitalSignalProcessing` | the DSP library is the BUILDING BLOCKS (filters, delays, reverbs, oscillators, envelopes, effects, FFT, `SpectrumTap`), the `Device` framework (`device/Device.h`, `DeviceKit.h` — `num`, `choice`, `Binding`, `specsOf`, `lin`, `runChannels`; `DeviceRegistry::part()`) and the generic VST3 wrapper. It OFFERS no instrument (REQ-device-14 amended). |
+| the list of offered devices | `DeviceRegistry.cpp` | a host's CATALOG defines `DeviceRegistry::types()`, `find()`, `create()` — generated by `arstro_instrument_catalog(out names…)`: Solaris links `arstro_instruments` (all of `ARSTRO_INSTRUMENTS`); each plugin and each instrument's tests link a catalog of that instrument alone |
+| a plugin's identity | `core/.../apps/vst3/factory.cpp` | `vst3/plugin.cmake` in the instrument; the wrapper takes TYPE, NAME, CATEGORY and the ids as compile definitions |
 
-Shared Solaris pieces an instrument plugs into (not moved, shared by all): `app/widgets/DevicePanel` (builds the face for
-the type), `FloatWindow` (sizes and fixes its window), `ParamMenu` (a value's right-click menu), `AnalogFace` +
-`FaceLayouts.h` (Pulsar's generated face), `app/Theme.h` (tokens; an instrument's own hues as a named namespace —
-`neon::`, `gyrus::`, `prism::` — each with a written reason).
+A new BUILDING BLOCK an instrument needs (a new filter topology, a compressor core) is made in the DSP library under
+`arstro.dsp.implement`, then used from the instrument's `dsp/`. An instrument's `dsp/` may compose blocks; it never
+copies one.
+
+Shared Solaris pieces an instrument plugs into: `app/widgets/DevicePanel` (builds the face for the type),
+`FloatWindow` (sizes and fixes its window), `ParamMenu` (a value's right-click menu), `AnalogFace` + `FaceLayouts.h`
+(Pulsar's generated face), `app/Theme.h` (tokens; an instrument's own hues as a named namespace — `neon::`, `gyrus::`,
+`prism::` — each with a written reason), `presets/<type>/` (factory presets, Solaris's store).
 
 ## 2. Naming
 
-**An instrument is arstro's.** Its name everywhere is `<Label> by arstro` — the VST3's name (`ARSTRO_PLUGIN_NAME`),
-vendor `arstro`, its Solaris window's title and its panel header (R-UI-30). The strip it sits on is shown as WHERE it
-sits — `on Pulsar` — never as its owner (the user, 2026-12-04: *"why true position and prism have name pulsar, it should
-belong to arstro"* — the window had read "Prism — Pulsar", the strip being named after its instrument). A registry
-`name` is lower-case one word (`prism`), its `label` the product name (`Prism`).
+**An instrument is arstro's.** Its name everywhere is `<Label> by arstro` — the VST3's NAME, vendor `arstro`, its
+Solaris window's title and its panel header (R-UI-30). The strip it sits on is shown as WHERE it sits — `on Pulsar` —
+never as its owner (the user, 2026-12-04: *"why true position and prism have name pulsar, it should belong to arstro"*).
+A registry `name` is lower-case one word (`prism`) and is the folder's name; its `label` the product name (`Prism`); its
+bundle `Arstro<Name>`.
 
 ## 3. The order of work
 
 **A NEW instrument or effect — the user's way, every time so far:**
 1. **Design options first, on localhost** (the user, Prism: *"give me option for design first, it need to be clean and
-   follow arstro theme in local host"*). A self-contained live page `apps/solaris/instrument/<name>/design-options.html`
+   follow arstro theme in local host"*). A self-contained live page `apps/solaris/instrument/<name>/docs/design-options.html`
    (three or four options sharing one state, real gestures, the Arstro tokens, the suite fonts by a `fonts` symlink to
-   `../../../cosmo/assets/fonts`), served with `python3 -m http.server <port> --bind 127.0.0.1` from that folder, checked
+   `../../../../cosmo/assets/fonts`), served with `python3 -m http.server <port> --bind 127.0.0.1` from that folder, checked
    with a headless Chrome screenshot (`DISPLAY= google-chrome --headless=new …`). Never publish it (keep work local).
    Recommend one; list what you assumed. **Build nothing until the user picks.** Their pick usually adds features —
    put them in the page, then build.
-2. **The sound** in the DSP library under `arstro.dsp.implement`: compose existing modules first, `## Math` in the
-   module README, unit tests (`unittest/<name>Tests.cpp`, registered in `buildSynthTests.sh` AND `CMakeLists.txt`),
-   an integration check in `tests/run_integration.py` that measures the math, `REQ-<name>-n` in `docs/requirements.md`,
-   `docs/design.md` + `docs/architecture.puml`. Mutants seen red. Commit and push the submodule FIRST.
-3. **The registry entry** — every parameter a parameter (the user, Prism: *"expose all param so that i can link …
-   using formula of solaris"*). A list that varies in use (bands, slots) is a FIXED list of slots with an `on` switch:
-   hosts store parameter ids. `DeviceRegistry::types()` lists it — update `deviceTests.cpp`'s list and REQ-device-14.
-4. **Solaris**: it appears in "+ Effect" / as an instrument with no code (law 1). Its own face in
-   `apps/solaris/instrument/<name>/`: `<Name>Editor.{h,cpp}` behind `<Name>Access`, `<Name>InSolaris.h`, wired in
-   `DevicePanel::build` and `FloatWindow` (one fixed size). Every value eased toward the host's, a value in the hand
-   drawn as it is, every transition testable mid-tween; a value right-clicked opens `ParamMenu` (`Access::menu`); words
-   through `tr`/`say`/`N_` and `lang/vi.strings`. A UI test that clicks the published geometry and catches each
-   transition mid-tween; frames written and LOOKED at.
-5. **Its skill**: `apps/solaris/instrument/<name>/.claude/skills/arstro.instrument.<name>/SKILL.md`, shaped like the
-   others (§6). Add it to the table in §7.
-6. **The VST3** (`ArstroName.vst3`, `<Name> by arstro`, a new kind and frozen ids) with `<Name>InPlugin.h`, validator,
-   equivalence test, `editorTests.cpp`.
-7. **Docs in the same commits**: Solaris `REQUIREMENTS.md` (R- line, the user's words quoted), `docs/requirements.md`
+2. **The folder**: `<name>/CMakeLists.txt` and the name added to `ARSTRO_INSTRUMENTS` (its place in that list is its
+   place in Solaris's "+ Effect" / instrument list).
+3. **The sound** in `<name>/dsp/` under `arstro.dsp.implement`'s rules: compose the library's blocks first, `## Math` in
+   `dsp/README.md`, unit tests in `tests/`, an integration check in `tests/integration_checks.py` (and its scenario in
+   `instrument/tests/render.cpp`) that measures the math, `REQ-<name>-n` in `docs/requirements.md`.
+4. **Its device** in `<name>/device/` — every parameter a parameter (the user, Prism: *"expose all param so that i can
+   link … using formula of solaris"*). A list that varies in use (bands, slots) is a FIXED list of slots with an `on`
+   switch: hosts store parameter ids. `arstro::instrument::<name>()` returns its `DeviceType`; the catalog tests check
+   it like every other.
+5. **Solaris**: it appears in "+ Effect" / as an instrument with no other code. Its own face in `<name>/face/`:
+   `<Name>Editor` behind `<Name>Access`, `<Name>InSolaris.h`, wired in `DevicePanel::build` and `FloatWindow` (one
+   fixed size). Every value eased toward the host's, a value in the hand drawn as it is, every transition testable
+   mid-tween; a value right-clicked opens `ParamMenu` (`Access::menu`); words through `tr`/`say`/`N_` and
+   `lang/vi.strings` (the words test reads `instrument/*/face`). A UI test that clicks the published geometry and catches
+   each transition mid-tween; frames written and LOOKED at.
+6. **Its VST3**: `vst3/plugin.cmake` with NEW ids (`python3 -c "import uuid; …"`, then frozen), `<Name>InPlugin.h` and
+   its face in `plugins/InstrumentEditor`, a scene in `tests/vst3Equivalence.cpp`, a test in
+   `plugins/tests/editorTests.cpp`. The validator test is declared for it automatically.
+7. **Its skill**: `<name>/.claude/skills/arstro.instrument.<name>/SKILL.md`, shaped like the others (§6); add it to §7.
+8. **Docs in the same commit**: Solaris `REQUIREMENTS.md` (R- line, the user's words quoted), `docs/requirements.md`
    (DR with file anchors), `docs/PROGRESS.md` (NEXT), `app/NOTES.md` (every control's command line), the API document
    regenerated AFTER the final build (`build/apps/solaris/cli/solaris-cc api --json|--md`).
 
-**CHANGING an instrument**: load its skill; find the layer the change belongs to (a sound → DSP; a parameter → the
-registry; how it looks or is handled → its folder); amend the R-/REQ- line in place with the user's words; change; test
-at the lowest level that proves it; update its skill's "state" section.
+**CHANGING an instrument**: load its skill; find the part the change belongs to (a sound → `dsp/`; a parameter →
+`device/`; how it looks or is handled → `face/`; its plugin → `vst3/`); amend the R-/REQ- line in place with the user's
+words; change; test at the lowest level that proves it; update its skill's "Decided" / "Open" sections.
 
-## 4. Verify
+## 4. Build and verify
 
-- DSP: `bash core/DigitalSignalProcessing/unittest/buildSynthTests.sh` (0 failed), `python3 tests/run_integration.py`.
-- Solaris: `cmake --build build -j 8`, then **`DISPLAY= ctest --test-dir build -R solaris`** — never a window on `:1`
-  (the user's desktop). One UI test: `cd build/apps/solaris/app && DISPLAY= ./solaris_app_ui_tests --only <test>`;
-  frames land in `/tmp/solaris_ui_tests/<rig name>/`.
+- `cmake --build build -j 8` builds every instrument's library, its tests, its plugin (`build/vst3/Arstro<Name>.vst3`) and
+  Solaris. `cmake --build build --target vst3_install` copies the plugins to `~/.vst3`.
+- `DISPLAY= ctest --test-dir build -R 'instrument|vst3|editor'` — `instrument_<name>` (its unit tests),
+  `instrument_catalog`, `instrument_integration`, `vst3_validate_<name>`, `vst3_equivalence`, `solaris_plugin_editor`.
+  Then `-R solaris` — **never** a window on `:1` (the user's desktop): always `DISPLAY=`. One UI test:
+  `cd build/apps/solaris/app && DISPLAY= ./solaris_app_ui_tests --only <test>`; frames in `/tmp/solaris_ui_tests/<rig>/`.
+- The DSP library alone: `bash core/DigitalSignalProcessing/unittest/buildSynthTests.sh`,
+  `python3 core/DigitalSignalProcessing/tests/run_integration.py` — it builds and passes with no instrument.
 - Real-time tests (`test_the_cpu_in_the_song_bar`, `test_an_input_on_another_device_follows_the_clock`,
   `test_a_port_on_another_device_follows_the_clock`) fail under heavy machine load; re-run before blaming a change.
 - `build/` is Debug at -O2 — keep it.
 
 ## 5. Commit
 
-DSP submodule first (`feature/1.0.0`, push), then the umbrella (`main`): another session leaves files STAGED in the
-umbrella (apps/interstellar/*) — commit through a temporary index (`GIT_INDEX_FILE=… git read-tree HEAD`, add your
-files, commit), `git reset -- <your files>`, `git pull --rebase --autostash`, push, then re-`git add` their files. A
-requirements table (request item → R- id → status) in every commit message.
+A change to a building block: the DSP submodule first (`feature/1.0.0`, push), then the umbrella (`main`). A change
+inside an instrument's folder is the umbrella's alone. Another session leaves files STAGED in the umbrella
+(apps/interstellar/*) — commit through a temporary index (`GIT_INDEX_FILE=… git read-tree HEAD`, `git add -A -- <your
+paths>`, commit), `git reset -- <your paths>`, `git pull --rebase --autostash`, push, then re-`git add` their files. A
+requirements table (request item → R-/REQ- id → status) in every commit message. `.claude/skills/arstro.dsp.implement`
+in the umbrella is a symlink into the DSP repo: commit it there.
 
 ## 6. An instrument's skill holds
 
-What it is and the user's words that made it · every file of it (DSP, registry, Solaris folder, plugin, VST3 ids,
-standalone, presets, docs) · its requirement ids · its tests · what the user decided (looks picked, behaviour
-chosen) · how to make the usual changes · what is unverified or waiting on the user. **Keep it current: a change to the
-instrument that its skill does not reflect is unfinished.**
+What it is and the user's words that made it · its folder's files and what lives outside it (Solaris's shared pieces,
+presets) · its VST3 ids · its requirement ids · its tests · what the user decided (looks picked, behaviour chosen) · how
+to make the usual changes · what is unverified or waiting on the user. **Keep it current: a change to the instrument
+that its skill does not reflect is unfinished.**
 
 ## 7. The instruments
 
-| skill | registry | kind | Solaris folder |
+| skill | name | kind | plugin |
 |---|---|---|---|
-| `arstro.instrument.pulsar` | `pulsar` | instrument | `instrument/pulsar/` (+ the standalone `apps/pulsar/`) |
-| `arstro.instrument.drumfactory` | `drumfactory` | instrument | `instrument/drumfactory/` |
-| `arstro.instrument.trueposition` | `trueposition` | effect | `instrument/trueposition/` |
-| `arstro.instrument.prism` | `prism` | effect | `instrument/prism/` |
+| `arstro.instrument.pulsar` | `pulsar` | instrument (+ the standalone `pulsar/app/`) | `ArstroPulsar.vst3` |
+| `arstro.instrument.drumfactory` | `drumfactory` | instrument | `ArstroDrumFactory.vst3` |
+| `arstro.instrument.trueposition` | `trueposition` | effect | `ArstroTruePosition.vst3` |
+| `arstro.instrument.prism` | `prism` | effect | `ArstroPrism.vst3` |
 
 The user's larger goal (2026-12-04): remake their song **Sugary Side** in Solaris; they ask for the missing effects one
 at a time (reverb, compressor, limiter / master chain, delay, a sampled piano are still to come), design options first.

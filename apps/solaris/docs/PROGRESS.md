@@ -17,6 +17,11 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-04 (one folder each).** `[x]` every instrument WHOLE in `apps/solaris/instrument/<name>/` — sound, device,
+face, VST3, tests, docs, skill; the DSP library is the building blocks and offers nothing; Solaris offers the catalog of
+`ARSTRO_INSTRUMENTS` (R-UI-30 amended, R-DSP-1/-2 amended). `[x]` `ArstroPrism.vst3`. `[!]` Prism's plugin not tried in a
+third-party host; it draws no spectrum.
+
 **2026-12-04 (instruments).** `[x]` every instrument's Solaris side in `apps/solaris/instrument/<name>/`; a
 window names our device `<Name> by arstro — on <strip>` (R-UI-30); skills `arstro.instrument` + `arstro.instrument.<name>`
 (pulsar, drumfactory, trueposition, prism) in those folders — keep each current with its instrument.
@@ -52,7 +57,7 @@ loop the midi" also meant a clip dragged longer than its pattern repeating it (R
 **2026-12-03 (later), the user's second list.** `[x]` Drum Factory: 157 recipes in nine kinds, the list by kind (R-UI-27; DSP
 REQ-drumfactory-7). `[x]` Pulsar: 181 presets in seven feature folders (Pulsar P-PRESET-2); its window short (672) and of
 one size (R-UI-26); Delete Instrument on a track's menu (R-LANE-6). `[x]` Pulsar's compact layout — the user picked B without the piano; built
-(Pulsar P-UI-10, `apps/pulsar/PulsarCompact.*`; standalone only). `[!]` unverified on a real touch screen. Nothing heard by ear.
+(Pulsar P-UI-10, `apps/solaris/instrument/pulsar/app/PulsarCompact.*`; standalone only). `[!]` unverified on a real touch screen. Nothing heard by ear.
 
 **2026-12-03, only Pulsar and Drum Factory (R-INST-16; DSP REQ-device-14).** `[x]` The user, asked: delete every other
 instrument fully, and the effects too. The DSP registry offers the two; Solaris's defaults, metronome, menus, grammar
@@ -100,11 +105,11 @@ flat list a type — sixty-two rows for Pulsar: a submenu a category is the next
 - `[x]` **R-UI-20** pages that fit, selectors, lamp keys, screens that take the spare height. DR-UI-20. D-31 found and
   closed. `solaris_plugin_editor` 8, `solaris_app_ui` 110, whole tree 82 of 82.
 - `[x]` **R-INST-14 amended** thirteen slots, the wavetable layer, LFO 2 / 3, four macros, the matrix; twenty presets.
-- `[x]` **The look — R-UI-21.** Shown five options (`apps/pulsar/docs/face-options.html`), the user chose festival
+- `[x]` **The look — R-UI-21.** Shown five options (`apps/solaris/instrument/pulsar/app/docs/face-options.html`), the user chose festival
   neon; the Neon skin is Pulsar's, in Solaris, the plugin and the application. DR-UI-21. Thirty presets now.
 - `[!]` Still unverified: every preset by ear; the window and the plugin's editor live.
 
-**2026-12-02, Pulsar (R-INST-14, R-UI-19, R-VST-9; DSP REQ-pulsar-1…4, REQ-vst-8; the application in `apps/pulsar`).**
+**2026-12-02, Pulsar (R-INST-14, R-UI-19, R-VST-9; DSP REQ-pulsar-1…4, REQ-vst-8; the application in `apps/solaris/instrument/pulsar/app`).**
 - `[x]` **R-INST-14** the DSP library's `pulsar` here with no Solaris code; rack off = the analog synth byte for byte;
   ten factory presets for future bass, dubstep, melodic dubstep and festival trap. DR-INST-14. `solaris_service` 131.
 - `[x]` **R-UI-19** the Hardware skin of the generated face, for Pulsar. DR-UI-19. `solaris_app_ui` 110; shot
@@ -1243,7 +1248,7 @@ good UI UX, physical base (math base) and follow music industrial standard / lea
   oversampled and latent, and Pulsar's latency must stay the voice's. (c) The 2.5D look is a SKIN of the generated
   face, not a hand-laid panel: every parameter the DSP library adds still appears with no UI code (law 2), and every
   test of the face's behaviour covers it. (d) The skin is Pulsar's only — the other instruments keep the flat face
-  until the user asks. (e) The old `apps/pulsar` (a UI mock-up with no sound, 2 563 lines) was removed, not migrated:
+  until the user asks. (e) The old `apps/solaris/instrument/pulsar/app` (a UI mock-up with no sound, 2 563 lines) was removed, not migrated:
   nothing in it was the registry's. (f) The VST3 wrapper now warms the device on activation and forwards the host's
   tempo (DSP REQ-vst-8) — both needed by an instrument with effects inside.
 

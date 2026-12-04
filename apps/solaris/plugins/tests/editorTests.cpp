@@ -13,7 +13,7 @@
 #include "widgets/AnalogFace.h"
 #include "base/AudioConfig.h"
 #include "equalizer/StateVariableFilter.h"
-#include "instrument/DrumFactory.h"
+#include "drumfactory/dsp/DrumFactory.h"
 #include "../../../cosmo/widgets/SliderRow.h"
 #include <cairo/cairo.h>
 #include <cmath>
@@ -518,6 +518,34 @@ namespace
         pass("True Position's plugin editor is the user's plugin's face, one size; the cube's source and a knob are the host's edits of their parameters (R-UI-28)");
     }
 
+    void test_prisms_editor_is_its_face()
+    {
+        // R-UI-29, REQ-prism-8: Prism's plugin opens on Prism's face, at its one size; a double-click on the plot lights the
+        // first band that is off — the host's edits of its parameters; IIR | FIR is the host's edit of `mode`
+        using arstro::solaris_ui::PrismEditor;
+        Rig r("prism");
+        r.settle();
+        PrismEditor *e = r.editor.prism();
+        double w = 0, h = 0;
+        r.editor.preferredSize(w, h);
+        assert(e && w == PrismEditor::kWidth && h == PrismEditor::kHeight && r.editor.fixedSize());
+        const auto &t = *arstro::DeviceRegistry::find("prism");
+        const int on = t.paramIndex("band1.on"), freq = t.paramIndex("band1.freq"), mode = t.paramIndex("mode");
+        const double ox = e->x.value(), oy = e->y.value();
+        r.rec.performed.clear();
+        r.click(ox + e->xOf(1000.0), oy + e->yOf(6.0));
+        r.click(ox + e->xOf(1000.0), oy + e->yOf(6.0));
+        r.settle();
+        bool lit = false;
+        for (const auto &pv : r.rec.performed) lit |= pv.first == on && pv.second > 0.5;
+        assert(lit && r.access.value(on) == 1.0 && std::fabs(r.access.value(freq) - 1000.0) < 15.0 && e->litBands() == 1);
+        const artboard::Rect m = e->modeRect(1);
+        r.click(ox + m.x + 0.5 * m.w, oy + m.y + 0.5 * m.h);
+        r.settle();
+        assert(r.access.value(mode) == 1.0);
+        pass("Prism's plugin editor is Prism's face, one size; a band added on the plot and FIR chosen are the host's edits of its parameters (R-UI-29)");
+    }
+
     void test_drum_factorys_list_shows_a_kind_at_a_time()
     {
         // R-UI-27 (user request 2026-12-03: "add a lot more base preset, more like punchy kick, dubstep kick, hi hat, snare,
@@ -655,6 +683,7 @@ int main()
 {
     test_drum_factorys_editor_draws_in_tune();
     test_true_positions_editor_is_the_plugins_face();
+    test_prisms_editor_is_its_face();
     test_drum_factorys_list_shows_a_kind_at_a_time();
     test_pulsars_editor_is_the_machine();
     test_a_drag_is_the_hosts_edit_with_the_shared_mapping();

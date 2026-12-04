@@ -1,6 +1,6 @@
 ---
 name: arstro.instrument.prism
-description: Use when developing, changing or fixing Prism (Prism by arstro), the equaliser — its bands, mid/side, IIR/FIR, the output spectrum, its face (the plot, the ±12/±24 scale, the band inspector, the right-click parameter menu), a band's gain bound to a side chain (`ch_1.level`), or its coming VST3. Load arstro.instrument first. Lists every file of Prism (DSP src/equalizer/Prism, registry `prism`, apps/solaris/instrument/prism/), its requirement ids, tests, the user's decisions and what is still open.
+description: Use when developing, changing or fixing Prism (Prism by arstro), the equaliser — its bands, mid/side, IIR/FIR, the output spectrum, its face (the plot, the ±12/±24 scale, the band inspector, the right-click parameter menu), a band's gain bound to a side chain (`ch_1.level`), or its VST3 (ArstroPrism.vst3). Load arstro.instrument first. Lists every file of its folder, apps/solaris/instrument/prism/ (dsp, device, face, vst3, tests, docs), its requirement ids, tests, the user's decisions and what is still open.
 ---
 
 # arstro.instrument.prism — Prism by arstro
@@ -19,26 +19,29 @@ show option for param"*.
 
 ## Files
 
-| part | file |
+| part | file (in `apps/solaris/instrument/prism/`) |
 |---|---|
-| sound | `core/DigitalSignalProcessing/src/equalizer/Prism.{h,cpp}` — math `src/equalizer/README.md` (P1)–(P12); a band is a `Biquad` (B1)–(B10) |
-| spectrum | `core/DigitalSignalProcessing/src/spectral/SpectrumTap.{h,cpp}` — `Device::spectrumTap()`, a shared handle the render thread writes |
-| registry | `src/device/DeviceRegistry.cpp` — `PrismDevice`, type `prism`: `mode` (iir·fir), `gain` (dB), `band1…24` × `on`, `shape`, `freq`, `gain`, `q`, `hears` = 146 parameters |
-| face | `apps/solaris/instrument/prism/PrismEditor.{h,cpp}` behind `PrismAccess` (value, set, spectrum, address, bound, live, menu) — 1000 × 432 |
-| in Solaris | `apps/solaris/instrument/prism/PrismInSolaris.h` (`SolarisPrismAccess`); wired in `DevicePanel::build` / `layout`, `FloatWindow` (size) |
+| sound | `dsp/Prism.{h,cpp}` — math `dsp/README.md` (P1)–(P12); a band is the library's `Biquad` (B1)–(B10) |
+| spectrum | the DSP library's `spectral/SpectrumTap` — `Device::spectrumTap()`, a shared handle the render thread writes |
+| device | `device/PrismDevice.cpp` — `instrument::prism()`: `mode` (iir·fir), `gain` (dB), `band1…24` × `on`, `shape`, `freq`, `gain`, `q`, `hears` = 146 parameters |
+| face | `face/PrismEditor.{h,cpp}` behind `PrismAccess` (value, set, spectrum, address, bound, live, menu) — 1000 × 432 |
+| in Solaris | `face/PrismInSolaris.h` (`SolarisPrismAccess`); wired in `DevicePanel::build` / `layout`, `FloatWindow` (size) |
+| in its plugin | `face/PrismInPlugin.h` (`PluginPrismAccess`: the host's edits; no formulas, no menu, no spectrum) |
 | spectrum path | `engine/Engine::deviceTap` → `SolarisService::mLiveTaps` / `deviceSpectrum` → `AppHooks::deviceSpectrum` → `FloatWindow` → `DevicePanel::readSpectrum` |
-| side chain | `<strip>.level` in formulas: `core/Bindings.cpp levelRead`, `core/Compile.cpp` (`g.levels`), `engine/Expr.h` (`varSlots`, `kLevelAttackMs` 2, `kLevelReleaseMs` 120), `engine/Engine.cpp` (`StripState::level`) |
-| colours | `apps/solaris/app/Theme.h` `prism::` — stereo the foreground, mid the accent, side cyan `0x4FB8D6` |
-| design page | `apps/solaris/instrument/prism/design-options.html` (options A–D; D chosen) |
-| VST3 | NONE yet |
+| side chain | `<strip>.level` in formulas: Solaris's `core/Bindings.cpp levelRead`, `core/Compile.cpp` (`g.levels`), `engine/Expr.h` (`varSlots`, `kLevelAttackMs` 2, `kLevelReleaseMs` 120), `engine/Engine.cpp` (`StripState::level`) |
+| colours | Solaris's `app/Theme.h` `prism::` — stereo the foreground, mid the accent, side cyan `0x4FB8D6` |
+| its plugin | `vst3/plugin.cmake` — `ArstroPrism.vst3`, "Prism by arstro", kFxEQ, ids 0157EBC4-7CE444AB-A4FF4779-CFCA26E5 / 6CF8C0AA-177E4B39-AEC49DEA-21447C26 (FROZEN, new 2026-12-04) |
+| requirements | `docs/requirements.md` (REQ-prism-1…8) |
+| design page | `docs/design-options.html` (options A–D; D chosen) |
 
-**Requirements.** DSP REQ-prism-1…7 (`core/DigitalSignalProcessing/docs/requirements.md`). Solaris R-FX-20 (the device),
+**Requirements.** REQ-prism-1…7 (`core/DigitalSignalProcessing/docs/requirements.md`). Solaris R-FX-20 (the device),
 R-UI-29 (the face, amended for the right-click menu), R-AUTO-15 (`<strip>.level`), R-UI-30 (named "by arstro").
 As built: DR-FX-20, DR-UI-29, DR-AUTO-15 in `apps/solaris/docs/requirements.md`.
 
-**Tests.** DSP `unittest/prismTests.cpp` (10), `tests/run_integration.py check_prism_curve`. Solaris
+**Tests.** `tests/prismTests.cpp` (ctest `instrument_prism`), `tests/integration_checks.py` (`check_prism_curve`);
+`vst3_validate_prism`, `vst3_equivalence` (FIR, a band moved and one switched off the grid); Solaris
 `test_prisms_window_is_its_face` (uiTests), `test_a_formula_reads_a_strips_level` (serviceTests),
-`test_mixer_matrix_effects_and_device_panel` (the "+ Effect" menu lists True Position then Prism).
+`test_mixer_matrix_effects_and_device_panel`; plugin `test_prisms_editor_is_its_face`.
 
 ## Decided (do not undo without the user)
 
@@ -55,7 +58,7 @@ As built: DR-FX-20, DR-UI-29, DR-AUTO-15 in `apps/solaris/docs/requirements.md`.
 
 ## Usual changes
 
-- **A new band shape**: `Prism::Shape` + `typeOf` (a `Biquad` type) in the DSP, the registry's `shape` choices, the
+- **A new band shape**: `Prism::Shape` + `typeOf` (a `Biquad` type) in `dsp/`, the `shape` choices in `device/PrismDevice.cpp`, the
   face's `kShapeNames` and its 2 × 3 shape grid (`shapeRect`), vi.strings, (P2) in the README, a case in
   `Prism_a_band_is_its_biquad`.
 - **Steeper cuts (24 / 48 dB/oct)**: cascade the band's biquad (a `slope` parameter per band), the curve
@@ -66,7 +69,7 @@ As built: DR-FX-20, DR-UI-29, DR-AUTO-15 in `apps/solaris/docs/requirements.md`.
 ## Open / unverified
 
 - NOT heard by the user; the window not tried by hand in the live app.
-- No `ArstroPrism.vst3` (needs a new kind and frozen ids, `PrismInPlugin.h` with a `PrismAccess` over `ParamAccess`,
-  the spectrum from the plugin's own device).
+- `ArstroPrism.vst3` built (2026-12-04) and equal to the device; NOT tried in a third-party host. In the plugin the face
+  draws no spectrum (the editor holds no handle on the processor's device) and offers no formulas or menu.
 - Not built: typing a value, an output-gain control on the face (the `gain` parameter exists), a level of the master or
   a port, a choice of the level's attack / release.
