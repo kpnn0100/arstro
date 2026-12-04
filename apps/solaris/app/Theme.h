@@ -158,5 +158,23 @@ namespace solaris_ui
         inline artboard::Color a(artboard::Color c, double alpha) { c.a = alpha; return c; }
         inline artboard::Color glass(double alpha) { return artboard::Color{1.0, 1.0, 1.0, alpha}; }
     }
+
+    // True Position's face (R-UI-28) — the colours of the user's own plugin (kpnn0100/TruePosition, colorTheme.cpp), kept so
+    // the port looks like what they made: a domain adaptation, not decoration — three room axes to tell apart at a glance
+    // (x teal, y magenta, z orange; the reverb's decay red), over a near-black chassis. Nothing outside that face uses them.
+    namespace gyrus
+    {
+        inline artboard::Color background() { return artboard::Color::hex(0x0E0F10); }
+        inline artboard::Color card() { return artboard::Color::hex(0x141517); }       // JUCE's background.brighter(0.02)
+        inline artboard::Color white() { return artboard::Color::hex(0xD4D4D4); }      // its whiteColor (212)
+        inline artboard::Color greyDark() { return artboard::Color::hex(0x323232); }   // its grayColorDark (50)
+        inline artboard::Color knobTrack() { return artboard::Color::hex(0x2A2C2F); }  // background.brighter(0.2): a knob's unlit arc
+        inline artboard::Color axis(int k)                                             // its mainColor[0 … 3]
+        {
+            static const unsigned c[4] = {0x42D6BE, 0xC74A99, 0xC7704A, 0xED4E39};
+            return artboard::Color::hex(c[k < 0 ? 0 : k > 3 ? 3 : k]);
+        }
+        inline artboard::Color a(artboard::Color c, double alpha) { c.a = alpha; return c; }
+    }
 }
 }

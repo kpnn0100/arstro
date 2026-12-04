@@ -8007,6 +8007,144 @@
           "log": false
         }
       ]
+    },
+    {
+      "type": "trueposition",
+      "label": "True Position",
+      "kind": "effect",
+      "summary": "A sound placed in a room: heard by two ears at the room's centre — straight from where it is, from its six images in the walls, and through a reverb — each path delayed by its length over the speed of sound, quieter by its distance and shadowed by the head.",
+      "params": [
+        {
+          "name": "room.x",
+          "label": "Width",
+          "unit": "m",
+          "min": 1.0,
+          "max": 40.0,
+          "default": 2.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "room.y",
+          "label": "Height",
+          "unit": "m",
+          "min": 1.0,
+          "max": 40.0,
+          "default": 2.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "room.z",
+          "label": "Depth",
+          "unit": "m",
+          "min": 1.0,
+          "max": 40.0,
+          "default": 2.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "source.x",
+          "label": "Left / Right",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.6,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "source.y",
+          "label": "Down / Up",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.6,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "source.z",
+          "label": "Back / Front",
+          "unit": "",
+          "min": -1.0,
+          "max": 1.0,
+          "default": 0.6,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "mix.dry",
+          "label": "Dry",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "mix.wet",
+          "label": "Wet",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.5,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "reverb.mix",
+          "label": "Reverb",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.5,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "reverb.decay",
+          "label": "Decay",
+          "unit": "ms",
+          "min": 1000.0,
+          "max": 6000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "cut.low",
+          "label": "Low Cut",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 10000.0,
+          "default": 200.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "cut.high",
+          "label": "High Cut",
+          "unit": "Hz",
+          "min": 10000.0,
+          "max": 20000.0,
+          "default": 19000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "keepgain",
+          "label": "Keep Gain",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        }
+      ]
     }
   ],
   "notation": {

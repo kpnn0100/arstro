@@ -1,5 +1,6 @@
 #include "DevicePanel.h"
 #include "DrumFactoryEditor.h"
+#include "TruePositionEditor.h"
 #include "PulsarDeck.h"
 #include "../../../../core/DigitalSignalProcessing/src/util/SampleText.h" // the one codec (DSP REQ-drumfactory-6)
 #include "FaceLayouts.h"
@@ -196,6 +197,30 @@ namespace solaris_ui
     /** R-UI-24: Drum Factory's face over Solaris's grammar — a value the model's, an edit one `set` line, a drawn sound
      *  ONE `device draw` line (kept as a file beside the song: undo gives the sound before), a key `note preview`. The
      *  sound is the host's decode of the device's sample; its revision moves when the model names another file. */
+    /** R-UI-28: True Position's face edits the song's device — each step ONE `set` line of what it moved. */
+    class SolarisPositionAccess : public PositionAccess
+    {
+    public:
+        explicit SolarisPositionAccess(DevicePanel &p) : mP(p) {}
+        double value(const std::string &param) const override
+        {
+            if (const auto *d = mP.model())
+                for (const auto &pm : d->params)
+                    if (pm.name == param) return pm.value;
+            return 0.0;
+        }
+        void set(const std::vector<std::pair<std::string, double>> &values) override
+        {
+            if (!mP.onCommand || values.empty()) return;
+            std::string line = "set";
+            for (const auto &kv : values) line += " " + mP.mDevice + "." + kv.first + "=" + storeText(kv.second, false);
+            mP.onCommand(line);
+        }
+
+    private:
+        DevicePanel &mP;
+    };
+
     class SolarisDrumAccess : public DrumAccess
     {
     public:
@@ -347,6 +372,16 @@ namespace solaris_ui
 
     void DevicePanel::build(const solaris::DeviceModel &d)
     {
+        if (d.type == "trueposition" && analogFace)
+        {
+            // R-UI-28: the user's own plugin's face — in the list's place
+            mPositionAccess = std::make_shared<SolarisPositionAccess>(*this);
+            mPosition = std::make_shared<TruePositionEditor>(*mPositionAccess);
+            addChild(mPosition);
+            mBody->visible = false;
+            mBuilt = true;
+            return;
+        }
         if (d.type == "drumfactory" && analogFace)
         {
             // R-UI-24: a drum drawn by hand has its own face — in the list's place
@@ -462,6 +497,12 @@ namespace solaris_ui
     {
         const double W = width.value(), H = height.value();
         const double bodyH = std::max(0.0, H - bodyTop());
+        if (mPosition)
+        {
+            mPosition->x.set(std::max(0.0, std::floor((W - TruePositionEditor::kWidth) * 0.5))); // R-UI-28: one size, centred
+            mPosition->y.set(bodyTop());
+            return;
+        }
         if (mDrum)
         {
             // its own size, centred: the window's size never moves a control (R-UI-24)

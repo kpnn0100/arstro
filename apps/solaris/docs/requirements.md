@@ -4793,3 +4793,17 @@ seen red), uiTests `test_a_clip_is_trimmed_from_its_left_edge`.
 "bars a – b" by the song's meter; `flags` adds `--from --to`; the Export click adds " - <range name>" to the suggested name
 (`mRangeNames`). Test: uiTests `test_the_export_sheet_is_one_render_line` (four ranges, the Drop's line and file name, the
 choice kept).
+
+### DR-UI-28 True Position's face (R-UI-28, R-INST-16 amended, 2026-12-04)
+
+`app/widgets/TruePositionEditor.{h,cpp}` behind `PositionAccess` (value by name; `set` of several values at once): the cards
+(`padCard`, `sizeCard`, `mixCard`, `reverbCard`, `cutCard`), `cubeDims` + `project` (XyzPad's projection, zRatio
+(1/√2)/(1/√2 + 2)), `paintPad`, `paintSize` (CleanSlider), `paintKnob` (LookAndFeelOfTruePosition's rotary, 1.2π … 2.8π),
+`paintBoxIcon`; ranges and tapers from `DeviceRegistry::find("trueposition")`; `mShown` eased (kCatchUpMs) toward the host,
+`mHand` the value in the hand. `Theme.h` `gyrus::` (the plugin's colorTheme.cpp). Solaris: `DevicePanel` builds it for
+`trueposition` (`SolarisPositionAccess`: one `set` line of every value moved), `FloatWindow` opens it at its size, fixed.
+The plugin: `plugins/InstrumentEditor` (`PluginPositionAccess`: begin / perform / end per value); the umbrella links the
+editor into `arstro_vst3_trueposition`. Tests: uiTests `test_true_positions_window_is_the_plugins_face` (the + Effect menu,
+the source dot where the projection puts it and the pointer's while dragged, Shift for depth, a room slider, a knob and
+its double-click, Keep gain eased, a shell's value eased; frames looked at), `test_mixer_matrix_effects_and_device_panel`
+(the menu's one effect); plugin editorTests `test_true_positions_editor_is_the_plugins_face`.

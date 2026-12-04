@@ -170,6 +170,7 @@ helpers it borrows.
 | Mixer dock › the wheel over a page, plain or Shift | its strips sideways (R-MIX-21); nothing scrolls down — a card is the dock's height |
 | Timeline › a clip's LEFT edge dragged | `clip trim <ac> --start <beats>` at the release (R-CLIP-12); a point at an automation clip's start is still the curve's |
 | File › Export… › Range | `render … --from <beats> --to <beats>` — the loop region or a marker's section (R-EXPORT-2) |
+| True Position's window › the cube dragged (Shift: depth) · a room slider · a knob · Keep gain | `set <dv>.source.x=… <dv>.source.y=…` (one line a step) · `set <dv>.room.x=…` · `set <dv>.reverb.mix=…` (double-click: its default) · `set <dv>.keepgain=…` (R-UI-28) |
 | Piano roll › the loop key beside ▶ | the view's (`loopRect`, `loopPlay`): nothing sent; ▶ then sends `transport play --clip <ac> --loop` |
 | Piano roll › right button pressed on the grid and drawn across notes (R-ROLL-17) | at the release ONE `notes delete <pt> "<pitch@beat> …"` (`note delete` for one); `erasing()` while held |
 | Piano roll › a note made or moved WHILE THE SONG PLAYS | its edit line only — no `note preview` (R-ROLL-7 amended); the engine is kept (R-PLAY-4) |

@@ -534,6 +534,14 @@
 "Id" = "ID";
 "what a formula names" = "tên mà công thức dùng";
 "Range" = "Khoảng";
+"dry" = "khô";
+"wet" = "ướt";
+"reverb" = "vang";
+"decay" = "tắt dần";
+"Low cut" = "Cắt trầm";
+"High cut" = "Cắt bổng";
+"Keep gain" = "Giữ âm lượng";
+"Shift: front / back" = "Shift: trước / sau";
 "Made from" = "Tạo từ";
 "made from nothing" = "không tạo từ gì";
 "Length" = "Độ dài";

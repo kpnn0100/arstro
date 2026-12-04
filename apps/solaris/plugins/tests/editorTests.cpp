@@ -489,6 +489,35 @@ namespace
         pass("Pulsar's editor: 40 modules on four pages, the first a DESIGNED layout a wider window does not move; Env 1…3 a stack with a tab each; LFO 1's badge dragged onto the cutoff takes a matrix slot (one edit of three values), its dot sets the amount and clears it; a tab fades its page in; the rack in the signal's order; a selector stepped and dragged (R-INST-14, R-UI-20, R-UI-21, R-UI-22)");
     }
 
+    void test_true_positions_editor_is_the_plugins_face()
+    {
+        // R-UI-28, REQ-trueposition-7: True Position's plugin opens on the user's own plugin's face, at its one size; the
+        // cube's source dragged is the host's edit of source.x and source.y; a knob dragged up, of its parameter
+        using arstro::solaris_ui::TruePositionEditor;
+        Rig r("trueposition");
+        r.settle();
+        TruePositionEditor *e = r.editor.position();
+        double w = 0, h = 0;
+        r.editor.preferredSize(w, h);
+        assert(e && w == TruePositionEditor::kWidth && h == TruePositionEditor::kHeight && r.editor.fixedSize());
+        const auto &t = *arstro::DeviceRegistry::find("trueposition");
+        const int sx = t.paramIndex("source.x"), sy = t.paramIndex("source.y"), rev = t.paramIndex("reverb.mix");
+        const auto p = e->sourcePoint();
+        const double ox = e->x.value(), oy = e->y.value();
+        r.rec.performed.clear();
+        r.drag(ox + p.x, oy + p.y, ox + p.x - 50.0, 6);
+        bool x = false;
+        for (const auto &pv : r.rec.performed) x |= pv.first == sx && pv.second < 0.6;
+        assert(x && r.access.value(sx) < 0.6 && std::fabs(r.access.value(sy) - 0.6) < 1e-9);
+        const artboard::Rect k = e->knobRect(TruePositionEditor::Reverb);
+        r.rec.performed.clear();
+        r.dragV(ox + k.x + 0.5 * k.w, oy + k.y + 0.5 * k.h, oy + k.y + 0.5 * k.h - 40.0, 4);
+        bool knob = false;
+        for (const auto &pv : r.rec.performed) knob |= pv.first == rev;
+        assert(knob && r.access.value(rev) > 0.6);
+        pass("True Position's plugin editor is the user's plugin's face, one size; the cube's source and a knob are the host's edits of their parameters (R-UI-28)");
+    }
+
     void test_drum_factorys_list_shows_a_kind_at_a_time()
     {
         // R-UI-27 (user request 2026-12-03: "add a lot more base preset, more like punchy kick, dubstep kick, hi hat, snare,
@@ -625,6 +654,7 @@ namespace
 int main()
 {
     test_drum_factorys_editor_draws_in_tune();
+    test_true_positions_editor_is_the_plugins_face();
     test_drum_factorys_list_shows_a_kind_at_a_time();
     test_pulsars_editor_is_the_machine();
     test_a_drag_is_the_hosts_edit_with_the_shared_mapping();

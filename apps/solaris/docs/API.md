@@ -1063,3 +1063,23 @@ A drum you draw: one sample — drawn by hand, edited, or rendered from a kick r
 | `fade.shape` | smooth · linear · fast · slow | smooth |
 | `volume` | -60.0 … 6.0 dB | -6.0 dB |
 | `velocity` | 0.0 … 1.0 | 0.5 |
+
+### `trueposition` — True Position (effect)
+
+A sound placed in a room: heard by two ears at the room's centre — straight from where it is, from its six images in the walls, and through a reverb — each path delayed by its length over the speed of sound, quieter by its distance and shadowed by the head.
+
+| parameter | range | default |
+|---|---|---|
+| `room.x` | 1.0 … 40.0 m | 2.0 m |
+| `room.y` | 1.0 … 40.0 m | 2.0 m |
+| `room.z` | 1.0 … 40.0 m | 2.0 m |
+| `source.x` | -1.0 … 1.0 | 0.6 |
+| `source.y` | -1.0 … 1.0 | 0.6 |
+| `source.z` | -1.0 … 1.0 | 0.6 |
+| `mix.dry` | 0.0 … 1.0 | 1.0 |
+| `mix.wet` | 0.0 … 1.0 | 0.5 |
+| `reverb.mix` | 0.0 … 1.0 | 0.5 |
+| `reverb.decay` | 1000.0 … 6000.0 ms | 1000.0 ms |
+| `cut.low` | 20.0 … 10000.0 Hz | 200.0 Hz |
+| `cut.high` | 10000.0 … 20000.0 Hz | 19000.0 Hz |
+| `keepgain` | off · on | off |

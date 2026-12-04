@@ -17,6 +17,10 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-04 (True Position).** `[x]` the user's JUCE plugin ported: DSP `trueposition` (REQ-trueposition-1…7), in Solaris's
+"+ Effect" with its own face (R-UI-28, R-INST-16 amended), and `ArstroTruePosition.vst3` with the same face. `[!]` not heard
+by the user, not opened by hand in a live window or a third-party host.
+
 **2026-12-04 (later).** `[x]` a clip's start trimmed from its left edge — audio, MIDI, automation (R-CLIP-12); `[x]` a range
 exported — the loop region or a marker's section (R-EXPORT-2).
 

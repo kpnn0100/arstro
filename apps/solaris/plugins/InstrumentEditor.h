@@ -19,6 +19,7 @@
 #pragma once
 #include "widgets/DevicePanel.h"
 #include "widgets/DrumFactoryEditor.h"
+#include "widgets/TruePositionEditor.h"
 #include "input/GestureRecognizer.h"
 #include "device/Device.h"
 #include <map>
@@ -120,6 +121,7 @@ namespace solaris_ui
         PadGrid *pads() { return mPads.get(); }
         /** R-UI-24: Drum Factory's own face, in the panel's place (nullptr for every other type). */
         DrumFactoryEditor *drum() { return mDrum.get(); }
+        TruePositionEditor *position() { return mPosition.get(); } // R-UI-28: True Position's face
         const solaris::AppModel &model() const { return mModel; }
         const DeviceType &type() const { return mType; }
 
@@ -135,6 +137,8 @@ namespace solaris_ui
         std::shared_ptr<PadGrid> mPads;
         std::unique_ptr<DrumAccess> mDrumAccess;
         std::shared_ptr<DrumFactoryEditor> mDrum;
+        std::unique_ptr<PositionAccess> mPositionAccess;
+        std::shared_ptr<TruePositionEditor> mPosition;
         artboard::GestureRecognizer mRecognizer;
         solaris::AppModel mModel;
         std::vector<double> mShown;     // the values the model was built from

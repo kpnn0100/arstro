@@ -12,6 +12,7 @@
 #include "../../widgets/SettingsSheet.h"
 #include "../../widgets/DevicePanel.h"
 #include "../../widgets/DrumFactoryEditor.h"
+#include "../../widgets/TruePositionEditor.h"
 #include "../../widgets/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
 #include "../../widgets/VideoPanel.h"
@@ -523,6 +524,109 @@ static void test_midi_clips_are_made_looped_moved_and_listed()
     r.settle();
     assert(sentLine(r, "pattern delete pt_5"));
     pass("MIDI clips: a double-click on a track makes one there (its menu too); an end dragged is the pointer's, one `set .length` on release, a shell's eases; moved onto another track it plays through it; the Song tab lists the MIDI, New MIDI grows in, a pattern dropped on a track or below plays through the right instrument, unplayed off a track says so, a double-click opens its roll (R-CLIP-6…8, R-BROWSE-4)");
+}
+
+static void test_true_positions_window_is_the_plugins_face()
+{
+    // R-UI-28 (user request 2026-12-04: "bring it to arstro and solaris using artboard … the style of it is
+    // GyrusSpaceJuceComponent"): True Position in Solaris's "+ Effect" menu; its window the user's plugin's face — the
+    // cube pad, the room's sliders, the knobs, Keep gain — each gesture `set` lines of its parameters; a value set from a
+    // shell eases there
+    using arstro::solaris_ui::TruePositionEditor;
+    sltest::Rig r("ui-truepos", 1440, 900);
+    r.cmd("project new " + r.song("Room") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");      // ch_2, dv_1
+    r.settle();
+    // the dock's "+ Effect" offers it — the registry's one effect
+    auto &d = r.app->project().dock();
+    r.click(world(d, d.chipRect("ch_2", 1)));
+    r.settle();
+    auto &menu = r.app->menu();
+    int at = -1;
+    for (int i = 0; i < menu.itemCount(); ++i)
+        if (menu.item(i).label == "True Position") at = i;
+    assert(menu.isOpen() && at >= 0);
+    r.click(menu.itemRect(at));
+    r.settle();
+    assert(sentLine(r, "device add ch_2 --type trueposition"));
+    std::string dv;
+    for (const auto &s : r.svc->model().strips)
+        if (s.id == "ch_2")
+            for (const auto &x : s.devices)
+                if (x.type == "trueposition") dv = x.id;
+    assert(!dv.empty());
+    auto &wl = r.app->project().windows();
+    wl.openDevice(dv);
+    r.settle();
+    auto *p = wl.devicePanel(dv);
+    TruePositionEditor *e = p ? p->position() : nullptr;
+    assert(e && wl.window("dev:" + dv)->width.value() >= TruePositionEditor::kWidth);
+    auto get = [&](const std::string &param) {
+        for (const auto &s : r.svc->model().strips)
+            for (const auto &x : s.devices)
+                if (x.id == dv)
+                    for (const auto &pm : x.params)
+                        if (pm.name == param) return pm.value;
+        return -99.0;
+    };
+    // the defaults, as the plugin's: a 2 m room, the source at 0.6 each way — the white dot where the cube puts it
+    const auto s0 = e->sourcePoint(), w0 = e->project(0.6, 0.6, 0.6);
+    assert(std::fabs(s0.x - w0.x) < 1e-6 && std::fabs(s0.y - w0.y) < 1e-6);
+    r.write(r.dir + "/true-position.png");
+    // the pad: dragged left and down, the source follows the pointer exactly — ONE `set` line a step, x and y together
+    const artboard::Rect pad = world(*e, e->padRect());
+    auto dot = [&] { const auto w = world(*e, artboard::Rect{e->sourcePoint().x, e->sourcePoint().y, 0, 0}); return artboard::Point{w.x, w.y}; };
+    const artboard::Point sp = dot();
+    const size_t n0 = r.sent.size();
+    r.drag(sp.x, sp.y, sp.x - 60.0, sp.y + 40.0, 6, false);
+    const auto held = dot();
+    assert(std::fabs(held.x - (sp.x - 60.0)) < 1.0 && std::fabs(held.y - (sp.y + 40.0)) < 1.0); // the dot is the pointer's
+    r.app->pointer(2, sp.x - 60.0, sp.y + 40.0, 0, r.now);
+    r.settle();
+    bool both = false;
+    for (size_t i = n0; i < r.sent.size(); ++i) both |= contains(r.sent[i], dv + ".source.x=") && contains(r.sent[i], dv + ".source.y=");
+    assert(both && get("source.x") < 0.6 && get("source.y") < 0.6 && std::fabs(get("source.z") - 0.6) < 1e-9);
+    // Shift: back and front
+    const double z0 = get("source.z");
+    const auto sp2 = dot();
+    r.drag(sp2.x, sp2.y, sp2.x + 30.0, sp2.y - 30.0, 4, true, true);
+    r.settle();
+    assert(get("source.z") > z0);
+    (void)pad;
+    // a room slider: the width dragged to the right; its thumb follows, the cube grows wide
+    const artboard::Rect th = world(*e, e->sizeThumb(0)), tr = world(*e, e->sizeRect(0));
+    r.drag(cx(th), cy(th), cx(th) + 0.25 * tr.w, cy(th), 6);
+    r.settle();
+    assert(get("room.x") > 10.0 && get("room.y") == 2.0);
+    // a knob: dragged up, the reverb turns up; double-clicked, its default
+    const artboard::Rect k = world(*e, e->knobRect(TruePositionEditor::Reverb));
+    r.drag(cx(k), cy(k), cx(k), cy(k) - 40.0, 4);
+    r.settle();
+    assert(get("reverb.mix") > 0.65);
+    r.app->pointer(1, cx(k), cy(k), 0, r.now);
+    r.app->pointer(0, cx(k), cy(k), 0, r.now);
+    r.app->pointer(2, cx(k), cy(k), 0, r.now + 20.0);
+    r.app->pointer(0, cx(k), cy(k), 0, r.now + 60.0);
+    r.app->pointer(2, cx(k), cy(k), 0, r.now + 80.0);
+    r.settle();
+    assert(std::fabs(get("reverb.mix") - 0.5) < 1e-9);
+    // Keep gain: one click, on — its words light orange, eased (caught on the way)
+    r.click(world(*e, e->keepGainRect()));
+    r.frame();
+    r.frame();
+    assert(get("keepgain") == 1.0 && e->keepGainLit() > 0.0 && e->keepGainLit() < 1.0);
+    r.settle();
+    assert(e->keepGainLit() == 1.0);
+    // a value set from a shell (an agent, undo) EASES there — never a jump
+    r.cmd("set " + dv + ".cut.low=2000");
+    r.frame();
+    r.frame();
+    const double mid = e->shown("cut.low");
+    assert(mid > 200.0 && mid < 2000.0);
+    r.settle();
+    assert(std::fabs(e->shown("cut.low") - 2000.0) < 1e-6);
+    r.write(r.dir + "/true-position-moved.png");
+    pass("True Position (R-UI-28): in the dock's + Effect menu; its window the plugin's face — the source dot where the cube puts it, dragged (Shift: back / front) as `set` lines of its parameters, the room's width by its slider, a knob turned and double-clicked home, Keep gain lit (eased); a shell's value eases there");
 }
 
 static void test_drum_factorys_window_draws_through_the_grammar()
@@ -1341,10 +1445,10 @@ static void test_mixer_matrix_effects_and_device_panel()
     r.cmd("project new " + r.song("Matrix") + ".slp --bpm 120");
     r.cmd("clip add --instrument pulsar --at 0 --length 4");  // ch_2
     r.settle();
-    // + Effect with nothing scanned: said, nothing to pick (R-INST-16: our own effects are gone)
+    // + Effect with nothing scanned: our own effect alone (R-INST-16 amended, R-UI-28: True Position)
     r.click(world(r.app->project().dock(), r.app->project().dock().chipRect("ch_2", r.app->project().dock().chipSlots("ch_2") - 1)));
     r.settle();
-    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 1 && !r.app->menu().item(0).enabled);
+    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 1 && r.app->menu().item(0).label == "True Position" && r.app->menu().item(0).enabled);
     r.click(5.0, 790.0);
     r.settle();
     r.cmd("plugins scan");
@@ -8644,6 +8748,7 @@ int main(int argc, char **argv)
     RUN(test_browser_tabs_and_sample_drag);
     RUN(test_instrument_drop_and_clip_drag);
     RUN(test_an_instruments_face_is_an_analog_panel);
+    RUN(test_true_positions_window_is_the_plugins_face);
     RUN(test_drum_factorys_window_draws_through_the_grammar);
     RUN(test_pulsars_face_is_a_machine);
     RUN(test_pulsars_window_is_the_standalones);

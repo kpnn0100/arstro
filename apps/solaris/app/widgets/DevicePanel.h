@@ -43,7 +43,9 @@ namespace solaris_ui
     class ParamIds;
     class AnalogFace;
     class DrumFactoryEditor;
+    class TruePositionEditor;
     class SolarisDrumAccess;
+    class SolarisPositionAccess;
     class SolarisPulsarHost;
     class PulsarDeckView;
     class PulsarDeck;
@@ -132,6 +134,7 @@ namespace solaris_ui
         /** R-INST-15: the sound a device holds, from the host (Drum Factory's face draws and edits it). */
         std::function<bool(const std::string &device, std::vector<float> &mono, double &rate)> readSample;
         DrumFactoryEditor *drum() const { return mDrum.get(); }  // R-UI-24: Drum Factory's face, in the list's place
+        TruePositionEditor *position() const { return mPosition.get(); } // R-UI-28: True Position's face, likewise
         std::function<double()> idsAmount;                      // View › Show IDs, eased by the screen (R-UI-11)
         double idsShown() const { return idsAmount ? idsAmount() : 0.0; }
 
@@ -143,6 +146,7 @@ namespace solaris_ui
     private:
         friend class ParamBody;
         friend class SolarisDrumAccess;
+        friend class SolarisPositionAccess;
         friend class SolarisPulsarHost;
         const solaris::DeviceModel *model() const;
         void build(const solaris::DeviceModel &d);
@@ -156,6 +160,8 @@ namespace solaris_ui
         std::shared_ptr<AnalogFace> mFace;  // an instrument's face, in the rows' place (R-UI-12)
         std::shared_ptr<SolarisDrumAccess> mDrumAccess;
         std::shared_ptr<DrumFactoryEditor> mDrum; // R-UI-24
+        std::shared_ptr<TruePositionEditor> mPosition; // R-UI-28
+        std::shared_ptr<SolarisPositionAccess> mPositionAccess;
         std::shared_ptr<SolarisPulsarHost> mPulsarHost; // R-UI-25
         std::shared_ptr<PulsarDeck> mDeck;
         std::shared_ptr<PulsarDeckView> mDeckView;

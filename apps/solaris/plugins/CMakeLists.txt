@@ -26,7 +26,7 @@ target_include_directories(solaris_instrument_editor PUBLIC ${CMAKE_CURRENT_SOUR
 target_link_libraries(solaris_instrument_editor PUBLIC solaris_app arstro_dsp)
 set_target_properties(solaris_instrument_editor solaris_app artboard_core solaris_strings PROPERTIES POSITION_INDEPENDENT_CODE ON) # solaris_strings: the panel's words (R-ACCESS-2; the plugin draws in English — no setting reaches it)
 
-foreach(plugin arstro_vst3_pulsar arstro_vst3_drumfactory) # R-VST-10, R-VST-11: the plugins, each its own face
+foreach(plugin arstro_vst3_pulsar arstro_vst3_drumfactory arstro_vst3_trueposition) # R-VST-10, R-VST-11, R-UI-28: the plugins, each its own face
   target_sources(${plugin} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/X11View.cpp)
   target_compile_definitions(${plugin} PRIVATE ARSTRO_VST3_EDITOR=1)
   target_include_directories(${plugin} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${SL_VST3_DIR} ${X11_INCLUDE_DIR})

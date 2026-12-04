@@ -125,7 +125,9 @@ OSC."*
   offers the effects another maker's plugins scanned (R-VST-6), or says there are none; the demo songs (R-SVC-9…17) and
   the Prelude are deleted; the shipped templates are remade of Pulsar and Drum Factory (their reverb in Pulsar's rack).
   The rack, sends, keys, latency compensation and bypass stay — for plugins and the effects to come. **Conflict noted:**
-  a key (R-MIX-15) is heard by no built-in device now; the audit says so.
+  a key (R-MIX-15) is heard by no built-in device now; the audit says so. **AMENDED (user request, 2026-12-04: *"Here is my trueposition … bring it to arstro and solaris using artboard and native
+  dsp of arstro"*): and ONE effect, True Position — the user's own plugin ported (DSP REQ-trueposition-1…7, R-UI-28); the
+  dock's "+ Effect" offers it before any scanned plugin.**
 - **R-INST-17 A drum by name** ✅ (DR-INST-17) (2026-12-03, found writing a song from a script: Drum Factory's 157 drums
   could be chosen only in its window). `device recipes [kind]` lists them, `<kind>: <name>` a line (reading: not an
   edit); `device draw <dv> --recipe "<name>"` makes one the device's sound — rendered at the song's rate, kept beside the
@@ -2101,6 +2103,17 @@ a process is the host's (law 12).
   two steps (wrapping), its recipes under it, eighteen rows, the wheel scrolling a longer kind (a thumb says where); a
   tuned drum shows its note, another where it is from. A row clicked is that drum, as before (one `device draw`).
 
+- **R-UI-28 True Position's window is the user's plugin's face** ✅ (DR-UI-28) (user request, 2026-12-04: *"bring it to arstro
+  and solaris using artboard … the style of it is here https://github.com/kpnn0100/GyrusSpaceJuceComponent — the goal is
+  porting from juce to arstro framework"*). True Position's window — in Solaris and as its VST3 plugin's editor — is the
+  JUCE editor redrawn on Artboard, at its size (1000 × 340, fixed) and in its colours (`gyrus::`, a domain adaptation:
+  three room axes): the XyzPad cube in oblique projection, its hidden edges dashed, the axes' colours at its near corner,
+  guide lines from the source to the walls, the source a white dot and the listener a teal one, the nearer drawn over
+  (drag: left / right, down / up; Shift: back / front); three CleanSliders for the room's width, height and depth, each
+  in its axis's colour with its metres and a box icon either end (Ctrl finer); the rotary knobs dry, wet, reverb, decay
+  (its milliseconds on a leader), low cut, high cut (a drag up or right; Ctrl finer; double-click its default); Keep gain
+  as its words, orange when on. Every control is a registry parameter (law 2); each gesture step is ONE `set` line of what
+  it moved (a host's begin / perform / end in the plugin); a value changed elsewhere eases there.
 ## R-NFR — non-functional — 📋 SPECIFIED
 
 - **R-NFR-1 Performance:** a 64-strip project renders faster than real time on a laptop (was

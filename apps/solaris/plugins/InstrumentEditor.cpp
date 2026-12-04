@@ -18,6 +18,30 @@ namespace solaris_ui
     {
         /** R-UI-24: Drum Factory's face over the plugin's parameters and its sound — a value by its registry name, an
          *  edit the host's (begin, perform, end), a drawn sound the controller's (and its root, one more edit). */
+        /** R-UI-28: True Position's face edits the plugin's parameters — each value one begin / perform / end, so a host
+         *  records the gesture as automation. */
+        class PluginPositionAccess : public PositionAccess
+        {
+        public:
+            PluginPositionAccess(const DeviceType &t, ParamAccess &a) : mT(t), mA(a) {}
+            double value(const std::string &p) const override { const int i = mT.paramIndex(p); return i >= 0 ? mA.value(i) : 0.0; }
+            void set(const std::vector<std::pair<std::string, double>> &values) override
+            {
+                for (const auto &kv : values)
+                {
+                    const int i = mT.paramIndex(kv.first);
+                    if (i < 0) continue;
+                    mA.begin(i);
+                    mA.perform(i, kv.second);
+                    mA.end(i);
+                }
+            }
+
+        private:
+            const DeviceType &mT;
+            ParamAccess &mA;
+        };
+
         class PluginDrumAccess : public DrumAccess
         {
         public:
@@ -76,12 +100,21 @@ namespace solaris_ui
             mPanel->visible = false;
             mRoot->addChild(mDrum);
         }
+        if (type.name == "trueposition")
+        {
+            // R-UI-28: the user's own plugin's face, in the panel's place
+            mPositionAccess = std::make_unique<PluginPositionAccess>(type, access);
+            mPosition = std::make_shared<TruePositionEditor>(*mPositionAccess);
+            mPanel->visible = false;
+            mRoot->addChild(mPosition);
+        }
         mRecognizer.setSink([this](const Gesture &g) { mRoot->onGesture(g); });
         refresh();
     }
 
     void InstrumentEditor::preferredSize(double &w, double &h)
     {
+        if (mPosition) { w = TruePositionEditor::kWidth; h = TruePositionEditor::kHeight; return; } // R-UI-28: one size
         if (mDrum) { w = DrumFactoryEditor::kWidth; h = DrumFactoryEditor::kHeight; return; } // a designed face: one size
         mPanel->advance(0.0); // built from the model the constructor bound
         if (AnalogFace *f = mPanel->face())
@@ -95,7 +128,7 @@ namespace solaris_ui
         h = kHeight;
     }
 
-    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPanel->bare; }
+    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPosition != nullptr || mPanel->bare; }
 
     void InstrumentEditor::setSize(double w, double h)
     {
@@ -343,6 +376,11 @@ namespace solaris_ui
         mPanel->width.set(mW);
         mPanel->height.set(mH);
         mPanel->layout();
+        if (mPosition)
+        {
+            mPosition->x.set(std::max(0.0, std::floor((mW - TruePositionEditor::kWidth) * 0.5)));
+            mPosition->y.set(std::max(0.0, std::floor((mH - TruePositionEditor::kHeight) * 0.5)));
+        }
         if (mDrum)
         {
             // its own size, centred in a larger window: the window's size never moves a control (R-UI-24)
