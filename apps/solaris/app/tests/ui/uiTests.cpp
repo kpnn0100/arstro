@@ -997,9 +997,40 @@ static void test_the_export_sheet_is_one_render_line()
     r.key(27);
     r.settle();
     assert(!ex.isOpen());
+    // R-EXPORT-2 (user request 2026-12-04: "should be able to select a range of a song to export"): the Range row —
+    // the whole song, the loop region, each marker's section, in bars; its choice is `--from` / `--to`, its name in the file's
+    assert(ex.optionCount(ES::kRange) == 1 && ex.optionLabel(ES::kRange, 0) == "The whole song");
+    r.cmd("marker add Drop --at 16 --length 16");                     // bars 5 – 9
+    r.cmd("marker add Intro --at 0");                                 // a point: its section runs to the next marker
+    r.cmd("transport loop 4 12");                                     // bars 2 – 4
+    r.settle();
+    r.click(world(ms, ms.titleRect(0)));
+    r.settle();
+    r.click(world(ms, ms.itemRect(0, rowOf(ms, 0, "Export\xE2\x80\xA6"))));
+    r.settle();
+    assert(ex.optionCount(ES::kRange) == 4 && ex.controlRect(ES::kRange).y < ex.controlRect(ES::kFormat).y); // first: what the rest is of
+    assert(ex.optionLabel(ES::kRange, 1) == "The loop region \xE2\x80\x94 bars 2 \xE2\x80\x93 4");
+    assert(ex.optionLabel(ES::kRange, 2) == "Intro \xE2\x80\x94 bars 1 \xE2\x80\x93 5" && ex.optionLabel(ES::kRange, 3) == "Drop \xE2\x80\x94 bars 5 \xE2\x80\x93 9");
+    pick(ES::kRange, 3);
+    r.settle();
+    const std::string drop = "--format flac --from 16 --to 32 --rate 44100 --bits 24 --normalize -14 --ceiling -1 --stems all";
+    assert(ex.flags() == drop);
+    r.click(ex.exportRect());
+    r.settle();
+    assert(suggested == "Mixdown - Drop.flac" && r.sent.back() == "render --out \"" + r.dir + "/Mixdown out.flac\" " + drop);
+    r.click(world(ms, ms.titleRect(0)));
+    r.settle();
+    r.click(world(ms, ms.itemRect(0, rowOf(ms, 0, "Export\xE2\x80\xA6"))));
+    r.settle();
+    assert(ex.shownValue(ES::kRange) == "Drop \xE2\x80\x94 bars 5 \xE2\x80\x93 9");       // as it was left
+    pick(ES::kRange, 1);
+    r.settle();
+    assert(contains(ex.flags(), "--from 4 --to 12"));
+    r.key(27);
+    r.settle();
     pass("Export (R-EXPORT-1): File › Export… fades in; MP3 brings its quality up and greys the bit depth (eased, inert); rate, "
          "quality, loudness (its ceiling with it) and stems make ONE render line after the host's save dialog; FLAC moves a float "
-         "depth to 24-bit; Escape closes");
+         "depth to 24-bit; Escape closes. Range (R-EXPORT-2): the whole song, the loop region and each marker's section in bars, `--from` / `--to`, the section in the file's name");
 }
 
 static void test_meters_and_the_loudness_window()
@@ -3260,6 +3291,59 @@ static void test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last()
     r.settle();
     assert(roll.clickVel() == 45);
     pass("The roll copies by Shift-drag (R-ROLL-12): a note or the selection, ONE `notes add` keeping each copy's length, velocity and chance, the copy look eased in with Shift — once seen in a drag it stays a copy, Shift let go or not — the copies selected; without Shift it moves. A click makes a note like the note last pressed (R-ROLL-14), following a shell's edit of it, kept once it is gone");
+}
+
+static void test_a_clip_is_trimmed_from_its_left_edge()
+{
+    // R-CLIP-12 (user request 2026-12-04: "automation, clip, midi … should be able to shrink from left side not just from
+    // right side"): the left edge in hand — the start follows the pointer on the grid, the end stays; let go, ONE
+    // `clip trim`; a note clip and an automation clip alike
+    sltest::Rig r("ui-trim", 1280, 800);
+    r.cmd("project new " + r.song("Trim") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 4 --length 8");          // ac_1: beats 4 … 12
+    r.cmd("notes add pt_1 \"C4@0:1 E4@1:1 G4@2:1 B4@3:1\"");
+    r.cmd("auto create ch_2.gain");
+    std::string au;
+    for (const auto &c : r.svc->model().clips)
+        if (c.kind == "automation") au = c.id;
+    r.cmd("set " + au + ".length=8");
+    r.cmd("clip move " + au + " --at 4");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    const artboard::Rect origin = world(tl, artboard::Rect{0, 0, 0, 0});
+    auto bx = [&](double b) { return origin.x + tl.beatToX(b); };
+    for (const std::string id : {std::string("ac_1"), au})
+    {
+        const artboard::Rect c0 = world(tl, tl.clipRect(id));
+        const double right = c0.right();
+        double y = cy(c0); // (on an automation clip, away from a point at its start: a point there is the curve's)
+        if (id == au)
+        {
+            const double py = world(tl, artboard::Rect{0, tl.autoPointAt(au, 0).y, 0, 0}).y;
+            if (std::fabs(py - y) < 14.0) y = py + (py < y ? 14.0 : -14.0);
+        }
+        r.app->pointer(1, c0.x + 2.0, y, 0, r.now);
+        r.frame();
+        assert(r.app->cursor() == arstro::solaris_ui::Cursor::ResizeH); // the grip says so
+        const size_t sent = r.sent.size();
+        r.drag(c0.x + 2.0, y, bx(6.0) + 1.0, y, 6, false);
+        const artboard::Rect mid = world(tl, tl.clipRect(id));
+        assert(std::fabs(mid.x - bx(6.0)) < 1.0 && std::fabs(mid.right() - right) < 1.0); // the start in hand, the end where it was
+        assert(r.sent.size() == sent);                                // nothing sent until it is let go
+        r.app->pointer(2, bx(6.0) + 1.0, y, 0, r.now);
+        r.frame();
+        assert(r.sent.back() == "clip trim " + id + " --start 6");
+        r.settle();
+        const auto *c = [&]() -> const arstro::solaris::ClipModel * { for (const auto &x : r.svc->model().clips) if (x.id == id) return &x; return nullptr; }();
+        assert(c && c->at == 6.0 && c->length == 6.0 && c->offset == 2.0);
+        const artboard::Rect after = world(tl, tl.clipRect(id));
+        assert(std::fabs(after.x - bx(6.0)) < 1.0 && std::fabs(after.right() - right) < 1.0);
+    }
+    // the right edge still takes the end
+    const artboard::Rect c1 = world(tl, tl.clipRect("ac_1"));
+    r.drag(c1.right() - 2.0, cy(c1), bx(10.0) - 1.0, cy(c1), 6);
+    assert(r.sent.back() == "set ac_1.length=4");
+    pass("A clip's left edge (R-CLIP-12): the grip shows; the start follows the pointer on the grid and the end stays; let go, ONE `clip trim --start` — a note clip and an automation clip, each begun further into what it plays; the right edge still sets the length");
 }
 
 static void test_the_dock_cards_fit_its_height()
@@ -8604,6 +8688,7 @@ int main(int argc, char **argv)
     RUN(test_an_instrument_is_deleted_from_its_menu);
     RUN(test_an_instrument_is_duplicated_from_its_menu);
     RUN(test_the_dock_cards_fit_its_height);
+    RUN(test_a_clip_is_trimmed_from_its_left_edge);
     RUN(test_the_right_button_erases_what_it_passes_and_an_edit_is_silent_while_playing);
     RUN(test_the_roll_copies_by_shift_drag_and_makes_notes_like_the_last);
     RUN(test_the_length_a_click_makes_and_a_window_resized);

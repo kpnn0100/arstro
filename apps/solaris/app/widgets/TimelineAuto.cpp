@@ -131,8 +131,8 @@ namespace solaris_ui
         f.clip = l;
         f.autom = &it->second;
         f.area = Rect{r.x, r.y + kNameH, r.w, r.h - kNameH - 2.0};
-        f.at = l->at.value();
-        f.end = f.at + liveLength(*l);
+        f.at = l->at.value() - l->v.c.offset; // R-CLIP-12: its first pass begins `offset` before it — clipped by the clip
+        f.end = l->at.value() + liveLength(*l);
         f.cycle = it->second.model.length;
         return true;
     }
@@ -151,7 +151,11 @@ namespace solaris_ui
             AutoFrame f;
             if (!autoFrame(it->v.c.id, f)) continue;
             const Rect r = clipRect(it->v.c.id);
-            if (f.area.contains(local) && local.x < r.right() - kEdgeGrip) return it->v.c.id; // its end: the clip's (R-CLIP-7)
+            if (!f.area.contains(local) || local.x >= r.right() - kEdgeGrip) continue; // its end: the clip's (R-CLIP-7)
+            if (local.x > r.x + kEdgeGrip) return it->v.c.id;
+            // its start (R-CLIP-12) is the clip's too — unless a point is under the pointer there: the point wins
+            for (const auto &pt : drawnPoints(*f.autom))
+                if (std::hypot(beatToX(f.at + pt.at) - local.x, valueToY(*f.autom, pt.value, f.area) - local.y) <= kHandle + 1.0) return it->v.c.id;
         }
         return std::string();
     }
@@ -392,7 +396,7 @@ namespace solaris_ui
         const double L = l.model.length;
         if (!(L > 0) || r.h <= kNameH + 2.0 * kPad) return;
         const Rect area{r.x, r.y + kNameH, r.w, r.h - kNameH - 2.0};
-        const double at = xToBeat(r.x), end = at + len, W = width.value();
+        const double at = xToBeat(r.x) - v.c.offset, end = xToBeat(r.x) + len, W = width.value(); // R-CLIP-12: begun `offset` into its shape
         const std::vector<solaris::AutoPointModel> pts = drawnPoints(l); // a held point or handle: the pointer's
         const bool held = mAutoDragging && mAutoPress == l.model.id;
         const double f = l.t.value();

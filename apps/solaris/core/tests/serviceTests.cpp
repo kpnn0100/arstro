@@ -1885,6 +1885,72 @@ static void test_live_playback_is_the_offline_render()
     pass("live playback on the clock device is the offline render, sample for sample, over 4 beats — later by the song's latency, which a render trims (R-PLAY-1, R-MIX-17)");
 }
 
+static void test_a_clip_is_trimmed_from_its_start()
+{
+    // R-CLIP-12 (user request 2026-12-04: "automation, clip, midi … should be able to shrink from left side not just from
+    // right side"): `clip trim --start` moves where a clip begins, its end kept and what is heard where it was — measured:
+    // the song rendered over what is left is the same samples before and after, for an audio clip, a note clip and an
+    // automation clip; earlier goes back into the file, round the pattern, round the shape; ONE edit; refusals
+    Run r;
+    r.ok("project new " + freshSong("trim") + " --bpm 120");
+    const std::string dir = scratch() + "/";
+    // a file of twelve beats to trim into: the song's own render of a sine run (the fake decoder plays back what it wrote)
+    r.ok("clip add --instrument pulsar --at 0 --length 12");          // ch_2, dv_1, ac_1, pt_1
+    r.ok("notes add pt_1 \"C4@0:0.9 E4@1:0.9 G4@2:0.9 B4@3:0.9\"");
+    r.ok("set dv_1.amp.release=10 dv_1.osc1.wave=sine");
+    r.ok("render --out " + dir + "trim-source.wav --to 12 --bits 32f");
+    r.ok("clip delete ac_1");
+    const std::string audio = firstLine(r.ok("clip add --src " + dir + "trim-source.wav --at 2")); // twelve beats from beat 2
+    const std::string notes = firstLine(r.ok("clip add --strip ch_2 --pattern pt_1 --at 0 --length 12")); // the notes again
+    r.ok("auto create " + r.clip(audio)->track + ".gain");                                      // an automation clip over the audio's gain
+    std::string au;
+    for (const auto &c : r.svc.model().clips)
+        if (c.kind == "automation") au = c.id;
+    r.ok("set au_1.length=4");
+    r.ok("auto point move au_1 --at 0 --value -12");
+    r.ok("auto point add au_1 --at 2 --value 0");
+    r.ok("set " + au + ".length=12");
+    auto render = [&](const std::string &name) {
+        r.ok("render --out " + dir + name + ".wav --from 5 --to 12 --bits 32f");
+        return r.fake.written[dir + name + ".wav"];
+    };
+    const auto before = render("trim-before");
+    const int depth = r.svc.model().undoDepth;
+    r.ok("clip trim " + audio + " --start 5");                                   // audio: 3 beats later into its file
+    r.ok("clip trim " + notes + " --start 4.5");                                 // notes: into its pattern
+    r.ok("clip trim " + au + " --start 3");                             // automation: into its shape
+    assert(r.svc.model().undoDepth == depth + 3);
+    assert(r.clip(audio)->at == 5.0 && std::fabs(r.clip(audio)->in - 1.5) < 1e-9);                      // 3 beats at 120 = 1.5 s
+    assert(r.clip(notes)->at == 4.5 && r.clip(notes)->offset == 0.5 && r.clip(notes)->length == 7.5);
+    assert(r.clip(au)->at == 3.0 && r.clip(au)->offset == 3.0 && r.clip(au)->length == 9.0);
+    const auto after = render("trim-after");
+    assert(before.size() == 2 && after.size() == 2 && before[0].size() == after[0].size() && before[0].size() > 1000);
+    double most = 0, loud = 0;
+    for (int ch = 0; ch < 2; ++ch)
+        for (size_t i = 0; i < before[(size_t)ch].size(); ++i)
+        {
+            most = std::max(most, (double)std::fabs(before[(size_t)ch][i] - after[(size_t)ch][i]));
+            loud = std::max(loud, (double)std::fabs(before[(size_t)ch][i]));
+        }
+    assert(loud > 0.05 && most < 1e-6);
+    // earlier again: the note clip round its pattern (4 beats), the automation round its shape; the audio back into its file
+    r.ok("clip trim " + notes + " --start 1");
+    assert(r.clip(notes)->at == 1.0 && r.clip(notes)->offset == 1.0 && r.clip(notes)->length == 11.0);
+    r.ok("clip trim " + au + " --start 0.5");
+    assert(r.clip(au)->offset == 0.5);
+    r.ok("clip trim " + audio + " --start 3");
+    assert(std::fabs(r.clip(audio)->in - 0.5) < 1e-9);
+    assert(contains(r.no("clip trim " + audio + " --start 1"), "it can start no earlier than 2.0"));   // the file begins there
+    assert(contains(r.no("clip trim " + audio + " --start 14"), "'s end (14.0)"));
+    assert(contains(r.no("clip trim " + audio + " --start -1"), "beats ≥ 0"));
+    r.ok("set " + audio + ".loop=true");
+    assert(contains(r.no("clip trim " + audio + " --start 4"), "loops"));
+    // the file keeps an automation clip's offset, and opens to the same song
+    r.ok("project save");
+    assert(contains(r.text(), "offset=0.5"));
+    pass("`clip trim --start` (R-CLIP-12): an audio, a note and an automation clip begun later render the same samples over what is left; earlier reads back into the file, round the pattern and the shape; refusals; one edit each");
+}
+
 static void test_a_drum_is_asked_for_by_name()
 {
     // R-INST-17: Drum Factory's own drums from a shell — `device recipes [kind]` lists them, `device draw --recipe`
@@ -7546,6 +7612,7 @@ int main()
     test_autosave_and_recovery();
     test_keys_are_settings();
     test_live_playback_is_the_offline_render();
+    test_a_clip_is_trimmed_from_its_start();
     test_a_drum_is_asked_for_by_name();
     test_an_instrument_is_duplicated();
     test_a_note_edit_while_playing_keeps_what_sounds();

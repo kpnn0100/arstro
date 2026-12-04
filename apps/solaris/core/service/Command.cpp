@@ -171,6 +171,12 @@ namespace solaris
              "Move a clip in time, to another lane (where it is drawn), and/or another strip (what it sounds through). "
              "Onto an instrument's TRACK a note clip is re-routed to that instrument (and says so); a clip on a track "
              "told --strip <another> goes to that one's track; audio is refused on a track (R-LANE-3).", "R-LANE-2"},
+            {K::ClipTrim, "clip trim", "<ac>", 1, 1, {"start=<beats>"},
+             "Move where a clip BEGINS, its end kept and everything in it heard at the same place in the song — the left "
+             "edge dragged (R-CLIP-12): an audio clip reads its file from later (earlier: back to the file's start at most; "
+             "a reversed one from its span's end), a note clip starts further into its pattern, an automation clip further "
+             "into its shape (both looping, so earlier goes round). ONE edit. The fade in is kept within it. Refused: a "
+             "start at or past the end, before beat 0, an audio clip that loops (set loop=off first).", "R-CLIP-12", false, {"start"}},
             {K::ClipDuplicate, "clip duplicate", "<ac>", 1, 1, {"at=<beats>", "count=<n>", "lane=<ln>"},
              "A copy right after it (or at --at); --count N makes N copies end to end; --lane puts them on another lane "
              "(onto an instrument's TRACK a note clip's copy plays through that instrument; audio is refused there, as a "

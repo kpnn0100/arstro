@@ -707,6 +707,7 @@ namespace solaris
             sp.from = std::llround(c.at * spb);
             sp.to = std::llround((c.at + clipLengthBeats(p, c)) * spb);
             sp.cycle = std::llround(p.automation(c.automation)->length * spb);
+            sp.offset = std::llround(c.offset * spb); // R-CLIP-12: begun into its shape
             sp.shape = it->second;
             if (sp.to > sp.from) curve.spans.push_back(sp);
         }

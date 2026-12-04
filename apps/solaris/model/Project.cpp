@@ -1086,6 +1086,7 @@ namespace solaris
             {
                 l.kv("id", n.id).strIf("name", n.name).kv("auto", n.automation).strIf("lane", n.lane).kv("at", canonicalBeats(n.at));
                 if (n.length > 0) l.kv("length", canonicalBeats(n.length));
+                if (n.offset > 0) l.kv("offset", canonicalBeats(n.offset)); // R-CLIP-12: begun into its shape
                 emit(out, "", l.unknown(n.unknown), n.remarks);
                 continue;
             }
@@ -1445,7 +1446,7 @@ namespace solaris
                 if (onLane && !onLane->automation.empty() && onLane->automation != automationRoot(p, c.automation))
                     e.push_back("automation clip " + c.id + " is on " + onLane->id + ", the track of " + onLane->automation + " — another automation's (R-AUTO-14)");
                 if (c.at < 0 || c.length < 0) e.push_back("clip " + c.id + " starts before the song or lasts less than nothing");
-                if (c.offset != 0) e.push_back("clip " + c.id + ": an automation clip has no offset (Not yet)");
+                if (c.offset < 0) e.push_back("clip " + c.id + ": offset is beats ≥ 0 into its automation's shape (R-CLIP-12)");
                 continue;
             }
             if (onLane && !onLane->automation.empty())

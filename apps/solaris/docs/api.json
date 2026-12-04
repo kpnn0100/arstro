@@ -392,6 +392,16 @@
       "requirement": "R-LANE-2"
     },
     {
+      "verb": "clip trim",
+      "usage": "clip trim <ac> --start <beats>",
+      "args": "<ac>",
+      "flags": [
+        "start=<beats>"
+      ],
+      "summary": "Move where a clip BEGINS, its end kept and everything in it heard at the same place in the song — the left edge dragged (R-CLIP-12): an audio clip reads its file from later (earlier: back to the file's start at most; a reversed one from its span's end), a note clip starts further into its pattern, an automation clip further into its shape (both looping, so earlier goes round). ONE edit. The fade in is kept within it. Refused: a start at or past the end, before beat 0, an audio clip that loops (set loop=off first).",
+      "requirement": "R-CLIP-12"
+    },
+    {
       "verb": "clip duplicate",
       "usage": "clip duplicate <ac> [--at <beats>] [--count <n>] [--lane <ln>]",
       "args": "<ac>",

@@ -168,6 +168,8 @@ helpers it borrows.
 | Piano roll › ▶ (■ while its clip plays; R-ROLL-6 amended 2026-12-03: NOT looped — add ` --loop` when the loop key beside ▶ is lit) · Space with a roll in front that has the keys (last opened or pressed in), stopped | `transport play --clip <ac>` (the clip it was opened from, else the pattern's first) · `transport stop --return` (R-TIME-7); Space stops whatever plays (R-ROLL-6); after a click on the lanes Space is the song's `transport play` (R-ROLL-6 amended) |
 | Settings › Audio › CPU limit (25 / 50 / 75 / 100 %) · Engine threads (Auto, 1 … 16) | `settings set cpuPercent=<n>` · `settings set threads=<auto|n>` (R-PERF-4) |
 | Mixer dock › the wheel over a page, plain or Shift | its strips sideways (R-MIX-21); nothing scrolls down — a card is the dock's height |
+| Timeline › a clip's LEFT edge dragged | `clip trim <ac> --start <beats>` at the release (R-CLIP-12); a point at an automation clip's start is still the curve's |
+| File › Export… › Range | `render … --from <beats> --to <beats>` — the loop region or a marker's section (R-EXPORT-2) |
 | Piano roll › the loop key beside ▶ | the view's (`loopRect`, `loopPlay`): nothing sent; ▶ then sends `transport play --clip <ac> --loop` |
 | Piano roll › right button pressed on the grid and drawn across notes (R-ROLL-17) | at the release ONE `notes delete <pt> "<pitch@beat> …"` (`note delete` for one); `erasing()` while held |
 | Piano roll › a note made or moved WHILE THE SONG PLAYS | its edit line only — no `note preview` (R-ROLL-7 amended); the engine is kept (R-PLAY-4) |

@@ -231,7 +231,7 @@ namespace solaris
         case K::Eval:
             ok = evalCommand(c, err);
             break;
-        case K::ClipAdd: case K::ClipMove: case K::ClipDuplicate: case K::ClipUnique: case K::ClipDelete:
+        case K::ClipAdd: case K::ClipMove: case K::ClipTrim: case K::ClipDuplicate: case K::ClipUnique: case K::ClipDelete:
         case K::PatternNew: case K::NoteAdd: case K::NoteDelete: case K::NoteMove:
             ok = clipCommand(c, err);
             break;

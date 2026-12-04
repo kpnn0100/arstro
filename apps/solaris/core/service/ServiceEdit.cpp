@@ -877,6 +877,61 @@ namespace solaris
             mOutput = cl.id + "\n";
             return true;
         }
+        case K::ClipTrim:
+        {
+            // R-CLIP-12 (user request 2026-12-04: "automation, clip, midi … should be able to shrink from left side not just
+            // from right side"): the start moves, the end stays, what is heard stays where it is in the song
+            Clip *cl = p.clip(c.arg(0));
+            if (!cl) { err = "no clip `" + c.arg(0) + "`"; return false; }
+            double s = 0;
+            if (!beatsFlag(c, "start", cl->at, s, err)) return false;
+            s = toTick(s);
+            const double a = cl->at, e = a + clipLengthBeats(p, *cl), d = s - a;
+            if (s < 0) { err = "--start must be at or after beat 0"; return false; }
+            if (s > e - 0.5 / kPpq) { err = "--start must be before " + cl->id + "'s end (" + canonicalBeats(e) + ")"; return false; }
+            if (std::fabs(d) < 0.5 / kPpq) return true;
+            if (cl->isAudio())
+            {
+                if (cl->loop) { err = cl->id + " loops — trim its start once it plays its span once (set " + cl->id + ".loop=off)"; return false; }
+                const double sec = d * clipSecondsPerBeat(p, *cl); // R-WARP-1: a warped clip's own beats
+                if (!cl->reverse)
+                {
+                    if (cl->in + sec < -1e-9) { err = cl->id + "'s file begins " + canonicalBeats(toTick(-cl->in / clipSecondsPerBeat(p, *cl))) + " beats before it — it can start no earlier than " + canonicalBeats(toTick(a - cl->in / clipSecondsPerBeat(p, *cl))); return false; }
+                    cl->in = std::max(0.0, cl->in + sec);
+                }
+                else
+                {
+                    cl->out = cl->out - sec;
+                    if (cl->out <= cl->in) { err = "--start leaves nothing of " + cl->id; return false; }
+                }
+                if (cl->length > 0) cl->length = e - s;
+                if (!cl->comp.empty())
+                {
+                    std::vector<CompRange> keep;
+                    for (auto r : cl->comp)
+                    {
+                        r.from = std::max(r.from, s);
+                        if (r.to > r.from + 0.5 / kPpq) keep.push_back(r);
+                    }
+                    cl->comp = keep;
+                }
+            }
+            else
+            {
+                // a note clip into its pattern, an automation clip into its shape — each loops, so earlier goes round
+                double cycle = 0;
+                if (cl->isAuto()) { if (const Automation *au = p.automation(cl->automation)) cycle = au->length; }
+                else if (const Pattern *pt = p.pattern(cl->pattern)) cycle = pt->length;
+                if (!(cycle > 0)) { err = cl->id + " plays nothing with a length to start into"; return false; }
+                cl->offset = toTick(std::fmod(std::fmod(cl->offset + d, cycle) + cycle, cycle));
+                if (cl->offset >= cycle - 0.5 / kPpq) cl->offset = 0;
+                cl->length = e - s;
+            }
+            cl->at = s;
+            cl->fadeIn = std::min(cl->fadeIn, e - s);
+            changed("clip.changed", cl->id);
+            return true;
+        }
         case K::ClipMove:
         {
             Clip *cl = p.clip(c.arg(0));

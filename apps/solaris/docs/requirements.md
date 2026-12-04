@@ -4775,3 +4775,21 @@ clamp(min(round(cores × % / 100), cores − 1), 1, 16); every caller passes bot
 4, 8, 12, 16). DSP: `AnalogSynth::render` (A23) skips the decimator while no voice is active and `mQuiet ≥ kTaps`; test
 `Analog_silence_is_skipped_and_changes_nothing` (mutant seen red: the volume's ease skipped too). The checkout's `build/`
 compiles its Debug type at -O2 (`CMAKE_CXX_FLAGS_DEBUG`, asserts kept): a machine setting, not the repository's.
+
+### DR-CLIP-12 A clip trimmed from its left edge (R-CLIP-12, 2026-12-04)
+
+Service: `K::ClipTrim` (`Command.cpp`; `ServiceEdit.cpp`): audio `in += Δ · clipSecondsPerBeat` (reversed: `out −= …`), its
+comp cut at the new start; note and automation clips `offset = (offset + Δ) mod cycle`, `length = end − start`; the fade in
+kept within. Automation offset: `engine::CurveSpan::offset` (`engine/Expr.h` `valueAt`), `Compile.cpp` `compileCurve`, the
+`.slp` (`offset=` on an `aclip` of `auto=`), the validator. UI: `Timeline` `mTrimLeft`, `mTrimStart`, `mTrimEnd`,
+`trimmedView` (what the edge in hand draws), the grip in `cursorAt` and on Down; `TimelineAuto` `autoClipAt` leaves the left
+edge to the clip unless a point is under it, `autoFrame` and `paintAutoClip` begin the first pass `offset` before the clip.
+Tests: serviceTests `test_a_clip_is_trimmed_from_its_start` (renders equal to the sample; mutant: the span's offset ignored,
+seen red), uiTests `test_a_clip_is_trimmed_from_its_left_edge`.
+
+### DR-EXPORT-2 A range exported (R-EXPORT-2, 2026-12-04)
+
+`ExportSheet` row `kRange` (first): `show` lists the whole song, the song's loop (not a clip's), each marker with a section,
+"bars a – b" by the song's meter; `flags` adds `--from --to`; the Export click adds " - <range name>" to the suggested name
+(`mRangeNames`). Test: uiTests `test_the_export_sheet_is_one_render_line` (four ranges, the Drop's line and file name, the
+choice kept).

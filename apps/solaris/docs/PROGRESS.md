@@ -17,6 +17,9 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-04 (later).** `[x]` a clip's start trimmed from its left edge — audio, MIDI, automation (R-CLIP-12); `[x]` a range
+exported — the loop region or a marker's section (R-EXPORT-2).
+
 **2026-12-04.** `[x]` the dock's cards fit its height, the wheel sideways (R-MIX-21); `[x]` Settings › Audio: CPU limit and
 engine threads (R-PERF-4); `[x]` a silent Pulsar costs nothing (DSP (A23)); `[x]` `build/` at -O2. `[ ]` OFFERED: a GPU
 drawing back end for the window (Artboard has only Cairo and Canvas2D). `[!]` the live window not tried by hand.

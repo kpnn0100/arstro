@@ -241,6 +241,10 @@
 # ── Export ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 "Export" = "Xuất";
 "Format" = "Định dạng";
+"the whole song, the loop region, or a marker's section" = "cả bài, vùng lặp, hoặc đoạn của một mốc";
+"The whole song" = "Cả bài hát";
+"The loop region" = "Vùng lặp";
+"bars {1} – {2}" = "ô nhịp {1} – {2}";
 "Bit depth" = "Độ sâu bit";
 "Quality" = "Chất lượng";
 "Loudness" = "Độ lớn";

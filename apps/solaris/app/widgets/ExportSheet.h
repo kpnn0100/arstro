@@ -24,7 +24,7 @@ namespace solaris_ui
     class ExportSheet : public artboard::Segment
     {
     public:
-        enum Row { kFormat = 0, kRate, kBits, kQuality, kLoudness, kCeiling, kStems, kVideo, kRows }; // kVideo: R-VIDEO-1
+        enum Row { kRange = 0, kFormat, kRate, kBits, kQuality, kLoudness, kCeiling, kStems, kVideo, kRows }; // kVideo: R-VIDEO-1; kRange: R-EXPORT-2
         static constexpr double kCardW = 520.0;
         static constexpr double kPad = 24.0;
         static constexpr double kRowH = 46.0;      // a choice: its name and note on the left, its control on the right
@@ -93,6 +93,7 @@ namespace solaris_ui
         double mRowLast[kRows];
         bool mRowsPlaced = false;
         std::string mName;                          // the song's name ("" : Untitled, in the language drawn)
+        std::vector<std::string> mRangeNames;       // R-EXPORT-2: per range choice, what the file's name adds ("" the whole song)
         std::string mLabelsLang;                    // R-ACCESS-2: the language the choices were last shown in
         int mSongRate = 48000;
         bool mOpen = false, mClosing = false, mShowWanted = false, mCloseWanted = false;

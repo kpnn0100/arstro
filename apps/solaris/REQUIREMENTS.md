@@ -403,6 +403,15 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
   The copies are selected. Split at the time bar and Quantize act on the clip clicked last. The selection is the
   window's (as the roll's notes are, R-ROLL-8), not the song's; a clip deleted leaves it.
 
+- **R-CLIP-12 A clip's start is trimmed from its left edge** ✅ (DR-CLIP-12) (user request, 2026-12-04: *"automation,
+  clip, midi,... should be able to shrink from left side not just from right side"*). Every clip's left edge is a grip
+  (↔), as its right edge is (R-CLIP-7): dragged, the START follows the pointer on the grid while the end stays; let go,
+  ONE `clip trim <ac> --start <beats>`. What is heard stays where it is in the song — only where the clip begins moves:
+  an audio clip reads its file from later (earlier: back to the file's start at most; a reversed clip from its span's
+  end), a note clip starts further into its pattern, an automation clip further into its shape (`offset`; both loop, so
+  earlier goes round). Measured: the song rendered over what is left is the same samples before and after, for each
+  kind. On an automation clip a point at its start is still the curve's. Refused: a start at or past the end, before 0,
+  an audio clip that loops. **AMENDS R-AUTO-14:** an automation clip has an `offset` (it was "Not yet").
 ## R-TIME — transport and time — ✅ BUILT (1–4: DR-PLAY-1, the metronome DR-EDM-2, the loop region on the ruler DR-EDM-7) — 5 ✅ (the ruler on the grid, DR-UI-10) — 6 ✅ (the ruler dragged, DR-TIME-6) — 7, 8 ✅ (stop back to the cue, or here: DR-TIME-7)
 
 - **R-TIME-1 Beats are authoritative**, 960 PPQ; seconds are derived from the tempo (was SR-TIME-1).
@@ -1065,6 +1074,11 @@ a process is the host's (law 12).
   kept under `--ceiling`); encoders are FFmpeg's, in the host. File › Export… is a sheet for the same line. (Built
   2026-10-16 — DR-EXPORT-1: `--rate` renders the song AT the rate, so no resampler is needed; `--kbps` sets a lossy
   file's rate; Opus is 48 kHz and MP3 goes to 48 kHz; an exact zero is not dithered, so silence stays silence.)
+- **R-EXPORT-2 A range of the song is exported** ✅ (DR-EXPORT-2) (user request, 2026-12-04: *"should be able to select a
+  range of a song to export"*). The export sheet's first row, **Range**: the whole song, the loop region (set by
+  Shift-dragging the ruler, R-TIME-4), and each marker's section (R-ARR-1), each said in bars as the ruler counts them;
+  chosen, the render line carries `--from <beats> --to <beats>` (R-RENDER-2: every file starts there exactly) and the
+  suggested file name adds the range's name ("Song - Drop.wav"). The choice stays as left while the song has it.
 - **R-MIX-18 A side-chain in one gesture**: `strip duck <ch> --under <key-strip> [--amount <dB>]` inserts a **RETIRED (R-INST-16): `strip duck` and the Duck Under menu are gone with the compressor.**
   Compressor (fast attack, release from the tempo, ratio for the amount) on `<ch>` keyed by a sidechain send from
   the key strip — ONE command (R-BROWSE-3's rule); right-click a strip › Duck Under ▸ <strip>. (Built 2026-10-16:

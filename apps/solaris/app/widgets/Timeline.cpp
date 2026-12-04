@@ -490,7 +490,7 @@ namespace solaris_ui
 
     double Timeline::liveLength(const ClipLive &l) const
     {
-        if (mResizing && l.v.c.id == mEdgeClip) return mResizeLen;
+        if (mResizing && l.v.c.id == mEdgeClip) return mTrimLeft ? mTrimEnd - mTrimStart : mResizeLen;
         return l.placed ? l.len.value() : l.lenTarget;
     }
 
@@ -546,11 +546,29 @@ namespace solaris_ui
         return std::max(d, first < 1e299 ? -first : d); // none of them before beat 0
     }
 
+    Timeline::ClipView Timeline::trimmedView(const ClipView &v, double start) const
+    {
+        // R-CLIP-12: the content stays where it is in the song — only where the clip begins moves (as `clip trim` does)
+        ClipView o = v;
+        const double d = start - v.c.at;
+        o.c.at = start;
+        if (v.c.kind == "note" && v.patternLength > 0)
+            o.c.offset = std::fmod(std::fmod(v.c.offset + d, v.patternLength) + v.patternLength, v.patternLength);
+        else if (v.c.kind == "automation")
+        {
+            const auto it = mAutos.find(v.c.automation);
+            const double L = it != mAutos.end() ? it->second.model.length : 0.0;
+            if (L > 0) o.c.offset = std::fmod(std::fmod(v.c.offset + d, L) + L, L);
+        }
+        return o;
+    }
+
     Rect Timeline::clipRect(const std::string &id) const
     {
         const ClipLive *l = live(id);
         if (!l) return Rect{};
         if (mDragging && id == mPressClip) return clipBox(l->v, mDragBeat, rowY(mDragRow), liveLength(*l), l->off.value(), l->frac.value());
+        if (mResizing && mTrimLeft && id == mEdgeClip) return clipBox(l->v, mTrimStart, l->row.value() * kRowH, liveLength(*l), l->off.value(), l->frac.value());
         if (mDragging && std::find(mDragGroupClips.begin(), mDragGroupClips.end(), id) != mDragGroupClips.end())
             return clipBox(l->v, l->v.c.at + groupDelta(), l->row.value() * kRowH, liveLength(*l), l->off.value(), l->frac.value()); // carried with the group (or the selection)
         return l->placed ? clipBox(l->v, l->at.value(), l->row.value() * kRowH, liveLength(*l), l->off.value(), l->frac.value())
@@ -595,7 +613,7 @@ namespace solaris_ui
         if (!id.empty())
         {
             const Rect r = clipRect(id);
-            if (local.x >= r.right() - kEdgeGrip && r.w > 3.0 * kEdgeGrip) return Cursor::ResizeH;
+            if (r.w > 3.0 * kEdgeGrip && (local.x >= r.right() - kEdgeGrip || local.x <= r.x + kEdgeGrip)) return Cursor::ResizeH; // either end (R-CLIP-12)
         }
         return Cursor::Default;
     }
@@ -1210,7 +1228,11 @@ namespace solaris_ui
             {
                 // R-CLIP-7: on its right edge the press takes the clip's END, not the clip
                 const Rect r = clipRect(mPressClip);
+                mTrimLeft = false;
                 if (local.x >= r.right() - kEdgeGrip && r.w > 3.0 * kEdgeGrip) { mEdgeClip = mPressClip; mPressClip.clear(); }
+                // R-CLIP-12 (user request 2026-12-04: "automation, clip, midi … should be able to shrink from left side"):
+                // on its LEFT edge the press takes the clip's START
+                else if (local.x <= r.x + kEdgeGrip && r.w > 3.0 * kEdgeGrip) { mEdgeClip = mPressClip; mPressClip.clear(); mTrimLeft = true; }
             }
             if (const ClipLive *l = live(mPressClip)) mGrab = xToBeat(local.x) - l->at.value(); // where it is DRAWN: a drag never teleports
             mDragGroup.clear(); // R-ARR-3: a clip on a folded group's row carries the group's clips
@@ -1237,8 +1259,13 @@ namespace solaris_ui
         case Gesture::Type::DragStart:
             if (!mEdgeClip.empty())
             {
+                if (const ClipLive *l = live(mEdgeClip))
+                {
+                    mResizeLen = liveLength(*l);
+                    mTrimStart = l->atTarget;
+                    mTrimEnd = l->atTarget + mResizeLen;
+                }
                 mResizing = true;
-                if (const ClipLive *l = live(mEdgeClip)) mResizeLen = liveLength(*l);
                 selectClip(mEdgeClip);
             }
             if (!mPressClip.empty())
@@ -1251,6 +1278,11 @@ namespace solaris_ui
         case Gesture::Type::Drag:
             if (mResizing)
             {
+                if (mTrimLeft) // the start on the grid you see, never past the end less one step, never before the song
+                {
+                    mTrimStart = std::clamp(snap(xToBeat(local.x)), 0.0, mTrimEnd - std::max(snapStep(), 1.0 / kPpq));
+                    return true;
+                }
                 // the end on the grid you see, never shorter than one step of it
                 if (const ClipLive *l = live(mEdgeClip))
                     mResizeLen = std::max(std::max(snapStep(), 1.0 / kPpq), snap(xToBeat(local.x)) - l->atTarget);
@@ -1276,6 +1308,24 @@ namespace solaris_ui
                 // where it was let go — the pointer was the animation — then ONE line; a refusal eases it back
                 mResizing = false;
                 std::string send;
+                if (mTrimLeft)
+                {
+                    // R-CLIP-12: ONE line; where it was let go is where it is drawn until the model comes back
+                    for (auto &l : mLive)
+                        if (!l.gone && l.v.c.id == mEdgeClip && std::fabs(mTrimStart - l.atTarget) > 1e-9)
+                        {
+                            l.at.set(mTrimStart);
+                            l.atTarget = l.atLast = mTrimStart;
+                            l.len.set(mTrimEnd - mTrimStart);
+                            l.lenTarget = l.lenLast = mTrimEnd - mTrimStart;
+                            l.v = trimmedView(l.v, mTrimStart);
+                            send = "clip trim " + l.v.c.id + " --start " + beats(mTrimStart);
+                        }
+                    mTrimLeft = false;
+                    mEdgeClip.clear();
+                    if (!send.empty() && onCommand) onCommand(send);
+                    return true;
+                }
                 for (auto &l : mLive)
                     if (!l.gone && l.v.c.id == mEdgeClip)
                     {
@@ -1802,11 +1852,13 @@ namespace solaris_ui
             const bool carried = !l.gone && mDragging &&
                                  std::find(mDragGroupClips.begin(), mDragGroupClips.end(), v.c.id) != mDragGroupClips.end(); // R-ARR-3, R-CLIP-11
             const bool dragged = !l.gone && mDragging && (v.c.id == mPressClip || carried);
-            const Rect r = clipBox(v, l.at.value(), l.row.value() * kRowH, liveLength(l), l.off.value(), l.frac.value());
+            const bool trimming = !l.gone && mResizing && mTrimLeft && v.c.id == mEdgeClip;
+            const Rect r = trimming ? clipRect(v.c.id) : clipBox(v, l.at.value(), l.row.value() * kRowH, liveLength(l), l.off.value(), l.frac.value());
             if (r.right() < kHeaderW || r.x > W || r.bottom() < top() || r.y > H) continue;
             const double ring = l.sel.value(); // R-CLIP-11: eased as it joins the selection or leaves it
             // dragged: the original dims where it was — unless Shift makes it a copy, when it stays at full strength
-            paintClip(t, v, r, (dragged ? 0.35 + 0.65 * mCopyAmt.value() : 1.0) * a, dragged ? 0.0 : ring, lerpColor(l.hueFrom, l.hueTo, l.hueT.value()), liveLength(l));
+            paintClip(t, trimming ? trimmedView(v, mTrimStart) : v, r, (dragged ? 0.35 + 0.65 * mCopyAmt.value() : 1.0) * a, dragged ? 0.0 : ring,
+                      lerpColor(l.hueFrom, l.hueTo, l.hueT.value()), liveLength(l));
             int hi = -1;
             for (size_t i = 0; i < mClips.size() && !l.gone; ++i)
                 if (mClips[i].c.id == v.c.id) hi = (int)i;

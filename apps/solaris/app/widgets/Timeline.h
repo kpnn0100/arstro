@@ -546,6 +546,12 @@ namespace solaris_ui
         std::string mEdgeClip;
         bool mResizing = false;
         double mResizeLen = 0.0;
+        // R-CLIP-12: the LEFT edge in hand — the start moves, the end and everything heard stay where they are in the song
+        bool mTrimLeft = false;
+        double mTrimStart = 0.0, mTrimEnd = 0.0;
+        /** A clip as it would be with its start at `start` (its end kept): later into its file, its pattern or its
+         *  automation — what the left edge in hand draws. */
+        ClipView trimmedView(const ClipView &v, double start) const;
         // a clip drag in flight
         std::string mPressClip;
         double mGrab = 0.0;

@@ -18,8 +18,9 @@ namespace solaris_ui
         constexpr double kFooterH = 56.0;  // Cancel · Export…, under a hairline
         constexpr int kExportId = 900, kCancelId = 901;
         constexpr double kDimmed = 0.35;   // a row that does not apply: still there, so the sheet does not jump
-        const char *kLabels[ExportSheet::kRows] = {N_("Format"), N_("Sample rate"), N_("Bit depth"), N_("Quality"), N_("Loudness"), N_("Ceiling"), N_("Stems"), N_("With the video")};
-        const char *kNotes[ExportSheet::kRows] = {N_("the file's kind \xE2\x80\x94 its extension follows"),
+        const char *kLabels[ExportSheet::kRows] = {N_("Range"), N_("Format"), N_("Sample rate"), N_("Bit depth"), N_("Quality"), N_("Loudness"), N_("Ceiling"), N_("Stems"), N_("With the video")};
+        const char *kNotes[ExportSheet::kRows] = {N_("the whole song, the loop region, or a marker's section"),
+                                                  N_("the file's kind \xE2\x80\x94 its extension follows"),
                                                   N_("the song rendered at it: no resampler"),
                                                   N_("16 and 24 are dithered (TPDF)"),
                                                   N_("how much a lossy file keeps"),
@@ -58,7 +59,9 @@ namespace solaris_ui
             addChild(cb);
             mCombos[r] = cb;
         }
-        for (int r : {kFormat, kRate, kBits, kLoudness, kCeiling}) setOptions(r, mOpts[r], r == kBits ? "24" : r == kCeiling ? "-1" : "");
+        mOpts[kRange] = {{say("The whole song"), ""}};
+        mRangeNames = {""};
+        for (int r : {kRange, kFormat, kRate, kBits, kLoudness, kCeiling}) setOptions(r, mOpts[r], r == kBits ? "24" : r == kCeiling ? "-1" : "");
         formatChanged();
         opacity.set(0.0);
     }
@@ -151,6 +154,11 @@ namespace solaris_ui
         // the choices that apply, as `render` spells them (R-EXPORT-1)
         const std::string f = value(kFormat);
         std::string s = withVideo() ? "--video" : "--format " + f; // R-VIDEO-1: the extension says MP4 or MKV
+        if (const std::string r = value(kRange); !r.empty()) // R-EXPORT-2: "<from> <to>" in beats
+        {
+            const auto sp = r.find(' ');
+            s += " --from " + r.substr(0, sp) + " --to " + r.substr(sp + 1);
+        }
         if (applies(kRate) && !value(kRate).empty()) s += " --rate " + value(kRate);
         if (applies(kBits)) s += " --bits " + value(kBits);
         if (applies(kQuality)) s += " --kbps " + value(kQuality);
@@ -255,6 +263,32 @@ namespace solaris_ui
             mVideo->setOn(false);
             videoChanged();
         }
+        // R-EXPORT-2 (user request 2026-12-04: "should be able to select a range of a song to export"): the whole song,
+        // the loop region (Shift-drag on the ruler), each marker's section — said in bars, as the ruler counts them
+        {
+            const int perBar = std::max(1, std::atoi(m.sig.c_str()));
+            auto num = [](double v) { char t[32]; std::snprintf(t, sizeof t, "%.6g", v); return std::string(t); };
+            auto bars = [&](double from, double to) {
+                return say("bars {1} \xE2\x80\x93 {2}", num(std::floor(from / perBar * 1000.0 + 0.5) / 1000.0 + 1.0), num(std::floor(to / perBar * 1000.0 + 0.5) / 1000.0 + 1.0));
+            };
+            const std::string was = value(kRange);
+            std::vector<Opt> ranges = {{say("The whole song"), ""}};
+            mRangeNames = {""};
+            const bool songLoop = m.transport.loopTo > m.transport.loopFrom && m.transport.loopClip.empty() && m.transport.playClip.empty();
+            if (songLoop)
+            {
+                ranges.push_back({say("The loop region") + " \xE2\x80\x94 " + bars(m.transport.loopFrom, m.transport.loopTo),
+                                  num(m.transport.loopFrom) + " " + num(m.transport.loopTo)});
+                mRangeNames.push_back(tr("Loop"));
+            }
+            for (const auto &mk : m.markers)
+                if (mk.end > mk.at)
+                {
+                    ranges.push_back({mk.name + " \xE2\x80\x94 " + bars(mk.at, mk.end), num(mk.at) + " " + num(mk.end)});
+                    mRangeNames.push_back(mk.name);
+                }
+            setOptions(kRange, ranges, was);
+        }
         char b[48];
         std::snprintf(b, sizeof b, "%g", mSongRate / 1000.0);
         auto rates = mOpts[kRate];
@@ -317,7 +351,9 @@ namespace solaris_ui
             if (!cardRect().contains(local) || mCancel.contains(local)) { close(); return true; } // the scrim closes, as cosmo's
             if (mExport.contains(local))
             {
-                const std::string f = flags(), name = (mName.empty() ? tr("Untitled") : mName) + extension();
+                const int ri = mCombos[kRange]->selectedIndex();
+                const std::string part = ri > 0 && ri < (int)mRangeNames.size() ? " - " + mRangeNames[(size_t)ri] : std::string(); // R-EXPORT-2: the range in its name
+                const std::string f = flags(), name = (mName.empty() ? tr("Untitled") : mName) + part + extension();
                 close();
                 if (onExport) onExport(f, name);
                 return true;

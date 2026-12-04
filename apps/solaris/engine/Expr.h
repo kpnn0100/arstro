@@ -180,6 +180,7 @@ namespace engine
     {
         long long from = 0, to = 0, cycle = 0;
         int shape = 0;
+        long long offset = 0;   // R-CLIP-12: the span begins this many samples into its shape (last: brace-made spans keep their meaning)
     };
 
     struct Curve
@@ -212,7 +213,7 @@ namespace engine
                 const CurveSpan &sp = spans[a - 1];
                 if (sp.shape > 0 && (size_t)sp.shape <= copies.size()) k = &copies[(size_t)sp.shape - 1];
                 const bool past = s >= sp.to; // after it: where it stopped
-                long long d = (past ? sp.to : s) - sp.from;
+                long long d = (past ? sp.to : s) - sp.from + sp.offset;
                 if (sp.cycle > 0)
                 {
                     const long long r = d % sp.cycle;
