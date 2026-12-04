@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entangle — design options</title>
+<style>
+@font-face{font-family:"Roboto";font-weight:400;src:url(fonts/Roboto/Roboto-Regular.ttf)}
+@font-face{font-family:"Roboto";font-weight:500;src:url(fonts/Roboto/Roboto-Medium.ttf)}
+@font-face{font-family:"Roboto";font-weight:600;src:url(fonts/Roboto/Roboto-SemiBold.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:400;src:url(fonts/JetBrainsMono/JetBrainsMono-Regular.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:500;src:url(fonts/JetBrainsMono/JetBrainsMono-Medium.ttf)}
+:root{
+  --bg:#141414;--card:#1C1C1C;--pop:#222222;--fg:#DBDBDB;--fg2:#AAAAAA;--muted:#636363;
+  --secondary:#252525;--plot:#0D0D0D;--border:rgba(255,255,255,.072);--wash:rgba(255,255,255,.07);
+  --accent:#DD5A0C;--cool:#4FB8D6;
+  --sans:"Roboto",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0A0A0A;color:var(--fg);font:12px/1.5 var(--sans)}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:14px;font-weight:600;margin:0 0 6px}
+h1 i{font-style:normal;color:var(--accent)}
+p{margin:0;color:var(--fg2);max-width:78ch}
+.top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.keys{display:flex;flex-wrap:wrap;gap:6px 16px;margin:14px 0 0;color:var(--muted);font-size:11px}
+.keys b{font:500 10px var(--mono);color:var(--fg2)}
+section{margin-top:40px}
+.cap{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.cap .l{font:500 11px var(--mono);color:var(--accent)}
+.cap .n{font-size:13px;font-weight:600}
+.cap .rec{font:600 9px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:2px;padding:1px 5px}
+.why{margin-bottom:12px}
+.win{background:var(--bg);border:1px solid var(--border);border-radius:2px;overflow:hidden}
+.bar{display:flex;align-items:center;gap:13px;height:32px;padding:0 13px;border-bottom:1px solid var(--border);background:var(--card)}
+.wm{font-size:13px;font-weight:600;letter-spacing:-.03em}
+.wm i{font-style:normal;color:var(--accent)}
+.bar .sp{flex:1}
+.bar .meta{font:400 10px var(--mono);color:var(--muted)}
+.lbl{font:600 9px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+canvas{display:block;width:100%;background:var(--plot);touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.btn{height:26px;padding:0 12px;border:1px solid var(--border);border-radius:2px;background:var(--secondary);color:var(--fg);transition:background .12s,border-color .2s,color .2s}
+.btn:hover{background:#2c2c2c}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:4px 6px;padding:10px 13px;border-top:1px solid var(--border);background:var(--card)}
+.knob{width:74px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0;border-radius:2px;cursor:ns-resize;user-select:none;touch-action:none;transition:background .12s}
+.knob:hover{background:var(--wash)}
+.knob svg{width:40px;height:40px}
+.knob .v{font:400 10px var(--mono);color:var(--fg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--border)}
+.cardk{background:var(--card);padding:10px 8px 8px}
+.cardk .lbl{display:block;margin:0 0 4px 6px}
+.cardk .ks{display:flex;flex-wrap:wrap;gap:2px}
+.split{display:grid;grid-template-columns:420px 1fr}
+.split .side{border-left:1px solid var(--border);background:var(--card);display:flex;flex-direction:column}
+.split .side .row{border-top:0;flex:1;align-content:center}
+.big{display:flex;gap:26px;padding:13px;border-bottom:1px solid var(--border)}
+.big div span{display:block}
+.big .n{font:500 18px var(--mono);letter-spacing:-.02em}
+@media (max-width:820px){.split{grid-template-columns:1fr}.split .side{border-left:0;border-top:1px solid var(--border)}}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:12px}
+.dec div{background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:13px}
+.dec h3{margin:0 0 4px;font-size:12px;font-weight:500}
+.dec p{font-size:11px}
+code{font:400 10px var(--mono);color:var(--fg)}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Entangle<i>.</i> — four faces for the reverb</h1>
+      <p>One reverb, shown four ways. The four share one state: a change in any of them moves all of them. Press the buttons to hear a sketch of the setting (made in the browser — the feel of the controls, not the real engine).</p>
+    </div>
+    <div style="display:flex;gap:6px"><button class="btn" id="hitSnare">Play a snare</button><button class="btn" id="hitPluck">Play a pluck</button></div>
+  </div>
+  <div class="keys">
+    <span><b>drag</b> a white handle on a plot</span><span><b>drag</b> a knob up / down</span><span><b>double-click</b> a knob: its default</span><span><b>shift</b> finer</span>
+  </div>
+
+  <section>
+    <div class="cap"><span class="l">A</span><span class="n">Decay field</span></div>
+    <p class="why">Time across, frequency up, brightness = how loud the tail still is there. You see the whole reverb at once: how long the lows ring against the highs, where the cuts are. Handles sit on the picture: pre-delay, decay, bass, damping, the two cuts. The most informative; the least familiar.</p>
+    <div class="win">
+      <div class="bar"><span class="wm">Entangle<i>.</i></span><span class="sp"></span><span class="meta" data-meta></span></div>
+      <canvas id="cvA" height="300"></canvas>
+      <div class="row" id="rowA"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="l">B</span><span class="n">Echogram</span><span class="rec">Recommended</span></div>
+    <p class="why">What an engineer draws for a reverb: level against time — the dry hit, the early reflections, then the tail falling to −60 dB. Three lines show the lows, the mids and the highs decaying apart. Drag the pre-delay, the room's size and the decay time where they happen. Reads in a second, and every knob has a visible consequence.</p>
+    <div class="win">
+      <div class="bar"><span class="wm">Entangle<i>.</i></span><span class="sp"></span><span class="meta" data-meta></span></div>
+      <canvas id="cvB" height="260"></canvas>
+      <div class="row" id="rowB"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="l">C</span><span class="n">Rack</span></div>
+    <p class="why">No picture — knobs in four cards: Space, Time, Tone, Mix. The smallest window and the quickest to build; it is what Fruity Reeverb 2 looks like. Nothing tells you what a setting sounds like before you hear it.</p>
+    <div class="win">
+      <div class="bar"><span class="wm">Entangle<i>.</i></span><span class="sp"></span><span class="meta" data-meta></span></div>
+      <div class="cards" id="cardsC"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="l">D</span><span class="n">Entangle</span></div>
+    <p class="why">The name, drawn: the left and right channels as two bundles of threads that weave through each other — wider and denser as they cross more, fading as far as the tail lasts. One point on it is the sound: across = the room's size, up = the decay. A playing surface with the numbers beside it; the prettiest, and the least exact about tone.</p>
+    <div class="win">
+      <div class="bar"><span class="wm">Entangle<i>.</i></span><span class="sp"></span><span class="meta" data-meta></span></div>
+      <div class="split">
+        <canvas id="cvD" height="330"></canvas>
+        <div class="side">
+          <div class="big"><div><span class="lbl">Decay</span><span class="n" id="bigDecay"></span></div><div><span class="lbl">Size</span><span class="n" id="bigSize"></span></div><div><span class="lbl">Pre-delay</span><span class="n" id="bigPre"></span></div></div>
+          <div class="row" id="rowD"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="n">What these mock-ups assume — tell me where I am wrong</span></div>
+    <div class="dec">
+      <div><h3>Twelve parameters</h3><p>Pre-delay, size, diffusion · decay, bass ×, damping · low cut, high cut · width, modulation · dry, wet. That is Fruity Reeverb 2's set (the song uses it sixteen times) without its tempo-synced pre-delay — say if you want that. Each is an address (<code>dv_3.decay</code>), so it takes automation and formulas.</p></div>
+      <div><h3>The engine</h3><p>Built on the DSP library's reverb block (a feedback delay network, decorrelated left and right), extended for what it lacks: a pre-delay, decay that differs by band (bass ×, damping), early reflections, modulation.</p></div>
+      <div><h3>Ducking — "entangled" with the dry sound</h3><p>Not drawn: a <b>duck</b> amount that pulls the tail down while the dry signal is loud, so a vocal stays clear and the reverb blooms in the gaps. It would give the name a meaning in the sound. Say if you want it.</p></div>
+      <div><h3>Freeze, shimmer, gate</h3><p>Left out of the first build. A freeze (hold the tail forever) is small; shimmer needs a pitch shifter, which the library no longer has.</p></div>
+      <div><h3>As a send</h3><p>The song has two reverb buses ("reverb", "short verb"). On a bus you set dry to 0; a <b>Send</b> switch that does that in one click is easy to add.</p></div>
+      <div><h3>The sound of this page</h3><p>The buttons play filtered noise shaped by the settings. It follows decay, damping, bass, the cuts, pre-delay and width closely enough to judge the controls — it is not what Entangle will sound like.</p></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const P={
+  predelay:{l:'Pre-delay',min:0,max:250,def:20,u:'ms'},
+  size:{l:'Size',min:0,max:100,def:60,u:'%'},
+  diff:{l:'Diffusion',min:0,max:100,def:80,u:'%'},
+  decay:{l:'Decay',min:.2,max:12,def:2.4,u:'s',log:1},
+  bass:{l:'Bass ×',min:.5,max:2,def:1.15,u:'×',log:1},
+  damp:{l:'Damping',min:1000,max:20000,def:6000,u:'Hz',log:1},
+  lowcut:{l:'Low cut',min:20,max:1000,def:120,u:'Hz',log:1},
+  highcut:{l:'High cut',min:2000,max:20000,def:14000,u:'Hz',log:1},
+  width:{l:'Width',min:0,max:100,def:100,u:'%'},
+  mod:{l:'Modulation',min:0,max:100,def:15,u:'%'},
+  dry:{l:'Dry',min:0,max:100,def:100,u:'%'},
+  wet:{l:'Wet',min:0,max:100,def:30,u:'%'},
+};
+const V={},S={}; // V: the values; S: the values drawn (eased)
+for(const k in P){V[k]=P[k].def;S[k]=P[k].def;}
+const norm=(k,v)=>{const p=P[k];return p.log?Math.log(v/p.min)/Math.log(p.max/p.min):(v-p.min)/(p.max-p.min);};
+const denorm=(k,n)=>{const p=P[k];n=Math.min(1,Math.max(0,n));return p.log?p.min*Math.pow(p.max/p.min,n):p.min+(p.max-p.min)*n;};
+const set=(k,v)=>{V[k]=Math.min(P[k].max,Math.max(P[k].min,v));};
+function fmt(k,v){const u=P[k].u;
+  if(u==='Hz')return v<1000?v.toFixed(0)+' Hz':(v/1000).toFixed(v<10000?2:1)+' kHz';
+  if(u==='s')return v.toFixed(2)+' s';if(u==='×')return v.toFixed(2)+' ×';
+  if(u==='ms')return v.toFixed(0)+' ms';return v.toFixed(0)+' %';}
+
+// ── the model the pictures (and the sketch of the sound) share ──
+const rtAt=(f,s)=>s.decay*(1+(s.bass-1)/(1+Math.pow(f/300,2)))/Math.sqrt(1+Math.pow(f/s.damp,2)); // seconds to −60 dB at f
+const cutDb=(f,s)=>(f<s.lowcut?-12*Math.log2(s.lowcut/f):0)+(f>s.highcut?-12*Math.log2(f/s.highcut):0);
+const tailStart=s=>s.predelay/1000+.004+s.size/100*.03;
+function earlyTaps(s){const out=[];let r=7;
+  for(let i=0;i<12;i++){r=(r*16807)%2147483647;const u=r/2147483647;
+    out.push({t:s.predelay/1000+(.004+(i+u)/12*.085)*(.15+.85*s.size/100),db:-5-i*1.9-u*5});}
+  return out;}
+
+// ── knobs ──
+const knobs=[];
+function knob(k){
+  const el=document.createElement('div');el.className='knob';
+  el.innerHTML=`<svg viewBox="0 0 40 40"><path fill="none" stroke="#2a2a2a" stroke-width="3" stroke-linecap="round"/><path fill="none" stroke="var(--fg)" stroke-width="3" stroke-linecap="round"/><line stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></svg><span class="lbl">${P[k].l}</span><span class="v"></span>`;
+  const [bgp,fgp]=el.querySelectorAll('path'),ln=el.querySelector('line'),val=el.querySelector('.v');
+  const pt=(a,r)=>[20+r*Math.cos(a),20+r*Math.sin(a)],A0=Math.PI*.75,A1=Math.PI*2.25;
+  const arc=(a,b)=>{const [x0,y0]=pt(a,15),[x1,y1]=pt(b,15);return `M${x0} ${y0}A15 15 0 ${b-a>Math.PI?1:0} 1 ${x1} ${y1}`;};
+  bgp.setAttribute('d',arc(A0,A1));
+  let shown=-1;
+  const draw=()=>{const n=norm(k,S[k]);if(Math.abs(n-shown)<1e-4)return;shown=n;const a=A0+(A1-A0)*n;
+    fgp.setAttribute('d',n>.002?arc(A0,a):'');const [x,y]=pt(a,9);ln.setAttribute('x1',20);ln.setAttribute('y1',20);ln.setAttribute('x2',x);ln.setAttribute('y2',y);val.textContent=fmt(k,V[k]);};
+  let y0=null,n0=0;
+  el.addEventListener('pointerdown',e=>{y0=e.clientY;n0=norm(k,V[k]);el.setPointerCapture(e.pointerId);hand[k]=1;});
+  el.addEventListener('pointermove',e=>{if(y0===null)return;set(k,denorm(k,n0+(y0-e.clientY)/(e.shiftKey?900:180)));});
+  el.addEventListener('pointerup',()=>{y0=null;delete hand[k];});
+  el.addEventListener('dblclick',()=>set(k,P[k].def));
+  knobs.push(draw);return el;}
+const hand={}; // parameters in the hand: drawn as they are, no easing
+const fill=(id,ks)=>{const el=document.getElementById(id);ks.forEach(k=>el.appendChild(knob(k)));};
+fill('rowA',['size','diff','width','mod','dry','wet']);
+fill('rowB',['bass','damp','lowcut','highcut','diff','width','mod','dry','wet']);
+fill('rowD',['predelay','bass','damp','lowcut','highcut','diff','width','mod','dry','wet']);
+for(const [name,ks] of [['Space',['predelay','size','diff']],['Time',['decay','bass','damp']],['Tone',['lowcut','highcut','mod']],['Mix',['width','dry','wet']]]){
+  const c=document.createElement('div');c.className='cardk';c.innerHTML=`<span class="lbl">${name}</span><div class="ks"></div>`;
+  ks.forEach(k=>c.querySelector('.ks').appendChild(knob(k)));document.getElementById('cardsC').appendChild(c);}
+
+// ── plots ──
+class Plot{
+  constructor(id,paint,handles){this.cv=document.getElementById(id);this.h=+this.cv.getAttribute('height');this.paintFn=paint;this.handlesFn=handles;this.drag=null;this.hover=null;
+    const cv=this.cv,pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
+    const hit=p=>{let best=null,bd=16;for(const h of this.handlesFn(this)){const d=Math.hypot(h.x-p.x,h.y-p.y);if(d<bd){bd=d;best=h;}}return best;};
+    cv.addEventListener('pointerdown',e=>{const h=hit(pos(e));if(!h)return;this.drag=h;h.keys.forEach(k=>hand[k]=1);cv.setPointerCapture(e.pointerId);});
+    cv.addEventListener('pointermove',e=>{const p=pos(e);if(this.drag){this.drag.move(p.x,p.y,this);}else{const h=hit(p);this.hover=h?h.id:null;cv.style.cursor=h?'grab':'default';}});
+    cv.addEventListener('pointerup',()=>{if(this.drag)this.drag.keys.forEach(k=>delete hand[k]);this.drag=null;});
+    cv.addEventListener('pointerleave',()=>{this.hover=null;});}
+  paint(now){const cv=this.cv,dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=this.h;this.w=w;
+    if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.height=h+'px';}
+    const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);this.c=c;
+    this.paintFn(this,c,w,h,now);
+    for(const hd of this.handlesFn(this)){const on=this.drag&&this.drag.id===hd.id,hv=this.hover===hd.id;
+      if(on||hv){c.beginPath();c.arc(hd.x,hd.y,11,0,7);c.fillStyle=on?'rgba(255,255,255,.12)':'rgba(255,255,255,.07)';c.fill();}
+      c.beginPath();c.arc(hd.x,hd.y,5,0,7);c.fillStyle='#DBDBDB';c.fill();c.lineWidth=2;c.strokeStyle='#0D0D0D';c.stroke();
+      c.font='500 9px "JetBrains Mono"';c.fillStyle='#AAAAAA';c.textAlign=hd.x>w-80?'right':'left';c.fillText(hd.label,hd.x+(hd.x>w-80?-10:10),hd.y-9);c.textAlign='left';}}
+}
+const mono9=c=>{c.font='9px "JetBrains Mono"';c.fillStyle='#636363';};
+const span=s=>Math.max(1.5,Math.min(14,(s.predelay/1000+s.decay*Math.max(1,s.bass))*1.12));
+
+// A — the decay field: time across, frequency up
+const FA={x:(t,p)=>t/p.T*p.w,y:(f,p)=>p.h-18-Math.log(f/20)/Math.log(1000)*(p.h-30),f:(y,p)=>20*Math.pow(1000,(p.h-18-y)/(p.h-30))};
+const off=document.createElement('canvas');off.width=200;off.height=90;
+const t60=(f,s)=>s.predelay/1000+rtAt(f,s)*Math.max(0,1+cutDb(f,s)/60);
+const plotA=new Plot('cvA',(p,c,w,h)=>{p.T=span(S);
+  const o=off.getContext('2d'),im=o.createImageData(off.width,off.height);
+  for(let j=0;j<off.height;j++){const f=20*Math.pow(1000,1-j/(off.height-1)),rt=rtAt(f,S),cd=cutDb(f,S);
+    for(let i=0;i<off.width;i++){const t=i/off.width*p.T-S.predelay/1000;
+      let a=t<0?0:Math.max(0,1+(-60*t/rt+cd)/60);a=a*a;
+      const q=(j*off.width+i)*4;im.data[q]=221+34*a*a;im.data[q+1]=90+120*a*a;im.data[q+2]=12+60*a*a*a;im.data[q+3]=255*Math.min(1,a*1.15)*(S.wet/100*.6+.4);}}
+  o.putImageData(im,0,0);c.imageSmoothingEnabled=true;c.drawImage(off,0,12,w,h-30);
+  mono9(c);for(const[f,t]of[[50,'50'],[200,'200'],[1000,'1k'],[5000,'5k'],[20000,'20k']]){const y=FA.y(f,p);c.fillText(t,w-28,y+3);c.fillStyle='rgba(255,255,255,.04)';c.fillRect(0,Math.round(y),w-34,1);mono9(c);}
+  const step=p.T>6?2:p.T>3?1:.5;for(let t=step;t<p.T;t+=step){const x=FA.x(t,p);c.fillStyle='rgba(255,255,255,.05)';c.fillRect(Math.round(x),0,1,h-16);mono9(c);c.fillText(t+' s',x+4,h-5);}
+  c.beginPath();for(let j=0;j<=60;j++){const f=20*Math.pow(1000,j/60),x=FA.x(t60(f,S),p),y=FA.y(f,p);j?c.lineTo(x,y):c.moveTo(x,y);}
+  c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1;c.stroke();
+  c.setLineDash([3,4]);c.strokeStyle='rgba(255,255,255,.3)';for(const k of['lowcut','highcut']){const y=FA.y(S[k],p);c.beginPath();c.moveTo(0,y);c.lineTo(w-34,y);c.stroke();}
+  const xp=FA.x(S.predelay/1000,p);c.beginPath();c.moveTo(xp,12);c.lineTo(xp,h-18);c.stroke();c.setLineDash([]);
+},p=>[
+  {id:'pre',label:'pre-delay',keys:['predelay'],x:FA.x(S.predelay/1000,p),y:26,move:(x,y,p)=>set('predelay',x/p.w*p.T*1000)},
+  {id:'decay',label:'decay '+fmt('decay',V.decay),keys:['decay'],x:FA.x(t60(1000,S),p),y:FA.y(1000,p),move:(x,y,p)=>{const k=rtAt(1000,{...V,decay:1})*Math.max(.05,1+cutDb(1000,V)/60);set('decay',(x/p.w*p.T-V.predelay/1000)/k);}},
+  {id:'bass',label:'bass '+fmt('bass',V.bass),keys:['bass'],x:FA.x(t60(Math.max(70,S.lowcut*1.25),S),p),y:FA.y(Math.max(70,S.lowcut*1.25),p),move:(x,y,p)=>{const f=Math.max(70,V.lowcut*1.25),t=x/p.w*p.T-V.predelay/1000,base=V.decay/Math.sqrt(1+Math.pow(f/V.damp,2))*Math.max(.05,1+cutDb(f,V)/60);set('bass',1+(t/base-1)*(1+Math.pow(f/300,2)));}},
+  {id:'damp',label:'damping',keys:['damp'],x:FA.x(t60(S.damp,S),p),y:FA.y(S.damp,p),move:(x,y,p)=>set('damp',FA.f(y,p))},
+  {id:'lc',label:'low cut',keys:['lowcut'],x:p.w-60,y:FA.y(S.lowcut,p),move:(x,y,p)=>set('lowcut',FA.f(y,p))},
+  {id:'hc',label:'high cut',keys:['highcut'],x:p.w-60,y:FA.y(S.highcut,p),move:(x,y,p)=>set('highcut',FA.f(y,p))},
+]);
+
+// B — the echogram: level against time
+const FB={x:(t,p)=>30+t/p.T*(p.w-44),t:(x,p)=>(x-30)/(p.w-44)*p.T,y:(db,p)=>16+(-db/66)*(p.h-40)};
+const plotB=new Plot('cvB',(p,c,w,h)=>{p.T=span(S);
+  mono9(c);for(const db of[0,-20,-40,-60]){const y=FB.y(db,p);c.fillStyle=db===-60?'rgba(255,255,255,.14)':'rgba(255,255,255,.04)';c.fillRect(30,Math.round(y),w-44,1);mono9(c);c.fillText(db?db:'0 dB',2,y+3);}
+  const step=p.T>6?2:p.T>3?1:.5;for(let t=step;t<p.T;t+=step){const x=FB.x(t,p);c.fillStyle='rgba(255,255,255,.04)';c.fillRect(Math.round(x),16,1,h-40);mono9(c);c.fillText(t+' s',x+4,h-8);}
+  const t0=tailStart(S),wet=20*Math.log10(Math.max(.001,S.wet/100)),y60=FB.y(-60,p);
+  const env=(f,t)=>Math.max(-60,wet-8-60*(t-t0)/rtAt(f,S)+cutDb(f,S)*.25);
+  // the tail's body (mids), hatched by its density
+  c.beginPath();c.moveTo(FB.x(t0,p),y60);for(let i=0;i<=120;i++){const t=t0+(p.T-t0)*i/120;c.lineTo(FB.x(t,p),FB.y(env(1000,t),p));}
+  c.lineTo(FB.x(p.T,p),y60);c.closePath();c.fillStyle='rgba(221,90,12,.16)';c.fill();
+  const n=Math.round(30+S.diff*2.2);c.strokeStyle='rgba(221,90,12,.35)';c.lineWidth=1;c.beginPath();let r=11;
+  for(let i=0;i<n;i++){r=(r*16807)%2147483647;const t=t0+Math.pow(i/n,1.6)*(p.T-t0),e=env(1000,t)-(r/2147483647)*10*(1-S.diff/140);if(e<=-59)continue;const x=FB.x(t,p);c.moveTo(x,y60);c.lineTo(x,FB.y(e,p));}
+  c.stroke();
+  for(const[f,col,dash,name]of[[90,'#DBDBDB',[6,4],'lows'],[1000,'#DD5A0C',[],'mids'],[9000,'#4FB8D6',[2,3],'highs']]){
+    c.beginPath();let lx=0,ly=0;for(let i=0;i<=120;i++){const t=t0+(p.T-t0)*i/120,e=env(f,t),x=FB.x(t,p),y=FB.y(e,p);i?c.lineTo(x,y):c.moveTo(x,y);if(e>(f===90?-30:f===1000?-40:-50)){lx=x;ly=y;}}
+    c.setLineDash(dash);c.strokeStyle=col;c.lineWidth=1.5;c.stroke();c.setLineDash([]);c.font='500 9px "JetBrains Mono"';c.fillStyle=col;c.fillText(name,Math.min(w-40,lx+6),ly-4);}
+  // the dry hit and the early reflections
+  const dry=20*Math.log10(Math.max(.001,S.dry/100));c.strokeStyle='#DBDBDB';c.lineWidth=2;c.beginPath();c.moveTo(FB.x(0,p),y60);c.lineTo(FB.x(0,p),FB.y(Math.max(-66,dry),p));c.stroke();
+  c.strokeStyle='rgba(219,219,219,.6)';c.lineWidth=1.5;c.beginPath();for(const e of earlyTaps(S)){const x=FB.x(e.t,p);c.moveTo(x,y60);c.lineTo(x,FB.y(Math.max(-66,wet+e.db),p));}c.stroke();
+},p=>{const taps=earlyTaps(S),t0=tailStart(S),wet=20*Math.log10(Math.max(.001,S.wet/100)),tEnd=t0+rtAt(1000,S)*Math.max(.05,(52+wet)/60);return[
+  {id:'pre',label:'pre-delay '+fmt('predelay',V.predelay),keys:['predelay'],x:FB.x(S.predelay/1000,p),y:FB.y(-60,p)+12,move:(x,y,p)=>set('predelay',FB.t(x,p)*1000)},
+  {id:'size',label:'size '+fmt('size',V.size),keys:['size'],x:FB.x(taps[11].t,p),y:FB.y(Math.max(-60,wet+taps[11].db),p),move:(x,y,p)=>set('size',((FB.t(x,p)-V.predelay/1000)/.089-.15)/.85*100)},
+  {id:'decay',label:'decay '+fmt('decay',V.decay),keys:['decay'],x:FB.x(Math.min(p.T*.97,tEnd),p),y:FB.y(-60,p),move:(x,y,p)=>{const k=rtAt(1000,{...V,decay:1})*Math.max(.05,(52+20*Math.log10(Math.max(.001,V.wet/100)))/60);set('decay',(FB.t(x,p)-tailStart(V))/k);}},
+  {id:'wet',label:'wet',keys:['wet'],x:FB.x(t0,p),y:FB.y(wet-8,p),move:(x,y,p)=>{const db=-(y-16)/(p.h-40)*66+8;set('wet',Math.pow(10,db/20)*100);}},
+];});
+
+// D — entangle: two bundles of threads, a point for size × decay
+const FD={x:(n,p)=>24+n*(p.w-48),y:(n,p)=>p.h-24-n*(p.h-48)};
+const plotD=new Plot('cvD',(p,c,w,h,now)=>{
+  const sz=S.size/100,dk=norm('decay',S.decay),wd=S.width/100,df=S.diff/100,md=S.mod/100,t=now/1000;
+  for(let ch=0;ch<2;ch++){const col=ch?'221,90,12':'219,219,219';
+    for(let k=0;k<7;k++){c.beginPath();const ph=k*.9+ch*Math.PI,fr=(1.2+df*3.2)*(1+k*.07)*(.55+sz*.9);
+      for(let i=0;i<=140;i++){const u=i/140,x=24+u*(w-48),amp=(h*.08+h*.26*wd)*(1-.55*u)*(.65+.35*Math.sin(k*1.7));
+        const y=h/2+(ch?1:-1)*h*.05*(1-wd)*0+Math.sin(u*fr*Math.PI*2+ph+t*(.25+md*1.6)*(ch?1:-1))*amp*(.75+.25*Math.sin(u*9+k+t*md*2));
+        i?c.lineTo(x,y):c.moveTo(x,y);}
+      const g=c.createLinearGradient(24,0,w-24,0),reach=.18+.8*dk;g.addColorStop(0,`rgba(${col},.75)`);g.addColorStop(Math.min(.98,reach),`rgba(${col},.10)`);g.addColorStop(1,`rgba(${col},0)`);
+      c.strokeStyle=g;c.lineWidth=1.1;c.stroke();}}
+  mono9(c);c.fillText('size →',w-58,h-8);c.save();c.translate(12,58);c.rotate(-Math.PI/2);c.fillText('decay →',0,0);c.restore();
+  const x=FD.x(sz,p),y=FD.y(dk,p);c.strokeStyle='rgba(255,255,255,.12)';c.lineWidth=1;c.beginPath();c.moveTo(x,24);c.lineTo(x,h-24);c.moveTo(24,y);c.lineTo(w-24,y);c.stroke();
+},p=>[{id:'pt',label:fmt('decay',V.decay)+' · '+fmt('size',V.size),keys:['size','decay'],x:FD.x(S.size/100,p),y:FD.y(norm('decay',S.decay),p),
+  move:(x,y,p)=>{set('size',(x-24)/(p.w-48)*100);set('decay',denorm('decay',(p.h-24-y)/(p.h-48)));}}]);
+
+// ── a sketch of the sound: shaped noise through a convolver (not the engine) ──
+let ac=null;
+function impulse(){const sr=ac.sampleRate,len=Math.min(sr*14,Math.ceil(sr*(V.predelay/1000+V.decay*Math.max(1,V.bass)*1.05+.2))),b=ac.createBuffer(2,len,sr);
+  const t0=Math.round(tailStart(V)*sr),taps=earlyTaps(V),wd=V.width/100,shared=new Float32Array(len);
+  for(let i=0;i<len;i++)shared[i]=Math.random()*2-1;
+  const bands=[[90,.9],[500,1],[2500,.8],[9000,.6]];
+  for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch),own=new Float32Array(len);for(let i=0;i<len;i++)own[i]=shared[i]*(1-wd)+(Math.random()*2-1)*wd;
+    let lp=[0,0,0,0];const co=bands.map(([f])=>1-Math.exp(-2*Math.PI*f*1.6/sr));
+    for(let i=t0;i<len;i++){const x=own[i],t=(i-t0)/sr;let prev=0,y=0;
+      for(let k=0;k<4;k++){lp[k]+=(x-lp[k])*co[k];const band=k===3?x-lp[2]:lp[k]-prev;prev=lp[k];const f=bands[k][0];
+        y+=band*bands[k][1]*Math.pow(10,(-60*t/rtAt(f,V)+cutDb(f,V))/20);}
+      d[i]=y*.35;}
+    for(const e of taps){const i=Math.round((e.t+(ch?.0007:0))*sr);if(i<len)d[i]+=Math.pow(10,e.db/20)*(ch?.9:1)*.9;}}
+  return b;}
+function hit(kind){ac=ac||new (window.AudioContext||window.webkitAudioContext)();const sr=ac.sampleRate,n=Math.round(sr*.35),src=ac.createBuffer(1,n,sr),d=src.getChannelData(0);
+  for(let i=0;i<n;i++){const t=i/sr;d[i]=kind==='snare'?(Math.random()*2-1)*Math.exp(-t*28)*.5+Math.sin(2*Math.PI*190*t)*Math.exp(-t*22)*.5
+    :(Math.sin(2*Math.PI*440*t)+.5*Math.sin(2*Math.PI*880*t)+.25*Math.sin(2*Math.PI*1320*t))*Math.exp(-t*9)*.35;}
+  const s=ac.createBufferSource();s.buffer=src;const conv=ac.createConvolver();conv.normalize=false;conv.buffer=impulse();
+  const dry=ac.createGain(),wet=ac.createGain();dry.gain.value=V.dry/100;wet.gain.value=V.wet/100*.5;
+  s.connect(dry).connect(ac.destination);s.connect(conv).connect(wet).connect(ac.destination);s.start();}
+document.getElementById('hitSnare').onclick=()=>hit('snare');
+document.getElementById('hitPluck').onclick=()=>hit('pluck');
+
+let last=performance.now();
+function frame(now){const dt=Math.min(50,now-last);last=now;const k=1-Math.exp(-dt/60);
+  for(const key in P){if(hand[key])S[key]=V[key];else if(P[key].log)S[key]*=Math.pow(V[key]/S[key],k);else S[key]+=(V[key]-S[key])*k;}
+  knobs.forEach(d=>d());plotA.paint(now);plotB.paint(now);plotD.paint(now);
+  document.querySelectorAll('[data-meta]').forEach(e=>e.textContent=`decay ${fmt('decay',V.decay)} · pre-delay ${fmt('predelay',V.predelay)}`);
+  bigDecay.textContent=fmt('decay',V.decay);bigSize.textContent=fmt('size',V.size);bigPre.textContent=fmt('predelay',V.predelay);
+  requestAnimationFrame(frame);}
+const bigDecay=document.getElementById('bigDecay'),bigSize=document.getElementById('bigSize'),bigPre=document.getElementById('bigPre');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
