@@ -127,7 +127,9 @@ OSC."*
   The rack, sends, keys, latency compensation and bypass stay — for plugins and the effects to come. **Conflict noted:**
   a key (R-MIX-15) is heard by no built-in device now; the audit says so. **AMENDED (user request, 2026-12-04: *"Here is my trueposition … bring it to arstro and solaris using artboard and native
   dsp of arstro"*): and ONE effect, True Position — the user's own plugin ported (DSP REQ-trueposition-1…7, R-UI-28); the
-  dock's "+ Effect" offers it before any scanned plugin.**
+  dock's "+ Effect" offers it before any scanned plugin.** **AMENDED (user request, 2026-12-04: *"now start from EQ — the name will be
+  Prism by arstro"*): and Prism, the equaliser (R-FX-20) — the first of the effects asked for to remake a song; "+ Effect"
+  offers True Position, then Prism.**
 - **R-INST-17 A drum by name** ✅ (DR-INST-17) (2026-12-03, found writing a song from a script: Drum Factory's 157 drums
   could be chosen only in its window). `device recipes [kind]` lists them, `<kind>: <name>` a line (reading: not an
   edit); `device draw <dv> --recipe "<name>"` makes one the device's sound — rendered at the song's rate, kept beside the
@@ -2114,6 +2116,33 @@ a process is the host's (law 12).
   (its milliseconds on a leader), low cut, high cut (a drag up or right; Ctrl finer; double-click its default); Keep gain
   as its words, orange when on. Every control is a registry parameter (law 2); each gesture step is ONE `set` line of what
   it moved (a host's begin / perform / end in the plugin); a value changed elsewhere eases there.
+- **R-FX-20 Prism, the equaliser** ✅ the device (DR-FX-20) (user request, 2026-12-04: *"now start from EQ — the name will be
+  Prism by arstro — the feature: eq by band (dynamic add band), eq mid or side, expose all param so that i can link a
+  band amplitude [to] a side chain using formula of solaris"*; then *"add feature for kind of processing, iir or fir"*).
+  The DSP library's `prism` (REQ-prism-1…7): up to 24 bands — bell, low shelf, high shelf, low cut, high cut, notch —
+  each hearing the whole signal, its mid or its side; worked as IIR (no latency) or as FIR (linear phase, a latency
+  Solaris compensates, R-MIX-17). **A band is "added" by switching on the first that is off** — the parameter list is
+  fixed (a plugin host stores its ids), the bands in use are not. **Every setting of every band is an address**
+  (`dv_n.band7.gain`, `.freq`, `.q`, `.on`, `.shape`, `.hears`; `dv_n.mode`, `dv_n.gain`), so any of them takes an
+  automation or a formula (R-AUTO-1). With no Solaris code (law 1): the `.slp` keys, the addresses, the API document and
+  a generated panel follow from the registry; its own face is R-UI-29.
+- **R-UI-29 Prism's face** 📋 CHOSEN, not built (the user picked design D of four shown on a local page, 2026-12-04 —
+  `docs/prism/design-options.html` — *"Option D is nice, but add feature for kind of processing, iir or fir and if a band
+  is too low, expand the scale to twice, example when band 7 go to pass -12 db, the scale expand to +-24; also show the
+  output audio spectrum in the background so user can see what happening"*). One plot, 20 Hz … 20 kHz: the mid's curve
+  and the side's as two tinted bodies (mid the accent, side a cyan, a stereo-only curve the neutral foreground — a domain
+  adaptation: the two paths must be told apart on one plot), blended where they agree; the output's spectrum behind them
+  (DSP REQ-prism-6); a dot a band, numbered, in the colour of what it hears, `ƒ` beside one whose gain is bound. Double-click
+  adds a band, a drag moves its frequency and gain, the wheel its Q, the right button removes it. **The scale is ±12 dB
+  and opens to ±24 when any band's gain passes ±12, closing again a dB inside** — eased; the gain is dragged by the
+  pointer's travel so a value never jumps as the scale moves. Beside the plot the chosen band: its frequency, gain and
+  Q, what it hears, its shape, its addresses and what each is bound to. On the bar: IIR or FIR, with the latency.
+- **R-AUTO-15 A formula can read a strip's level** 📋 SPECIFIED, not built (the same request: *"link a band amplitude [to]
+  a side chain using formula of solaris"*). Formulas read automations and addresses, never sound (R-AUTO-2). `level(<strip>)`
+  — the strip's envelope, 0 … 1, with an attack and a release — makes `dv_3.band1.gain = -9 * level(ch_1)` a band ducked
+  by the kick. To settle while building: where in the block's order the level is read (the strip must be processed
+  before what reads it — forward only, R-MIX-4), and that a render stays byte-identical (R-RENDER-1).
+
 ## R-NFR — non-functional — 📋 SPECIFIED
 
 - **R-NFR-1 Performance:** a 64-strip project renders faster than real time on a laptop (was

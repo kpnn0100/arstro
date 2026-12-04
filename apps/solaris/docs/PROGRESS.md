@@ -11,11 +11,19 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-12-03 — only Pulsar and Drum Factory (R-INST-16); the roll's selection edits; Pulsar's window the standalone's (R-UI-25).*
+*Last updated: 2026-12-04 — Prism, the equaliser: the device (R-FX-20); its face chosen (R-UI-29), `level()` specified (R-AUTO-15).*
 
 ---
 
 ## NEXT
+
+**2026-12-04 (Prism).** The user is remaking a song (Sugary Side) and asked for its effects one at a time, the EQ first.
+`[x]` DSP `prism` (REQ-prism-1…7): 24 bands, mid / side, IIR or linear-phase FIR, the output's spectrum; offered by
+"+ Effect" with the generated panel (R-FX-20). `[ ]` **NEXT: Prism's own face (R-UI-29)** — design D, picked from
+`docs/prism/design-options.html` (serve the folder and open it; the page is the reference for layout, colours and the
+gestures), with the IIR / FIR switch, the spectrum behind the curve and the ±12 → ±24 dB scale. `[ ]` then `level(strip)`
+in formulas (R-AUTO-15), so a band's gain can follow a side chain. `[ ]` then `ArstroPrism.vst3`. `[!]` Prism not heard by
+the user.
 
 **2026-12-04 (True Position).** `[x]` the user's JUCE plugin ported: DSP `trueposition` (REQ-trueposition-1…7), in Solaris's
 "+ Effect" with its own face (R-UI-28, R-INST-16 amended), and `ArstroTruePosition.vst3` with the same face. `[!]` not heard

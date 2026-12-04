@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prism — design options</title>
+<style>
+@font-face{font-family:"Roboto";font-weight:400;src:url(fonts/Roboto/Roboto-Regular.ttf)}
+@font-face{font-family:"Roboto";font-weight:500;src:url(fonts/Roboto/Roboto-Medium.ttf)}
+@font-face{font-family:"Roboto";font-weight:600;src:url(fonts/Roboto/Roboto-SemiBold.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:400;src:url(fonts/JetBrainsMono/JetBrainsMono-Regular.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:500;src:url(fonts/JetBrainsMono/JetBrainsMono-Medium.ttf)}
+:root{
+  --bg:#141414;--card:#1C1C1C;--pop:#222222;--fg:#DBDBDB;--fg2:#AAAAAA;--muted:#636363;
+  --secondary:#252525;--plot:#0D0D0D;--border:rgba(255,255,255,.072);--wash:rgba(255,255,255,.07);
+  --accent:#DD5A0C;--mid:#DD5A0C;--side:#4FB8D6;--stereo:#DBDBDB;
+  --sans:"Roboto",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0A0A0A;color:var(--fg);font:12px/1.5 var(--sans)}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:14px;font-weight:600;margin:0 0 6px}
+h1 i{font-style:normal;color:var(--accent)}
+p{margin:0;color:var(--fg2);max-width:78ch}
+.top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.keys{display:flex;flex-wrap:wrap;gap:6px 16px;margin:14px 0 0;color:var(--muted);font-size:11px}
+.keys b{font:500 10px var(--mono);color:var(--fg2)}
+section{margin-top:40px}
+.cap{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.cap .l{font:500 11px var(--mono);color:var(--accent)}
+.cap .n{font-size:13px;font-weight:600}
+.cap .rec{font:600 9px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:2px;padding:1px 5px}
+.why{margin-bottom:12px}
+.win{background:var(--bg);border:1px solid var(--border);border-radius:2px;overflow:hidden}
+.bar{display:flex;align-items:center;gap:13px;height:32px;padding:0 13px;border-bottom:1px solid var(--border);background:var(--card)}
+.wm{font-size:13px;font-weight:600;letter-spacing:-.03em}
+.wm i{font-style:normal;color:var(--accent)}
+.bar .sp{flex:1}
+.bar .meta{font:400 10px var(--mono);color:var(--muted)}
+.lbl{font:600 9px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+canvas{display:block;width:100%;background:var(--plot);touch-action:none;cursor:crosshair}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.btn{height:26px;padding:0 12px;border:1px solid var(--border);border-radius:2px;background:var(--secondary);color:var(--fg);transition:background .12s,border-color .2s,color .2s}
+.btn:hover{background:#2c2c2c}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+.mono{font-family:var(--mono)}
+.tag{display:inline-block;min-width:22px;text-align:center;font:500 9px var(--mono);border-radius:2px;padding:1px 4px;border:1px solid currentColor;transition:color .2s}
+.c-stereo{color:var(--stereo)}.c-mid{color:var(--mid)}.c-side{color:var(--side)}
+/* A — chips */
+.chips{display:flex;gap:6px;padding:10px 13px;overflow-x:auto;border-top:1px solid var(--border)}
+.chip{flex:none;display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;border:1px solid var(--border);border-radius:2px;background:var(--card);transition:background .12s,border-color .2s,opacity .2s}
+.chip:hover{background:var(--pop)}
+.chip.sel{border-color:var(--fg2)}
+.chip.off{opacity:.4}
+.chip .n{font:500 10px var(--mono);color:var(--muted)}
+.chip .v{font:400 10px var(--mono)}
+.chip.add{color:var(--muted);border-style:dashed}
+.read{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;min-height:38px;padding:8px 13px;border-top:1px solid var(--border);background:var(--card)}
+.read .kv{display:flex;gap:8px;align-items:baseline}
+.read .kv span:last-child{font:400 11px var(--mono)}
+.read .f{font:400 10px var(--mono);color:var(--accent)}
+/* B — lanes */
+.lane{position:relative;border-top:1px solid var(--border)}
+.lane:first-of-type{border-top:0}
+.lane .lt{position:absolute;left:13px;top:9px;pointer-events:none}
+/* C — rack */
+.rack{width:100%;border-collapse:collapse;border-top:1px solid var(--border)}
+.rackwrap{overflow-x:auto}
+.rack th{font:600 9px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 10px;white-space:nowrap}
+.rack td{padding:0 10px;height:30px;border-top:1px solid var(--border);font:400 10px var(--mono);white-space:nowrap}
+.rack tr.row{transition:background .12s;cursor:pointer}
+.rack tr.row:hover{background:var(--wash)}
+.rack tr.row.sel{background:var(--card)}
+.rack tr.off td:not(:first-child){opacity:.4}
+.rack .addr{color:var(--muted)}
+.rack .fx{color:var(--accent)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:9999px;border:1px solid var(--fg2);vertical-align:middle;transition:background .2s}
+.dot.on{background:var(--fg2)}
+.x{color:var(--muted);padding:4px}.x:hover{color:var(--fg)}
+.cell{padding:3px 5px;margin:0 -5px;border-radius:2px;font:inherit}
+.cell:hover{background:var(--wash)}
+/* D — prism */
+.split{display:grid;grid-template-columns:1fr 250px}
+.insp{border-left:1px solid var(--border);background:var(--card);padding:13px;display:flex;flex-direction:column;gap:13px;min-width:0}
+.insp .big{font:500 18px var(--mono);letter-spacing:-.02em}
+.insp .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.insp .row span:last-child{font:400 11px var(--mono)}
+.seg{display:flex;background:#111;border-radius:1px;padding:2px;gap:2px}
+.seg button{flex:1;height:22px;font-size:10px;color:var(--muted);border-radius:1px;transition:background .2s,color .2s}
+.seg button.on{background:var(--secondary);color:var(--fg)}
+.seg.types button{font-size:9px}
+.addrs{display:flex;flex-direction:column;gap:4px}
+.addrs div{display:flex;justify-content:space-between;gap:8px;font:400 10px var(--mono);color:var(--muted)}
+.addrs .f{color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{color:var(--muted);font-size:11px}
+@media (max-width:760px){.split{grid-template-columns:1fr}.insp{border-left:0;border-top:1px solid var(--border)}}
+/* decisions */
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:12px}
+.dec div{background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:13px}
+.dec h3{margin:0 0 4px;font-size:12px;font-weight:500}
+.dec p{font-size:11px}
+code{font:400 10px var(--mono);color:var(--fg)}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Prism<i>.</i> — four faces for the EQ</h1>
+      <p>One equaliser, shown four ways. The four share one state, so an edit in any of them moves all of them — compare how each one reads the same curve. Every one is live.</p>
+    </div>
+    <button class="btn" id="sim">Play the side chain</button>
+  </div>
+  <div class="keys">
+    <span><b>double-click</b> add a band</span><span><b>drag</b> frequency and gain</span><span><b>wheel</b> on a band: Q</span>
+    <span><b>right-click</b> remove</span><span><b>ST · M · S</b> click a tag: stereo, mid or side</span>
+    <span><b>ƒ</b> band 1's gain follows the kick's level — press the button to see it move</span>
+  </div>
+
+  <section>
+    <div class="cap"><span class="l">A</span><span class="n">Single curve</span></div>
+    <p class="why">The least on screen: one plot, the bands as chips under it, the chosen band on one line. Mid and side appear as two thin curves only where they differ. Fast to read; the addresses and formulas are one line and easy to miss.</p>
+    <div class="win">
+      <div class="bar"><span class="wm">Prism<i>.</i></span><span class="sp"></span><span class="meta" data-count></span></div>
+      <canvas id="cvA" height="300"></canvas>
+      <div class="chips" id="chipsA"></div>
+      <div class="read" id="readA"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="l">B</span><span class="n">Two lanes</span></div>
+    <p class="why">Mid above, side below, each its own plot. A stereo band shows in both and moves in both. Nothing overlaps, so it is the clearest for mid/side work — and the tallest, and a stereo-only EQ shows the same curve twice.</p>
+    <div class="win">
+      <div class="bar"><span class="wm">Prism<i>.</i></span><span class="sp"></span><span class="meta" data-count></span></div>
+      <div class="lane"><canvas id="cvBm" height="170"></canvas><span class="lt lbl c-mid">Mid</span></div>
+      <div class="lane"><canvas id="cvBs" height="170"></canvas><span class="lt lbl c-side">Side</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="l">C</span><span class="n">Rack</span></div>
+    <p class="why">A small plot over a table: one row a band, every parameter beside its address and its formula. The best for linking and for an agent to read; the least like an instrument.</p>
+    <div class="win">
+      <div class="bar"><span class="wm">Prism<i>.</i></span><span class="sp"></span><span class="meta" data-count></span></div>
+      <canvas id="cvC" height="190"></canvas>
+      <div class="rackwrap"><table class="rack" id="rackC"></table></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="l">D</span><span class="n">Prism</span><span class="rec">Recommended</span></div>
+    <p class="why">Mid and side on one plot as two tinted bodies — where they agree they blend, where they part you see the split, which is the name. The chosen band opens beside it with its addresses and what each is bound to. One plot's height, and the links stay in view. <b style="color:var(--fg);font-weight:500">Now with:</b> IIR or FIR processing on the bar; the output's spectrum behind the curve; and the scale opens from ±12 to ±24 dB when a band passes ±12 (drag one past the edge).</p>
+    <div class="win">
+      <div class="bar"><span class="wm">Prism<i>.</i></span><div class="seg" id="mode" style="width:120px"><button class="on" data-mode="iir">IIR</button><button data-mode="fir">FIR</button></div><span class="meta" id="lat">minimum phase · 0 ms</span><span class="sp"></span><span class="meta" data-count></span></div>
+      <div class="split">
+        <canvas id="cvD" height="360"></canvas>
+        <div class="insp" id="inspD"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="n">What these mock-ups assume — tell me where I am wrong</span></div>
+    <div class="dec">
+      <div><h3>Bands: add freely, up to 24</h3><p>A device's parameters are a fixed list (the registry, and a VST3 host stores their ids). So Prism holds 24 slots — <code>band1…band24</code>, each <code>on · type · freq · gain · q · channel</code> — and "add a band" lights the next free one. The face only ever shows the lit ones.</p></div>
+      <div><h3>Every parameter is an address</h3><p><code>dv_3.band2.gain</code>, <code>dv_3.band2.freq</code>, <code>dv_3.band2.q</code> … so a Solaris formula can drive any of them, and an automation can too.</p></div>
+      <div><h3>The side chain needs one new thing</h3><p>Formulas today read automations and other addresses, not sound. To write <code>dv_3.band1.gain = -9 * level(ch_1)</code> Solaris needs a <code>level(strip)</code> source (a strip's envelope, with attack and release). I would add that with Prism.</p></div>
+      <div><h3>Three colours, and why</h3><p>Stereo is the neutral foreground, mid the Solaris orange, side a cyan. Two hues beyond the accent because mid and side must be told apart at a glance on one plot — meaning, not decoration.</p></div>
+      <div><h3>Shapes</h3><p>Bell, low shelf, high shelf, low cut, high cut, notch — the six Sugary Side's EQs use. Cuts at 12 dB/oct here; say if you want 24 and 48.</p></div>
+      <div><h3>IIR or FIR</h3><p>IIR: the biquads themselves, no latency, the phase bends. FIR: the same curve as a linear-phase filter — 4096 taps, about 53 ms, which Solaris compensates. A band moved by a formula redraws the FIR at control rate, cross-faded.</p></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const FS=48000,FMIN=20,FMAX=20000,GMAX=24;
+const COL={stereo:'#DBDBDB',mid:'#DD5A0C',side:'#4FB8D6'};
+const CHS=['stereo','mid','side'],CHTAG={stereo:'ST',mid:'M',side:'S'},CHNAME={stereo:'Stereo',mid:'Mid',side:'Side'};
+const TYPES=['bell','lowshelf','highshelf','lowcut','highcut','notch'];
+const TNAME={bell:'Bell',lowshelf:'Low shelf',highshelf:'High shelf',lowcut:'Low cut',highcut:'High cut',notch:'Notch'};
+const hasGain=t=>t==='bell'||t==='lowshelf'||t==='highshelf';
+let nextId=1;
+const S={bands:[],sel:null,sim:false,simAmt:0,env:0,range:12,wide:false,mode:'iir'};
+function mk(type,f,g,q,ch,link){return{id:nextId++,type,f,g,q,ch,on:true,link:link||null,sf:f,sg:g,sq:q,a:0,o:1,dead:false,k:null}}
+S.bands.push(mk('bell',70,3,1.1,'mid',{src:'ch_1',depth:-9}),mk('lowcut',140,0,.71,'side'),mk('bell',420,-3.5,1.4,'stereo'),
+             mk('bell',2800,2.5,.9,'mid'),mk('highshelf',9000,4,.71,'side'));
+S.sel=S.bands[0].id;S.bands.forEach(b=>b.a=1);
+
+function co(t,f,g,q){const w=2*Math.PI*f/FS,c=Math.cos(w),s=Math.sin(w),al=s/(2*q),A=Math.pow(10,g/40),r=2*Math.sqrt(A)*al;
+  switch(t){
+    case'bell':return[1+al*A,-2*c,1-al*A,1+al/A,-2*c,1-al/A];
+    case'lowshelf':return[A*((A+1)-(A-1)*c+r),2*A*((A-1)-(A+1)*c),A*((A+1)-(A-1)*c-r),(A+1)+(A-1)*c+r,-2*((A-1)+(A+1)*c),(A+1)+(A-1)*c-r];
+    case'highshelf':return[A*((A+1)+(A-1)*c+r),-2*A*((A-1)+(A+1)*c),A*((A+1)+(A-1)*c-r),(A+1)-(A-1)*c+r,2*((A-1)-(A+1)*c),(A+1)-(A-1)*c-r];
+    case'lowcut':return[(1+c)/2,-(1+c),(1+c)/2,1+al,-2*c,1-al];
+    case'highcut':return[(1-c)/2,1-c,(1-c)/2,1+al,-2*c,1-al];
+    default:return[1,-2*c,1,1+al,-2*c,1-al];}}
+function mag(k,f){const w=2*Math.PI*f/FS,c1=Math.cos(w),c2=Math.cos(2*w);
+  const n=k[0]*k[0]+k[1]*k[1]+k[2]*k[2]+2*(k[0]*k[1]+k[1]*k[2])*c1+2*k[0]*k[2]*c2;
+  const d=k[3]*k[3]+k[4]*k[4]+k[5]*k[5]+2*(k[3]*k[4]+k[4]*k[5])*c1+2*k[3]*k[5]*c2;
+  return 10*Math.log10(Math.max(n/d,1e-9));}
+const gEff=b=>hasGain(b.type)?b.sg+(b.link?b.link.depth*S.env*S.simAmt:0):0;
+const bandDb=(b,f)=>mag(b.k,f)*b.a*b.o;
+function curve(ch,f){let s=0;for(const b of S.bands)if(b.ch==='stereo'||b.ch===ch)s+=bandDb(b,f);return s;}
+const fmtF=f=>f<1000?f.toFixed(f<100?1:0)+' Hz':(f/1000).toFixed(2)+' kHz';
+const fmtG=g=>(g>=0?'+':'−')+Math.abs(g).toFixed(1)+' dB';
+const slot=b=>S.bands.filter(x=>!x.dead).indexOf(b)+1;
+const formula=b=>b.link?`${b.link.depth} * level(${b.link.src})`.replace('-','−'):'';
+const byId=id=>S.bands.find(b=>b.id===id&&!b.dead);
+
+class Graph{
+  constructor(id,o){this.cv=document.getElementById(id);this.o=o;this.hover=null;this.drag=null;this.h=+this.cv.getAttribute('height');
+    const cv=this.cv;
+    cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;const b=this.hit(e);if(b){S.sel=b.id;this.drag=b;this.lastY=this.pos(e).y;cv.setPointerCapture(e.pointerId);}else S.sel=null;sync();});
+    cv.addEventListener('pointermove',e=>{if(this.drag)this.move(e);else{const b=this.hit(e);this.hover=b?b.id:null;cv.style.cursor=b?'grab':'crosshair';}});
+    cv.addEventListener('pointerup',()=>{this.drag=null;});
+    cv.addEventListener('pointerleave',()=>{this.hover=null;});
+    cv.addEventListener('dblclick',e=>{if(this.hit(e))return;const p=this.pos(e);const b=mk('bell',this.fx(p.x),this.gy(p.y),1,o.lane||'stereo');S.bands.push(b);S.sel=b.id;sync();});
+    cv.addEventListener('contextmenu',e=>{e.preventDefault();const b=this.hit(e);if(b)remove(b);});
+    cv.addEventListener('wheel',e=>{const b=this.hit(e);if(!b)return;e.preventDefault();b.q=Math.min(12,Math.max(.2,b.q*Math.exp(-e.deltaY*.0015)));S.sel=b.id;sync();},{passive:false});
+  }
+  pos(e){const r=this.cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+  xf(f){return Math.log(f/FMIN)/Math.log(FMAX/FMIN)*this.w;}
+  fx(x){return Math.min(FMAX,Math.max(FMIN,FMIN*Math.pow(FMAX/FMIN,x/this.w)));}
+  yg(g){return this.h/2-g/S.range*(this.h/2-14);}
+  gy(y){return Math.min(S.range,Math.max(-S.range,(this.h/2-y)/(this.h/2-14)*S.range));}
+  mine(b){return !b.dead&&(!this.o.lane||b.ch==='stereo'||b.ch===this.o.lane);}
+  hit(e){const p=this.pos(e);let best=null,bd=13;for(const b of S.bands){if(!this.mine(b))continue;const d=Math.hypot(this.xf(b.sf)-p.x,this.yg(gEff(b))-p.y);if(d<bd){bd=d;best=b;}}return best;}
+  move(e){const p=this.pos(e),b=this.drag;b.f=b.sf=this.fx(p.x);if(hasGain(b.type))b.g=b.sg=Math.min(GMAX,Math.max(-GMAX,b.g+(this.lastY-p.y)/(this.h/2-14)*S.range));this.lastY=p.y;sync();}
+  paint(){
+    const cv=this.cv,dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=this.h;this.w=w;
+    if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.height=h+'px';}
+    const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+    // the grid
+    c.font='9px "JetBrains Mono"';c.textBaseline='alphabetic';c.lineWidth=1;
+    for(const f of[20,30,40,50,60,70,80,90,100,200,300,400,500,600,700,800,900,1000,2000,3000,4000,5000,6000,7000,8000,9000,10000,20000]){
+      const major=[100,1000,10000].includes(f),x=Math.round(this.xf(f))+.5;
+      c.strokeStyle=major?'rgba(255,255,255,.07)':'rgba(255,255,255,.028)';c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();}
+    c.fillStyle='#636363';
+    for(const[f,t]of[[50,'50'],[100,'100'],[200,'200'],[500,'500'],[1000,'1k'],[2000,'2k'],[5000,'5k'],[10000,'10k']])c.fillText(t,this.xf(f)+4,h-6);
+    const wide=(S.range-12)/12; // 0 at ±12, 1 at ±24: the 6 dB lines' labels fade as the scale opens
+    for(const g of[-24,-18,-12,-6,0,6,12,18,24]){const y=Math.round(this.yg(g))+.5;if(y<4||y>h-4)continue;
+      c.strokeStyle=g===0?'rgba(255,255,255,.14)':'rgba(255,255,255,.04)';c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();
+      if(g){c.globalAlpha=g%12?1-wide:1;c.fillText((g>0?'+':'−')+Math.abs(g),w-26,y-4);c.globalAlpha=1;}}
+    // the curves
+    const N=Math.max(2,Math.floor(w/2)),xs=[],fs=[];for(let i=0;i<=N;i++){xs.push(i*w/N);fs.push(this.fx(i*w/N));}
+    const y0=this.yg(0),path=(fn)=>{c.beginPath();for(let i=0;i<=N;i++){const y=this.yg(Math.max(-S.range*1.4,Math.min(S.range*1.4,fn(fs[i]))));i?c.lineTo(xs[i],y):c.moveTo(xs[i],y);}};
+    const fill=(fn,col,a)=>{path(fn);c.lineTo(w,y0);c.lineTo(0,y0);c.closePath();c.globalAlpha=a;c.fillStyle=col;c.fill();c.globalAlpha=1;};
+    const line=(fn,col,lw)=>{path(fn);c.strokeStyle=col;c.lineWidth=lw;c.lineJoin='round';c.stroke();};
+    if(this.o.spectrum){ // what comes OUT, behind everything: its own scale, −84 dB at the floor, 0 at the top
+      if(!this.sp||this.sp.length!==N+1)this.sp=new Float32Array(N+1).fill(-84);
+      const sp=this.sp,T=performance.now()/1000;c.beginPath();c.moveTo(0,h);
+      for(let i=0;i<=N;i++){const f=fs[i];
+        let d=-22-4.5*Math.log2(Math.max(f,100)/100)-(f<45?(45-f)*.9:0)-(f>14000?(f-14000)/400:0);
+        d+=3*Math.sin(i*.37+T*2.1)+2.5*Math.sin(i*.11-T*1.3)+2*Math.sin(i*1.7+T*5.3)+16*S.env*Math.exp(-Math.pow(Math.log2(f/60),2)*1.5);
+        d+=(curve('mid',f)+curve('side',f))/2;
+        sp[i]=d>sp[i]?d:sp[i]+(d-sp[i])*.1;c.lineTo(xs[i],h*(1-(Math.max(-84,sp[i])+84)/84));}
+      c.lineTo(w,h);c.closePath();c.fillStyle='rgba(255,255,255,.05)';c.fill();c.strokeStyle='rgba(255,255,255,.10)';c.lineWidth=1;c.stroke();}
+    const sel=byId(S.sel);
+    if(sel&&this.mine(sel))fill(f=>bandDb(sel,f),COL[sel.ch],.10);
+    const split=S.bands.reduce((s,b)=>Math.max(s,b.ch==='stereo'?0:b.a*b.o),0); // 0 … 1: how far mid and side have parted
+    if(this.o.lane){fill(f=>curve(this.o.lane,f),COL[this.o.lane],.12);line(f=>curve(this.o.lane,f),COL[this.o.lane],1.5);}
+    else{
+      if(this.o.fill){c.globalCompositeOperation='lighter';fill(f=>curve('mid',f),COL.mid,.16);fill(f=>curve('side',f),COL.side,.16);c.globalCompositeOperation='source-over';}
+      c.globalAlpha=split;line(f=>curve('side',f),COL.side,this.o.fill?1.5:1.25);line(f=>curve('mid',f),COL.mid,this.o.fill?1.5:1.25);
+      c.globalAlpha=1-split;line(f=>curve('mid',f),COL.stereo,1.5);c.globalAlpha=1;
+    }
+    // the bands
+    for(const b of S.bands){if(!this.mine(b))continue;const x=this.xf(b.sf),y=this.yg(gEff(b)),on=b.id===S.sel,hv=b.id===this.hover;
+      c.globalAlpha=b.a*(.35+.65*b.o);
+      if(on||hv){c.beginPath();c.arc(x,y,11,0,7);c.fillStyle=on?'rgba(255,255,255,.10)':'rgba(255,255,255,.06)';c.fill();}
+      c.beginPath();c.arc(x,y,5.5*b.a,0,7);c.fillStyle=COL[b.ch];c.fill();c.lineWidth=2;c.strokeStyle='#0D0D0D';c.stroke();
+      if(b.link){c.fillStyle=COL.mid;c.font='500 10px "JetBrains Mono"';c.fillText('ƒ',x+9,y+3);}
+      c.fillStyle=on?'#DBDBDB':'#AAAAAA';c.font='500 9px "JetBrains Mono"';c.textAlign='center';c.fillText(slot(b)||'',x,y-11);c.textAlign='left';
+      c.globalAlpha=1;}
+  }
+}
+function remove(b){b.dead=true;if(S.sel===b.id)S.sel=null;sync();}
+const graphs=[new Graph('cvA',{}),new Graph('cvBm',{lane:'mid'}),new Graph('cvBs',{lane:'side'}),new Graph('cvC',{}),new Graph('cvD',{fill:true,spectrum:true})];
+
+// ── the chrome: rebuilt from the state on every edit (the plots ease; these are the values in the hand) ──
+const tag=b=>`<button class="tag c-${b.ch}" data-act="ch" data-id="${b.id}" title="${CHNAME[b.ch]}">${CHTAG[b.ch]}</button>`;
+function sync(){
+  const live=S.bands.filter(b=>!b.dead),sel=byId(S.sel);
+  document.querySelectorAll('[data-count]').forEach(e=>e.textContent=`${live.length} of 24 bands`);
+  document.getElementById('chipsA').innerHTML=live.map(b=>`<div class="chip ${b.id===S.sel?'sel':''} ${b.on?'':'off'}" data-act="sel" data-id="${b.id}">
+      <span class="n">${slot(b)}</span><span class="v">${fmtF(b.f)}</span>${tag(b)}</div>`).join('')+`<button class="chip add" data-act="add">+ Band</button>`;
+  document.getElementById('readA').innerHTML=sel?`
+      <span class="lbl">Band ${slot(sel)}</span>
+      <button class="cell kv" data-act="type" data-id="${sel.id}"><span class="lbl">Shape</span><span>${TNAME[sel.type]}</span></button>
+      <span class="kv"><span class="lbl">Freq</span><span>${fmtF(sel.f)}</span></span>
+      <span class="kv"><span class="lbl">Gain</span><span>${hasGain(sel.type)?fmtG(sel.g):'—'}</span></span>
+      <span class="kv"><span class="lbl">Q</span><span>${sel.q.toFixed(2)}</span></span>
+      ${sel.link?`<span class="f">ƒ dv_3.band${slot(sel)}.gain = ${formula(sel)}</span>`:''}`:`<span class="empty">Double-click the plot to add a band.</span>`;
+  document.getElementById('rackC').innerHTML=`<tr><th></th><th>#</th><th>Shape</th><th>Freq</th><th>Gain</th><th>Q</th><th>Hears</th><th>Address</th><th>Bound to</th><th></th></tr>`+
+    live.map(b=>`<tr class="row ${b.id===S.sel?'sel':''} ${b.on?'':'off'}" data-act="sel" data-id="${b.id}">
+      <td><button data-act="on" data-id="${b.id}" title="On"><span class="dot ${b.on?'on':''}"></span></button></td>
+      <td>${slot(b)}</td>
+      <td><button class="cell" data-act="type" data-id="${b.id}">${TNAME[b.type]}</button></td>
+      <td>${fmtF(b.f)}</td><td>${hasGain(b.type)?fmtG(b.g):'—'}</td><td>${b.q.toFixed(2)}</td><td>${tag(b)}</td>
+      <td class="addr">dv_3.band${slot(b)}.*</td><td class="fx">${b.link?'gain = '+formula(b):''}</td>
+      <td><button class="x" data-act="del" data-id="${b.id}" title="Remove">✕</button></td></tr>`).join('')+
+    `<tr class="row" data-act="add"><td></td><td colspan="9" style="color:var(--muted);font-family:var(--sans)">+ Band</td></tr>`;
+  document.getElementById('inspD').innerHTML=sel?`
+      <div class="row"><span class="lbl">Band ${slot(sel)}</span><button data-act="on" data-id="${sel.id}"><span class="dot ${sel.on?'on':''}"></span></button></div>
+      <div><div class="big">${fmtF(sel.f)}</div><div class="row" style="margin-top:6px"><span class="lbl">Gain</span><span>${hasGain(sel.type)?fmtG(sel.g):'—'}</span></div>
+      <div class="row"><span class="lbl">Q</span><span>${sel.q.toFixed(2)}</span></div></div>
+      <div><div class="lbl" style="margin-bottom:6px">Hears</div><div class="seg">${CHS.map(c=>`<button class="${sel.ch===c?'on':''}" data-act="setch" data-v="${c}" data-id="${sel.id}">${CHNAME[c]}</button>`).join('')}</div></div>
+      <div><div class="lbl" style="margin-bottom:6px">Shape</div><div class="seg types">${TYPES.slice(0,3).map(t=>`<button class="${sel.type===t?'on':''}" data-act="settype" data-v="${t}" data-id="${sel.id}">${TNAME[t]}</button>`).join('')}</div>
+      <div class="seg types" style="margin-top:2px">${TYPES.slice(3).map(t=>`<button class="${sel.type===t?'on':''}" data-act="settype" data-v="${t}" data-id="${sel.id}">${TNAME[t]}</button>`).join('')}</div></div>
+      <div><div class="lbl" style="margin-bottom:6px">Addresses</div><div class="addrs">
+        <div><span>dv_3.band${slot(sel)}.freq</span><span>—</span></div>
+        <div><span>dv_3.band${slot(sel)}.gain</span><span class="f">${sel.link?'ƒ '+formula(sel):'—'}</span></div>
+        <div><span>dv_3.band${slot(sel)}.q</span><span>—</span></div></div></div>
+      <div style="margin-top:auto;display:flex;gap:6px"><button class="btn ${sel.link?'on':''}" data-act="link" data-id="${sel.id}" style="flex:1">${sel.link?'Linked to the kick':'Link gain to ch_1'}</button><button class="btn" data-act="del" data-id="${sel.id}">Remove</button></div>`
+    :`<span class="lbl">No band chosen</span><span class="empty">Click a band, or double-click the plot to add one. Each band can hear the whole signal, its mid or its side.</span>`;
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,b=byId(+t.dataset.id);
+  if(a==='add'){const n=mk('bell',1000,0,1,'stereo');S.bands.push(n);S.sel=n.id;}
+  else if(!b)return;
+  else if(a==='sel')S.sel=b.id;
+  else if(a==='ch')b.ch=CHS[(CHS.indexOf(b.ch)+1)%3];
+  else if(a==='setch')b.ch=t.dataset.v;
+  else if(a==='type')b.type=TYPES[(TYPES.indexOf(b.type)+1)%TYPES.length];
+  else if(a==='settype')b.type=t.dataset.v;
+  else if(a==='on')b.on=!b.on;
+  else if(a==='link')b.link=b.link?null:{src:'ch_1',depth:-9};
+  else if(a==='del'){remove(b);return;}
+  e.stopPropagation();sync();
+},true);
+document.getElementById('mode').onclick=e=>{const m=e.target.dataset.mode;if(!m)return;S.mode=m;
+  e.currentTarget.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+  document.getElementById('lat').textContent=m==='iir'?'minimum phase · 0 ms':'linear phase · 53 ms, compensated';};
+const simBtn=document.getElementById('sim');
+simBtn.onclick=()=>{S.sim=!S.sim;simBtn.classList.toggle('on',S.sim);simBtn.textContent=S.sim?'Stop the side chain':'Play the side chain';};
+
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(50,now-last);last=now;const k=1-Math.exp(-dt/55);
+  S.simAmt+=((S.sim?1:0)-S.simAmt)*k;
+  const peak=S.bands.reduce((m,b)=>b.dead||!hasGain(b.type)?m:Math.max(m,Math.abs(b.g)),0);
+  if(peak>12)S.wide=true;else if(peak<11)S.wide=false;           // past ±12 the scale opens to ±24; it closes a dB inside
+  S.range+=((S.wide?24:12)-S.range)*(1-Math.exp(-dt/90));
+  const ph=(now/1000%(60/128))/(60/128);S.env=Math.exp(-ph*5)*(1-Math.exp(-ph*60)); // a kick's level at 128 BPM
+  for(const b of S.bands){
+    const dragged=graphs.some(g=>g.drag===b);
+    if(dragged){b.sf=b.f;b.sg=b.g;}else{b.sf*=Math.pow(b.f/b.sf,k);b.sg+=(b.g-b.sg)*k;}
+    b.sq*=Math.pow(b.q/b.sq,k);b.a+=((b.dead?0:1)-b.a)*k;b.o+=((b.on?1:0)-b.o)*k;
+    b.k=co(b.type,b.sf,gEff(b),b.sq);
+  }
+  S.bands=S.bands.filter(b=>!(b.dead&&b.a<.01));
+  for(const g of graphs)g.paint();
+  requestAnimationFrame(frame);
+}
+sync();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

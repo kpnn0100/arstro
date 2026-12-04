@@ -4807,3 +4807,12 @@ editor into `arstro_vst3_trueposition`. Tests: uiTests `test_true_positions_wind
 the source dot where the projection puts it and the pointer's while dragged, Shift for depth, a room slider, a knob and
 its double-click, Keep gain eased, a shell's value eased; frames looked at), `test_mixer_matrix_effects_and_device_panel`
 (the menu's one effect); plugin editorTests `test_true_positions_editor_is_the_plugins_face`.
+
+### DR-FX-20 Prism, the device (R-FX-20, R-INST-16 amended, 2026-12-04)
+
+No Solaris code: `core/DigitalSignalProcessing/src/equalizer/Prism.{h,cpp}` and its registry entry (`prism`, 146
+parameters — `mode`, `gain`, `band1…24` × `on`, `shape`, `freq`, `gain`, `q`, `hears`); the dock's "+ Effect" lists it after
+True Position (the registry's order), its window is the generated panel (a section a band), its parameters are addresses
+and `.slp` keys, and `docs/API.md` lists them. Verified by: DSP `unittest/prismTests.cpp` and `check_prism_curve`;
+`test_mixer_matrix_effects_and_device_panel` (the menu's two effects). Not built: its own face (R-UI-29), `level()` (R-AUTO-15),
+a VST3 plugin.

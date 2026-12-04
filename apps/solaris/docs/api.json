@@ -8145,6 +8145,1594 @@
           "default": "off"
         }
       ]
+    },
+    {
+      "type": "prism",
+      "label": "Prism",
+      "kind": "effect",
+      "summary": "An equaliser of up to 24 bands — bell, shelves, cuts, notch — each hearing the whole signal, its mid or its side; worked as IIR (no latency) or as FIR (linear phase). A band is there when it is on; every setting of every band is a parameter.",
+      "params": [
+        {
+          "name": "mode",
+          "label": "Mode",
+          "unit": "",
+          "choices": [
+            "iir",
+            "fir"
+          ],
+          "default": "iir"
+        },
+        {
+          "name": "gain",
+          "label": "Output",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band1.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band1.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band1.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band1.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band1.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band1.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band2.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band2.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band2.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band2.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band2.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band2.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band3.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band3.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band3.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band3.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band3.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band3.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band4.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band4.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band4.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band4.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band4.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band4.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band5.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band5.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band5.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band5.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band5.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band5.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band6.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band6.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band6.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band6.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band6.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band6.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band7.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band7.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band7.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band7.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band7.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band7.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band8.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band8.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band8.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band8.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band8.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band8.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band9.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band9.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band9.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band9.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band9.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band9.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band10.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band10.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band10.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band10.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band10.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band10.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band11.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band11.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band11.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band11.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band11.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band11.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band12.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band12.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band12.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band12.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band12.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band12.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band13.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band13.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band13.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band13.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band13.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band13.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band14.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band14.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band14.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band14.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band14.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band14.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band15.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band15.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band15.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band15.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band15.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band15.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band16.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band16.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band16.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band16.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band16.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band16.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band17.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band17.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band17.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band17.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band17.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band17.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band18.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band18.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band18.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band18.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band18.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band18.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band19.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band19.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band19.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band19.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band19.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band19.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band20.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band20.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band20.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band20.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band20.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band20.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band21.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band21.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band21.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band21.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band21.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band21.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band22.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band22.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band22.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band22.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band22.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band22.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band23.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band23.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band23.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band23.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band23.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band23.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        },
+        {
+          "name": "band24.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "band24.shape",
+          "label": "Shape",
+          "unit": "",
+          "choices": [
+            "bell",
+            "lowshelf",
+            "highshelf",
+            "lowcut",
+            "highcut",
+            "notch"
+          ],
+          "default": "bell"
+        },
+        {
+          "name": "band24.freq",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 20000.0,
+          "default": 1000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band24.gain",
+          "label": "Gain",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "band24.q",
+          "label": "Q",
+          "unit": "",
+          "min": 0.1,
+          "max": 18.0,
+          "default": 0.7071,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "band24.hears",
+          "label": "Hears",
+          "unit": "",
+          "choices": [
+            "stereo",
+            "mid",
+            "side"
+          ],
+          "default": "stereo"
+        }
+      ]
     }
   ],
   "notation": {

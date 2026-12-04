@@ -1083,3 +1083,156 @@ A sound placed in a room: heard by two ears at the room's centre — straight fr
 | `cut.low` | 20.0 … 10000.0 Hz | 200.0 Hz |
 | `cut.high` | 10000.0 … 20000.0 Hz | 19000.0 Hz |
 | `keepgain` | off · on | off |
+
+### `prism` — Prism (effect)
+
+An equaliser of up to 24 bands — bell, shelves, cuts, notch — each hearing the whole signal, its mid or its side; worked as IIR (no latency) or as FIR (linear phase). A band is there when it is on; every setting of every band is a parameter.
+
+| parameter | range | default |
+|---|---|---|
+| `mode` | iir · fir | iir |
+| `gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band1.on` | off · on | off |
+| `band1.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band1.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band1.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band1.q` | 0.1 … 18.0 | 0.7071 |
+| `band1.hears` | stereo · mid · side | stereo |
+| `band2.on` | off · on | off |
+| `band2.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band2.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band2.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band2.q` | 0.1 … 18.0 | 0.7071 |
+| `band2.hears` | stereo · mid · side | stereo |
+| `band3.on` | off · on | off |
+| `band3.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band3.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band3.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band3.q` | 0.1 … 18.0 | 0.7071 |
+| `band3.hears` | stereo · mid · side | stereo |
+| `band4.on` | off · on | off |
+| `band4.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band4.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band4.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band4.q` | 0.1 … 18.0 | 0.7071 |
+| `band4.hears` | stereo · mid · side | stereo |
+| `band5.on` | off · on | off |
+| `band5.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band5.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band5.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band5.q` | 0.1 … 18.0 | 0.7071 |
+| `band5.hears` | stereo · mid · side | stereo |
+| `band6.on` | off · on | off |
+| `band6.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band6.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band6.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band6.q` | 0.1 … 18.0 | 0.7071 |
+| `band6.hears` | stereo · mid · side | stereo |
+| `band7.on` | off · on | off |
+| `band7.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band7.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band7.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band7.q` | 0.1 … 18.0 | 0.7071 |
+| `band7.hears` | stereo · mid · side | stereo |
+| `band8.on` | off · on | off |
+| `band8.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band8.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band8.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band8.q` | 0.1 … 18.0 | 0.7071 |
+| `band8.hears` | stereo · mid · side | stereo |
+| `band9.on` | off · on | off |
+| `band9.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band9.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band9.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band9.q` | 0.1 … 18.0 | 0.7071 |
+| `band9.hears` | stereo · mid · side | stereo |
+| `band10.on` | off · on | off |
+| `band10.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band10.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band10.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band10.q` | 0.1 … 18.0 | 0.7071 |
+| `band10.hears` | stereo · mid · side | stereo |
+| `band11.on` | off · on | off |
+| `band11.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band11.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band11.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band11.q` | 0.1 … 18.0 | 0.7071 |
+| `band11.hears` | stereo · mid · side | stereo |
+| `band12.on` | off · on | off |
+| `band12.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band12.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band12.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band12.q` | 0.1 … 18.0 | 0.7071 |
+| `band12.hears` | stereo · mid · side | stereo |
+| `band13.on` | off · on | off |
+| `band13.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band13.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band13.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band13.q` | 0.1 … 18.0 | 0.7071 |
+| `band13.hears` | stereo · mid · side | stereo |
+| `band14.on` | off · on | off |
+| `band14.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band14.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band14.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band14.q` | 0.1 … 18.0 | 0.7071 |
+| `band14.hears` | stereo · mid · side | stereo |
+| `band15.on` | off · on | off |
+| `band15.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band15.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band15.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band15.q` | 0.1 … 18.0 | 0.7071 |
+| `band15.hears` | stereo · mid · side | stereo |
+| `band16.on` | off · on | off |
+| `band16.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band16.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band16.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band16.q` | 0.1 … 18.0 | 0.7071 |
+| `band16.hears` | stereo · mid · side | stereo |
+| `band17.on` | off · on | off |
+| `band17.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band17.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band17.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band17.q` | 0.1 … 18.0 | 0.7071 |
+| `band17.hears` | stereo · mid · side | stereo |
+| `band18.on` | off · on | off |
+| `band18.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band18.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band18.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band18.q` | 0.1 … 18.0 | 0.7071 |
+| `band18.hears` | stereo · mid · side | stereo |
+| `band19.on` | off · on | off |
+| `band19.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band19.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band19.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band19.q` | 0.1 … 18.0 | 0.7071 |
+| `band19.hears` | stereo · mid · side | stereo |
+| `band20.on` | off · on | off |
+| `band20.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band20.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band20.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band20.q` | 0.1 … 18.0 | 0.7071 |
+| `band20.hears` | stereo · mid · side | stereo |
+| `band21.on` | off · on | off |
+| `band21.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band21.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band21.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band21.q` | 0.1 … 18.0 | 0.7071 |
+| `band21.hears` | stereo · mid · side | stereo |
+| `band22.on` | off · on | off |
+| `band22.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band22.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band22.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band22.q` | 0.1 … 18.0 | 0.7071 |
+| `band22.hears` | stereo · mid · side | stereo |
+| `band23.on` | off · on | off |
+| `band23.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band23.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band23.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band23.q` | 0.1 … 18.0 | 0.7071 |
+| `band23.hears` | stereo · mid · side | stereo |
+| `band24.on` | off · on | off |
+| `band24.shape` | bell · lowshelf · highshelf · lowcut · highcut · notch | bell |
+| `band24.freq` | 20.0 … 20000.0 Hz | 1000.0 Hz |
+| `band24.gain` | -24.0 … 24.0 dB | 0.0 dB |
+| `band24.q` | 0.1 … 18.0 | 0.7071 |
+| `band24.hears` | stereo · mid · side | stereo |

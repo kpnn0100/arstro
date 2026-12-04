@@ -1445,10 +1445,11 @@ static void test_mixer_matrix_effects_and_device_panel()
     r.cmd("project new " + r.song("Matrix") + ".slp --bpm 120");
     r.cmd("clip add --instrument pulsar --at 0 --length 4");  // ch_2
     r.settle();
-    // + Effect with nothing scanned: our own effect alone (R-INST-16 amended, R-UI-28: True Position)
+    // + Effect with nothing scanned: our own effects alone (R-INST-16 amended: True Position, R-UI-28; Prism, R-FX-20)
     r.click(world(r.app->project().dock(), r.app->project().dock().chipRect("ch_2", r.app->project().dock().chipSlots("ch_2") - 1)));
     r.settle();
-    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 1 && r.app->menu().item(0).label == "True Position" && r.app->menu().item(0).enabled);
+    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 2 && r.app->menu().item(0).label == "True Position" && r.app->menu().item(0).enabled &&
+           r.app->menu().item(1).label == "Prism" && r.app->menu().item(1).enabled);
     r.click(5.0, 790.0);
     r.settle();
     r.cmd("plugins scan");
