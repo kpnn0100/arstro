@@ -75,4 +75,4 @@ patches, sound by sound. The user chooses; this is only a suggestion.
 | 2026-12-04 | `ch_n.level` in formulas (the Peak Controller's job) | 🧪 built | 3163529 |
 | 2026-12-04 | True Position (ported from the user's JUCE plugin) | 🧪 built | 03a13d9 |
 | 2026-12-04 | Entangle (reverb): chosen by the user and named; four design options shown on localhost | 🎨 designing | ab1d12c |
-| 2026-12-04 | Entangle built: design A narrowed, knobs left in two columns; its VST3; in Solaris's "+ Effect" | 🧪 built | (this commit) |
+| 2026-12-04 | Entangle built: design A narrowed, knobs left in two columns; its VST3; in Solaris's "+ Effect" | 🧪 built | e85b245 |
