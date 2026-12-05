@@ -18,25 +18,26 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:#0A0A0A;color:var(--fg);font:12px/1.5 var(--sans)}
-main{max-width:1080px;margin:0 auto;padding:32px 16px 64px}
+main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
 h1{font-size:14px;font-weight:600;margin:0 0 6px}
 h1 i{font-style:normal;color:var(--accent)}
-p{margin:0;color:var(--fg2);max-width:78ch}
-.top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
-.keys{display:flex;flex-wrap:wrap;gap:6px 16px;margin:14px 0 0;color:var(--muted);font-size:11px}
+p{margin:0;color:var(--fg2);max-width:74ch}
+.top{position:sticky;top:0;z-index:5;background:#0A0A0A;padding:10px 0;margin:14px 0 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--border)}
+.top .sp{flex:1}
+.keys{color:var(--muted);font-size:11px}
 .keys b{font:500 10px var(--mono);color:var(--fg2)}
-section{margin-top:40px}
+section{margin-top:36px}
 .cap{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
 .cap .l{font:500 11px var(--mono);color:var(--accent)}
 .cap .n{font-size:13px;font-weight:600}
+.cap .size{font:400 10px var(--mono);color:var(--muted)}
 .cap .rec{font:600 9px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:2px;padding:1px 5px}
 .why{margin-bottom:12px}
-.win{background:var(--bg);border:1px solid var(--border);border-radius:2px;overflow:hidden}
-.bar{display:flex;align-items:center;gap:13px;height:32px;padding:0 13px;border-bottom:1px solid var(--border);background:var(--card)}
-.wm{font-size:13px;font-weight:600;letter-spacing:-.03em}
-.wm i{font-style:normal;color:var(--accent)}
-.bar .sp{flex:1}
-.bar .meta{font:400 10px var(--mono);color:var(--muted)}
+.win{background:var(--bg);border:1px solid var(--border);border-radius:2px;overflow:hidden;display:grid;grid-template-columns:196px 1fr}
+.win.small{width:520px;max-width:100%}
+.win.wide{width:760px;max-width:100%}
+.left{background:var(--card);border-right:1px solid var(--border);padding:10px 8px 8px;display:flex;flex-direction:column;gap:6px}
+.ks{display:grid;grid-template-columns:1fr 1fr;gap:0}
 .lbl{font:600 9px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
 canvas{display:block;width:100%;background:var(--plot);touch-action:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -44,99 +45,68 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .btn:hover{background:#2c2c2c}
 .btn.on{border-color:var(--accent);color:var(--accent)}
 .seg{display:flex;background:#111;border-radius:1px;padding:2px;gap:2px}
-.seg button{height:20px;padding:0 10px;font-size:10px;color:var(--muted);border-radius:1px;transition:background .2s,color .2s}
+.seg button{flex:1;height:20px;padding:0 8px;font-size:10px;color:var(--muted);border-radius:1px;transition:background .2s,color .2s;white-space:nowrap}
 .seg button.on{background:var(--secondary);color:var(--fg)}
-.row{display:flex;flex-wrap:wrap;gap:4px 6px;padding:10px 13px;border-top:1px solid var(--border);background:var(--card);align-items:center}
-.knob{width:70px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0;border-radius:2px;cursor:ns-resize;user-select:none;touch-action:none;transition:background .12s}
+.knob{display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 0 3px;border-radius:2px;cursor:ns-resize;user-select:none;touch-action:none;transition:background .12s}
 .knob:hover{background:var(--wash)}
-.knob svg{width:38px;height:38px}
+.knob svg{width:34px;height:34px}
+.knob .lbl{font-size:8px}
 .knob .v{font:400 10px var(--mono);color:var(--fg)}
-.grid2{display:grid;grid-template-columns:1fr 260px}
-.grid2 .side{border-left:1px solid var(--border);background:var(--card)}
-.gr{display:flex;align-items:center;gap:8px;padding:0 13px;height:36px;border-top:1px solid var(--border);background:var(--card)}
-.gr .track{flex:1;height:6px;border-radius:9999px;background:#111;position:relative;overflow:hidden}
-.gr .fill{position:absolute;right:0;top:0;bottom:0;background:var(--accent);border-radius:9999px}
-.gr .num{font:400 10px var(--mono);width:64px;text-align:right}
-.cardsC{display:grid;grid-template-columns:220px 1fr;background:var(--border);gap:1px}
-.cardsC>div{background:var(--card);padding:10px}
-.cardsC .ks{display:flex;flex-wrap:wrap;gap:2px}
-@media (max-width:820px){.grid2,.cardsC{grid-template-columns:1fr}.grid2 .side{border-left:0;border-top:1px solid var(--border)}}
-.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:12px}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:12px}
 .dec div{background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:13px}
 .dec h3{margin:0 0 4px;font-size:12px;font-weight:500}
 .dec p{font-size:11px}
 code{font:400 10px var(--mono);color:var(--fg)}
+@media (max-width:640px){.win{grid-template-columns:1fr}.left{border-right:0;border-bottom:1px solid var(--border)}}
 </style>
 </head>
 <body>
 <main>
+  <h1>Venturi<i>.</i> — the compressor, redesigned</h1>
+  <p>Four faces at their real window size, each with the knobs on the left in two columns — the layout you chose for Entangle. They share one state and one live signal. Every face is drawn from the same three things a compressor does: what comes in, what goes out, and how much it took.</p>
   <div class="top">
-    <div>
-      <h1>Venturi<i>.</i> — four faces for the compressor</h1>
-      <p>One compressor, shown four ways. They share one state and one signal: a drum loop at 170 BPM running through the settings now, live — or a bass keyed by the kick (the side chain). Press Play to hear it (made in the browser: the feel of the controls, not the real engine).</p>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center">
-      <div class="seg" id="src"><button class="on" data-src="drums">Drum bus</button><button data-src="bass">Bass · keyed by the kick</button></div>
-      <button class="btn" id="play">Play</button>
-    </div>
-  </div>
-  <div class="keys">
-    <span><b>drag</b> a white handle</span><span><b>drag</b> a knob up / down</span><span><b>double-click</b> a knob: its default</span><span><b>shift</b> finer</span>
+    <div class="seg" id="src" style="width:300px"><button class="on" data-src="drums">Drum bus</button><button data-src="bass">Bass · keyed by the kick</button></div>
+    <button class="btn" id="play">Play</button>
+    <span class="sp"></span>
+    <span class="keys"><b>drag</b> a white handle or a knob · <b>double-click</b> a knob: default · <b>shift</b> finer</span>
   </div>
 
   <section>
-    <div class="cap"><span class="l">A</span><span class="n">Transfer curve</span></div>
-    <p class="why">The textbook picture: input level across, output up. Threshold, ratio and knee are handles on the curve; a dot rides it at the level coming in now. Exact about the static curve; says nothing about time — attack and release are only knobs.</p>
-    <div class="win">
-      <div class="bar"><span class="wm">Venturi<i>.</i></span><span class="sp"></span><span class="meta" data-meta></span></div>
-      <div class="grid2"><canvas id="cvA" height="300"></canvas><div class="side"><div class="row" id="rowA" style="border-top:0"></div></div></div>
-      <div class="gr"><span class="lbl">Reduction</span><div class="track"><div class="fill" data-gr></div></div><span class="num" data-grn></span></div>
-    </div>
+    <div class="cap"><span class="l">A</span><span class="n">Venturi</span><span class="size">760 × 330</span><span class="rec">Recommended</span></div>
+    <p class="why">The name as the meter. Sound flows left to right through a tube whose walls ARE the signal: on the left the level coming in; at the throat the compressor; on the right what comes out — the orange is what the throat took away. A loud hit arrives wide and leaves narrow. The two dashed lines are the threshold: drag one. You read level, reduction, attack and release in one picture.</p>
+    <div class="win wide"><div class="left"><div class="ks" data-knobs></div><div class="seg" data-toggles></div></div><canvas id="cvA" height="330"></canvas></div>
   </section>
 
   <section>
-    <div class="cap"><span class="l">B</span><span class="n">Scope</span><span class="rec">Recommended</span></div>
-    <p class="why">Time across, level up, scrolling: the signal coming in (grey), what comes out (white), and the gain reduction hanging from the top (orange). The threshold is a line you drag; a small transfer curve sits beside it. You SEE attack and release — how fast the orange dips and recovers — which is what a compressor is for. The way Pro-C 2 (on the song's kick) shows it.</p>
-    <div class="win">
-      <div class="bar"><span class="wm">Venturi<i>.</i></span><span class="sp"></span><span class="meta" data-meta></span></div>
-      <div class="grid2"><canvas id="cvB" height="260"></canvas><div class="side" style="display:flex;flex-direction:column"><canvas id="cvB2" height="260" style="background:var(--card)"></canvas></div></div>
-      <div class="row" id="rowB"></div>
-    </div>
+    <div class="cap"><span class="l">B</span><span class="n">Scope</span><span class="size">760 × 330</span></div>
+    <p class="why">The engineer's view, as Pro-C 2 shows it on the song's kick: a scrolling history — in (dim), out (bright), the reduction hanging from the top in orange — with the threshold a line to drag and the static curve small in the corner. The most to read; the least of its own.</p>
+    <div class="win wide"><div class="left"><div class="ks" data-knobs></div><div class="seg" data-toggles></div></div><canvas id="cvB" height="330"></canvas></div>
   </section>
 
   <section>
-    <div class="cap"><span class="l">C</span><span class="n">Hardware</span></div>
-    <p class="why">A needle meter for the gain reduction and knobs, like a rack compressor (and like Fruity Compressor). The smallest and the most familiar; nothing shows the threshold or the curve — you set it by ear and by the needle.</p>
-    <div class="win">
-      <div class="bar"><span class="wm">Venturi<i>.</i></span><span class="sp"></span><span class="meta" data-meta></span></div>
-      <div class="cardsC"><div><canvas id="cvC" height="170" style="background:var(--card)"></canvas></div><div><div class="ks" id="rowC"></div></div></div>
-    </div>
+    <div class="cap"><span class="l">C</span><span class="n">Curve</span><span class="size">760 × 330</span></div>
+    <p class="why">The static picture, large: input across, output up, with threshold, knee and ratio as handles on the curve and the signal riding it as a moving dot with a short trail. Three meters beside it: in, reduction, out. Exact about how hard; attack and release are only heard, not seen.</p>
+    <div class="win wide"><div class="left"><div class="ks" data-knobs></div><div class="seg" data-toggles></div></div><canvas id="cvC" height="330"></canvas></div>
   </section>
 
   <section>
-    <div class="cap"><span class="l">D</span><span class="n">Venturi</span></div>
-    <p class="why">The name, drawn: a venturi tube — the signal flows through it left to right, and where it is loud enough the throat closes on it as hard as the gain reduction; the flow speeds up through the narrowing. The throat's start is the threshold (drag it across), its steepness the ratio (drag it up or down). A playing surface; the least exact about numbers.</p>
-    <div class="win">
-      <div class="bar"><span class="wm">Venturi<i>.</i></span><span class="sp"></span><span class="meta" data-meta></span></div>
-      <canvas id="cvD" height="230"></canvas>
-      <div class="row" id="rowD"></div>
-    </div>
+    <div class="cap"><span class="l">D</span><span class="n">Ring</span><span class="size">520 × 330</span></div>
+    <p class="why">The small one, for a strip that just needs taming (the song has sixteen): one ring. The orange arc is the reduction now, the number inside says it; the thin outer arc is the level coming in and the handle on it is the threshold — drag it round. Nothing else to read.</p>
+    <div class="win small"><div class="left"><div class="ks" data-knobs></div><div class="seg" data-toggles></div></div><canvas id="cvD" height="330"></canvas></div>
   </section>
 
   <section>
-    <div class="cap"><span class="n">What these mock-ups assume — tell me where I am wrong</span></div>
+    <div class="cap"><span class="n">Assumed — tell me where I am wrong</span></div>
     <div class="dec">
-      <div><h3>Ten parameters</h3><p>Threshold, ratio, knee · attack, release · makeup (and Auto makeup), mix (parallel compression) · side chain on/off, its high-pass, detector peak / RMS. Fruity Compressor's set plus what Pro-C 2 adds that the song can use. Each is an address (<code>dv_4.threshold</code>), so it takes automation and formulas.</p></div>
-      <div><h3>The side chain</h3><p>Solaris already routes another strip's sound to a device as its <b>key</b> (a send marked side chain). Venturi listens to it when <b>Side chain</b> is on — the kick pumping a bass, as the second signal above does. Its high-pass keeps the key's lows from over-triggering.</p></div>
-      <div><h3>The engine</h3><p>The DSP library's compressor (log-domain, a key input) extended: a soft knee, peak or RMS detection, a lookahead, a mix, auto makeup. Feed-forward, no colour of its own — say if you want a "style" (opto, VCA, vintage) like Pro-C 2.</p></div>
-      <div><h3>Not drawn</h3><p>Lookahead (would cost latency), a stereo link amount, a range limit (the most it may reduce), styles. Say which you want in the first build.</p></div>
-      <div><h3>The sound of this page</h3><p>A synthetic drum loop and bass, compressed in the browser by the same math the real one will use — close enough to judge the controls, not the engine itself.</p></div>
+      <div><h3>Eight knobs, three switches</h3><p>Threshold, ratio · attack, release · knee, makeup · mix, side-chain high-pass; Auto makeup, Side chain, RMS. Each an address (<code>dv_4.threshold</code>) for automation and formulas.</p></div>
+      <div><h3>The side chain</h3><p>Solaris already sends another strip's sound to a device as its key. With <b>Side chain</b> on, Venturi listens to that — the kick pumping the bass, as the second signal here does.</p></div>
+      <div><h3>Not in these mock-ups</h3><p>Lookahead (adds latency), a stereo-link amount, a range limit, character styles (opto / VCA). Say which you want in the first build.</p></div>
+      <div><h3>The sound here</h3><p>A synthetic loop compressed in the browser by the math the real one will use — to judge the controls, not the engine.</p></div>
     </div>
   </section>
 </main>
 
 <script>
-// ── the compressor (feed-forward, log domain, soft knee) — the same source runs the visuals and the audio worklet ──
 const ENGINE = String.raw`
 function makeEngine(sr) {
   const P = {threshold:-18, ratio:4, knee:6, attack:10, release:120, makeup:0, auto:1, mix:100, sidechain:0, schp:80, rms:0, source:'drums'};
@@ -192,23 +162,24 @@ function makeEngine(sr) {
     }
   };
 }`;
+
 const makeEngine = new Function(ENGINE + '; return makeEngine;')();
 const SR = 48000, eng = makeEngine(SR);
-
 const K = {
-  threshold:{l:'Threshold',min:-60,max:0,def:-18,u:'dB'}, ratio:{l:'Ratio',min:1,max:20,def:4,u:':1',log:1}, knee:{l:'Knee',min:0,max:24,def:6,u:'dB'},
+  threshold:{l:'Threshold',min:-60,max:0,def:-18,u:'dB'}, ratio:{l:'Ratio',min:1,max:20,def:4,u:':1',log:1},
   attack:{l:'Attack',min:0.05,max:200,def:10,u:'ms',log:1}, release:{l:'Release',min:5,max:2000,def:120,u:'ms',log:1},
-  makeup:{l:'Makeup',min:-12,max:24,def:0,u:'dB'}, mix:{l:'Mix',min:0,max:100,def:100,u:'%'}, schp:{l:'SC high-pass',min:20,max:500,def:80,u:'Hz',log:1},
+  knee:{l:'Knee',min:0,max:24,def:6,u:'dB'}, makeup:{l:'Makeup',min:-12,max:24,def:0,u:'dB'},
+  mix:{l:'Mix',min:0,max:100,def:100,u:'%'}, schp:{l:'SC high-pass',min:20,max:500,def:80,u:'Hz',log:1},
 };
 const V = eng.P, S = {}; for (const k in K) S[k] = V[k];
 const norm = (k, v) => { const p = K[k]; return p.log ? Math.log(v / p.min) / Math.log(p.max / p.min) : (v - p.min) / (p.max - p.min); };
 const denorm = (k, n) => { const p = K[k]; n = Math.min(1, Math.max(0, n)); return p.log ? p.min * Math.pow(p.max / p.min, n) : p.min + (p.max - p.min) * n; };
 const set = (k, v) => { V[k] = Math.min(K[k].max, Math.max(K[k].min, v)); post(); };
 function fmt(k, v) { const u = K[k].u; if (u === ':1') return v.toFixed(1) + ':1'; if (u === 'ms') return v < 10 ? v.toFixed(2) + ' ms' : v.toFixed(0) + ' ms';
-  if (u === 'dB') return (v > 0 ? '+' : '') + v.toFixed(1) + ' dB'; if (u === 'Hz') return v.toFixed(0) + ' Hz'; return v.toFixed(0) + ' %'; }
+  if (u === 'dB') return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' dB'; if (u === 'Hz') return v.toFixed(0) + ' Hz'; return v.toFixed(0) + ' %'; }
+const grText = g => (g < -0.05 ? '−' + (-g).toFixed(1) : '0.0');
 
-// knobs (eased; the one in the hand follows the pointer)
-const hand = {}, knobs = [];
+const hand = {}, redraw = [];
 function knob(k) {
   const el = document.createElement('div'); el.className = 'knob';
   el.innerHTML = `<svg viewBox="0 0 40 40"><path fill="none" stroke="#2a2a2a" stroke-width="3" stroke-linecap="round"/><path fill="none" stroke="var(--fg)" stroke-width="3" stroke-linecap="round"/><line stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></svg><span class="lbl">${K[k].l}</span><span class="v"></span>`;
@@ -216,7 +187,7 @@ function knob(k) {
   const pt = (a, r) => [20 + r * Math.cos(a), 20 + r * Math.sin(a)], A0 = Math.PI * .75, A1 = Math.PI * 2.25;
   const arc = (a, b) => { const [x0, y0] = pt(a, 15), [x1, y1] = pt(b, 15); return `M${x0} ${y0}A15 15 0 ${b - a > Math.PI ? 1 : 0} 1 ${x1} ${y1}`; };
   bgp.setAttribute('d', arc(A0, A1));
-  knobs.push(() => { const n = norm(k, S[k]), a = A0 + (A1 - A0) * n; fgp.setAttribute('d', n > .002 ? arc(A0, a) : '');
+  redraw.push(() => { const n = norm(k, S[k]), a = A0 + (A1 - A0) * n; fgp.setAttribute('d', n > .002 ? arc(A0, a) : '');
     const [x, y] = pt(a, 9); ln.setAttribute('x1', 20); ln.setAttribute('y1', 20); ln.setAttribute('x2', x); ln.setAttribute('y2', y); val.textContent = fmt(k, V[k]); });
   let y0 = null, n0 = 0;
   el.addEventListener('pointerdown', e => { y0 = e.clientY; n0 = norm(k, V[k]); el.setPointerCapture(e.pointerId); hand[k] = 1; });
@@ -225,25 +196,20 @@ function knob(k) {
   el.addEventListener('dblclick', () => set(k, K[k].def));
   return el;
 }
-function toggle(label, key) {
-  const b = document.createElement('button'); b.className = 'btn'; b.style.marginLeft = '4px'; b.textContent = label;
-  b.onclick = () => { V[key] = V[key] ? 0 : 1; post(); }; knobs.push(() => b.classList.toggle('on', !!V[key])); return b;
-}
-const fill = (id, ks, toggles = []) => { const el = document.getElementById(id); ks.forEach(k => el.appendChild(knob(k))); toggles.forEach(([l, k]) => el.appendChild(toggle(l, k))); };
-fill('rowA', ['attack', 'release', 'makeup', 'mix', 'schp'], [['Auto makeup', 'auto'], ['Side chain', 'sidechain'], ['RMS', 'rms']]);
-fill('rowB', ['ratio', 'knee', 'attack', 'release', 'makeup', 'mix', 'schp'], [['Auto', 'auto'], ['Side chain', 'sidechain'], ['RMS', 'rms']]);
-fill('rowC', ['threshold', 'ratio', 'knee', 'attack', 'release', 'makeup', 'mix', 'schp'], [['Auto', 'auto'], ['Side chain', 'sidechain'], ['RMS', 'rms']]);
-fill('rowD', ['attack', 'release', 'knee', 'makeup', 'mix', 'schp'], [['Auto', 'auto'], ['Side chain', 'sidechain'], ['RMS', 'rms']]);
+document.querySelectorAll('[data-knobs]').forEach(el => Object.keys(K).forEach(k => el.appendChild(knob(k))));
+document.querySelectorAll('[data-toggles]').forEach(el => [['Auto', 'auto'], ['Side chain', 'sidechain'], ['RMS', 'rms']].forEach(([label, key]) => {
+  const b = document.createElement('button'); b.textContent = label; b.onclick = () => { V[key] = V[key] ? 0 : 1; post(); };
+  redraw.push(() => b.classList.toggle('on', !!V[key])); el.appendChild(b); }));
 
-// plots with handles
 class Plot {
   constructor(id, paint, handles) {
     this.cv = document.getElementById(id); this.h = +this.cv.getAttribute('height'); this.paintFn = paint; this.handlesFn = handles || (() => []); this.drag = null; this.hover = null;
     const cv = this.cv, pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    const hit = p => { let best = null, bd = 16; for (const h of this.handlesFn(this)) { const d = Math.hypot(h.x - p.x, h.y - p.y); if (d < bd) { bd = d; best = h; } } return best; };
+    const hit = p => { let best = null, bd = 18; for (const h of this.handlesFn(this)) { const d = Math.hypot(h.x - p.x, h.y - p.y); if (d < bd) { bd = d; best = h; } } return best; };
     cv.addEventListener('pointerdown', e => { const h = hit(pos(e)); if (!h) return; this.drag = h; h.keys.forEach(k => hand[k] = 1); cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', e => { const p = pos(e); if (this.drag) this.drag.move(p.x, p.y, this); else { const h = hit(p); this.hover = h ? h.id : null; cv.style.cursor = h ? 'grab' : 'default'; } });
     cv.addEventListener('pointerup', () => { if (this.drag) this.drag.keys.forEach(k => delete hand[k]); this.drag = null; });
+    cv.addEventListener('pointerleave', () => { this.hover = null; });
   }
   paint(now) {
     const cv = this.cv, dpr = devicePixelRatio || 1, w = cv.clientWidth, h = this.h; this.w = w;
@@ -253,81 +219,104 @@ class Plot {
     for (const hd of this.handlesFn(this)) { const on = this.drag && this.drag.id === hd.id, hv = this.hover === hd.id;
       if (on || hv) { c.beginPath(); c.arc(hd.x, hd.y, 11, 0, 7); c.fillStyle = on ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.07)'; c.fill(); }
       c.beginPath(); c.arc(hd.x, hd.y, 5, 0, 7); c.fillStyle = '#DBDBDB'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#0D0D0D'; c.stroke();
-      if (hd.label) { c.font = '500 9px "JetBrains Mono"'; c.fillStyle = '#AAAAAA'; const tw = c.measureText(hd.label).width; c.fillText(hd.label, hd.left || hd.x + 10 + tw > w ? hd.x - 10 - tw : hd.x + 10, hd.below ? hd.y + 16 : hd.y - 9); } }
+      if (hd.label) { c.font = '500 9px "JetBrains Mono"'; c.fillStyle = '#AAAAAA'; const tw = c.measureText(hd.label).width;
+        c.fillText(hd.label, hd.left || hd.x + 10 + tw > w ? hd.x - 10 - tw : hd.x + 10, hd.below ? hd.y + 16 : hd.y - 9); } }
   }
 }
-const mono9 = c => { c.font = '9px "JetBrains Mono"'; c.fillStyle = '#636363'; };
-const curveS = x => eng.curve.call(null, x); // the curve at the values set (the engine reads V)
+const mono = (c, px = 9, col = '#636363', weight = '') => { c.font = `${weight} ${px}px "JetBrains Mono"`; c.fillStyle = col; };
+const cap = (c, text, x, y, col = '#636363') => { c.font = '600 9px Roboto'; c.fillStyle = col; c.fillText(text.toUpperCase().split('').join(' '), x, y); };
+const curveS = x => eng.curve(x);
+const big = (c, text, x, y, align = 'left') => { c.font = '500 22px "JetBrains Mono"'; c.fillStyle = '#DBDBDB'; c.textAlign = align; c.fillText(text, x, y); c.textAlign = 'left'; };
 
-// the live signal: a history of [in, out, gr] per 10 ms
-const HIST = 400; const hist = []; let lastIn = -90, lastOut = -90, lastGr = 0;
-const buf = new Float32Array(480);
-function simulate(ms) {
-  const steps = Math.max(1, Math.round(ms / 10));
-  for (let s = 0; s < steps; s++) { const [i, o, g] = eng.process(480, buf); hist.push([i, o, g]); if (hist.length > HIST) hist.shift(); lastIn = i; lastOut = o; lastGr = g; }
-}
+// the live signal: [in, out, gr] per 10 ms
+const HIST = 300, hist = []; let lastIn = -90, lastOut = -90, lastGr = 0; const buf = new Float32Array(480);
+function simulate(ms) { for (let s = 0, n = Math.max(1, Math.round(ms / 10)); s < n; s++) { const r = eng.process(480, buf); hist.push(r); if (hist.length > HIST) hist.shift(); [lastIn, lastOut, lastGr] = r; } }
+const half = (db, R) => Math.max(0, (db + 54) / 54) * R; // a level as half the tube's width
 
-// A — transfer curve
+// A — Venturi: in on the left, the throat, out on the right; the orange is what was taken
 const plotA = new Plot('cvA', (p, c, w, h) => {
-  const s = Math.min(w, h) - 40, ox = (w - s) / 2, oy = 20, X = db => ox + (db + 60) / 60 * s, Y = db => oy + s - (db + 60) / 60 * s;
-  mono9(c); for (const d of [-60, -48, -36, -24, -12, 0]) { c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(Math.round(X(d)), oy, 1, s); c.fillRect(ox, Math.round(Y(d)), s, 1); mono9(c); c.fillText(d, X(d) - 8, oy + s + 12); }
-  c.strokeStyle = 'rgba(255,255,255,.15)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(X(-60), Y(-60)); c.lineTo(X(0), Y(0)); c.stroke(); c.setLineDash([]);
-  c.beginPath(); for (let i = 0; i <= 120; i++) { const x = -60 + i / 2; const y = curveS(x); i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)); }
-  c.strokeStyle = '#DD5A0C'; c.lineWidth = 2; c.stroke();
-  const li = Math.max(-60, Math.min(0, lastIn)); c.beginPath(); c.arc(X(li), Y(curveS(li)), 4, 0, 7); c.fillStyle = 'rgba(219,219,219,.6)'; c.fill();
-}, p => { const w = p.w, h = p.h, s = Math.min(w, h) - 40, ox = (w - s) / 2, oy = 20, X = db => ox + (db + 60) / 60 * s, Y = db => oy + s - (db + 60) / 60 * s, Xi = x => (x - ox) / s * 60 - 60;
+  const mid = h / 2 + 6, R = h / 2 - 34, cx = Math.round(w / 2), n = hist.length;
+  // sound of age a (in 10 ms steps) is at x = a·step from the left edge: it enters left, leaves right
+  const step = w / (HIST - 1), at = x => hist[n - 1 - Math.round(x / step)];
+  const band = (x0, x1, k, style) => { c.beginPath(); let started = false;
+    for (let x = x0; x <= x1; x += 2) { const r = at(x); if (!r) continue; const y = mid - half(r[k], R); started ? c.lineTo(x, y) : c.moveTo(x, y); started = true; }
+    for (let x = x1; x >= x0; x -= 2) { const r = at(x); if (!r) continue; c.lineTo(x, mid + half(r[k], R)); }
+    c.closePath(); c.fillStyle = style; c.fill(); };
+  band(0, cx, 0, 'rgba(219,219,219,.30)');                 // in
+  band(cx, w, 0, 'rgba(221,90,12,.55)');                   // what came in, right of the throat: the orange shows through…
+  band(cx, w, 1, '#0D0D0D'); band(cx, w, 1, 'rgba(219,219,219,.78)'); // …where the output is narrower
+  // the threshold: two lines on the inlet
+  const ty = half(S.threshold, R); c.setLineDash([4, 4]); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1;
+  for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0, mid + s * ty); c.lineTo(cx - 14, mid + s * ty); c.stroke(); } c.setLineDash([]);
+  // the throat: closes with the reduction now
+  const pinch = Math.min(R - 6, -S.gr / 24 * R), tw = 12;
+  c.fillStyle = '#DD5A0C';
+  for (const s of [-1, 1]) { c.beginPath(); c.moveTo(cx - tw, mid + s * (R + 8)); c.lineTo(cx + tw, mid + s * (R + 8)); c.lineTo(cx, mid + s * (R + 8 - pinch - 4)); c.closePath(); c.fill(); }
+  c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(cx, mid - R - 8, 1, 2 * R + 16);
+  cap(c, 'In', 12, 20); cap(c, 'Out', w - 30, 20);
+  big(c, grText(S.gr), cx, 28, 'center'); mono(c, 9); c.textAlign = 'center'; c.fillText('dB reduction', cx, 42); c.textAlign = 'left';
+  mono(c, 10, '#AAAAAA'); c.fillText(fmt('ratio', V.ratio), 12, h - 12); c.textAlign = 'right'; c.fillText(fmt('attack', V.attack) + ' · ' + fmt('release', V.release), w - 12, h - 12); c.textAlign = 'left';
+}, p => { const mid = p.h / 2 + 6, R = p.h / 2 - 34;
+  return [{ id: 'th', label: 'threshold ' + fmt('threshold', V.threshold), keys: ['threshold'], x: 90, y: mid - half(S.threshold, R), move: (x, y) => set('threshold', Math.abs(mid - y) / R * 54 - 54) }]; });
+
+// B — Scope
+const plotB = new Plot('cvB', (p, c, w, h) => {
+  const top = 14, bot = h - 22, Y = db => top + (-db / 54) * (bot - top), n = hist.length, X = i => w - (n - 1 - i) / (HIST - 1) * w;
+  for (const d of [0, -12, -24, -36, -48]) { const y = Y(d); c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(0, Math.round(y), w, 1); mono(c); c.fillText(d ? d : '0 dB', 6, y + 11); }
+  const area = (k, col) => { c.beginPath(); c.moveTo(X(0), bot); for (let i = 0; i < n; i++) c.lineTo(X(i), Y(Math.max(-54, hist[i][k]))); c.lineTo(X(n - 1), bot); c.closePath(); c.fillStyle = col; c.fill(); };
+  area(0, 'rgba(219,219,219,.14)'); area(1, 'rgba(219,219,219,.36)');
+  const G = g => top + (-g / 24) * (bot - top) * 0.55;
+  c.beginPath(); c.moveTo(X(0), top); for (let i = 0; i < n; i++) c.lineTo(X(i), G(hist[i][2])); c.lineTo(X(n - 1), top); c.closePath(); c.fillStyle = 'rgba(221,90,12,.20)'; c.fill();
+  c.beginPath(); for (let i = 0; i < n; i++) i ? c.lineTo(X(i), G(hist[i][2])) : c.moveTo(X(i), G(hist[i][2])); c.strokeStyle = '#DD5A0C'; c.lineWidth = 1.6; c.stroke();
+  const ty = Y(S.threshold); c.setLineDash([4, 4]); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, ty); c.lineTo(w, ty); c.stroke(); c.setLineDash([]);
+  // the static curve, small, bottom right
+  const s = 92, ox = w - s - 12, oy = bot - s - 8, cx = d => ox + (d + 54) / 54 * s, cy = d => oy + s - (d + 54) / 54 * s;
+  c.fillStyle = 'rgba(13,13,13,.86)'; c.fillRect(ox, oy, s, s); c.strokeStyle = 'rgba(255,255,255,.1)'; c.strokeRect(ox + .5, oy + .5, s, s);
+  c.beginPath(); for (let i = 0; i <= 54; i++) { const x = -54 + i; i ? c.lineTo(cx(x), cy(curveS(x))) : c.moveTo(cx(x), cy(curveS(x))); } c.strokeStyle = '#DD5A0C'; c.lineWidth = 1.5; c.stroke();
+  const li = Math.max(-54, Math.min(0, lastIn)); c.beginPath(); c.arc(cx(li), cy(curveS(li)), 3, 0, 7); c.fillStyle = '#DBDBDB'; c.fill();
+  big(c, grText(S.gr), w - 12, 34, 'right'); mono(c); c.textAlign = 'right'; c.fillText('dB reduction', w - 12, 48); c.textAlign = 'left';
+}, p => { const top = 14, bot = p.h - 22;
+  return [{ id: 'th', label: 'threshold ' + fmt('threshold', V.threshold), keys: ['threshold'], x: 120, y: top + (-S.threshold / 54) * (bot - top), move: (x, y) => set('threshold', -((y - top) / (bot - top)) * 54) }]; });
+
+// C — Curve, with meters
+const trail = [];
+const GC = p => { const s = p.h - 56, ox = 34, oy = 20; return { s, ox, oy, X: d => ox + (d + 54) / 54 * s, Y: d => oy + s - (d + 54) / 54 * s, Xi: x => (x - ox) / s * 54 - 54, Yi: y => (oy + s - y) / s * 54 - 54 }; };
+const plotC = new Plot('cvC', (p, c, w, h) => {
+  const g = GC(p), { s, ox, oy, X, Y } = g;
+  for (const d of [-48, -36, -24, -12, 0]) { c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(Math.round(X(d)), oy, 1, s); c.fillRect(ox, Math.round(Y(d)), s, 1); mono(c); c.fillText(d, X(d) - 8, oy + s + 13); }
+  c.strokeStyle = 'rgba(255,255,255,.14)'; c.setLineDash([3, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(X(-54), Y(-54)); c.lineTo(X(0), Y(0)); c.stroke(); c.setLineDash([]);
+  c.beginPath(); c.moveTo(X(-54), Y(-54)); for (let i = 0; i <= 108; i++) c.lineTo(X(-54 + i / 2), Y(curveS(-54 + i / 2))); c.lineTo(X(0), Y(0)); c.closePath(); c.fillStyle = 'rgba(221,90,12,.14)'; c.fill();
+  c.beginPath(); for (let i = 0; i <= 108; i++) { const x = -54 + i / 2; i ? c.lineTo(X(x), Y(curveS(x))) : c.moveTo(X(x), Y(curveS(x))); } c.strokeStyle = '#DD5A0C'; c.lineWidth = 2; c.stroke();
+  const li = Math.max(-54, Math.min(0, lastIn)); trail.push(li); if (trail.length > 14) trail.shift();
+  trail.forEach((d, i) => { c.beginPath(); c.arc(X(d), Y(curveS(d)), 2 + 2 * i / trail.length, 0, 7); c.fillStyle = `rgba(219,219,219,${0.05 + 0.6 * i / trail.length})`; c.fill(); });
+  // meters: in, reduction, out
+  const mx = ox + s + 34, mw = Math.max(12, Math.min(22, (w - mx - 20) / 3 - 16)), bar = (k, x, db, col, fromTop, name, txt) => {
+    c.fillStyle = '#161616'; c.fillRect(x, oy, mw, s);
+    const f = Math.max(0, Math.min(1, fromTop ? -db / 24 : (db + 54) / 54)) * s; c.fillStyle = col; fromTop ? c.fillRect(x, oy, mw, f) : c.fillRect(x, oy + s - f, mw, f);
+    cap(c, name, x - 2, oy + s + 13); mono(c, 9, '#AAAAAA'); c.fillText(txt, x - 4, oy - 6); };
+  const gap = (w - mx - 12 - 3 * mw) / 2;
+  bar(0, mx, lastIn, 'rgba(219,219,219,.35)', false, 'In', lastIn.toFixed(0));
+  bar(2, mx + mw + gap, S.gr, '#DD5A0C', true, 'GR', grText(S.gr));
+  bar(1, mx + 2 * (mw + gap), lastOut, 'rgba(219,219,219,.8)', false, 'Out', lastOut.toFixed(0));
+}, p => { const { X, Y, Xi, Yi } = GC(p);
   return [
     { id: 'th', label: 'threshold ' + fmt('threshold', V.threshold), left: true, below: true, keys: ['threshold'], x: X(S.threshold - S.knee / 2), y: Y(curveS(S.threshold - S.knee / 2)), move: x => set('threshold', Xi(x) + V.knee / 2) },
-    { id: 'ra', label: 'ratio ' + fmt('ratio', V.ratio), keys: ['ratio'], x: X(0), y: Y(curveS(0)), move: (x, y) => { const out = (oy + s - y) / s * 60 - 60; set('ratio', -V.threshold / Math.max(0.05, out - V.threshold)); } },
-    { id: 'kn', label: 'knee ' + fmt('knee', V.knee), keys: ['knee'], x: X(S.threshold + S.knee / 2), y: Y(curveS(S.threshold + S.knee / 2)), move: x => set('knee', Math.max(0, (Xi(x) - V.threshold) * 2)) },
+    { id: 'kn', label: 'knee ' + fmt('knee', V.knee), keys: ['knee'], x: X(Math.min(0, S.threshold + S.knee / 2)), y: Y(curveS(Math.min(0, S.threshold + S.knee / 2))), move: x => set('knee', Math.max(0, (Xi(x) - V.threshold) * 2)) },
+    { id: 'ra', label: 'ratio ' + fmt('ratio', V.ratio), left: true, keys: ['ratio'], x: X(0), y: Y(curveS(0)), move: (x, y) => set('ratio', -V.threshold / Math.max(0.05, Yi(y) - V.threshold)) },
   ]; });
 
-// B — scope + a small curve
-const FB = { y: (db, h) => 10 + (-db / 60) * (h - 30) };
-const plotB = new Plot('cvB', (p, c, w, h) => {
-  mono9(c); for (const d of [0, -12, -24, -36, -48]) { const y = FB.y(d, h); c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(0, Math.round(y), w, 1); mono9(c); c.fillText(d ? d : '0 dB', 4, y - 3); }
-  const n = hist.length, X = i => w - (n - 1 - i) / (HIST - 1) * w;
-  const area = (k, col) => { c.beginPath(); c.moveTo(X(0), h - 20); for (let i = 0; i < n; i++) c.lineTo(X(i), FB.y(Math.max(-60, hist[i][k]), h)); c.lineTo(X(n - 1), h - 20); c.closePath(); c.fillStyle = col; c.fill(); };
-  area(0, 'rgba(255,255,255,.10)'); area(1, 'rgba(255,255,255,.22)');
-  c.beginPath(); for (let i = 0; i < n; i++) { const y = 10 + (-hist[i][2] / 24) * (h - 30) * 0.5; i ? c.lineTo(X(i), y) : c.moveTo(X(i), y); } c.strokeStyle = '#DD5A0C'; c.lineWidth = 1.6; c.stroke();
-  c.beginPath(); c.moveTo(X(0), 10); for (let i = 0; i < n; i++) c.lineTo(X(i), 10 + (-hist[i][2] / 24) * (h - 30) * 0.5); c.lineTo(X(n - 1), 10); c.closePath(); c.fillStyle = 'rgba(221,90,12,.18)'; c.fill();
-  const ty = FB.y(S.threshold, h); c.setLineDash([4, 4]); c.strokeStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.moveTo(0, ty); c.lineTo(w, ty); c.stroke(); c.setLineDash([]);
-  c.font = '500 10px "JetBrains Mono"'; c.fillStyle = '#DD5A0C'; c.fillText((lastGr < -0.05 ? '−' + (-lastGr).toFixed(1) : '0.0') + ' dB', w - 70, 22);
-}, p => [{ id: 'th', label: 'threshold ' + fmt('threshold', V.threshold), keys: ['threshold'], x: p.w - 120, y: FB.y(S.threshold, p.h), move: (x, y, p) => set('threshold', -((y - 10) / (p.h - 30)) * 60) }]);
-const plotB2 = new Plot('cvB2', (p, c, w, h) => {
-  const s = Math.min(w, h) - 40, ox = (w - s) / 2, oy = 20, X = db => ox + (db + 60) / 60 * s, Y = db => oy + s - (db + 60) / 60 * s;
-  c.strokeStyle = 'rgba(255,255,255,.08)'; c.strokeRect(ox + .5, oy + .5, s, s);
-  c.strokeStyle = 'rgba(255,255,255,.15)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(X(-60), Y(-60)); c.lineTo(X(0), Y(0)); c.stroke(); c.setLineDash([]);
-  c.beginPath(); for (let i = 0; i <= 120; i++) { const x = -60 + i / 2; i ? c.lineTo(X(x), Y(curveS(x))) : c.moveTo(X(x), Y(curveS(x))); } c.strokeStyle = '#DD5A0C'; c.lineWidth = 2; c.stroke();
-  const li = Math.max(-60, Math.min(0, lastIn)); c.beginPath(); c.arc(X(li), Y(curveS(li)), 4, 0, 7); c.fillStyle = 'rgba(219,219,219,.6)'; c.fill();
-  mono9(c); c.fillText('in →', ox + s - 26, oy + s + 12);
-});
-
-// C — needle meter
-const plotC = new Plot('cvC', (p, c, w, h) => {
-  const cx = w / 2, cy = h - 18, r = Math.min(w / 2 - 14, h - 34), a0 = Math.PI * 1.2, a1 = Math.PI * 1.8;
-  c.strokeStyle = '#2a2a2a'; c.lineWidth = 6; c.beginPath(); c.arc(cx, cy, r, a0, a1); c.stroke();
-  mono9(c); for (const d of [0, -3, -6, -10, -15, -20]) { const a = a1 - (-d / 20) * (a1 - a0); c.fillText(d, cx + (r + 10) * Math.cos(a) - 6, cy + (r + 10) * Math.sin(a)); }
-  const g = Math.min(20, -S.gr), a = a1 - g / 20 * (a1 - a0);
-  c.strokeStyle = '#DD5A0C'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); c.stroke();
-  c.fillStyle = '#DBDBDB'; c.beginPath(); c.arc(cx, cy, 4, 0, 7); c.fill();
-  c.font = '600 9px Roboto'; c.fillStyle = '#636363'; c.fillText('GAIN REDUCTION', cx - 42, cy - r * 0.35);
-});
-
-// D — the venturi tube
-const parts = Array.from({ length: 90 }, (_, i) => ({ x: Math.random(), y: Math.random() * 2 - 1 }));
-const plotD = new Plot('cvD', (p, c, w, h, now) => {
-  const mid = h / 2, R0 = h * 0.38, thrX = 40 + (S.threshold + 60) / 60 * (w - 160), slope = Math.min(1, (S.ratio - 1) / 10);
-  const squeeze = Math.min(0.85, -S.gr / 24); // the throat closes with the gain reduction now
-  const rad = x => { if (x < thrX) return R0; const u = Math.min(1, (x - thrX) / (60 + (1 - slope) * 160)); return R0 * (1 - squeeze * Math.sin(Math.min(1, u) * Math.PI / 2)); };
-  c.beginPath(); c.moveTo(0, mid - R0); for (let x = 0; x <= w; x += 4) c.lineTo(x, mid - rad(x)); for (let x = w; x >= 0; x -= 4) c.lineTo(x, mid + rad(x)); c.closePath();
-  c.fillStyle = 'rgba(255,255,255,.035)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.2; c.stroke();
-  for (const q of parts) { const x = q.x * w, r = rad(x); q.x += (0.002 + 0.006 * R0 / Math.max(8, r)) * (0.4 + Math.max(0, lastIn + 60) / 60); if (q.x > 1) { q.x = 0; q.y = Math.random() * 2 - 1; }
-    c.fillStyle = x > thrX ? 'rgba(221,90,12,.8)' : 'rgba(219,219,219,.55)'; c.fillRect(x, mid + q.y * r * 0.9, 2.5, 1.5); }
-  c.setLineDash([3, 4]); c.strokeStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(thrX, 8); c.lineTo(thrX, h - 8); c.stroke(); c.setLineDash([]);
-}, p => { const thrX = 40 + (S.threshold + 60) / 60 * (p.w - 160), mid = p.h / 2, R0 = p.h * 0.38;
-  return [{ id: 'th', label: 'threshold ' + fmt('threshold', V.threshold), keys: ['threshold'], x: thrX, y: mid - R0, move: x => set('threshold', (x - 40) / (p.w - 160) * 60 - 60) },
-          { id: 'ra', label: 'ratio ' + fmt('ratio', V.ratio), keys: ['ratio'], x: thrX + 80, y: mid + R0 * 0.6, move: (x, y) => set('ratio', denorm('ratio', (y - mid) / (R0) )) }]; });
+// D — Ring
+const RA0 = Math.PI * 0.75, RA1 = Math.PI * 2.25, angOf = db => RA0 + (db + 54) / 54 * (RA1 - RA0);
+const plotD = new Plot('cvD', (p, c, w, h) => {
+  const cx = w / 2, cy = h / 2 + 8, r = Math.min(w, h) / 2 - 44;
+  const arc = (rad, a, b, col, lw) => { if (b - a < 1e-3) return; c.beginPath(); c.arc(cx, cy, rad, a, b); c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt'; };
+  arc(r, RA0, RA1, '#1f1f1f', 14); arc(r, RA0, RA0 + Math.min(1, -S.gr / 24) * (RA1 - RA0), '#DD5A0C', 14);
+  arc(r + 16, RA0, RA1, '#1a1a1a', 3); arc(r + 16, RA0, angOf(Math.max(-54, Math.min(0, S.in))), 'rgba(219,219,219,.7)', 3);
+  c.font = '500 34px "JetBrains Mono"'; c.fillStyle = '#DBDBDB'; c.textAlign = 'center'; c.fillText(grText(S.gr), cx, cy + 6);
+  mono(c, 9); c.fillText('dB reduction', cx, cy + 24); mono(c, 10, '#AAAAAA'); c.fillText(fmt('ratio', V.ratio) + '  ·  ' + fmt('threshold', V.threshold), cx, cy + r - 6); c.textAlign = 'left';
+}, p => { const cx = p.w / 2, cy = p.h / 2 + 8, r = Math.min(p.w, p.h) / 2 - 28, a = angOf(S.threshold);
+  return [{ id: 'th', label: 'threshold', keys: ['threshold'], x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), move: (x, y) => {
+    let ang = Math.atan2(y - cy, x - cx); if (ang < Math.PI / 2) ang += 2 * Math.PI; set('threshold', (Math.min(RA1, Math.max(RA0, ang)) - RA0) / (RA1 - RA0) * 54 - 54); } }]; });
 
 // the sketch of the sound: the same engine in an AudioWorklet
 let ac = null, node = null;
@@ -343,20 +332,16 @@ document.getElementById('play').onclick = async (e) => {
   node = new AudioWorkletNode(ac, 'venturi', { outputChannelCount: [2] }); node.connect(ac.destination); post();
   e.target.textContent = 'Stop'; e.target.classList.add('on');
 };
-document.querySelectorAll('#src button').forEach(b => b.onclick = () => {
-  V.source = b.dataset.src; document.querySelectorAll('#src button').forEach(x => x.classList.toggle('on', x === b)); post(); });
+document.querySelectorAll('#src button').forEach(b => b.onclick = () => { V.source = b.dataset.src; document.querySelectorAll('#src button').forEach(x => x.classList.toggle('on', x === b)); post(); });
 
-let last = performance.now(); S.gr = 0;
+let last = performance.now(); S.gr = 0; S.in = -54;
 function frame(now) {
   const dt = Math.min(50, now - last); last = now; const k = 1 - Math.exp(-dt / 60);
   simulate(dt);
   for (const key in K) { if (hand[key]) S[key] = V[key]; else if (K[key].log) S[key] *= Math.pow(V[key] / S[key], k); else S[key] += (V[key] - S[key]) * k; }
-  S.gr += (lastGr - S.gr) * (1 - Math.exp(-dt / 40));
-  knobs.forEach(d => d());
-  plotA.paint(now); plotB.paint(now); plotB2.paint(now); plotC.paint(now); plotD.paint(now);
-  document.querySelectorAll('[data-meta]').forEach(e => e.textContent = `${fmt('threshold', V.threshold)} · ${fmt('ratio', V.ratio)} · reduction ${(-S.gr).toFixed(1)} dB`);
-  document.querySelectorAll('[data-gr]').forEach(e => e.style.width = Math.min(100, -S.gr / 24 * 100) + '%');
-  document.querySelectorAll('[data-grn]').forEach(e => e.textContent = '−' + (-S.gr).toFixed(1) + ' dB');
+  S.gr += (lastGr - S.gr) * (1 - Math.exp(-dt / 40)); S.in += (Math.max(-54, lastIn) - S.in) * (1 - Math.exp(-dt / 40));
+  redraw.forEach(d => d());
+  plotA.paint(now); plotB.paint(now); plotC.paint(now); plotD.paint(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
