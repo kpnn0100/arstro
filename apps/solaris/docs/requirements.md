@@ -4908,9 +4908,12 @@ menu; frames looked at) and plugin `test_entangles_editor_is_its_face`.
 (`host/ServiceHost.{h,cpp}`, moved out of `linux_main.cpp`, which now calls it too) and the `App` with the window's hooks.
 A poll loop (8 ms): sockets (`listen`, `pollOnce`: HTTP for `webface/`, the RFC 6455 upgrade with GLib's SHA-1 and base64,
 `serveWs`), `svc.pump()`, and a frame when the App was touched or `needsRedraw`, at most every 16 ms, not onto a page 24 MB
-behind. `frame()`: the App renders into a `CAIRO_FORMAT_RGB24` surface at `cssW·dpr × cssH·dpr` through `cairo_scale(dpr)`;
-64 × 64 tiles compared with what the page holds (`last`), the changed ones sent in one binary message `SFRM W H n (x y w h
-RGBA…)*`; cursor (`cursorName`) and title (`windowTitle`) as JSON when they change. `onMessage`: `size` → `setSize`, `p` →
+behind. `frame()`: the App renders into a `CAIRO_FORMAT_RGB24` surface at `cssW·dpr × cssH·dpr` whose DEVICE scale is dpr
+(`cairo_surface_set_device_scale` — `CairoTarget::setTransform` replaces the matrix, so a `cairo_scale` was lost and a HiDPI
+page got the app at ×1 in its top-left quarter, the rest black: D-? found 2026-12-05 by the user, "why i access it only black");
+64 × 64 tiles compared with what the page holds (`last`), the changed ones in one message `SFRM W H n (x y w h RGBA…)*`, deflated (`SFRZ` + raw size + zlib level 1;
+the page inflates with `DecompressionStream`), at most two in flight until the page says `drawn` (a slow link, e.g. a
+forwarded port, never drowns); cursor (`cursorName`) and title (`windowTitle`) as JSON when they change. `onMessage`: `size` → `setSize`, `p` →
 `pointer`, `w` → `wheel`, `k` → `keyCodeOfKeysym` + a Text event when `keyTypes`, `picked` → the pending picker's callback.
 The App's pickers (`onPickSongToOpen`, `…ToCreate`, `onPickSave`, `onPickFile`, `onPickDirectory`, `onPickFolder`) ask the
 page (`pick`); `onCopy` → `copy`. `apps/solaris/webface/index.html`: the canvas, the tiles drawn with `putImageData`, the

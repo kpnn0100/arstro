@@ -2205,7 +2205,9 @@ a process is the host's (law 12).
   *"make solaris run on web at local host with the same ui as desktop verson"*). `solaris-web [--port 8796] [--bind
   127.0.0.1] [song.slp]`, then `http://127.0.0.1:8796/`. Not a second UI: the SAME App, service and machine host as the
   window (`host/ServiceHost` — one copy for both), its frames rendered by the same Cairo target with the same embedded fonts
-  at the page's size × its devicePixelRatio, the tiles that changed sent to the page over a WebSocket; the page sends the
+  at the page's size × its devicePixelRatio, the tiles that changed sent to the page over a WebSocket — deflated, and the
+  next only once the page has drawn the last (AMENDED 2026-12-05 after the user saw only black: a HiDPI page was drawn at ×1,
+  and an uncompressed stream could bury a slower link; the page now says what it is waiting for instead of staying black); the page sends the
   pointer, the wheel and the keys (X keysyms, what the window's KeyInput reads) and what a key types. The cursor and the
   title follow; Copy reaches the page's clipboard; a file to open or save is asked on the page as a path on this machine
   (the window asks its file chooser); the sound is the machine's own. One page drives at a time — a new tab takes over and

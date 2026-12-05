@@ -29,6 +29,7 @@
 #include <arpa/inet.h>
 #include <cairo.h>
 #include <glib.h>
+#include <zlib.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
@@ -57,6 +58,7 @@ namespace
 {
     constexpr int kTile = 64;
     constexpr size_t kBacklog = 24u << 20; // a page this far behind gets no new frame until it catches up
+    constexpr int kInFlight = 2;           // frames on the way before the page says it drew one: a slow link never drowns
 
     double nowMs()
     {
@@ -173,10 +175,11 @@ namespace
         int listenFd = -1;
         std::vector<Conn> conns;
         int page = -1;            // the fd of the page that drives, −1 none
+        int inFlight = 0;         // frames sent the page has not said it drew: at most kInFlight (flow control)
         std::string webDir;
         // the frame
         int cssW = 1440, cssH = 900;
-        double dpr = 1.0;
+        double dpr = 1.0, surfDpr = 0.0;
         cairo_surface_t *surf = nullptr;
         cairo_t *cr = nullptr;
         int pxW = 0, pxH = 0;
@@ -214,11 +217,15 @@ namespace
             cssH = std::max(240, h);
             dpr = std::clamp(ratio, 1.0, 3.0);
             const int pw = (int)std::lround(cssW * dpr), ph = (int)std::lround(cssH * dpr);
-            if (pw != pxW || ph != pxH)
+            if (pw != pxW || ph != pxH || std::fabs(dpr - surfDpr) > 1e-9)
             {
+                surfDpr = dpr;
                 if (cr) cairo_destroy(cr);
                 if (surf) cairo_surface_destroy(surf);
                 surf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, pw, ph);
+                // the page's scale under every transform the app sets (CairoTarget::setTransform replaces the matrix, so a
+                // cairo_scale would be lost) — as GTK does for a HiDPI window
+                cairo_surface_set_device_scale(surf, dpr, dpr);
                 cr = cairo_create(surf);
                 pxW = pw;
                 pxH = ph;
@@ -238,7 +245,6 @@ namespace
             cairo_paint(cr);
             cairo_restore(cr);
             cairo_save(cr);
-            cairo_scale(cr, dpr, dpr);
             target.setContext(cr);
             app->render(target, nowMs());
             cairo_restore(cr);
@@ -284,7 +290,23 @@ namespace
             msg[countAt + 1] = (char)((tiles >> 8) & 0xff);
             full = false;
             dirty = false;
-            if (tiles > 0) send(page, wsFrame(2, msg));
+            if (tiles > 0)
+            {
+                // deflated (zlib, fastest): a UI frame shrinks ~10–30×, so a forwarded port or a HiDPI page keeps up; the page
+                // inflates it with DecompressionStream. "SFRZ" + the raw size + the deflated bytes.
+                uLongf zn = compressBound((uLong)msg.size());
+                std::string z(8 + zn, '\0');
+                std::memcpy(&z[0], "SFRZ", 4);
+                const uint32_t raw = (uint32_t)msg.size();
+                std::memcpy(&z[4], &raw, 4);
+                if (compress2((Bytef *)&z[8], &zn, (const Bytef *)msg.data(), (uLong)msg.size(), 1) == Z_OK)
+                {
+                    z.resize(8 + zn);
+                    send(page, wsFrame(2, z));
+                }
+                else send(page, wsFrame(2, msg));
+                ++inFlight;
+            }
             // the cursor and the title, when they change
             const std::string cur = arstro::solaris_ui::cursorName(app->cursor());
             if (cur != cursor) { cursor = cur; sendText("{\"t\":\"cursor\",\"name\":" + jsonString(cur) + "}"); }
@@ -298,7 +320,12 @@ namespace
             if (!parseMsg(text, m)) return;
             const std::string t = m.str("t");
             const double now = nowMs();
-            if (t == "size") resize((int)m.num("w"), (int)m.num("h"), m.num("dpr", 1.0));
+            if (t == "size")
+            {
+                resize((int)m.num("w"), (int)m.num("h"), m.num("dpr", 1.0));
+                std::printf("solaris-web: the page is %d × %d at ×%.2f (%d × %d pixels)\n", cssW, cssH, dpr, pxW, pxH);
+                std::fflush(stdout);
+            }
             else if (t == "p")
                 app->pointer((int)m.num("k"), m.num("x"), m.num("y"), (int)m.num("b"), now, m.flag("alt"), m.flag("shift"), m.flag("ctrl"));
             else if (t == "w") app->wheel(m.num("x"), m.num("y"), m.num("dy"), m.flag("ctrl"), m.flag("side"), m.flag("alt"));
@@ -331,6 +358,7 @@ namespace
                 const std::string path = m.str("path");
                 if (done && !path.empty()) done(path);
             }
+            else if (t == "drawn") { inFlight = std::max(0, inFlight - 1); return; } // the page drew a frame: the next may go
             else if (t == "quit") app->requestQuit();
             dirty = true;
         }
@@ -384,7 +412,10 @@ namespace
                         if (o.fd == page) { o.out += wsFrame(1, "{\"t\":\"replaced\"}") + wsFrame(8, ""); o.closing = true; }
                 page = c.fd;
                 full = dirty = true;
+                inFlight = 0;
                 title.clear();
+                std::printf("solaris-web: a page connected\n");
+                std::fflush(stdout);
                 cursor.clear();
                 return;
             }
@@ -574,7 +605,7 @@ int main(int argc, char **argv)
         w->svc.pump();
         const double now = nowMs();
         // a frame when something moved or was touched, at most every 16 ms, and not onto a page that is behind
-        if ((w->dirty || w->app->needsRedraw(now)) && now - w->lastFrameMs >= 16.0 && w->backlog() < kBacklog)
+        if ((w->dirty || w->app->needsRedraw(now)) && now - w->lastFrameMs >= 16.0 && w->backlog() < kBacklog && w->inFlight < kInFlight)
         {
             w->lastFrameMs = now;
             w->frame();

@@ -6,7 +6,7 @@ the title and the cursor are said; a click on Home's first button ("New song" / 
 user's settings and recent songs are never touched.
 
     webFaceTest.py <solaris-web>"""
-import base64, json, os, socket, struct, subprocess, sys, tempfile, time
+import base64, json, os, socket, struct, subprocess, sys, tempfile, time, zlib
 
 def fail(msg):
     print("[FAIL] " + msg)
@@ -46,6 +46,7 @@ class Page:
                 if n is not None and len(self.buf) >= at + n:
                     op, payload = self.buf[0] & 0x0F, self.buf[at:at + n]
                     self.buf = self.buf[at + n:]
+                    if op == 2: self.send({"t": "drawn"})  # as the page does, once it drew it: the next frame may come
                     return op, payload
             left = end - time.time()
             if left <= 0: return None
@@ -67,6 +68,8 @@ class Page:
         return None, seen
 
 def frame_info(payload):
+    if payload[:4] == b"SFRZ":  # deflated, as the server sends it: its raw size, then zlib
+        payload = zlib.decompress(payload[8:])
     if payload[:4] != b"SFRM": return None
     w, h, n = struct.unpack("<HHH", payload[4:10])
     at, area = 10, 0
@@ -119,6 +122,22 @@ def main():
         p.send({"t": "size", "w": 600, "h": 400, "dpr": 2})
         m, _ = p.until(lambda m: m[0] == 2 and frame_info(m[1])[:2] == (1200, 800))
         if not m: fail("a page at devicePixelRatio 2 got no 1200×800 frame")
+        # …and DRAWN at ×2, not ×1 in its top-left quarter: the frame's right half is not left empty
+        right = accent = 0
+        payload = zlib.decompress(m[1][8:]) if m[1][:4] == b"SFRZ" else m[1]
+        w2, h2, n2 = struct.unpack("<HHH", payload[4:10])
+        at = 10
+        for _ in range(n2):
+            x, y, tw, th = struct.unpack("<HHHH", payload[at:at + 8])
+            px = payload[at + 8:at + 8 + tw * th * 4]
+            at += 8 + tw * th * 4
+            for i in range(0, len(px), 16):
+                r, g, b = px[i], px[i + 1], px[i + 2]
+                xx = x + (i // 4) % tw
+                if r > 180 and 60 < g < 120 and b < 40:          # the Solaris orange: Home's "New song" button
+                    accent = max(accent, xx)
+                if xx > 700 and (r, g, b) != (0, 0, 0): right += 1
+        if accent < 500: fail(f"at ×2 the app is drawn at ×1: its accent button ends at x={accent} (want about 2 × 335)")
         # Home's "New song" clicked (left column, the accent button): the page is asked for a path; answered, the song
         p.send({"t": "size", "w": 1200, "h": 760, "dpr": 1})
         time.sleep(0.8)

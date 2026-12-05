@@ -24,14 +24,14 @@
 </head>
 <body>
 <canvas id="screen" tabindex="0"></canvas>
-<div id="note"></div>
+<div id="note" style="display:flex">Connecting to Solaris…</div>
 <div id="pick"><form><b id="pickTitle"></b><span id="pickHint" style="color:#AAAAAA"></span><input id="pickPath" spellcheck="false" autocomplete="off">
   <div class="row"><button type="button" id="pickCancel">Cancel</button><button class="go" id="pickGo">OK</button></div></form></div>
 <script>
 // The browser end of solaris-web: it draws the tiles the app sends and sends back what the hand does. No UI of its own.
 const cv = document.getElementById('screen'), g = cv.getContext('2d', { alpha: false });
 const note = document.getElementById('note');
-let ws = null, picking = false;
+let ws = null, picking = false, queue = Promise.resolve(), first = true;
 const say = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 function size() { say({ t: 'size', w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 }); }
 function show(text) { note.textContent = text; note.style.display = text ? 'flex' : 'none'; }
@@ -39,22 +39,35 @@ function show(text) { note.textContent = text; note.style.display = text ? 'flex
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { show(''); size(); cv.focus(); };
-  ws.onclose = () => { if (note.dataset.replaced) return; show('Solaris is not answering — is solaris-web running? Trying again…'); setTimeout(connect, 1000); };
+  ws.onopen = () => { show('Waiting for the first picture…'); size(); cv.focus(); };
+  ws.onerror = () => show('Cannot reach Solaris at ' + location.host + ' — is solaris-web running?');
+  ws.onclose = () => { first = true; if (note.dataset.replaced) return; show('Solaris is not answering — is solaris-web running? Trying again…'); setTimeout(connect, 1000); };
   ws.onmessage = (e) => {
     if (typeof e.data === 'string') return command(JSON.parse(e.data));
-    const v = new DataView(e.data), b = new Uint8ClampedArray(e.data);
-    if (v.getUint32(0, false) !== 0x5346524D) return; // "SFRM"
-    const W = v.getUint16(4, true), H = v.getUint16(6, true), n = v.getUint16(8, true);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    let at = 10;
-    for (let k = 0; k < n; k++) {
-      const x = v.getUint16(at, true), y = v.getUint16(at + 2, true), w = v.getUint16(at + 4, true), h = v.getUint16(at + 6, true);
-      at += 8;
-      g.putImageData(new ImageData(b.slice(at, at + w * h * 4), w, h), x, y);
-      at += w * h * 4;
-    }
+    queue = queue.then(() => draw(e.data)).catch((err) => show('A frame could not be drawn: ' + err));
   };
+}
+// a frame: "SFRZ" (deflated) or "SFRM"; its changed tiles put on the canvas; then the page says it drew it, so the next comes
+async function draw(data) {
+  let v = new DataView(data);
+  if (v.getUint32(0, false) === 0x5346525A) { // "SFRZ"
+    const inflated = await new Response(new Blob([data.slice(8)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+    data = inflated;
+    v = new DataView(data);
+  }
+  if (v.getUint32(0, false) !== 0x5346524D) return; // "SFRM"
+  const b = new Uint8ClampedArray(data);
+  const W = v.getUint16(4, true), H = v.getUint16(6, true), n = v.getUint16(8, true);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  let at = 10;
+  for (let k = 0; k < n; k++) {
+    const x = v.getUint16(at, true), y = v.getUint16(at + 2, true), w = v.getUint16(at + 4, true), h = v.getUint16(at + 6, true);
+    at += 8;
+    g.putImageData(new ImageData(b.slice(at, at + w * h * 4), w, h), x, y);
+    at += w * h * 4;
+  }
+  if (first) { first = false; show(''); }
+  say({ t: 'drawn' });
 }
 function command(m) {
   if (m.t === 'cursor') cv.style.cursor = m.name;
