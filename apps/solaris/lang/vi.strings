@@ -629,3 +629,13 @@
 "Decay" = "Tắt dần";
 "Bass" = "Trầm";
 "Damping" = "Giảm âm cao";
+"Threshold" = "Ngưỡng";
+"Ratio" = "Tỉ lệ";
+"Knee" = "Độ mềm";
+"Attack" = "Bắt";
+"Release" = "Nhả";
+"Makeup" = "Bù";
+"Mix" = "Trộn";
+"Side chain" = "Chuỗi phụ";
+"RMS" = "RMS";
+"SC high-pass" = "Lọc cao chuỗi phụ";

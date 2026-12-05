@@ -10,6 +10,7 @@
 #include "trueposition/face/TruePositionInPlugin.h"
 #include "prism/face/PrismInPlugin.h"
 #include "entangle/face/EntangleInPlugin.h"
+#include "venturi/face/VenturiInPlugin.h"
 
 namespace arstro
 {
@@ -59,6 +60,14 @@ namespace solaris_ui
             mPanel->visible = false;
             mRoot->addChild(mPosition);
         }
+        if (type.name == "venturi")
+        {
+            // R-UI-32: Venturi's face, in the panel's place
+            mVenturiAccess = std::make_unique<PluginVenturiAccess>(type, access);
+            mVenturi = std::make_shared<VenturiEditor>(*mVenturiAccess);
+            mPanel->visible = false;
+            mRoot->addChild(mVenturi);
+        }
         if (type.name == "entangle")
         {
             // R-UI-31: Entangle's face, in the panel's place
@@ -83,6 +92,7 @@ namespace solaris_ui
     {
         if (mPosition) { w = TruePositionEditor::kWidth; h = TruePositionEditor::kHeight; return; } // R-UI-28: one size
         if (mPrism) { w = PrismEditor::kWidth; h = PrismEditor::kHeight; return; }                  // R-UI-29: one size
+        if (mVenturi) { w = VenturiEditor::kWidth; h = VenturiEditor::kHeight; return; }           // R-UI-32: one size
         if (mEntangle) { w = EntangleEditor::kWidth; h = EntangleEditor::kHeight; return; }         // R-UI-31: one size
         if (mDrum) { w = DrumFactoryEditor::kWidth; h = DrumFactoryEditor::kHeight; return; } // a designed face: one size
         mPanel->advance(0.0); // built from the model the constructor bound
@@ -97,7 +107,7 @@ namespace solaris_ui
         h = kHeight;
     }
 
-    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPosition != nullptr || mPrism != nullptr || mEntangle != nullptr || mPanel->bare; }
+    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPosition != nullptr || mPrism != nullptr || mEntangle != nullptr || mVenturi != nullptr || mPanel->bare; }
 
     void InstrumentEditor::setSize(double w, double h)
     {
@@ -345,6 +355,11 @@ namespace solaris_ui
         mPanel->width.set(mW);
         mPanel->height.set(mH);
         mPanel->layout();
+        if (mVenturi)
+        {
+            mVenturi->x.set(std::max(0.0, std::floor((mW - VenturiEditor::kWidth) * 0.5)));
+            mVenturi->y.set(std::max(0.0, std::floor((mH - VenturiEditor::kHeight) * 0.5)));
+        }
         if (mEntangle)
         {
             mEntangle->x.set(std::max(0.0, std::floor((mW - EntangleEditor::kWidth) * 0.5)));

@@ -22,6 +22,7 @@
 #include "trueposition/face/TruePositionEditor.h"
 #include "prism/face/PrismEditor.h"
 #include "entangle/face/EntangleEditor.h"
+#include "venturi/face/VenturiEditor.h"
 #include "input/GestureRecognizer.h"
 #include "device/Device.h"
 #include <map>
@@ -126,6 +127,7 @@ namespace solaris_ui
         TruePositionEditor *position() { return mPosition.get(); } // R-UI-28: True Position's face
         PrismEditor *prism() { return mPrism.get(); }              // R-UI-29: Prism's face
         EntangleEditor *entangle() { return mEntangle.get(); }     // R-UI-31: Entangle's face
+        VenturiEditor *venturi() { return mVenturi.get(); }        // R-UI-32: Venturi's face
         const solaris::AppModel &model() const { return mModel; }
         const DeviceType &type() const { return mType; }
 
@@ -147,6 +149,8 @@ namespace solaris_ui
         std::shared_ptr<PrismEditor> mPrism;
         std::unique_ptr<EntangleAccess> mEntangleAccess;
         std::shared_ptr<EntangleEditor> mEntangle;
+        std::unique_ptr<VenturiAccess> mVenturiAccess;
+        std::shared_ptr<VenturiEditor> mVenturi;
         artboard::GestureRecognizer mRecognizer;
         solaris::AppModel mModel;
         std::vector<double> mShown;     // the values the model was built from

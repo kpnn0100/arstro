@@ -69,7 +69,7 @@ TEST(DeviceRegistry_offers_pulsar_drum_factory_and_true_position)
     for (const auto &t : DeviceRegistry::types()) names.push_back(t.name);
     // AMENDED (REQ-trueposition-6, 2026-12-04): and True Position, the one effect
     // … and Prism, and Entangle (2026-12-04): the list is ARSTRO_INSTRUMENTS, in its order
-    CHECK((names == std::vector<std::string>{"pulsar", "drumfactory", "trueposition", "prism", "entangle"}));
+    CHECK((names == std::vector<std::string>{"pulsar", "drumfactory", "trueposition", "prism", "entangle", "venturi"}));
     for (const auto &t : DeviceRegistry::types()) CHECK(t.kind == (t.name == "pulsar" || t.name == "drumfactory" ? DeviceKind::Instrument : DeviceKind::Effect));
     for (const char *gone : {"synth", "drums", "piano", "808", "sampler", "analog", "wavetable", "eq", "reverb", "compressor", "limiter", "filter"})
     {

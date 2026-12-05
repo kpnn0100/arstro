@@ -1255,3 +1255,23 @@ A reverb: a pre-delay, twelve early reflections and an eight-line feedback delay
 | `modulation` | 0.0 … 100.0 % | 15.0 % |
 | `dry` | 0.0 … 100.0 % | 100.0 % |
 | `wet` | 0.0 … 100.0 % | 30.0 % |
+
+### `venturi` — Venturi (effect)
+
+A compressor: a soft-kneed curve on the louder channel's level (peak or RMS), or on another strip's sound through a side chain and its high-pass; attack, release, makeup (or auto), and a dry/wet mix.
+
+| parameter | range | default |
+|---|---|---|
+| `threshold` | -60.0 … 0.0 dB | -18.0 dB |
+| `ratio` | 1.0 … 20.0 :1 | 4.0 :1 |
+| `knee` | 0.0 … 24.0 dB | 6.0 dB |
+| `attack` | 0.05 … 200.0 ms | 10.0 ms |
+| `release` | 5.0 … 2000.0 ms | 120.0 ms |
+| `makeup` | -12.0 … 24.0 dB | 0.0 dB |
+| `auto` | off · on | on |
+| `mix` | 0.0 … 100.0 % | 100.0 % |
+| `sidechain` | off · on | off |
+| `schp` | 20.0 … 500.0 Hz | 80.0 Hz |
+| `detector` | peak · rms | peak |
+
+Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `reduction` (dB) · `level` (dB)

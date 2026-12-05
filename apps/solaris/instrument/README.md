@@ -13,6 +13,7 @@ instrument of its own.
 | `trueposition/` | `trueposition` | effect | `ArstroTruePosition.vst3` | `arstro.instrument.trueposition` |
 | `prism/` | `prism` | effect | `ArstroPrism.vst3` | `arstro.instrument.prism` |
 | `entangle/` | `entangle` | effect (reverb) | `ArstroEntangle.vst3` | `arstro.instrument.entangle` |
+| `venturi/` | `venturi` | effect (compressor) | `ArstroVenturi.vst3` | `arstro.instrument.venturi` |
 
 In each: `dsp/` (the sound; `README.md` its math) · `device/` (its parameters; `arstro::instrument::<name>()`) ·
 `face/` (`<Name>Editor`, `<Name>InSolaris.h`, `<Name>InPlugin.h`) · `vst3/plugin.cmake` (its frozen ids) · `tests/` ·

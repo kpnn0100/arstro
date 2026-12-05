@@ -546,6 +546,33 @@ namespace
         pass("Prism's plugin editor is Prism's face, one size; a band added on the plot and FIR chosen are the host's edits of its parameters (R-UI-29)");
     }
 
+    void test_venturis_editor_is_its_face()
+    {
+        // R-UI-32, REQ-venturi-7: Venturi's plugin opens on Venturi's face, at its one size; a knob dragged up and the
+        // threshold handle dragged left are the host's edits of their parameters; a switch clicked is one
+        using arstro::solaris_ui::VenturiEditor;
+        Rig r("venturi");
+        r.settle();
+        VenturiEditor *e = r.editor.venturi();
+        double w = 0, h = 0;
+        r.editor.preferredSize(w, h);
+        assert(e && w == VenturiEditor::kWidth && h == VenturiEditor::kHeight && r.editor.fixedSize());
+        const auto &t = *arstro::DeviceRegistry::find("venturi");
+        const int mix = t.paramIndex("mix"), thr = t.paramIndex("threshold"), sc = t.paramIndex("sidechain");
+        const double ox = e->x.value(), oy = e->y.value();
+        const artboard::Rect k = e->knobRect(3);
+        r.dragV(ox + k.x + 0.5 * k.w, oy + k.y + 0.5 * k.h, oy + k.y + 0.5 * k.h + 40.0, 4);
+        assert(r.access.value(mix) < 90.0);
+        const auto p = e->handlePoint(VenturiEditor::Threshold);
+        const double t0 = r.access.value(thr);
+        r.drag(ox + p.x, oy + p.y, ox + p.x - 30.0, 6);
+        assert(r.access.value(thr) < t0);
+        const artboard::Rect s = e->switchRect(1);
+        r.click(ox + s.x + 0.5 * s.w, oy + s.y + 0.5 * s.h);
+        assert(r.access.value(sc) == 1.0);
+        pass("Venturi's plugin editor is Venturi's face, one size; a knob, the threshold handle and a switch are the host's edits of their parameters (R-UI-32)");
+    }
+
     void test_entangles_editor_is_its_face()
     {
         // R-UI-31, REQ-entangle-7: Entangle's plugin opens on Entangle's face, at its one size; a knob dragged up and the decay
@@ -712,6 +739,7 @@ int main()
     test_true_positions_editor_is_the_plugins_face();
     test_prisms_editor_is_its_face();
     test_entangles_editor_is_its_face();
+    test_venturis_editor_is_its_face();
     test_drum_factorys_list_shows_a_kind_at_a_time();
     test_pulsars_editor_is_the_machine();
     test_a_drag_is_the_hosts_edit_with_the_shared_mapping();

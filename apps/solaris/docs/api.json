@@ -9861,6 +9861,136 @@
           "log": false
         }
       ]
+    },
+    {
+      "type": "venturi",
+      "label": "Venturi",
+      "kind": "effect",
+      "summary": "A compressor: a soft-kneed curve on the louder channel's level (peak or RMS), or on another strip's sound through a side chain and its high-pass; attack, release, makeup (or auto), and a dry/wet mix.",
+      "params": [
+        {
+          "name": "threshold",
+          "label": "Threshold",
+          "unit": "dB",
+          "min": -60.0,
+          "max": 0.0,
+          "default": -18.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "ratio",
+          "label": "Ratio",
+          "unit": ":1",
+          "min": 1.0,
+          "max": 20.0,
+          "default": 4.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "knee",
+          "label": "Knee",
+          "unit": "dB",
+          "min": 0.0,
+          "max": 24.0,
+          "default": 6.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "attack",
+          "label": "Attack",
+          "unit": "ms",
+          "min": 0.05,
+          "max": 200.0,
+          "default": 10.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "release",
+          "label": "Release",
+          "unit": "ms",
+          "min": 5.0,
+          "max": 2000.0,
+          "default": 120.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "makeup",
+          "label": "Makeup",
+          "unit": "dB",
+          "min": -12.0,
+          "max": 24.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "auto",
+          "label": "Auto Makeup",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "mix",
+          "label": "Mix",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 100.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "sidechain",
+          "label": "Side Chain",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "schp",
+          "label": "SC High-pass",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 500.0,
+          "default": 80.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "detector",
+          "label": "Detector",
+          "unit": "",
+          "choices": [
+            "peak",
+            "rms"
+          ],
+          "default": "peak"
+        }
+      ],
+      "readings": [
+        {
+          "name": "reduction",
+          "label": "Reduction",
+          "unit": "dB"
+        },
+        {
+          "name": "level",
+          "label": "Level",
+          "unit": "dB"
+        }
+      ]
     }
   ],
   "notation": {

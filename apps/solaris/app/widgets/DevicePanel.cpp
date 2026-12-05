@@ -7,6 +7,7 @@
 #include "trueposition/face/TruePositionInSolaris.h"
 #include "prism/face/PrismInSolaris.h"
 #include "entangle/face/EntangleInSolaris.h"
+#include "venturi/face/VenturiInSolaris.h"
 #include "ParamMenu.h"
 #include "ParamFormat.h"
 #include "../../../interstellar/app/widgets/Glyphs.h"
@@ -229,6 +230,16 @@ namespace solaris_ui
 
     void DevicePanel::build(const solaris::DeviceModel &d)
     {
+        if (d.type == "venturi" && analogFace)
+        {
+            // R-UI-32: the compressor's own face — in the list's place; its meters are the device's readings
+            mVenturiAccess = std::make_shared<SolarisVenturiAccess>(*this);
+            mVenturi = std::make_shared<VenturiEditor>(*mVenturiAccess);
+            addChild(mVenturi);
+            mBody->visible = false;
+            mBuilt = true;
+            return;
+        }
         if (d.type == "entangle" && analogFace)
         {
             // R-UI-31: the reverb's own face — in the list's place
@@ -374,6 +385,12 @@ namespace solaris_ui
     {
         const double W = width.value(), H = height.value();
         const double bodyH = std::max(0.0, H - bodyTop());
+        if (mVenturi)
+        {
+            mVenturi->x.set(std::max(0.0, std::floor((W - VenturiEditor::kWidth) * 0.5))); // R-UI-32: one size, centred
+            mVenturi->y.set(bodyTop());
+            return;
+        }
         if (mEntangle)
         {
             mEntangle->x.set(std::max(0.0, std::floor((W - EntangleEditor::kWidth) * 0.5))); // R-UI-31: one size, centred
@@ -632,6 +649,7 @@ namespace solaris_ui
     double DevicePanel::readingsH() const
     {
         const solaris::DeviceModel *d = model();
+        if (mVenturi) return 0.0; // R-UI-32: a face that draws its own readings has no readings band
         return d && !d->readings.empty() ? kReadingsH : 0.0;
     }
 

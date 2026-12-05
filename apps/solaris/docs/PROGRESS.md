@@ -17,6 +17,11 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-05 (Venturi).** `[x]` the compressor, Venturi by arstro — design C3 "Tall" (R-FX-22, R-UI-32,
+REQ-venturi-1…7), `ArstroVenturi.vst3`, in "+ Effect". `[!]` not heard by the user; the window and the plugin not tried
+by hand; the plugin has no side-chain bus. NEXT: the user's test (step 5 of
+`arstro.solaris.instrument.development.remaining`).
+
 **2026-12-05 (web).** `[x]` `solaris-web`: the window's UI in a browser on this machine (R-WEB-1) — the same App
 streamed to `http://127.0.0.1:8796/`. `[!]` not tried by the user in a real browser; no screen reader, agent or file drop
 there yet.

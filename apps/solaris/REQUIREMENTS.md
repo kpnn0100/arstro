@@ -2167,6 +2167,19 @@ a process is the host's (law 12).
   100 Hz point), damping, low cut and high cut. A knob: a drag up (Shift finer), a double-click its default; a knob or a
   handle right-clicked: the parameter menu (R-WIN-3). Every value eased toward the host's; the one in the hand drawn as it
   is. In the plugin the same face, no menu.
+- **R-FX-22 Venturi, the compressor** ✅ the device (DR-FX-22) (user request, 2026-12-05: *"now do compressor, give me design
+  option named Venturi"*). `apps/solaris/instrument/venturi/` (REQ-venturi-1…7): a soft-kneed curve on the louder channel's
+  level (peak or RMS) — or on a key, another strip's sound (R-MIX-15), through its own high-pass — attack, release, makeup
+  (or auto), mix; eleven parameters, each an address; readings `reduction` and `level`. Offered by "+ Effect" after
+  Entangle; `ArstroVenturi.vst3`. For Sugary Side's sixteen Fruity Compressors and its Pro-C 2.
+- **R-UI-32 Venturi's face** ✅ (DR-UI-32) (the user picked C3 "Tall" of four small Curve variants, 2026-12-05: *"C3 nice,
+  implement it add to solaris too"*). 218 × 344, top to bottom: Threshold · Ratio · Knee as numbers dragged up/down; the
+  curve (input across, output up, −54 … 0 dB) drawn from the engine's `curveDb`, with handles for threshold, knee and
+  ratio, the signal's dot riding it and the reduction a bar down its right edge; Attack · Release · Makeup · Mix knobs; the
+  side chain's high-pass (dim while the side chain is off); Auto · Side chain · RMS switches. A double-click a control's
+  default; the right button its parameter menu (R-WIN-3); every value eased, the one in the hand as it is. The meters are
+  the device's readings, so the panel shows no readings band over this face. In the plugin the same face, no menu and no
+  meters.
 
 - **R-UI-30 An instrument is arstro's, and lives in one folder** ✅ (DR-UI-30) (user request, 2026-12-04: *"why true
   position and prism have name pulsar, it should belong to arstro … put all instrument and effect inside solaris folder

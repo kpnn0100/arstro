@@ -328,6 +328,20 @@ int main()
         sc.points = {{6007, t.paramIndex("size"), 0.2}, {18001, t.paramIndex("damping"), 0.3}};
         scene(sc);
     }
+    // Venturi (REQ-venturi-7): an effect — two tones in, hard compression, RMS, the threshold and the ratio moved off the
+    // block's grid (the side chain stays off: a VST3 has no key bus — the plugin compresses on its own input)
+    {
+        Scene sc;
+        sc.type = "venturi";
+        sc.bundle = "ArstroVenturi";
+        sc.effect = true;
+        const DeviceType &t = *DeviceRegistry::find("venturi");
+        for (const auto &p : t.params) sc.values.push_back(p.def);
+        auto set = [&](const char *name, double v) { sc.values[(size_t)t.paramIndex(name)] = v; };
+        set("threshold", -30.0); set("ratio", 8.0); set("attack", 2.0); set("detector", 1.0); set("mix", 80.0);
+        sc.points = {{6007, t.paramIndex("threshold"), 0.8}, {18001, t.paramIndex("ratio"), 0.1}};
+        scene(sc);
+    }
     // Pulsar (REQ-pulsar-4): the analog voice with its whole rack switched on — a supersaw chord released into the
     // delay and the reverb, the cutoff and the reverb's mix automated off the block's grid
     {

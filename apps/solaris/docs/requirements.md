@@ -4902,6 +4902,27 @@ Verified by `test_entangles_window_is_its_face` (the knobs left of the field in 
 decay handle lengthens the decay and redraws the field; a shell's value eases; the damping handle; a double-click; the
 menu; frames looked at) and plugin `test_entangles_editor_is_its_face`.
 
+### DR-FX-22 Venturi, the device (R-FX-22, 2026-12-05)
+
+`apps/solaris/instrument/venturi/` — `dsp/Venturi.{h,cpp}` (V1)–(V8), `device/VenturiDevice.cpp` (`instrument::venturi()`,
+`takesKey`, readings `reduction` / `level`), `vst3/plugin.cmake` (`ArstroVenturi.vst3`); `venturi` added to
+`ARSTRO_INSTRUMENTS` (after `entangle`: "+ Effect" lists True Position, Prism, Entangle, Venturi). Verified by
+`tests/venturiTests.cpp` (8), `integration_checks.py` (a stepped sine on the curve within 0.25 dB),
+`instrument_catalog`, `vst3_validate_venturi` (47 of 47), `vst3_equivalence` (0 of 96 000 differ),
+`test_mixer_matrix_effects_and_device_panel` (the menu's four effects).
+
+### DR-UI-32 Venturi's face (R-UI-32, 2026-12-05)
+
+`instrument/venturi/face/VenturiEditor.{h,cpp}` behind `VenturiAccess` (value, set, reading, menu): `numberRect`,
+`plotRect`, `meterRect`, `handlePoint` (from `Venturi::curveDb` of the drawn values), `knobRect`, `scRect`, `switchRect`;
+live `shown`, `shownReduction`, `scLit`, `switchLit`. Gestures: a number or a knob by its drag (normalised through the
+device's taper, Shift finer); a handle by the plot (threshold = x + W/2, knee = 2(x − T), ratio = −T / (y − T)); a switch
+by a click; DoubleClick → default; RightClick → `VenturiAccess::menu`. Solaris: `VenturiInSolaris.h` (readings from the
+model), `DevicePanel::build` / `layout` / `readingsH` (0 under this face), `FloatWindow`. Plugin: `VenturiInPlugin.h`,
+`InstrumentEditor`. Verified by `test_venturis_window_is_its_face` (C3's order; no readings band; a number's `set` lines;
+the threshold handle; a shell's value eases; a knob; the side-chain switch lights its row, eased; a double-click; the
+menu; frames looked at) and plugin `test_venturis_editor_is_its_face`.
+
 ### DR-WEB-1 Solaris in a browser (R-WEB-1, 2026-12-05)
 
 `apps/solaris/web_main.cpp` → `solaris-web`: `Web` holds a `SolarisService` on `solaris_host::desktopServiceHost()`

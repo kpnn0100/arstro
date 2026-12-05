@@ -48,6 +48,8 @@ namespace solaris_ui
     class SolarisPrismAccess;
     class EntangleEditor;
     class SolarisEntangleAccess;
+    class VenturiEditor;
+    class SolarisVenturiAccess;
     class SolarisDrumAccess;
     class SolarisPositionAccess;
     class SolarisPulsarHost;
@@ -142,6 +144,7 @@ namespace solaris_ui
         TruePositionEditor *position() const { return mPosition.get(); } // R-UI-28: True Position's face, likewise
         PrismEditor *prism() const { return mPrism.get(); }              // R-UI-29: Prism's face, likewise
         EntangleEditor *entangle() const { return mEntangle.get(); }     // R-UI-31: Entangle's face, likewise
+        VenturiEditor *venturi() const { return mVenturi.get(); }        // R-UI-32: Venturi's face, likewise
         std::function<double()> idsAmount;                      // View › Show IDs, eased by the screen (R-UI-11)
         double idsShown() const { return idsAmount ? idsAmount() : 0.0; }
 
@@ -156,6 +159,7 @@ namespace solaris_ui
         friend class SolarisPositionAccess;
         friend class SolarisPrismAccess;
         friend class SolarisEntangleAccess;
+        friend class SolarisVenturiAccess;
         friend class SolarisPulsarHost;
         const solaris::DeviceModel *model() const;
         void build(const solaris::DeviceModel &d);
@@ -175,6 +179,8 @@ namespace solaris_ui
         std::shared_ptr<SolarisPrismAccess> mPrismAccess;
         std::shared_ptr<EntangleEditor> mEntangle; // R-UI-31
         std::shared_ptr<SolarisEntangleAccess> mEntangleAccess;
+        std::shared_ptr<VenturiEditor> mVenturi; // R-UI-32
+        std::shared_ptr<SolarisVenturiAccess> mVenturiAccess;
         std::shared_ptr<SolarisPulsarHost> mPulsarHost; // R-UI-25
         std::shared_ptr<PulsarDeck> mDeck;
         std::shared_ptr<PulsarDeckView> mDeckView;

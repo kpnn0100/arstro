@@ -15,6 +15,7 @@
 #include "trueposition/face/TruePositionEditor.h"
 #include "prism/face/PrismEditor.h"
 #include "entangle/face/EntangleEditor.h"
+#include "venturi/face/VenturiEditor.h"
 #include "pulsar/face/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
 #include "../../widgets/VideoPanel.h"
@@ -526,6 +527,96 @@ static void test_midi_clips_are_made_looped_moved_and_listed()
     r.settle();
     assert(sentLine(r, "pattern delete pt_5"));
     pass("MIDI clips: a double-click on a track makes one there (its menu too); an end dragged is the pointer's, one `set .length` on release, a shell's eases; moved onto another track it plays through it; the Song tab lists the MIDI, New MIDI grows in, a pattern dropped on a track or below plays through the right instrument, unplayed off a track says so, a double-click opens its roll (R-CLIP-6…8, R-BROWSE-4)");
+}
+
+static void test_venturis_window_is_its_face()
+{
+    // R-UI-32 (user request 2026-12-05: "C3 nice, implement it add to solaris too"): Venturi's window is its face, C3 Tall —
+    // the three numbers over the curve, four knobs under it, the side chain's high-pass, three switches; a number dragged is
+    // ONE `set` line a step; the threshold handle dragged moves the threshold; a switch clicked toggles it; the side chain's
+    // row brightens, eased; a double-click its default; the right button its parameter menu; no readings band above it
+    using arstro::solaris_ui::VenturiEditor;
+    sltest::Rig r("ui-venturi", 1440, 900);
+    r.cmd("project new " + r.song("Comp") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");      // ch_2
+    r.cmd("device add ch_2 --type venturi");
+    r.settle();
+    std::string dv;
+    for (const auto &s : r.svc->model().strips)
+        if (s.id == "ch_2")
+            for (const auto &x : s.devices)
+                if (x.type == "venturi") dv = x.id;
+    assert(!dv.empty());
+    auto &wl = r.app->project().windows();
+    wl.openDevice(dv);
+    r.settle();
+    auto *p = wl.devicePanel(dv);
+    VenturiEditor *e = p ? p->venturi() : nullptr;
+    assert(e && wl.window("dev:" + dv)->width.value() >= VenturiEditor::kWidth && wl.window("dev:" + dv)->width.value() < 300.0);
+    assert(wl.window("dev:" + dv)->title() == "Venturi by arstro \xE2\x80\x94 on Pulsar");
+    assert(p->readingsH() == 0.0 && e->y.value() == p->headerH());
+    auto get = [&](const std::string &param) {
+        for (const auto &s : r.svc->model().strips)
+            for (const auto &x : s.devices)
+                if (x.id == dv)
+                    for (const auto &pm : x.params)
+                        if (pm.name == param) return pm.value;
+        return -99.0;
+    };
+    // C3's order, top to bottom: numbers, the curve, the knobs, the side chain's row, the switches
+    assert(e->numberRect(0).bottom() <= e->plotRect().y && e->plotRect().bottom() <= e->knobRect(0).y &&
+           e->knobRect(0).bottom() <= e->scRect().y + 0.5 && e->scRect().bottom() <= e->switchRect(0).y && e->switchRect(0).bottom() <= VenturiEditor::kHeight);
+    assert(e->knobRect(0).y == e->knobRect(3).y && e->knobRect(3).right() <= VenturiEditor::kWidth);
+    r.write(r.dir + "/venturi.png");
+    // the ratio's number dragged up: a higher ratio, one `set` line a step
+    const artboard::Rect n1 = world(*e, e->numberRect(1));
+    size_t n0 = r.sent.size();
+    r.drag(cx(n1), cy(n1), cx(n1), cy(n1) - 40.0, 4);
+    r.settle();
+    bool line = false;
+    for (size_t i = n0; i < r.sent.size(); ++i) line |= contains(r.sent[i], "set " + dv + ".ratio=");
+    assert(line && get("ratio") > 4.0);
+    // the threshold handle dragged left: a lower threshold; a shell's value eases there
+    auto at = [&](artboard::Point q) { const auto w = world(*e, artboard::Rect{q.x, q.y, 0, 0}); return artboard::Point{w.x, w.y}; };
+    const double t0 = get("threshold");
+    const artboard::Point h = at(e->handlePoint(VenturiEditor::Threshold));
+    r.drag(h.x, h.y, h.x - 30.0, 6);
+    r.settle();
+    assert(get("threshold") < t0 - 3.0);
+    r.cmd("set " + dv + ".threshold=-6");
+    r.frame();
+    r.frame();
+    const double mid = e->shown("threshold");
+    assert(mid < -6.0 && mid > get("threshold") - 100.0 && mid != -6.0); // on its way
+    r.settle();
+    assert(std::fabs(e->shown("threshold") + 6.0) < 1e-9);
+    // a knob (Attack) dragged up: a longer attack
+    const artboard::Rect k0 = world(*e, e->knobRect(0));
+    r.drag(cx(k0), cy(k0), cx(k0), cy(k0) - 30.0, 4);
+    r.settle();
+    assert(get("attack") > 10.0);
+    // the Side chain switch: on; its row brightens, eased
+    assert(e->scLit() < 0.5);
+    r.click(world(*e, e->switchRect(1)));
+    r.frame();
+    r.frame();
+    assert(get("sidechain") == 1.0 && e->scLit() > 0.35 && e->scLit() < 1.0);
+    r.settle();
+    assert(e->scLit() == 1.0 && e->switchLit(1) == 1.0);
+    // a double-click on a knob: its default; the right button: its parameter menu
+    r.click(cx(k0), cy(k0));
+    r.click(cx(k0), cy(k0));
+    r.settle();
+    assert(get("attack") == 10.0);
+    r.click(world(*e, e->knobRect(3)), 2);
+    r.settle();
+    bool automation = false;
+    for (int i = 0; i < r.app->menu().itemCount(); ++i) automation |= r.app->menu().item(i).label == "Create Automation";
+    assert(r.app->menu().isOpen() && automation);
+    r.click(5.0, 890.0);
+    r.settle();
+    r.write(r.dir + "/venturi-after.png");
+    pass("Venturi (R-UI-32): its window its face, C3 Tall, under 300 wide, no readings band; a number dragged is `set` lines; the threshold handle moves the threshold; a shell's value eases; a knob dragged; the Side chain switch lights its row, eased; a double-click its default; the right button its parameter menu");
 }
 
 static void test_entangles_window_is_its_face()
@@ -1739,8 +1830,8 @@ static void test_mixer_matrix_effects_and_device_panel()
     // + Effect with nothing scanned: our own effects alone (R-INST-16 amended: True Position, R-UI-28; Prism, R-FX-20)
     r.click(world(r.app->project().dock(), r.app->project().dock().chipRect("ch_2", r.app->project().dock().chipSlots("ch_2") - 1)));
     r.settle();
-    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 3 && r.app->menu().item(0).label == "True Position" && r.app->menu().item(0).enabled &&
-           r.app->menu().item(1).label == "Prism" && r.app->menu().item(1).enabled && r.app->menu().item(2).label == "Entangle");
+    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 4 && r.app->menu().item(0).label == "True Position" && r.app->menu().item(0).enabled &&
+           r.app->menu().item(1).label == "Prism" && r.app->menu().item(1).enabled && r.app->menu().item(2).label == "Entangle" && r.app->menu().item(3).label == "Venturi");
     r.click(5.0, 790.0);
     r.settle();
     r.cmd("plugins scan");
@@ -7821,7 +7912,7 @@ static void test_the_table_has_every_word_the_window_says()
     // N_ — is a line of lang/vi.strings, and every line of it is one the code still says; the table and the code
     // cannot drift apart (as the API document cannot)
     std::set<std::string> code;
-    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face"}) // R-UI-30: the instruments' words too
+    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face", "../instrument/venturi/face"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string ext = e.path().extension().string();
@@ -8570,7 +8661,7 @@ static void test_small_things_the_frames_showed()
         if (d.text == "Recent songs") heading = std::fabs(d.x - world(r.app->home(), artboard::Rect{r.app->home().headingTextLeft(), 0, 0, 0}).x) < 0.5; // after its clock (R-FAM-7)
     assert(heading);
     // no widget draws a raw hex: every colour is a token (Theme.h names the app's own)
-    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face"}) // R-UI-30: the instruments' words too
+    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face", "../instrument/venturi/face"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string name = e.path().filename().string(), ext = e.path().extension().string();
@@ -9043,6 +9134,7 @@ int main(int argc, char **argv)
     RUN(test_true_positions_window_is_the_plugins_face);
     RUN(test_prisms_window_is_its_face);
     RUN(test_entangles_window_is_its_face);
+    RUN(test_venturis_window_is_its_face);
     RUN(test_drum_factorys_window_draws_through_the_grammar);
     RUN(test_pulsars_face_is_a_machine);
     RUN(test_pulsars_window_is_the_standalones);
