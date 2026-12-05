@@ -14,6 +14,7 @@ Solaris hosts devices and routes their output; it implements no DSP.
    model         model/  the .slp document: parse, serialize, validate — no sound, no I/O
    engine        engine/ MixGraph → strips, racks, sends, ports, meters — knows no project, no file
    DSP           core/DigitalSignalProcessing: the building blocks, Device + part(), the generic VST3 wrapper
+   web           solaris-web (web_main.cpp + webface/): the window's App streamed to a page on this machine (R-WEB-1)
    instruments   apps/solaris/instrument/<name>/: each instrument whole — sound, device, face, VST3; the catalog (R-UI-30)
 ```
 

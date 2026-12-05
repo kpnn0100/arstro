@@ -2199,6 +2199,22 @@ a process is the host's (law 12).
   nothing:** `eval` and the model's stopped `live` read it as 0, and `--explain` says so. The attack and release are fixed
   (a formula has no memory to smooth with); a slower pump is the formula's to shape (`min`, `pow`).
 
+## R-WEB — Solaris in a browser — ✅ 1 (DR-WEB-1)
+
+- **R-WEB-1 Solaris runs in a browser on this machine, with the window's UI** ✅ (DR-WEB-1) (user request, 2026-12-05:
+  *"make solaris run on web at local host with the same ui as desktop verson"*). `solaris-web [--port 8796] [--bind
+  127.0.0.1] [song.slp]`, then `http://127.0.0.1:8796/`. Not a second UI: the SAME App, service and machine host as the
+  window (`host/ServiceHost` — one copy for both), its frames rendered by the same Cairo target with the same embedded fonts
+  at the page's size × its devicePixelRatio, the tiles that changed sent to the page over a WebSocket; the page sends the
+  pointer, the wheel and the keys (X keysyms, what the window's KeyInput reads) and what a key types. The cursor and the
+  title follow; Copy reaches the page's clipboard; a file to open or save is asked on the page as a path on this machine
+  (the window asks its file chooser); the sound is the machine's own. One page drives at a time — a new tab takes over and
+  the old is told. Bound to 127.0.0.1 by default: whoever reaches the port drives Solaris, its files and its sound.
+  **Conflict noted:** the older web face (R-SVC-7, `apps/solaris/web`, a widget-by-widget JS port over Arstro Remote) is a
+  second UI and has fallen behind the window (no Prism, no Entangle); it is kept, but R-WEB-1 is the one that IS the window.
+  Not here yet: a screen reader (the window's ATK bridge), the agent and its control socket, dragging files in from the
+  desktop, sound in the page for a browser on another machine.
+
 ## R-NFR — non-functional — 📋 SPECIFIED
 
 - **R-NFR-1 Performance:** a 64-strip project renders faster than real time on a laptop (was

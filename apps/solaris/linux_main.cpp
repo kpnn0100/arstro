@@ -32,6 +32,7 @@
 #include "Plugins.h"
 #include "Machine.h"
 #include "SolarisService.h"
+#include "ServiceHost.h"
 #ifdef SOLARIS_HAVE_PULSE
 #include "AudioInPulse.h"
 #include "AudioOutPulse.h"
@@ -64,44 +65,9 @@ namespace
 {
     constexpr int kW = 1440, kH = 900;
 
-    solaris::SolarisService::Host makeServiceHost()
-    {
-        solaris::SolarisService::Host h;
-        h.decodeAudio = solaris_host::decodeAudio;
-        h.writeWav = solaris_host::writeWav;
-        h.writeAudio = solaris_host::writeAudio;
-        h.probeVideo = solaris_host::probeVideo; // R-VIDEO-1
-        h.muxVideo = solaris_host::muxVideo;
-        h.listDir = solaris_host::listDir;
-        h.listDevices = solaris_host::listDevices;
-#ifdef SOLARIS_HAVE_PULSE
-        h.audioOut = [] { return std::unique_ptr<solaris::IAudioOut>(new solaris_host::AudioOutPulse()); };
-        h.audioIn = [] { return std::unique_ptr<solaris::IAudioIn>(new solaris_host::AudioInPulse()); }; // R-REC-1
-#endif
-#ifdef SOLARIS_HAVE_PIPEWIRE
-        h.audioOutFor = [](const std::string &d) { return d == "pipewire" ? std::unique_ptr<solaris::IAudioOut>(new solaris_host::AudioOutPipewire()) : nullptr; }; // R-DEV-9
-        h.audioInFor = [](const std::string &d) { return d == "pipewire" ? std::unique_ptr<solaris::IAudioIn>(new solaris_host::AudioInPipewire()) : nullptr; }; // R-REC-1
-#endif
-#ifdef SOLARIS_HAVE_ALSA
-        h.listMidiInputs = solaris_host::listMidiInputs; // R-MIDI-2
-        h.midiIn = [] { return std::unique_ptr<solaris::IMidiIn>(new solaris_host::MidiInAlsa()); };
-        h.midiOut = [] { return std::unique_ptr<solaris::IMidiOut>(new solaris_host::MidiOutAlsa()); }; // R-CTRL-2: a surface's port
-#endif
-        solaris_host::machinePaths(h.settingsPath, h.recentsPath); // the same files solaris-cc uses
-        solaris_host::presetPaths(h.presetsPath, h.factoryPresetsPath); // R-PRESET-1
-        solaris_host::templatePaths(h.templatesPath, h.factoryTemplatesPath); // R-PRESET-2
-        h.libraryPath = solaris_host::libraryPath(); // R-PRESET-3
-        h.pluginsPath = solaris_host::pluginsListPath(); // R-VST-6
-        h.scanPlugins = [](std::vector<arstro::solaris::PluginModel> &out, std::vector<std::string> &problems, std::string &err) {
-            return solaris_host::scanPlugins(solaris_host::pluginSearchPath(), out, problems, err);
-        };
-        h.loadPlugin = solaris_host::loadPlugin; // R-VST-6: each in a process of its own
-        return h;
-    }
-
     struct Host
     {
-        solaris::SolarisService svc{makeServiceHost()};
+        solaris::SolarisService svc{solaris_host::desktopServiceHost()};
         std::unique_ptr<App> app;
         artboard::CairoTarget target;
         GtkWidget *window = nullptr, *area = nullptr;

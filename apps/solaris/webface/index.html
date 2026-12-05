@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solaris</title>
+<link rel="icon" href="icon.svg">
+<style>
+  /* solaris-web (R-WEB-1): the page is only a screen — every pixel is the window's, rendered by the same app */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #141414; }
+  canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+  #note { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; color: #AAAAAA;
+          font: 13px system-ui, sans-serif; background: rgba(20,20,20,.92); }
+  #pick { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); }
+  #pick form { background: #222222; border: 1px solid rgba(255,255,255,.072); border-radius: 2px; padding: 16px; width: min(560px, 90vw);
+               color: #DBDBDB; font: 12px system-ui, sans-serif; display: flex; flex-direction: column; gap: 10px; }
+  #pick input { background: #252525; color: #DBDBDB; border: 1px solid rgba(255,255,255,.072); border-radius: 2px; padding: 7px 8px;
+                font: 12px ui-monospace, monospace; outline: none; }
+  #pick input:focus { border-color: #DD5A0C; }
+  #pick .row { display: flex; gap: 8px; justify-content: flex-end; }
+  #pick button { background: #252525; color: #DBDBDB; border: 1px solid rgba(255,255,255,.072); border-radius: 2px; height: 28px; padding: 0 14px; font: inherit; cursor: pointer; }
+  #pick button.go { background: #DD5A0C; border-color: #DD5A0C; color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="screen" tabindex="0"></canvas>
+<div id="note"></div>
+<div id="pick"><form><b id="pickTitle"></b><span id="pickHint" style="color:#AAAAAA"></span><input id="pickPath" spellcheck="false" autocomplete="off">
+  <div class="row"><button type="button" id="pickCancel">Cancel</button><button class="go" id="pickGo">OK</button></div></form></div>
+<script>
+// The browser end of solaris-web: it draws the tiles the app sends and sends back what the hand does. No UI of its own.
+const cv = document.getElementById('screen'), g = cv.getContext('2d', { alpha: false });
+const note = document.getElementById('note');
+let ws = null, picking = false;
+const say = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+function size() { say({ t: 'size', w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 }); }
+function show(text) { note.textContent = text; note.style.display = text ? 'flex' : 'none'; }
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { show(''); size(); cv.focus(); };
+  ws.onclose = () => { if (note.dataset.replaced) return; show('Solaris is not answering — is solaris-web running? Trying again…'); setTimeout(connect, 1000); };
+  ws.onmessage = (e) => {
+    if (typeof e.data === 'string') return command(JSON.parse(e.data));
+    const v = new DataView(e.data), b = new Uint8ClampedArray(e.data);
+    if (v.getUint32(0, false) !== 0x5346524D) return; // "SFRM"
+    const W = v.getUint16(4, true), H = v.getUint16(6, true), n = v.getUint16(8, true);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    let at = 10;
+    for (let k = 0; k < n; k++) {
+      const x = v.getUint16(at, true), y = v.getUint16(at + 2, true), w = v.getUint16(at + 4, true), h = v.getUint16(at + 6, true);
+      at += 8;
+      g.putImageData(new ImageData(b.slice(at, at + w * h * 4), w, h), x, y);
+      at += w * h * 4;
+    }
+  };
+}
+function command(m) {
+  if (m.t === 'cursor') cv.style.cursor = m.name;
+  else if (m.t === 'title') document.title = m.text || 'Solaris';
+  else if (m.t === 'copy') navigator.clipboard?.writeText(m.text).catch(() => {});
+  else if (m.t === 'pick') ask(m);
+  else if (m.t === 'replaced') { note.dataset.replaced = '1'; show('Solaris is open in another tab.'); }
+}
+
+// a file on this machine, by its path (the window asks its file chooser)
+const pick = document.getElementById('pick'), pickPath = document.getElementById('pickPath');
+function ask(m) {
+  picking = true;
+  document.getElementById('pickTitle').textContent = m.title;
+  document.getElementById('pickHint').textContent = m.kind === 'folder' ? 'A folder on this machine' : 'A file on this machine';
+  pickPath.value = m.suggested || '';
+  pick.style.display = 'flex';
+  setTimeout(() => { pickPath.focus(); pickPath.setSelectionRange(pickPath.value.length, pickPath.value.length); }, 0);
+}
+function answer(path) { picking = false; pick.style.display = 'none'; say({ t: 'picked', path }); cv.focus(); }
+pick.querySelector('form').onsubmit = (e) => { e.preventDefault(); answer(pickPath.value.trim()); };
+document.getElementById('pickCancel').onclick = () => answer('');
+
+// the pointer: down 0, move 1, up 2; the right button 2, the rest 0 — as the window sends it
+const mods = (e) => ({ alt: e.altKey, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
+cv.addEventListener('pointerdown', (e) => { cv.focus(); cv.setPointerCapture(e.pointerId); say({ t: 'p', k: 0, x: e.offsetX, y: e.offsetY, b: e.button === 2 ? 2 : 0, ...mods(e) }); });
+cv.addEventListener('pointermove', (e) => {
+  for (const c of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).slice(-1)) say({ t: 'p', k: 1, x: c.offsetX, y: c.offsetY, b: 0, ...mods(e) });
+});
+cv.addEventListener('pointerup', (e) => say({ t: 'p', k: 2, x: e.offsetX, y: e.offsetY, b: e.button === 2 ? 2 : 0, ...mods(e) }));
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('dblclick', (e) => e.preventDefault()); // the app counts its own clicks
+// the wheel: a notch is ±1, up positive; sideways (or Shift) is the window's Shift+wheel
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY), d = sideways ? e.deltaX : e.deltaY;
+  const unit = e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 300 : 100;
+  say({ t: 'w', x: e.offsetX, y: e.offsetY, dy: -d / unit, ctrl: e.ctrlKey || e.metaKey, side: sideways || e.shiftKey, alt: e.altKey });
+}, { passive: false });
+// the keys: the X keysym of the KEY (not of what it types, R-SET-4), and what it types
+const named = { Enter: 0xff0d, Escape: 0xff1b, Backspace: 0xff08, Tab: 0xff09, Delete: 0xffff, Insert: 0xff63, Home: 0xff50, End: 0xff57,
+  PageUp: 0xff55, PageDown: 0xff56, ArrowLeft: 0xff51, ArrowUp: 0xff52, ArrowRight: 0xff53, ArrowDown: 0xff54, Space: 0x20,
+  ShiftLeft: 0xffe1, ShiftRight: 0xffe2, ControlLeft: 0xffe3, ControlRight: 0xffe4, AltLeft: 0xffe9, AltRight: 0xffea,
+  Minus: 0x2d, Equal: 0x3d, BracketLeft: 0x5b, BracketRight: 0x5d, Semicolon: 0x3b, Quote: 0x27, Backquote: 0x60, Backslash: 0x5c,
+  Comma: 0x2c, Period: 0x2e, Slash: 0x2f, NumpadEnter: 0xff8d };
+function keysym(e) {
+  if (named[e.code] !== undefined) return named[e.code];
+  if (named[e.key] !== undefined) return named[e.key];
+  let m = /^Key([A-Z])$/.exec(e.code); if (m) return m[1].toLowerCase().charCodeAt(0);
+  m = /^Digit([0-9])$/.exec(e.code); if (m) return m[1].charCodeAt(0);
+  m = /^Numpad([0-9])$/.exec(e.code); if (m) return 0xffb0 + Number(m[1]);
+  m = /^F([0-9]{1,2})$/.exec(e.code); if (m) return 0xffbe + Number(m[1]) - 1;
+  return e.key.length === 1 ? e.key.toLowerCase().codePointAt(0) : 0;
+}
+cv.addEventListener('keydown', (e) => {
+  if (picking) return;
+  if (e.ctrlKey && (e.key === 'r' || e.key === 'R') && e.shiftKey) return; // a hard reload stays the browser's
+  e.preventDefault();
+  say({ t: 'k', sym: keysym(e), text: e.key.length === 1 || /^[^\x00-\x7f]$/.test(e.key) ? e.key : '', ...mods(e) });
+});
+addEventListener('resize', size);
+matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener?.('change', size);
+connect();
+</script>
+</body>
+</html>

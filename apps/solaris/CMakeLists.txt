@@ -31,6 +31,23 @@ if(TARGET solaris_app AND TARGET solaris_host)
 endif()
 
 # other makers' VST3 plugins, each out of process (R-VST-6): the helper, where the SDK was found
+# R-WEB-1: Solaris in a browser on this machine — the SAME app as the window (its frames streamed to a page, the page's
+# hand sent back): `solaris-web [--port 8796] [song.slp]`, then http://127.0.0.1:8796/
+if(TARGET solaris_app AND TARGET solaris_host)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(SOLARIS_WEB_GLIB IMPORTED_TARGET glib-2.0)
+  pkg_check_modules(SOLARIS_WEB_CAIRO IMPORTED_TARGET cairo)
+  if(SOLARIS_WEB_GLIB_FOUND AND SOLARIS_WEB_CAIRO_FOUND)
+    add_executable(solaris-web ${CMAKE_CURRENT_SOURCE_DIR}/web_main.cpp ${CMAKE_SOURCE_DIR}/core/Artboard/src/adapter/native/CairoTarget.cpp)
+    target_link_libraries(solaris-web PRIVATE solaris_app solaris_host PkgConfig::SOLARIS_WEB_GLIB PkgConfig::SOLARIS_WEB_CAIRO)
+    target_compile_definitions(solaris-web PRIVATE SOLARIS_WEBFACE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/webface")
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND AND TARGET solaris-cc)
+      add_test(NAME solaris_web COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/web/webFaceTest.py $<TARGET_FILE:solaris-web>)
+    endif()
+  endif()
+endif()
+
 add_subdirectory(plughost)
 
 # Basic Synth and Drum Machine as VST3 plugins: their own editor, in the Arstro look (R-VST-7)

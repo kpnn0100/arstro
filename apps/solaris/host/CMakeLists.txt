@@ -2,7 +2,7 @@
 # WAV writing); audio devices, settings and recents land with H1/P1.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SOLARIS_AV IMPORTED_TARGET libavformat libavcodec libavutil libswresample)
-add_library(solaris_host STATIC AudioFiles.cpp VideoFiles.cpp Machine.cpp Plugins.cpp PluginInstance.cpp) # R-VIDEO-1: the picture
+add_library(solaris_host STATIC AudioFiles.cpp VideoFiles.cpp Machine.cpp Plugins.cpp PluginInstance.cpp ServiceHost.cpp) # R-VIDEO-1: the picture
 target_include_directories(solaris_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(solaris_host PUBLIC solaris_core)
 # R-VST-6: the plugin host this build made, when it made one (the SDK found)

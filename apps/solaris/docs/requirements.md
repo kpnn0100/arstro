@@ -4902,3 +4902,20 @@ Verified by `test_entangles_window_is_its_face` (the knobs left of the field in 
 decay handle lengthens the decay and redraws the field; a shell's value eases; the damping handle; a double-click; the
 menu; frames looked at) and plugin `test_entangles_editor_is_its_face`.
 
+### DR-WEB-1 Solaris in a browser (R-WEB-1, 2026-12-05)
+
+`apps/solaris/web_main.cpp` → `solaris-web`: `Web` holds a `SolarisService` on `solaris_host::desktopServiceHost()`
+(`host/ServiceHost.{h,cpp}`, moved out of `linux_main.cpp`, which now calls it too) and the `App` with the window's hooks.
+A poll loop (8 ms): sockets (`listen`, `pollOnce`: HTTP for `webface/`, the RFC 6455 upgrade with GLib's SHA-1 and base64,
+`serveWs`), `svc.pump()`, and a frame when the App was touched or `needsRedraw`, at most every 16 ms, not onto a page 24 MB
+behind. `frame()`: the App renders into a `CAIRO_FORMAT_RGB24` surface at `cssW·dpr × cssH·dpr` through `cairo_scale(dpr)`;
+64 × 64 tiles compared with what the page holds (`last`), the changed ones sent in one binary message `SFRM W H n (x y w h
+RGBA…)*`; cursor (`cursorName`) and title (`windowTitle`) as JSON when they change. `onMessage`: `size` → `setSize`, `p` →
+`pointer`, `w` → `wheel`, `k` → `keyCodeOfKeysym` + a Text event when `keyTypes`, `picked` → the pending picker's callback.
+The App's pickers (`onPickSongToOpen`, `…ToCreate`, `onPickSave`, `onPickFile`, `onPickDirectory`, `onPickFolder`) ask the
+page (`pick`); `onCopy` → `copy`. `apps/solaris/webface/index.html`: the canvas, the tiles drawn with `putImageData`, the
+input, the path form. Verified by `tests/web/webFaceTest.py` (ctest `solaris_web`, a throwaway HOME): the page served; a
+900 × 600 frame whose tiles cover it; title said; a settled Home sends nothing; ×2 at devicePixelRatio 2; Home's first
+button asks the page for a path and the answer opens or makes the song (the title follows); a second page takes over.
+By hand (a Node page): Home and a song's view are the window's, pixel for pixel.
+
