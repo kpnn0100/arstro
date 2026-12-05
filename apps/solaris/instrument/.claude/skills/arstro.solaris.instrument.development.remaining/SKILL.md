@@ -41,7 +41,7 @@ Read from the project 2026-12-04: 139 channels (about 65 used), 75 mixer inserts
 | Fruity Peak Controller ×1 (Main Vocal) | ducking by the vocal | a formula reading **`ch_n.level`** (R-AUTO-15) | 🧪 built 2026-12-04 — awaiting your test | `set <address>==0-9*ch_1.level` |
 | Youlean Loudness Meter 2 (master) | metering | Solaris's loudness window (LUFS) | ✅ exists | not an effect |
 | Fruity Reeverb 2 ×16 | ins 4, 10, 12, 15, 23, 26, 27, 29, 30, 32, 38, 45, 46, 47, 50 ("reverb" bus), 61 ("short verb" bus) | **Entangle** (`entangle`, "Entangle by arstro") | 🧪 built 2026-12-04 — awaiting your test | design A picked, narrowed, knobs left in two columns; "+ Effect" › Entangle in Solaris, `ArstroEntangle.vst3`; on the design page and still unanswered: ducking, a Send switch, tempo-synced pre-delay, freeze |
-| Fruity Compressor ×16, FabFilter Pro-C 2 ×1 | ins 0, 1, 6, 12, 15, 23, 24, 28, 29, 32, 36 (kick, Pro-C), 47, 48, 53, 58, 63, 71 | a **compressor** (with a sidechain key) | 📋 to do — suggested 2nd | DSP block `effects/Compressor` (sidechain key) exists |
+| Fruity Compressor ×16, FabFilter Pro-C 2 ×1 | ins 0, 1, 6, 12, 15, 23, 24, 28, 29, 32, 36 (kick, Pro-C), 47, 48, 53, 58, 63, 71 | **Venturi** (`venturi`, "Venturi by arstro" — the user's name) | 🎨 designing since 2026-12-05 — options A–D shown, awaiting the user's pick | page `apps/solaris/instrument/venturi/docs/design-options.html` (serve that folder on 127.0.0.1; B Scope recommended); open questions on the page: lookahead, stereo link, a range limit, styles (opto / VCA / vintage); DSP block `effects/Compressor` (key input) to build from |
 | Fruity Limiter (master), Maximus (ins 6), Fruity Balance (master) | the master chain | a **limiter / maximizer** (and gain-pan, which a strip already has) | 📋 to do — suggested 3rd | no limiter block now (the old one was deleted 2026-12-03): new block; `effects/MultibandCompressor` exists for Maximus's bands |
 | Fruity Delay 3 ×2 | ins 29, 59 | a **delay** (tempo-synced, ping-pong) | 📋 to do | DSP block `effects/Repeater` exists |
 | Fruity Stereo Shaper ×3 | ins 11, 30, 63 | a **stereo shaper** (width, mid/side, L/R mix) | 📋 to do | DSP block `effects/Imager` exists |
@@ -63,7 +63,7 @@ Read from the project 2026-12-04: 139 channels (about 65 used), 75 mixer inserts
 
 ### Suggested order (by how much of the song each one opens)
 
-1. Reverb (16 inserts, two buses — chosen 2026-12-04: Entangle) · 2. Compressor (17) · 3. Limiter / maximizer (the master) · 4. Delay ·
+1. Reverb (16 inserts, two buses — chosen 2026-12-04: Entangle) · 2. Compressor (17 — chosen 2026-12-05: Venturi) · 3. Limiter / maximizer (the master) · 4. Delay ·
 5. Stereo shaper · 6. Sampled piano · 7. Chorus · 8. Clipper · 9. Effector · 10. Pitch correction — then the Pulsar
 patches, sound by sound. The user chooses; this is only a suggestion.
 
@@ -76,3 +76,4 @@ patches, sound by sound. The user chooses; this is only a suggestion.
 | 2026-12-04 | True Position (ported from the user's JUCE plugin) | 🧪 built | 03a13d9 |
 | 2026-12-04 | Entangle (reverb): chosen by the user and named; four design options shown on localhost | 🎨 designing | ab1d12c |
 | 2026-12-04 | Entangle built: design A narrowed, knobs left in two columns; its VST3; in Solaris's "+ Effect" | 🧪 built | e85b245 |
+| 2026-12-05 | Venturi (compressor): chosen by the user and named; four design options shown on localhost | 🎨 designing | — |
