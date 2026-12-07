@@ -4959,6 +4959,12 @@ is slid (eased) to `kFollowTo`. Verified by `test_the_view_slides_at_the_edge` (
 `MixerDock::handleGesture` RightClick on a strip's card: Mute/Unmute, Solo/Unsolo first, then a rule. Verified by
 `test_a_strips_menu_mutes_and_solos_it`.
 
+### DR-CLIP-13 A selection's clips resize together (R-CLIP-13, 2026-12-07)
+
+`Timeline::handleGesture` DragStart on a selected clip's right edge fills `mResizeGroup` (each selected clip's length) and
+keeps the selection; `liveLength` → `groupResizeLen` (its length + the held clip's change, at least one step); Up sends one
+`set` line of every changed length. Verified by `test_a_selections_clips_resize_together`.
+
 ### DR-MIX-23 Right-click an S to clear every solo (R-MIX-23, 2026-12-07)
 
 `MixerDock::handleGesture` RightClick on `Part::Solo` and `Timeline::handleGesture` RightClick on a header's `soloRect`: with

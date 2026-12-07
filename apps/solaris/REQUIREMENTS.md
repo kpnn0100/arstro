@@ -430,6 +430,11 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
   an audio clip that loops. **AMENDS R-AUTO-14:** an automation clip has an `offset` (it was "Not yet").
 ## R-TIME — transport and time — ✅ BUILT (1–4: DR-PLAY-1, the metronome DR-EDM-2, the loop region on the ruler DR-EDM-7) — 5 ✅ (the ruler on the grid, DR-UI-10) — 6 ✅ (the ruler dragged, DR-TIME-6) — 7, 8 ✅ (stop back to the cue, or here: DR-TIME-7)
 
+- **R-CLIP-13 A selection's clips resize together** (DR-CLIP-13) (user request, 2026-12-07: *"when select multi sample
+  and adjust duration of 1, all selected will be adjusted"*): the right edge (R-CLIP-7) of a clip that is in a selection of
+  two or more dragged — every selected clip's length changes by the same beats, each never shorter than one grid step;
+  the selection stays; let go, ONE `set <a>.length=… <b>.length=…` line (one undo step). The left edge (R-CLIP-12) still
+  trims only the clip held.
 - **R-TIME-1 Beats are authoritative**, 960 PPQ; seconds are derived from the tempo (was SR-TIME-1).
 - **R-TIME-2 One tempo and one meter** per project; a tempo/meter map is reserved (was SR-TIME-2/5).
 - **R-TIME-3 Sample-accurate:** notes start on their exact sample (R-DSP-5) (was SR-TIME-3).

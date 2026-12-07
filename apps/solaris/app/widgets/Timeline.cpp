@@ -501,7 +501,16 @@ namespace solaris_ui
     double Timeline::liveLength(const ClipLive &l) const
     {
         if (mResizing && l.v.c.id == mEdgeClip) return mTrimLeft ? mTrimEnd - mTrimStart : mResizeLen;
+        if (mResizing && !mTrimLeft && mResizeGroup.count(l.v.c.id)) return groupResizeLen(l.v.c.id);
         return l.placed ? l.len.value() : l.lenTarget;
+    }
+
+    double Timeline::groupResizeLen(const std::string &id) const
+    {
+        // R-CLIP-13: the held clip's change in length, on this one — never shorter than one step of the grid
+        const auto it = mResizeGroup.find(id), held = mResizeGroup.find(mEdgeClip);
+        if (it == mResizeGroup.end() || held == mResizeGroup.end()) return mResizeLen;
+        return std::max(std::max(snapStep(), 1.0 / kPpq), it->second + (mResizeLen - held->second));
     }
 
     double Timeline::clipLengthLive(const std::string &id) const
@@ -1406,8 +1415,16 @@ namespace solaris_ui
                     mTrimStart = l->atTarget;
                     mTrimEnd = l->atTarget + mResizeLen;
                 }
+                mResizeGroup.clear();
+                if (!mTrimLeft && mSelection.count(mEdgeClip) && mSelection.size() > 1)
+                {
+                    // R-CLIP-13: a selected clip's end — the selection stays, every clip in it follows
+                    for (const auto &l : mLive)
+                        if (!l.gone && mSelection.count(l.v.c.id)) mResizeGroup[l.v.c.id] = liveLength(l);
+                    mSelected = mEdgeClip;
+                }
                 mResizing = true;
-                selectClip(mEdgeClip);
+                if (mResizeGroup.empty()) selectClip(mEdgeClip);
             }
             if (!mPressClip.empty())
             {
@@ -1467,14 +1484,29 @@ namespace solaris_ui
                     if (!send.empty() && onCommand) onCommand(send);
                     return true;
                 }
-                for (auto &l : mLive)
-                    if (!l.gone && l.v.c.id == mEdgeClip)
-                    {
-                        l.len.set(mResizeLen);
-                        l.lenTarget = l.lenLast = mResizeLen;
-                        if (std::fabs(mResizeLen - l.v.c.length) > 1e-9) send = "set " + l.v.c.id + ".length=" + beats(mResizeLen);
-                        break;
-                    }
+                if (!mResizeGroup.empty())
+                {
+                    // R-CLIP-13: every selected clip where it was let go, then ONE line for all of them
+                    for (auto &l : mLive)
+                        if (!l.gone && mResizeGroup.count(l.v.c.id))
+                        {
+                            const double len = groupResizeLen(l.v.c.id);
+                            l.len.set(len);
+                            l.lenTarget = l.lenLast = len;
+                            if (std::fabs(len - l.v.c.length) > 1e-9) send += " " + l.v.c.id + ".length=" + beats(len);
+                        }
+                    if (!send.empty()) send = "set" + send;
+                    mResizeGroup.clear();
+                }
+                else
+                    for (auto &l : mLive)
+                        if (!l.gone && l.v.c.id == mEdgeClip)
+                        {
+                            l.len.set(mResizeLen);
+                            l.lenTarget = l.lenLast = mResizeLen;
+                            if (std::fabs(mResizeLen - l.v.c.length) > 1e-9) send = "set " + l.v.c.id + ".length=" + beats(mResizeLen);
+                            break;
+                        }
                 mEdgeClip.clear();
                 if (!send.empty() && onCommand) onCommand(send); // after the loop: the model it brings back re-keys mLive
                 return true;

@@ -9352,6 +9352,48 @@ static void test_right_clicking_an_s_unsolos_every_strip()
     pass("right-clicking an S (R-MIX-23): with anything soloed, ONE `set` line unsolos every strip — header or dock; else the menu");
 }
 
+static void test_a_selections_clips_resize_together()
+{
+    // R-CLIP-13 (user request 2026-12-07: "when select multi sample and adjust duration of 1, all selected will be
+    // adjusted"): the end of one clip in a selection dragged — every selected clip's length changes by the same beats while
+    // held, ONE `set` line for all on release; the selection stays; a clip outside it is untouched
+    sltest::Rig r("ui-resize-many", 1280, 800);
+    r.cmd("project new " + r.song("Many") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    const artboard::Rect tw = world(tl, artboard::Rect{0, 0, 0, 0});
+    auto shiftClick = [&](const std::string &id) {
+        const artboard::Rect c = world(tl, tl.clipRect(id));
+        const double x = c.x + c.w * 0.5, y = c.y + c.h * 0.5;
+        r.app->pointer(1, x, y, 0, r.now, false, true);
+        r.app->pointer(0, x, y, 0, r.now, false, true);
+        r.app->pointer(2, x, y, 0, r.now + 40.0, false, true);
+        r.settle();
+    };
+    r.click(world(tl, tl.clipRect("ac_1")));
+    r.settle();
+    shiftClick("ac_2");
+    assert(tl.clipSelected("ac_1") && tl.clipSelected("ac_2") && !tl.clipSelected("ac_3"));
+    const double step = tl.snapStep();
+    const artboard::Rect c1 = world(tl, tl.clipRect("ac_1"));
+    const size_t before = r.sent.size();
+    r.drag(c1.right() - 2.0, c1.y + c1.h * 0.5, tw.x + tl.beatToX(6.0), c1.y + c1.h * 0.5, 6, false);
+    const double want = std::round(6.0 / step) * step, d = want - 4.0;
+    assert(tl.resizing() && tl.clipLengthLive("ac_1") == want && tl.clipLengthLive("ac_2") == 8.0 + d && tl.clipLengthLive("ac_3") == 4.0);
+    assert(r.sent.size() == before);
+    r.app->pointer(2, tw.x + tl.beatToX(6.0), c1.y + c1.h * 0.5, 0, r.now);
+    r.settle();
+    assert(r.sent.size() == before + 1 && r.sent.back() == "set ac_1.length=" + Timeline::beatText(want) + " ac_2.length=" + Timeline::beatText(8.0 + d));
+    double l1 = 0, l2 = 0, l3 = 0;
+    for (const auto &c : r.svc->model().clips) (c.id == "ac_1" ? l1 : c.id == "ac_2" ? l2 : l3) = c.length;
+    assert(l1 == want && l2 == 8.0 + d && l3 == 4.0);
+    assert(tl.clipSelected("ac_1") && tl.clipSelected("ac_2") && !tl.clipSelected("ac_3"));
+    pass("a selection's clips resize together (R-CLIP-13): one end dragged, each length changes by the same beats; one `set` line");
+}
+
 static void test_a_click_after_a_pause_keeps_drawing()
 {
     // D-32 (user report 2026-12-07: "really lag to open a midi … the UI got freeze when open midi track", desktop): an input
@@ -9478,6 +9520,7 @@ int main(int argc, char **argv)
     RUN(test_a_tracks_header_focuses_its_strip_in_the_mixer);
     RUN(test_a_strips_menu_mutes_and_solos_it);
     RUN(test_right_clicking_an_s_unsolos_every_strip);
+    RUN(test_a_selections_clips_resize_together);
     RUN(test_an_audio_clip_draws_its_waveform);
     RUN(test_a_click_after_a_pause_keeps_drawing);
     RUN(test_drum_factorys_window_draws_through_the_grammar);

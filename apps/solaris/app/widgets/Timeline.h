@@ -572,6 +572,10 @@ namespace solaris_ui
         std::string mEdgeClip;
         bool mResizing = false;
         double mResizeLen = 0.0;
+        // R-CLIP-13: the end of a clip in a SELECTION held — every selected clip's length at the start of the drag (the held
+        // one's too); each follows by the same change, one `set` line for all on release
+        std::map<std::string, double> mResizeGroup;
+        double groupResizeLen(const std::string &id) const;
         // R-CLIP-12: the LEFT edge in hand — the start moves, the end and everything heard stay where they are in the song
         bool mTrimLeft = false;
         double mTrimStart = 0.0, mTrimEnd = 0.0;
