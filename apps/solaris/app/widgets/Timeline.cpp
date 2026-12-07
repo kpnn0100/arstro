@@ -29,6 +29,14 @@ namespace solaris_ui
         /** How much of a grid level is drawn when its lines are `px` apart (R-UI-10). */
         double room(double px) { return smooth01((px - Timeline::kGridHidePx) / (Timeline::kGridFullPx - Timeline::kGridHidePx)); }
         double deepestPpb() { return Timeline::kZoomPpb * std::pow(kZoomRatio, Timeline::kZoomInSteps); }
+        /** R-UI-33: the bars' stride far out — 1 while a bar has room, else the fewest of 4, 8, 16 … bars that has. */
+        long long phraseStride(double barAlpha, double barPx)
+        {
+            if (barAlpha > 0.001) return 1;
+            long long s = 4;
+            while (s * barPx < Timeline::kGridHidePx && s < (1LL << 24)) s *= 2;
+            return s;
+        }
         /** Line n of a level is drawn by a COARSER level (a beat on a bar, a half on a beat …). */
         bool coarser(int level, long long n, int beatsPerBar)
         {
@@ -743,8 +751,111 @@ namespace solaris_ui
     void Timeline::layout()
     {
         const double viewW = std::max(0.0, width.value() - kHeaderW);
-        mScrollX.setExtent(kHeaderW, viewW, std::max(viewW, (mLength + 4.0 * mBeatsPerBar) * mPpbTarget));
+        // while a zoom eases about the pointer the content is as wide as the WIDER of the drawn and the target zoom, so
+        // the scroll derived from the eased zoom is never clamped short mid-way (R-UI-33)
+        const double ppb = mZoomAnchored ? std::max(mPpbTarget, mPpb.value()) : mPpbTarget;
+        mScrollX.setExtent(kHeaderW, viewW, std::max(viewW, (mLength + 4.0 * mBeatsPerBar) * ppb));
         mScrollY.setExtent(top(), std::max(0.0, height.value() - top()), (mRows.size() + 1) * kRowH);
+    }
+
+    double Timeline::waveAmount(const std::string &src) const
+    {
+        const auto it = mPeaks.find(src);
+        return it != mPeaks.end() && it->second.ok ? it->second.a.value() : 0.0;
+    }
+
+    void Timeline::askPeaks(double nowMs)
+    {
+        // R-UI-34: the audio clips on screen whose file has not been asked — a couple a frame, so opening a song of many
+        // long files never stalls one frame; each waveform fades in as it arrives
+        int asks = 0;
+        const double W = width.value();
+        for (const auto &l : mLive)
+        {
+            if (l.gone || l.v.c.kind != "audio" || l.v.c.src.empty() || l.v.c.offline || mPeaks.count(l.v.c.src)) continue;
+            if (asks >= kPeaksAsksPerFrame || !filePeaks) break;
+            const Rect r = clipRect(l.v.c.id);
+            if (r.right() < kHeaderW || r.x > W || r.w < 1.0) continue;
+            Peaks &pk = mPeaks[l.v.c.src];
+            pk.ok = filePeaks(l.v.c.src, pk.p, pk.perSecond) && pk.p && !pk.p->empty() && pk.perSecond > 0.0;
+            if (pk.ok) pk.a.animateTo(1.0, motion::kCrossFadeMs, Easing::EaseOutCubic, nowMs);
+            ++asks;
+        }
+        for (auto &kv : mPeaks) kv.second.a.update(nowMs);
+    }
+
+    void Timeline::paintWave(IRenderTarget &t, const ClipView &v, const Rect &r, double a, double len) const
+    {
+        // R-UI-34: the file's peaks over the span the clip plays — in → out across its length (so a warped clip and the
+        // tempo map come for free), reversed backwards, a loop repeating its span — scaled by its gain
+        const auto it = mPeaks.find(v.c.src);
+        if (it == mPeaks.end() || !it->second.ok || len <= 0.0) return;
+        const Peaks &pk = it->second;
+        const double wa = pk.a.value() * a;
+        const double top = r.y + 17.0, bot = r.bottom() - 3.0, mid = 0.5 * (top + bot), half = 0.5 * (bot - top);
+        if (wa <= 0.001 || half < 2.0) return;
+        const std::vector<float> &p = *pk.p;
+        const double fileS = (double)p.size() / pk.perSecond, ppb = mPpb.value();
+        const double in = std::clamp(v.c.in, 0.0, fileS), out = v.c.out > in ? std::min(v.c.out, fileS) : fileS;
+        const double span = out - in;
+        if (span <= 0.0) return;
+        const double songBpm = mModelRef && mModelRef->bpm > 0 ? mModelRef->bpm : 120.0;
+        const double sPerBeat = v.c.loop ? (v.c.warp && v.c.bpm > 0 ? 60.0 / v.c.bpm : 60.0 / songBpm) : span / len;
+        auto secsAt = [&](double beat) {
+            double d = beat * sPerBeat;
+            if (v.c.loop) d = std::fmod(std::max(0.0, d), span);
+            d = std::clamp(d, 0.0, span);
+            return v.c.reverse ? out - d : in + d;
+        };
+        const double gain = std::min(4.0, std::pow(10.0, v.c.gain / 20.0));
+        const double x0 = std::max(r.x, kHeaderW), x1 = std::min(r.right(), width.value());
+        t.setStroke(fade(palette::foreground(), 0.42 * wa), 1.0);
+        t.beginPath();
+        for (double x = std::floor(x0) + 0.5; x < x1; x += 1.0)
+        {
+            const double s0 = secsAt((x - 0.5 - r.x) / ppb), s1 = secsAt((x + 0.5 - r.x) / ppb);
+            long long i0 = (long long)std::floor(std::min(s0, s1) * pk.perSecond), i1 = (long long)std::ceil(std::max(s0, s1) * pk.perSecond);
+            i0 = std::clamp<long long>(i0, 0, (long long)p.size() - 1);
+            i1 = std::clamp<long long>(std::max(i1, i0 + 1), 1, (long long)p.size());
+            const long long stride = std::max<long long>(1, (i1 - i0) / 64); // far out: a sample of the buckets, never thousands a pixel
+            float m = 0.0f;
+            for (long long i = i0; i < i1; i += stride) m = std::max(m, p[(size_t)i]);
+            const double h = std::max(0.5, half * std::min(1.0, m * gain));
+            t.moveTo(x, mid - h);
+            t.lineTo(x, mid + h);
+        }
+        t.strokePath();
+    }
+
+    void Timeline::edgeSlide(double nowMs)
+    {
+        // R-TIME-9 (a): a scrub held near an edge slides the view, deeper faster, the playhead kept under the pointer
+        const double dt = mEdgeLastMs < 0.0 ? 16.0 : std::clamp(nowMs - mEdgeLastMs, 0.0, 50.0);
+        mEdgeLastMs = nowMs;
+        const double W = width.value(), viewW = W - kHeaderW;
+        if (viewW <= 0.0) return;
+        if (mRuler == RulerDrag::Scrub && mScrubX >= 0.0)
+        {
+            double depth = 0.0;
+            if (mScrubX > W - kEdgeZone) depth = std::min(1.0, (mScrubX - (W - kEdgeZone)) / kEdgeZone);
+            else if (mScrubX < kHeaderW + kEdgeZone) depth = -std::min(1.0, (kHeaderW + kEdgeZone - mScrubX) / kEdgeZone);
+            if (depth != 0.0 && mScrollX.scrollable())
+            {
+                mScrollX.follow(mScrollX.value() + depth * kEdgeSpeed * dt); // the pointer holds it: no tween of its own
+                mScrubBeat = snap(xToBeat(std::clamp(mScrubX, kHeaderW, W)));
+                if (mScrubBeat != mScrubSent && onCommand)
+                {
+                    mScrubSent = mScrubBeat;
+                    onCommand("transport seek " + beats(mScrubBeat));
+                }
+            }
+            return;
+        }
+        // (b) playing: a playhead in view that reaches 85 % of it slides the view (eased) so it sits at 20 %; one the
+        // user scrolled away from (outside the view) is left alone
+        if (!mPlaying || mZoomAnchored || mRuler != RulerDrag::None) return;
+        const double x = mPlayhead.value() * mPpb.value() - mScrollX.target();
+        if (x >= 0.0 && x < viewW && x > kFollowAt * viewW) mScrollX.scrollBy(x - kFollowTo * viewW);
     }
 
     void Timeline::advance(double nowMs)
@@ -1014,6 +1125,15 @@ namespace solaris_ui
         mEmptyHover.update(nowMs);
         if (mBound) mEver = true;
         mScrollX.advance(nowMs);
+        if (mZoomAnchored)
+        {
+            // R-UI-33: the scroll follows the eased zoom, the anchor beat held under the pointer
+            layout();
+            mScrollX.follow(mZoomAnchorBeat * mPpb.value() - (mZoomAnchorX - kHeaderW));
+            if (!mPpb.isAnimating()) { mZoomAnchored = false; layout(); }
+        }
+        edgeSlide(nowMs);
+        askPeaks(nowMs);
         mScrollY.advance(nowMs);
         if (!isHovered()) mHover.clear();
         mHover.advance(nowMs);
@@ -1138,6 +1258,7 @@ namespace solaris_ui
             const double beat = xToBeat(local.x);
             if (mRuler == RulerDrag::Scrub)
             {
+                mScrubX = local.x; // R-TIME-9: an edge held slides the view (edgeSlide)
                 mScrubBeat = snap(beat);
                 if (mScrubBeat != mScrubSent && onCommand)
                 {
@@ -1165,6 +1286,8 @@ namespace solaris_ui
             if (was == RulerDrag::None || was == RulerDrag::Pending) return false; // a click: the seek, or clearing the loop
             if (was == RulerDrag::Scrub)
             {
+                mScrubX = -1.0;
+                mEdgeLastMs = -1.0;
                 mPlayhead.set(mScrubBeat); // where it was let go — the pointer was the animation
                 if (mScrubBeat != mScrubSent && onCommand) onCommand("transport seek " + beats(mScrubBeat));
                 return true;
@@ -1443,8 +1566,12 @@ namespace solaris_ui
                 // R-LANE-5 (user request 2026-12-03: "when click to instrument list on the left of the timeline, show the
                 // instrument panel"): an instrument track's header — its instrument's window, opened or brought forward
                 const int ri = rowAt(local.y);
-                if (ri >= 0 && ri < (int)mRows.size() && !mRows[(size_t)ri].strip.empty() && !mRows[(size_t)ri].folded && onOpenStrip)
-                    onOpenStrip(mRows[(size_t)ri].strip);
+                if (ri >= 0 && ri < (int)mRows.size() && !mRows[(size_t)ri].folded)
+                {
+                    // R-LANE-8: any track with a strip — its strip shown in the mixer
+                    if (const std::string s = rowStrip(ri); !s.empty() && onFocusStrip) onFocusStrip(s);
+                    if (!mRows[(size_t)ri].strip.empty() && onOpenStrip) onOpenStrip(mRows[(size_t)ri].strip);
+                }
                 return true;
             }
             if (g.shift || g.ctrl)
@@ -1623,14 +1750,18 @@ namespace solaris_ui
                 // zoom about the pointer: the beat under it stays under it
                 const double anchor = xToBeat(local.x);
                 // (a Zoom to Fit may have gone further out than the wheel does, R-UI-17: from there the wheel only comes in)
-                const int step = std::clamp(mZoomStep + (g.delta.y < 0 ? 1 : -1), std::min(-kZoomOutSteps, mZoomStep), kZoomInSteps);
+                const int step = std::clamp(mZoomStep + (g.delta.y < 0 ? 1 : -1), -kZoomOutSteps, kZoomInSteps);
                 if (step == mZoomStep) return true;
                 mZoomStep = step; // a lattice: in and out are exact inverses, and the deepest zoom is one place
                 const double next = kZoomPpb * std::pow(kZoomRatio, step);
                 mPpbTarget = next;
                 mPpb.animateTo(next, motion::kCatchUpMs, Easing::EaseOutCubic, mNowMs);
+                // R-UI-33: no scroll tween of its own — each frame the scroll is derived from the EASED zoom so the beat
+                // under the pointer stays under it (two curves disagreeing was the wiggle)
+                mZoomAnchored = true;
+                mZoomAnchorBeat = anchor;
+                mZoomAnchorX = local.x;
                 layout();
-                mScrollX.scrollBy(anchor * next - (local.x - kHeaderW) - mScrollX.target());
                 return true;
             }
             if (g.shift || !mScrollY.scrollable()) return mScrollX.scrollBy(g.delta.y);
@@ -1716,7 +1847,8 @@ namespace solaris_ui
         }
         else if (v.c.kind == "audio")
         {
-            // no peaks yet (the waveform arrives with the peaks hook): its gain line, its fades as heard (R-EDIT-1)
+            // R-UI-34: its waveform, under its gain line and its fades as heard (R-EDIT-1)
+            paintWave(t, v, r, a, len);
             paintClipEdit(t, v, r, a, hue);
             if (v.c.offline)
             {
@@ -1738,10 +1870,12 @@ namespace solaris_ui
             const double a = gridAlpha(l), span = gridSpan(l);
             if (l > 0 && a <= 0.001) continue;
             const double strength = kLineA[std::min(l, 2)];
-            for (long long n = (long long)std::ceil(b0 / span - 1e-9); n * span <= b1; ++n)
+            // R-UI-33: zoomed far out the bars thin themselves — every 4, 8, 16 … bars, only as many as have room
+            const long long step = l == 0 ? phraseStride(a, span * mPpb.value()) : 1;
+            for (long long n = (long long)std::ceil(b0 / span / step - 1e-9) * step; n * span <= b1; n += step)
             {
                 if (coarser(l, n, mBeatsPerBar)) continue;
-                const double la = l == 0 && n % 4 == 0 ? 1.0 : a;
+                const double la = l != 0 ? a : step > 1 ? room(step * span * mPpb.value()) : n % 4 == 0 ? std::max(a, room(4.0 * span * mPpb.value())) : a;
                 if (la <= 0.001) continue;
                 const double x = std::round(beatToX(n * span)) + 0.5;
                 t.setStroke(palette::whiteAlpha(strength * la), 1.0);
@@ -1773,10 +1907,12 @@ namespace solaris_ui
             const double a = gridAlpha(l), span = gridSpan(l);
             if (l > 0 && a <= 0.001) continue;
             const int k = std::min(l, 2);
-            for (long long n = (long long)std::ceil(b0 / span - 1e-9); n * span <= b1; ++n)
+            // R-UI-33: zoomed far out the bars thin themselves — every 4, 8, 16 … bars, only as many as have room
+            const long long step = l == 0 ? phraseStride(a, span * mPpb.value()) : 1;
+            for (long long n = (long long)std::ceil(b0 / span / step - 1e-9) * step; n * span <= b1; n += step)
             {
                 if (coarser(l, n, mBeatsPerBar)) continue;
-                const double la = l == 0 && n % 4 == 0 ? 1.0 : a;
+                const double la = l != 0 ? a : step > 1 ? room(step * span * mPpb.value()) : n % 4 == 0 ? std::max(a, room(4.0 * span * mPpb.value())) : a;
                 if (la <= 0.001) continue;
                 const double x = std::round(beatToX(n * span)) + 0.5;
                 t.setStroke(palette::whiteAlpha(kTickA[k] * la), 1.0);
@@ -1789,7 +1925,15 @@ namespace solaris_ui
         const double barNeed = t.measureText(std::to_string(lastBar), 9.0, font::mono()) + 8.0;
         const double beatNeed = t.measureText(std::to_string(lastBar) + ".8", 9.0, font::mono()) + 8.0;
         const double beatA = mBeatsPerBar > 1 ? smooth01((ppb - beatNeed) / 10.0) : 0.0;
-        for (long long n = std::max(0LL, (long long)std::floor(b0)); n <= (long long)b1; ++n)
+        // R-UI-33: far out only the bars that can carry a number are visited (a power of two of bars), not every beat
+        long long stepBeats = 1;
+        if (beatA <= 0.001)
+        {
+            long long every = 1;
+            while (smooth01((every * barPx - barNeed) / 10.0) <= 0.001 && every < (1LL << 24)) every *= 2;
+            stepBeats = every * mBeatsPerBar;
+        }
+        for (long long n = std::max(0LL, (long long)std::ceil(std::floor(b0) / stepBeats) * stepBeats); n <= (long long)b1; n += stepBeats)
         {
             const long long bar = n / mBeatsPerBar;
             const int beat = (int)(n % mBeatsPerBar);
@@ -1797,7 +1941,7 @@ namespace solaris_ui
             std::string s = std::to_string(bar + 1);
             if (beat == 0)
             {
-                long long every = 64; // the coarsest of 1, 2, 4 … 64 bars this one starts
+                long long every = 1LL << 24; // the coarsest of 1, 2, 4 … bars this one starts (R-UI-33: no ceiling at 64)
                 while (every > 1 && bar % every != 0) every /= 2;
                 a = smooth01((every * barPx - barNeed) / 10.0);
             }

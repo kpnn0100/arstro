@@ -110,7 +110,10 @@ namespace solaris_ui
         static constexpr double kEdgeGrip = 6.5;    // space::u(2): a clip's right edge is taken within this (R-CLIP-7)
         static constexpr int kAutoHue = -2;         // R-AUTO-14: an automation clip wears the accent, not a strip's colour
         static constexpr double kZoomPpb = 28.0;    // the zoom a song opens at, px a beat
-        static constexpr int kZoomOutSteps = 8, kZoomInSteps = 14; // Ctrl+wheel: ×1.25 a step — 4.7 … 637 px a beat
+        static constexpr int kZoomOutSteps = 40, kZoomInSteps = 14; // Ctrl+wheel: ×1.25 a step — 0.004 … 637 px a beat (R-UI-33: no floor a song can reach)
+        static constexpr double kEdgeZone = 40.0;    // R-TIME-9: a scrub this near an edge slides the view
+        static constexpr double kEdgeSpeed = 1.2;    // … at up to this many px a ms, deeper is faster
+        static constexpr double kFollowAt = 0.85, kFollowTo = 0.20; // R-TIME-9: a playing playhead past 85 % of the view: slid to 20 %
         static constexpr int kFitOutSteps = 18;                    // R-UI-17: Zoom to Fit may go on out to 0.5 px a beat
 
         Timeline();
@@ -119,6 +122,7 @@ namespace solaris_ui
 
         double beatToX(double beat) const;
         double xToBeat(double x) const;
+        void edgeSlide(double nowMs); // R-TIME-9
         /** The row under `y` (local); −1 above the rows; rowCount() below the last. */
         int rowAt(double y) const;
         int rowCount() const { return (int)mRows.size(); }
@@ -216,6 +220,11 @@ namespace solaris_ui
         std::function<void(const std::string &patternId, const std::string &clipId)> onOpenPattern; // a note clip double-clicked: its piano roll, for that clip (R-ROLL-1, R-ROLL-6)
         std::function<void(const std::string &au)> onOpenAutomation;     // an automation row double-clicked: its window (R-AUTO-11)
         std::function<void(const std::string &strip)> onOpenStrip;        // R-LANE-5: an instrument track's header clicked: its instrument's window
+        std::function<void(const std::string &strip)> onFocusStrip;       // R-LANE-8: a track's header clicked: its strip shown in the dock
+        /** R-UI-34: a file's waveform peaks (the host's — the service's filePeaks); asked a few files a frame, kept. */
+        std::function<bool(const std::string &src, std::shared_ptr<const std::vector<float>> &peaks, double &perSecond)> filePeaks;
+        double waveAmount(const std::string &src) const; // R-UI-34: a file's waveform, faded in as it arrives (LIVE; 0 none)
+        bool zoomAnchored() const { return mZoomAnchored; }               // R-UI-33: a zoom is easing about the pointer
         std::function<void(std::vector<cosmo_v2::ContextMenu::Item> items, artboard::Point world)> onMenu;
         std::function<void(const std::string &text)> onCopy;      // the host's clipboard: Copy ID (R-UI-11)
         std::function<double()> idsAmount;                        // View › Show IDs, eased by the screen (R-UI-11)
@@ -513,6 +522,20 @@ namespace solaris_ui
         bool mPlaying = false, mInit = false;
         double mNowMs = 0.0;
         artboard::AnimatedProperty mPpb{kZoomPpb}, mPlayhead{0.0};
+        struct Peaks // R-UI-34: one file's waveform, as asked
+        {
+            std::shared_ptr<const std::vector<float>> p;
+            double perSecond = 0.0;
+            bool ok = false;
+            artboard::AnimatedProperty a{0.0};
+        };
+        std::map<std::string, Peaks> mPeaks; // by the clip's src
+        static constexpr int kPeaksAsksPerFrame = 2;
+        void askPeaks(double nowMs);
+        void paintWave(artboard::IRenderTarget &t, const ClipView &v, const artboard::Rect &r, double a, double len) const;
+        bool mZoomAnchored = false;          // R-UI-33: the scroll is derived from the eased zoom, about mZoomAnchorX
+        double mZoomAnchorBeat = 0.0, mZoomAnchorX = 0.0;
+        double mScrubX = -1.0, mEdgeLastMs = -1.0; // R-TIME-9: the pointer's x while scrubbing; the last edge slide's time
         double mPpbTarget = kZoomPpb;
         int mZoomStep = 0;                  // the lattice: mPpbTarget = kZoomPpb · 1.25^step
         artboard::AnimatedProperty mHBarAmt{0.0}; // R-UI-17: the sideways thumb's fade

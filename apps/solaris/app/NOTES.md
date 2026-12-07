@@ -119,7 +119,11 @@ helpers it borrows.
 | Pointer over a resize grip (a clip's end, the loop brace's ends, a note's end, the pattern's end · the dock's top edge, a velocity bar · a window's corner) | nothing — the cursor is ↔ · ↕ · ⤡ there and while it is held (`App::cursor`, R-UI-14) |
 | Lanes › a clip dragged with Shift held when let go | `clip duplicate <ac> --at <beat> [--lane <ln>]` — the original stays; a "+" on the copy while Shift is held (R-CLIP-9) |
 | Lanes › Ctrl+C · Ctrl+V (Edit › Copy Clip · Paste Clip) | nothing (the window keeps the clip; a toast) · `clip duplicate <ac> --at <the time bar>` — again, the time bar unmoved: right after the last copy (R-CLIP-10) · several: `clips duplicate "<ac> …" --by <the time bar − the earliest>`, their spacing kept (R-CLIP-11) |
-| Lanes › Ctrl+wheel · wheel · Shift+wheel | nothing — zoom about the pointer (×1.25 a notch, 4.7–637 px a beat; the grid's levels fade with it and the snap step follows), scroll, scroll sideways (the view's) |
+| Lanes › Ctrl+wheel · wheel · Shift+wheel | nothing — zoom about the pointer (×1.25 a notch, 0.004–637 px a beat, R-UI-33: no floor; the scroll derived every frame from the eased zoom, the beat under the pointer held; the grid's levels and the ruler's bar numbers thin themselves far out), scroll, scroll sideways (the view's) |
+| Lanes › a track's header clicked | nothing — its strip's card shown in the dock: the dock opened, its page, scrolled into view, ringed in the accent a moment (R-LANE-8; `MixerDock::focusStrip`, `focusAmount`) — and an instrument's window (R-LANE-5) |
+| Lanes › the ruler scrubbed to an edge · playing past 85 % | `transport seek <beat>` as the view slides (deeper, faster) · nothing — the view slides, eased, to put the playhead at 20 % (R-TIME-9; `Timeline::edgeSlide`) |
+| Lanes › an audio clip | its waveform (R-UI-34): the host's `filePeaks` (the service's, 200 a second per file), a couple of files a frame, faded in; `Timeline::waveAmount(src)` |
+| Mixer › a strip's card right-clicked › Mute / Solo | `set <ch>.mute=true|false` · `set <ch>.solo=true|false` — first in every strip's menu, a bus's too (R-MIX-22) |
 | Dock › a mixer tab · the chevron · its top edge dragged · a fold header | nothing — the page shown, the dock folded or sized, a group folded (the view's) |
 | Dock › "+" in the tabs | `mixer add` |
 | Dock › an effect's chip dragged up or down its card (never the generator) | `device move <dv> --to <index>` once let go — the chip the pointer's, the others making room, eased; past the effects shown, to the rack's end (R-FX-5a) |

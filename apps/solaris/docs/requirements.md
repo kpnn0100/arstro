@@ -4923,6 +4923,41 @@ model), `DevicePanel::build` / `layout` / `readingsH` (0 under this face), `Floa
 the threshold handle; a shell's value eases; a knob; the side-chain switch lights its row, eased; a double-click; the
 menu; frames looked at) and plugin `test_venturis_editor_is_its_face`.
 
+### DR-UI-33 Zoom has no floor and stays at the pointer (R-UI-33, 2026-12-07)
+
+`app/widgets/Timeline.h` `kZoomOutSteps` 40; the Ctrl+wheel case of `Timeline::handleGesture` sets `mZoomAnchored`,
+`mZoomAnchorBeat`, `mZoomAnchorX` and eases only the zoom; `Timeline::advance` derives the scroll each frame
+(`EasedScroll::follow`, an opt-in addition to Interstellar's helper) until the zoom settles; `layout` measures the content at
+the wider of the drawn and target zoom meanwhile. Far out: `phraseStride` thins the bar lines and ticks, the bar numbers are
+visited a power of two of bars apart. Verified by `test_zoom_stays_at_the_pointer_and_has_no_floor` (the anchor held to 1e-6
+every frame of three eased notches; 60 notches out reach step −40; a mutant without `follow` fails) and the amended
+`test_the_grid_follows_the_zoom`, `test_the_lanes_show_where_they_are` (from Fit the wheel goes on out).
+
+### DR-TIME-9 The view slides at the edge (R-TIME-9, 2026-12-07)
+
+`Timeline::edgeSlide` (called from `advance`): a scrub (`mScrubX`) within `kEdgeZone` of an edge slides the view by up to
+`kEdgeSpeed` px a ms, re-snapping the playhead and seeking at each new grid line; playing, a playhead in view past `kFollowAt`
+is slid (eased) to `kFollowTo`. Verified by `test_the_view_slides_at_the_edge` (a mutant without the follow fails).
+
+### DR-LANE-8 A track's header focuses its strip in the mixer (R-LANE-8, 2026-12-07)
+
+`Timeline::onFocusStrip` (the header click, any row with a strip), wired in `ProjectScreen` to open the dock and call
+`MixerDock::focusStrip`: the strip's mixer page shown, `mScrollX.reveal` once the card is measured, the accent ring
+`mFocusAmt` (in, held 900 ms, out 600 ms) drawn in `paintPage`. Verified by `test_a_tracks_header_focuses_its_strip_in_the_mixer`.
+
+### DR-MIX-22 A strip's menu mutes and solos it (R-MIX-22, 2026-12-07)
+
+`MixerDock::handleGesture` RightClick on a strip's card: Mute/Unmute, Solo/Unsolo first, then a rule. Verified by
+`test_a_strips_menu_mutes_and_solos_it`.
+
+### DR-UI-34 An audio clip shows its waveform (R-UI-34, 2026-12-07)
+
+`SolarisService::filePeaks` (`kPeaksPerSecond` 200; from `pcmFor`, kept in `mPeaks` by resolved path) → `AppHooks::filePeaks`
+(linux_main, web_main, the test Rig) → `Timeline::filePeaks`; `Timeline::askPeaks` asks `kPeaksAsksPerFrame` files a frame
+for audio clips on screen and fades each in; `Timeline::paintWave` maps each pixel column through the clip's span (in → out
+over its length, reversed, looped) under `paintClipEdit`. Verified by `test_an_audio_clip_draws_its_waveform` (silent-then-
+loud drawn low-then-high, mirrored when reversed, mid-fade on arrival).
+
 ### DR-WEB-1 Solaris in a browser (R-WEB-1, 2026-12-05)
 
 `apps/solaris/web_main.cpp` → `solaris-web`: `Web` holds a `SolarisService` on `solaris_host::desktopServiceHost()`

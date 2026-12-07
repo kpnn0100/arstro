@@ -349,6 +349,10 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
 - **R-LANE-5 A track's header opens its instrument** ✅ (DR-LANE-5) (user request, 2026-12-03: *"when click to instrument list on
   the left of the timeline, show the instrument panel"*): a click on an instrument track's header (not its M, S or arm) opens
   that strip's instrument window, or brings it forward — as the mixer card's generator chip does. The view's; no line.
+- **R-LANE-8 A track's header focuses its strip in the mixer** (DR-LANE-8) (user request, 2026-12-07: *"when click an
+  instrument, focus to that instrument sources in mixer"*): the same click as R-LANE-5 (any track with a strip) also brings
+  its strip into view in the dock — the dock opened if folded, its mixer's page shown, the card scrolled into view (eased)
+  and ringed in the accent for a moment (fading in, held, fading out). The view's; no line.
 - **R-LANE-6 An instrument is deleted from its menu** ✅ (DR-LANE-6) (user request, 2026-12-03: *"right click on instrument
   should show delete option to delete that instrument"*): an instrument track's header menu ends, under a rule, with Delete
   Instrument — `strip delete <ch> --with-clips` (its rack and its clips with it), ONE line, one undo. The mixer card's menu
@@ -441,6 +445,11 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
   resizes): one `transport loop` on release. Shift-drag still draws a new loop (R-EDM-7); a click still
   seeks (R-TIME-5); a click inside the brace still clears it. A seek is not an edit: no undo step, the
   song stays saved.
+- **R-TIME-9 The view slides at the edge** (DR-TIME-9) (user request, 2026-12-07: *"when move time indicator to the edge,
+  slide"*): (a) a scrub (R-TIME-6) held within 40 px of the lanes' left or right edge slides the view that way, faster the
+  deeper the pointer, and the playhead stays under the pointer — a seek each new grid line, as the drag does; (b) while
+  playing, a playhead that reaches 85 % of the view's width (from inside the view) slides the view so it sits at 20 % —
+  eased; a playhead the user has scrolled away from is left alone. The view's; no line.
 - **R-TIME-4 Transport:** play, stop, seek, loop region, metronome (was SR-TIME-4). (**Detailed
   2026-10-09, R-EDM-2/7:** the metronome is the machine's setting (`settings set metronome=on`), clicks
   on every beat while playing with the bar's first accented, its sound a pad of the DSP library's
@@ -1511,6 +1520,9 @@ a process is the host's (law 12).
   fader's zone shrinks last, to 24 px. The dock is never dragged shorter than that least card (`kMinBodyH`). The wheel
   over a mixer page scrolls its strips sideways, plain or with Shift (**AMENDS R-UI-17's rule for the dock**; the
   matrix keeps its two directions).
+- **R-MIX-22 A strip's menu mutes and solos it** (DR-MIX-22) (user request, 2026-12-07: *"can right click to mute or solo a
+  bus"*): every strip's menu in the dock — a bus's, a source's — begins with Mute / Unmute and Solo / Unsolo, ONE `set
+  <ch>.mute=…` / `.solo=…` line each, as its M and S buttons send.
 - **R-VER build** (R-VER-1…4): versions of a song — built (N37, DR-VER-1).
 - **R-COLLECT-1 Collect and save**: `project collect` copies every file the song uses into its folder and rewrites
   the paths; a relink window for missing files (`clip relink <ac> <file>`, or a folder searched).
@@ -1972,6 +1984,18 @@ a process is the host's (law 12).
   zooms the lanes. The dock had it the other way round — a plain wheel went sideways whenever the
   page was wider than the window — so the same gesture meant two things a few pixels apart.
 
+- **R-UI-33 Zoom has no floor and stays at the pointer** (DR-UI-33) (user request, 2026-12-07: *"zoom out is currently
+  maximum at 60 bar, i want zoom unlimit; zoom animation is not natural should be zoom at the mouse cursor, right now it
+  wiggle"*). **AMENDS R-UI-17(b)'s "from there the wheel only zooms in" and R-UI-10's 8 steps out:** Ctrl+wheel goes out
+  as far as Zoom to Fit and beyond — 40 steps of ×1.25 (0.004 px a beat: any song is a sliver); the ruler's ticks and bar
+  numbers thin themselves (every 4, 8 … bars only when they have room). The zoom eases as before, and EVERY FRAME of it the
+  scroll is derived from the eased zoom so the beat under the pointer stays under it (the scroll no longer eases on its
+  own curve — the two curves disagreeing was the wiggle).
+- **R-UI-34 An audio clip shows its waveform** (DR-UI-34) (user request, 2026-12-07: *"waveform of audio should show it's
+  waveform"*): the clip draws its file's peaks over the span it plays (in → out, reversed when it plays backwards, looped
+  when it loops), scaled by its gain, under its gain line and fades. The peaks are the service's (`filePeaks`: the decoded
+  file the engine already holds, 200 a second, kept per file) through a host hook; a clip whose peaks are not there yet
+  draws without them and they fade in as they arrive (a few files a frame, so a song's opening never stalls).
 - **R-UI-18 Small things the frames showed** (UI audit from rendered frames, 2026-11-17). (a) The
   Settings sheet is `min(900, the window − 64)` wide and `min(700, the window − 64)` high (it was a
   fixed 720 × 520, which cut its rows' hints off with the window's room unused); a hint that still

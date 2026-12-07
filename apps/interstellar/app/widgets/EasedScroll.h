@@ -50,6 +50,14 @@ namespace interstellar_v1
             else if (top + h > mTarget + mViewH) mTarget = top + h - mViewH;
             mTarget = std::clamp(mTarget, 0.0, maxScroll());
         }
+        /** Put the offset at `v` with no travel of its own — for an offset DERIVED from another eased value each frame
+         *  (Solaris's zoom about the pointer, R-UI-33: the zoom's curve is the animation) or held by the pointer.
+         *  Opt-in: nothing else calls it. */
+        void follow(double v)
+        {
+            mTarget = mLast = std::clamp(v, 0.0, maxScroll());
+            mLive.set(mTarget);
+        }
         /** Snap with no travel — only for a NEW list, where there is nowhere to travel from. */
         void reset() { mTarget = mLast = 0.0; mLive.set(0.0); }
 

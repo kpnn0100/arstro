@@ -569,6 +569,7 @@ int main(int argc, char **argv)
     hooks.dispatch = [w](const std::string &line, std::string &err) { return w->svc.dispatchText(line, err); };
     hooks.deviceSample = [w](const std::string &dv, std::vector<float> &mono, double &rate) { return w->svc.deviceSample(dv, mono, rate); };
     hooks.deviceSpectrum = [w](const std::string &dv, float *db, int points) { return w->svc.deviceSpectrum(dv, db, points); };
+    hooks.filePeaks = [w](const std::string &src, std::shared_ptr<const std::vector<float>> &p, double &ps) { return w->svc.filePeaks(src, p, ps); }; // R-UI-34
     w->app = std::make_unique<App>(hooks, (double)w->cssW, (double)w->cssH);
     w->svc.subscribe([w](const solaris::Event &e) {
         if (w->app && e.kind == solaris::Event::Kind::RenderFinished) w->app->renderFinished(e.field("out"), e.field("peak"));

@@ -140,6 +140,9 @@ namespace solaris_ui
         mProject->windows().videoFrame = [this](const std::string &file, double t, int bw, int bh, VideoImage &out) { // R-VIDEO-1
             return onVideoFrame && onVideoFrame(file, t, bw, bh, out);
         };
+        mProject->timeline().filePeaks = [this](const std::string &src, std::shared_ptr<const std::vector<float>> &p, double &ps) { // R-UI-34
+            return mHooks.filePeaks && mHooks.filePeaks(src, p, ps);
+        };
         mProject->timeline().videoThumb = [this](const std::string &file, double t, int bw, int bh, VideoImage &out) { // R-VIDEO-1: the lane's
             return onVideoThumb ? onVideoThumb(file, t, bw, bh, out) : onVideoFrame && onVideoFrame(file, t, bw, bh, out);
         };

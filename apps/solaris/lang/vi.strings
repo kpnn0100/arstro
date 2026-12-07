@@ -639,3 +639,7 @@
 "Side chain" = "Chuỗi phụ";
 "RMS" = "RMS";
 "SC high-pass" = "Lọc cao chuỗi phụ";
+"Mute" = "Tắt tiếng";
+"Unmute" = "Bật tiếng";
+"Solo" = "Độc tấu";
+"Unsolo" = "Bỏ độc tấu";

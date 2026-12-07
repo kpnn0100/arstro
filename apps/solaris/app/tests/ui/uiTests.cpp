@@ -5253,10 +5253,10 @@ static void test_the_grid_follows_the_zoom()
     rulerClick(2.0 + 7.0 / 960.0);                                     // seven ticks past beat 2: on no grid line
     assert(sentLine(r, "transport seek 2.007") && r.svc->model().transport.position == 1927.0 / 960.0);
 
-    // all the way out (8 notches past the default): bars only, and a click goes to the nearest bar
-    zoom(-30);
+    // far out (8 notches past the default — the wheel's old floor; R-UI-33 lifted it): bars only, a click to the nearest bar
+    zoom(-22);
     r.settle();
-    assert(std::fabs(tl.pxPerBeat() - Timeline::kZoomPpb * std::pow(1.25, -Timeline::kZoomOutSteps)) < 1e-9);
+    assert(std::fabs(tl.pxPerBeat() - Timeline::kZoomPpb * std::pow(1.25, -8)) < 1e-9);
     assert(tl.gridAlpha(0) == 1.0 && tl.gridAlpha(1) == 0.0 && tl.snapStep() == 4.0 && tl.snapLabel() == "Bar");
     rulerClick(9.9);
     assert(sentLine(r, "transport seek 8") && r.svc->model().transport.position == 8.0);
@@ -8557,13 +8557,16 @@ static void test_the_lanes_show_where_they_are_and_fit_the_song()
     r.settle();
     const double length = r.svc->model().lengthBeats;
     assert(zoomMid && barMid && r.sent.size() == sent); // eased; the view's own — nothing sent
-    assert(tl.zoomStep() < -Timeline::kZoomOutSteps); // 272 beats at 1024 px: further out than the wheel goes
+    assert(tl.zoomStep() < -8); // 272 beats at 1024 px: past the wheel's old floor (R-UI-33: the wheel has none now)
     assert(tl.scrollXLive() == 0.0 && tl.beatToX(0.0) == Timeline::kHeaderW && tl.beatToX(length) <= tl.width.value());
     assert(tl.beatToX(length) > Timeline::kHeaderW + 0.6 * (tl.width.value() - Timeline::kHeaderW)); // … and fills most of it: the LARGEST step that fits
     assert(!tl.scrollsSideways() && tl.hScrollAmount() == 0.0 && tl.hScrollThumb().w == 0.0); // nothing more: no thumb
-    // from out there the wheel only comes in — a step a notch, never a jump back to its own floor
+    // from out there the wheel goes on a step a notch, either way (R-UI-33 amends R-UI-17(b): no floor to jump back to)
     const int fitted = tl.zoomStep();
     r.app->wheel(lanes.x + 400.0, lanes.y + 100.0, -1.0, true);
+    r.settle();
+    assert(tl.zoomStep() == fitted - 1);
+    r.app->wheel(lanes.x + 400.0, lanes.y + 100.0, 1.0, true);
     r.settle();
     assert(tl.zoomStep() == fitted);
     r.app->wheel(lanes.x + 400.0, lanes.y + 100.0, 1.0, true);
@@ -9104,6 +9107,201 @@ static void test_home_is_the_familys()
     pass("Home is the family's (R-FAM-7): a clock and the count in the Recent songs header; a dashed New song card ends a grid with songs (it eases to its slot, fades with the last song); with none one sentence and one outline button; the version is the build's");
 }
 
+static void test_zoom_stays_at_the_pointer_and_has_no_floor()
+{
+    // R-UI-33 (user request 2026-12-07: "zoom unlimit; zoom … should be zoom at the mouse cursor, right now it wiggle"):
+    // every frame of a Ctrl+wheel zoom the beat under the pointer stays under it (the scroll derived from the EASED zoom,
+    // not eased on its own curve); the zoom still eases; out, the wheel goes on past Zoom to Fit to its 40th step
+    sltest::Rig r("ui-zoom-anchor", 1280, 800);
+    r.cmd("project new " + r.song("Zoom") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
+    r.cmd("clip duplicate ac_1 --at 1600");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    const artboard::Rect tw = world(tl, artboard::Rect{0, 0, 0, 0});
+    const double px = tw.x + 760.0, py = tw.y + 300.0;
+    r.app->wheel(px, py, -1.0, true); // a step out first, so the view can scroll both ways
+    r.settle();
+    r.app->wheel(px, py, 0.0, false, true); // nothing
+    for (int k = 0; k < 6; ++k) r.app->wheel(px, py, -3.0, false, true); // Shift+wheel: sideways, into the song
+    r.settle();
+    const double anchor = tl.xToBeat(px - tw.x);
+    assert(anchor > 1.0);
+    for (int notch = 0; notch < 3; ++notch)
+    {
+        r.app->wheel(px, py, 1.0, true);
+        bool mid = false;
+        for (int k = 0; k < 20; ++k)
+        {
+            r.frame();
+            assert(std::fabs(tl.xToBeat(px - tw.x) - anchor) < 1e-6); // held, every frame — the wiggle was this drifting
+            mid |= tl.zoomAnchored() && std::fabs(tl.pxPerBeat() - Timeline::kZoomPpb * std::pow(1.25, tl.zoomStep())) > 1e-3;
+        }
+        assert(mid); // the zoom itself eased
+    }
+    // out: past the old floor (8 steps, about 60 bars on a laptop) to the 40th step
+    for (int k = 0; k < 60; ++k) { r.app->wheel(px, py, -1.0, true); r.frame(); }
+    r.settle();
+    assert(tl.zoomStep() == -Timeline::kZoomOutSteps && Timeline::kZoomOutSteps >= 40);
+    r.write(r.dir + "/zoom-far.png");
+    pass("Ctrl+wheel zoom (R-UI-33): the beat under the pointer held to 1e-6 every frame of the eased zoom; out to the 40th step, no 60-bar floor");
+}
+
+static void test_the_view_slides_at_the_edge()
+{
+    // R-TIME-9 (user request 2026-12-07: "when move time indicator to the edge, slide"): (a) a scrub held at the lanes'
+    // right edge slides the view and the playhead goes with it (seeks sent); (b) playing, a playhead past 85 % of the
+    // view slides it (eased) to 20 %
+    sltest::Rig r("ui-edge-slide", 1280, 800);
+    r.cmd("project new " + r.song("Edge") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 8");
+    r.cmd("clip duplicate ac_1 --at 400");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    const artboard::Rect ruler = world(tl, tl.rulerRect());
+    const artboard::Rect tw = world(tl, artboard::Rect{0, 0, 0, 0});
+    const double y = ruler.y + Timeline::kRulerH * 0.25, right = tw.x + tl.width.value() - 6.0;
+    assert(tl.scrollXLive() == 0.0);
+    r.drag(tw.x + tl.beatToX(2.0), y, right, y, 6, false);
+    const double head0 = tl.playheadBeat();
+    for (int k = 0; k < 30; ++k) r.frame(); // held at the edge
+    assert(tl.scrollXLive() > 100.0 && tl.playheadBeat() > head0 + 4.0);
+    bool seekLate = false;
+    for (const auto &l : r.sent) seekLate |= l.rfind("transport seek ", 0) == 0 && std::atof(l.c_str() + 15) > head0 + 4.0;
+    assert(seekLate);
+    r.app->pointer(2, right, y, 0, r.now);
+    r.settle();
+    // (b) playing: seek to just inside 85 % of the view, play, and watch the view slide
+    r.cmd("transport seek 0");
+    r.app->wheel(tw.x + 600.0, tw.y + 300.0, -30.0, false, true); // back to the start
+    r.settle();
+    const double viewW = tl.width.value() - Timeline::kHeaderW;
+    const double at = (tl.scrollXLive() + 0.83 * viewW) / tl.pxPerBeat();
+    r.cmd("transport seek " + Timeline::beatText(std::floor(at * 4.0) / 4.0));
+    r.settle();
+    const double before = tl.scrollXLive();
+    r.cmd("transport play");
+    bool slid = false, mid = false;
+    for (int k = 0; k < 250 && !slid; ++k)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        r.frame();
+        const double x = tl.playheadBeat() * tl.pxPerBeat() - tl.scrollXLive();
+        mid |= tl.scrollXLive() > before + 1.0 && x > 0.25 * viewW; // on its way: eased, not a jump
+        slid = std::fabs(x - 0.20 * viewW) < 0.05 * viewW && tl.scrollXLive() > before + 100.0;
+    }
+    r.cmd("transport stop");
+    assert(slid && mid);
+    pass("the edge (R-TIME-9): a scrub held at the right edge slides the view and seeks with it; playing, the playhead past 85 % slides the view, eased, to 20 %");
+}
+
+static void test_a_tracks_header_focuses_its_strip_in_the_mixer()
+{
+    // R-LANE-8 (user request 2026-12-07: "when click an instrument, focus to that instrument sources in mixer"): the
+    // header click shows the strip's card in the dock — its page, scrolled into view, ringed for a moment (eased)
+    sltest::Rig r("ui-focus-strip", 1024, 700);
+    r.cmd("project new " + r.song("Focus") + ".slp --bpm 120");
+    for (int k = 0; k < 12; ++k) r.cmd("clip add --instrument pulsar --at 0 --length 4"); // more cards than the dock shows
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    auto &dock = r.app->project().dock();
+    const std::string id = tl.rowStrip(0);
+    assert(!id.empty());
+    const auto dw = world(dock, artboard::Rect{0, 0, 0, 0});
+    r.app->wheel(dw.x + 300.0, dw.y + 200.0, -40.0, false, true); // the dock scrolled to its far end: the first card off-screen
+    r.settle();
+    const auto before = dock.cardRect(id);
+    assert(before.w <= 1.0 || before.right() <= 0.5);
+    const auto m0 = world(tl, tl.muteRect(0));
+    const auto hr = artboard::Rect{world(tl, artboard::Rect{0, 0, 0, 0}).x, m0.y, 0, 0};
+    r.click(hr.x + 40.0, hr.y + 10.0);
+    r.frame();
+    r.frame();
+    const double a = dock.focusAmount(id);
+    assert(a > 0.0 && a < 1.0); // ringing in, eased
+    r.pump(400.0);
+    const auto after = dock.cardRect(id);
+    assert(after.w > 1.0 && after.x >= 0.0 && after.right() <= dock.width.value() + 0.5 && dock.focusAmount(id) == 1.0);
+    r.write(r.dir + "/focus.png");
+    r.pump(2000.0);
+    assert(dock.focusAmount(id) == 0.0); // and let go
+    pass("a track's header (R-LANE-8): its strip's card scrolled into the dock's view and ringed, eased in, held, eased out");
+}
+
+static void test_a_strips_menu_mutes_and_solos_it()
+{
+    // R-MIX-22 (user request 2026-12-07: "can right click to mute or solo a bus"): a bus's menu begins Mute, Solo — ONE
+    // line each; the next time it reads Unmute
+    sltest::Rig r("ui-strip-mute", 1280, 800);
+    r.cmd("project new " + r.song("Mute") + ".slp --bpm 120");
+    r.cmd("strip add --kind bus --name Verb");
+    r.settle();
+    std::string bus;
+    for (const auto &s : r.svc->model().strips) if (s.name == "Verb") bus = s.id;
+    auto &dock = r.app->project().dock();
+    for (int t = 0; t < 3 && dock.cardRect(bus).w <= 1.0; ++t) { dock.setTab(t); r.settle(); }
+    const auto card = world(dock, dock.cardRect(bus));
+    r.click(card.x + card.w * 0.5, card.y + 20.0, 2);
+    r.settle();
+    auto &menu = r.app->menu();
+    assert(menu.isOpen() && menu.item(0).label == "Mute" && menu.item(1).label == "Solo");
+    r.click(world(menu, menu.itemRect(0)));
+    r.settle();
+    bool muted = false;
+    for (const auto &s : r.svc->model().strips) if (s.id == bus) muted = s.mute;
+    assert(muted && sentLine(r, "set " + bus + ".mute=true"));
+    r.click(card.x + card.w * 0.5, card.y + 20.0, 2);
+    r.settle();
+    assert(menu.isOpen() && menu.item(0).label == "Unmute");
+    r.click(world(menu, menu.itemRect(1)));
+    r.settle();
+    assert(sentLine(r, "set " + bus + ".solo=true"));
+    pass("a strip's menu (R-MIX-22): a bus's begins Mute / Solo — one `set` line each; muted, it reads Unmute");
+}
+
+static void test_an_audio_clip_draws_its_waveform()
+{
+    // R-UI-34 (user request 2026-12-07: "waveform of audio should show it's waveform"): the file's peaks over the span the
+    // clip plays — a file silent then loud draws low then high; the waveform fades in as it arrives; reversed, mirrored
+    sltest::Rig r("ui-waveform", 1280, 800);
+    std::vector<float> swell(48000 * 2, 0.0f);
+    for (size_t i = 48000; i < swell.size(); ++i) swell[i] = (float)(0.9 * std::sin(i * 0.05));
+    sltest::rigSounds()["swell.wav"] = swell; // 1 s of silence, then 1 s loud
+    r.cmd("project new " + r.song("Wave") + ".slp --bpm 120");
+    r.cmd("clip add --src swell.wav --at 0 --length 4"); // 2 s at 120 bpm: the whole file
+    r.frame();
+    r.frame();
+    auto &tl = r.app->project().timeline();
+    std::string ac, src;
+    for (const auto &c : r.svc->model().clips) if (c.kind == "audio") { ac = c.id; src = c.src; }
+    const double w0 = tl.waveAmount(src);
+    assert(w0 > 0.0 && w0 < 1.0); // arriving: fading in
+    r.settle();
+    assert(tl.waveAmount(src) == 1.0);
+    r.app->wheel(world(tl, tl.clipRect(ac)).x + 10.0, 300.0, 6.0, true); // in, so the clip is wide
+    r.settle();
+    const auto cr = world(tl, tl.clipRect(ac));
+    r.frame();
+    auto column = [&](double fx) { // how many pixels down the clip's wave band are lit, at fraction fx of it
+        int lit = 0;
+        const int x = (int)(cr.x + cr.w * fx);
+        for (int y = (int)(cr.y + 18); y < (int)(cr.bottom() - 3); ++y)
+        {
+            const uint32_t p = r.pixel(x, y);
+            lit += (int)((p >> 16) & 255) + (int)((p >> 8) & 255) + (int)(p & 255) > 300 ? 1 : 0;
+        }
+        return lit;
+    };
+    const int quiet = column(0.25), loud = column(0.75);
+    r.write(r.dir + "/waveform.png");
+    assert(loud >= quiet + 8); // the loud half drawn tall, the silent half a line
+    r.cmd("set " + ac + ".reverse=true");
+    r.settle();
+    r.frame();
+    assert(column(0.25) >= column(0.75) + 8); // played backwards: the loud half first
+    pass("an audio clip's waveform (R-UI-34): a silent-then-loud file drawn low then high, fading in as it arrives; reversed, mirrored");
+}
+
 int main(int argc, char **argv)
 {
     // solaris_app_ui_tests [--only SUBSTR]: every test, or the ones whose name holds SUBSTR (as the shots' --only)
@@ -9135,6 +9333,11 @@ int main(int argc, char **argv)
     RUN(test_prisms_window_is_its_face);
     RUN(test_entangles_window_is_its_face);
     RUN(test_venturis_window_is_its_face);
+    RUN(test_zoom_stays_at_the_pointer_and_has_no_floor);
+    RUN(test_the_view_slides_at_the_edge);
+    RUN(test_a_tracks_header_focuses_its_strip_in_the_mixer);
+    RUN(test_a_strips_menu_mutes_and_solos_it);
+    RUN(test_an_audio_clip_draws_its_waveform);
     RUN(test_drum_factorys_window_draws_through_the_grammar);
     RUN(test_pulsars_face_is_a_machine);
     RUN(test_pulsars_window_is_the_standalones);

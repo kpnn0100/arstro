@@ -135,6 +135,11 @@ namespace solaris
         /** R-UI-29: the spectrum of what comes out of a device that shows one (Prism), while it plays — `points` levels in
          *  dB at 20 Hz … 20 kHz. False (nothing written) when stopped or for a device that shows none. */
         bool deviceSpectrum(const std::string &dv, float *db, int points) const;
+        /** R-UI-34: a file's waveform for the lanes — the loudest |sample| of every kPeaksPerSecond-th of a second, all
+         *  channels, from the decoded file the engine holds (decoded here if not yet); kept per file. False when it does
+         *  not decode. */
+        static constexpr double kPeaksPerSecond = 200.0;
+        bool filePeaks(const std::string &src, std::shared_ptr<const std::vector<float>> &peaks, double &perSecond);
         void subscribe(std::function<void(const Event &)> sink) { mSinks.push_back(std::move(sink)); }
         /** The open document (null on Home) — for tests and the host's title bar. */
         const Project *project() const { return mOpen ? &mProject : nullptr; }
@@ -401,6 +406,7 @@ namespace solaris
         std::vector<engine::Curve> mNowCurves;           // model.automations[i] compiled: its `now` at the playhead (R-AUTO-11)
         double mNowSpb = 1.0;                            // … at this many samples per beat
         std::map<std::string, std::shared_ptr<const engine::Pcm>> mPcm; // by resolved path, at mPcmRate
+        std::map<std::string, std::shared_ptr<const std::vector<float>>> mPeaks; // R-UI-34: by resolved path
         std::set<std::string> mOffline;                                 // resolved paths that would not decode
         int mPcmRate = 0;
         std::vector<std::string> mAudit, mLastRenderPeaks;

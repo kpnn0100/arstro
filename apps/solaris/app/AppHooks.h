@@ -12,6 +12,7 @@
 #pragma once
 #include "AppModel.h"
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,9 @@ namespace solaris_ui
         /** R-UI-29: the spectrum of what comes out of a device that shows one (Prism's window draws it behind its curve) —
          *  the service's `deviceSpectrum`. Unset, or false: none drawn. */
         std::function<bool(const std::string &device, float *db, int points)> deviceSpectrum;
+        /** R-UI-34: a file's waveform peaks (the service's `filePeaks`) — the lanes draw an audio clip's sound with them.
+         *  Unset, or false: the clip is drawn without. */
+        std::function<bool(const std::string &src, std::shared_ptr<const std::vector<float>> &peaks, double &perSecond)> filePeaks;
     };
 }
 }

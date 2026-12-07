@@ -1247,6 +1247,27 @@ namespace solaris_ui
         mHiX.update(nowMs);
         mHiW.update(nowMs);
 
+        // R-LANE-8: a strip asked into view — once its page is the one shown and its card is measured: revealed, then ringed
+        if (!mFocusWant.empty())
+        {
+            if (mFocusAsked < 0.0) mFocusAsked = nowMs;
+            const Rect r = cardRect(mFocusWant);
+            if (r.w > 1.0)
+            {
+                mScrollX.reveal(r.x + mScrollX.value(), r.w); // the card's place in the page, at the least travel
+                mFocusId = mFocusWant;
+                mFocusWant.clear();
+                mFocusAmt.animateTo(1.0, motion::kHoverMs, Easing::EaseOutCubic, nowMs);
+                mFocusUntil = nowMs + 900.0;
+            }
+            else if (nowMs - mFocusAsked > 1000.0) mFocusWant.clear(); // never shown (folded away, gone): given up
+        }
+        if (mFocusUntil > 0.0 && nowMs >= mFocusUntil)
+        {
+            mFocusAmt.animateTo(0.0, 600.0, Easing::EaseOutCubic, nowMs);
+            mFocusUntil = -1.0;
+        }
+        mFocusAmt.update(nowMs);
         mScrollX.advance(nowMs);
         mScrollY.advance(nowMs);
         mMxX.advance(nowMs);
@@ -1255,6 +1276,17 @@ namespace solaris_ui
         mHover.advance(nowMs);
         if (mBound) mEver = true;
         Segment::advance(nowMs);
+    }
+
+    void MixerDock::focusStrip(const std::string &id)
+    {
+        const solaris::StripModel *s = strip(id);
+        if (!s) return;
+        for (int i = 0; i < (int)mMixers.size(); ++i)
+            if (mMixers[(size_t)i].id == s->mixer) setTab(i);
+        if (id != mFocusId && mFocusAmt.value() > 0.001) mFocusAmt.animateTo(0.0, motion::kHoverMs, Easing::EaseOutCubic, mNowMs);
+        mFocusWant = id;
+        mFocusAsked = -1.0;
     }
 
     void MixerDock::setTab(int t)
@@ -1718,6 +1750,10 @@ namespace solaris_ui
                 const std::string id = s.id, name = s.name;
                 const Point world = g.pos;
                 std::vector<cosmo_v2::ContextMenu::Item> items = {
+                    // R-MIX-22 (user request 2026-12-07: "can right click to mute or solo a bus"): first, ONE line each
+                    {s.mute ? say("Unmute") : say("Mute"), [this, id, m = s.mute] { send("set " + id + ".mute=" + (m ? "false" : "true")); }},
+                    {s.solo ? say("Unsolo") : say("Solo"), [this, id, so = s.solo] { send("set " + id + ".solo=" + (so ? "false" : "true")); }},
+                    cosmo_v2::ContextMenu::Item::sep(),
                     {say("Rename\xE2\x80\xA6"), [this, id, name, world] {
                          if (onRename) onRename(name, world, [this, id](const std::string &n) { send("set " + id + ".name=" + q(n)); });
                      }},
@@ -2157,6 +2193,9 @@ namespace solaris_ui
             {
                 if (c.header) paintHeader(t, c.id, key, cx, cw, alpha);
                 else paintCard(t, c.snap, cx, cw, alpha);
+                if (!c.header && shown && c.id == mFocusId && mFocusAmt.value() > 0.001) // R-LANE-8: the strip asked for, ringed
+                    drawRoundedRect(t, Rect{cx + 1.5, bodyTop() + 1.5, cw - 3.0, bodyH() - 3.0}, radius::control(),
+                                    Paint::stroked(fade(palette::primary(), mFocusAmt.value() * alpha), 1.5));
             }
             cx += cw;
         }

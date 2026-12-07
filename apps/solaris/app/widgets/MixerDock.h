@@ -88,6 +88,10 @@ namespace solaris_ui
         int tab() const { return mTab; }
         bool onMatrix() const { return mTab == (int)mMixers.size(); }
         void setTab(int t);
+        /** R-LANE-8: bring a strip into view — its mixer's page shown, its card scrolled into view (eased) and ringed in the
+         *  accent for a moment (in, held, out). The view's; nothing is sent. */
+        void focusStrip(const std::string &id);
+        double focusAmount(const std::string &id) const { return id == mFocusId ? mFocusAmt.value() : 0.0; } // LIVE
         artboard::Rect tabRect(int t) const;
         artboard::Rect addMixerRect() const;
         artboard::Rect toggleRect() const;
@@ -307,6 +311,9 @@ namespace solaris_ui
 
         solaris::AppModel mModel;
         std::vector<solaris::MixerModel> mMixers;
+        std::string mFocusWant, mFocusId;         // R-LANE-8: the strip to bring into view (until its card is measured); the one ringed
+        artboard::AnimatedProperty mFocusAmt{0.0};
+        double mFocusAsked = -1.0, mFocusUntil = -1.0;
         std::map<std::string, Live> mLive;
         std::map<std::string, Page> mPages;      // by mixer id; "" = the matrix
         std::vector<Tab> mTabs;

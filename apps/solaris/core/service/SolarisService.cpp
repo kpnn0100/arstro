@@ -746,6 +746,30 @@ namespace solaris
         return fresh && fresh->sampleData(mono, rate);
     }
 
+    bool SolarisService::filePeaks(const std::string &src, std::shared_ptr<const std::vector<float>> &peaks, double &perSecond)
+    {
+        // R-UI-34: the lanes' waveform — made once per file from the decoded sound, the loudest of each bucket
+        if (!mOpen || src.empty()) return false;
+        const std::string path = resolvePath(src);
+        perSecond = kPeaksPerSecond;
+        if (const auto it = mPeaks.find(path); it != mPeaks.end()) { peaks = it->second; return true; }
+        const auto pcm = pcmFor(src);
+        if (!pcm || pcm->frames <= 0 || mPcmRate <= 0) return false;
+        const double per = mPcmRate / kPeaksPerSecond; // frames a bucket
+        auto out = std::make_shared<std::vector<float>>((size_t)std::ceil(pcm->frames / per));
+        const int ch = std::max(1, pcm->channels);
+        for (long long i = 0; i < pcm->frames; ++i)
+        {
+            float m = 0.0f;
+            for (int c = 0; c < ch; ++c) m = std::max(m, std::fabs(pcm->samples[(size_t)(i * ch + c)]));
+            float &b = (*out)[(size_t)std::min<long long>((long long)out->size() - 1, (long long)(i / per))];
+            b = std::max(b, m);
+        }
+        mPeaks[path] = out;
+        peaks = out;
+        return true;
+    }
+
     std::shared_ptr<const engine::Pcm> SolarisService::pcmFor(const std::string &src)
     {
         if (mPcmRate != mProject.header.sampleRate)
