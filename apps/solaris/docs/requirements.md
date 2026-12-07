@@ -4965,6 +4965,13 @@ is slid (eased) to `kFollowTo`. Verified by `test_the_view_slides_at_the_edge` (
 keeps the selection; `liveLength` → `groupResizeLen` (its length + the held clip's change, at least one step); Up sends one
 `set` line of every changed length. Verified by `test_a_selections_clips_resize_together`.
 
+### DR-CLIP-14 A selection's fades move together (R-CLIP-14, 2026-12-07)
+
+`Timeline::clipEditGesture` (TimelineClipEdit.cpp) on the first move of a fade handle of a selected clip fills `mEditGroup`
+(the selection's other audio clips) and keeps the selection; `fadeHeld` / `fadeHeldValue` draw each at the held value
+(clamped to its length less its other fade); Up sends one `set` line of every changed fade. Verified by
+`test_a_selections_fades_move_together`.
+
 ### DR-MIX-23 Right-click an S to clear every solo (R-MIX-23, 2026-12-07)
 
 `MixerDock::handleGesture` RightClick on `Part::Solo` and `Timeline::handleGesture` RightClick on a header's `soloRect`: with

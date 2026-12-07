@@ -672,6 +672,10 @@ namespace solaris_ui
         std::string mEditClip;
         double mEditValue = 0.0;
         bool mEditMoved = false;
+        // R-CLIP-14: a fade handle of a clip in a selection held — the other selected audio clips take the same fade
+        std::set<std::string> mEditGroup;
+        bool fadeHeld(const std::string &ac, bool out) const;
+        double fadeHeldValue(const ClipLive &l, bool out) const;
         int clipEditZoneAt(const artboard::Point &p, std::string &id) const;
         bool clipEditable(const ClipLive &l, const artboard::Rect &r) const;
         bool clipEditGesture(const artboard::Gesture &g, const artboard::Point &local);

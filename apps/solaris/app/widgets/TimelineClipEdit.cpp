@@ -112,17 +112,29 @@ namespace solaris_ui
 
     double Timeline::clipFadeLive(const std::string &ac, bool out) const
     {
-        if (mEditMoved && mEditClip == ac && mEditZone == (out ? 2 : 1)) return mEditValue;
         const ClipLive *l = live(ac);
+        if (l && fadeHeld(ac, out)) return fadeHeldValue(*l, out);
         return l ? (out ? l->fout.value() : l->fin.value()) : 0.0;
+    }
+
+    bool Timeline::fadeHeld(const std::string &ac, bool out) const
+    {
+        return mEditMoved && mEditZone == (out ? 2 : 1) && (ac == mEditClip || mEditGroup.count(ac));
+    }
+
+    double Timeline::fadeHeldValue(const ClipLive &l, bool out) const
+    {
+        // R-CLIP-14: the held fade's length on every selected clip, each within its own length less its other fade
+        if (l.v.c.id == mEditClip) return mEditValue;
+        return std::clamp(mEditValue, 0.0, std::max(0.0, liveLength(l) - (out ? l.v.c.fadeIn : l.v.c.fadeOut)));
     }
 
     double Timeline::clipHeardFadeLive(const std::string &ac, bool out) const
     {
         const ClipLive *l = live(ac);
         if (!l) return 0.0;
-        if (mEditMoved && mEditClip == ac && mEditZone == (out ? 2 : 1)) // the pointer's, with what the overlap holds
-            return std::max(mEditValue, out ? overlapPart(l->v.c.fadeOutHeard, l->v.c.fadeOut) : overlapPart(l->v.c.fadeInHeard, l->v.c.fadeIn));
+        if (fadeHeld(ac, out)) // the pointer's, with what the overlap holds
+            return std::max(fadeHeldValue(*l, out), out ? overlapPart(l->v.c.fadeOutHeard, l->v.c.fadeOut) : overlapPart(l->v.c.fadeInHeard, l->v.c.fadeIn));
         return out ? l->hout.value() : l->hin.value();
     }
 
@@ -200,7 +212,18 @@ namespace solaris_ui
             if (mEditZone == 0) return false;
             const ClipLive *l = live(mEditClip);
             if (!l) { mEditZone = 0; return true; }
-            if (!mEditMoved) selectClip(mEditClip);
+            if (!mEditMoved)
+            {
+                mEditGroup.clear();
+                if (mEditZone != 3 && mSelection.count(mEditClip) && mSelection.size() > 1)
+                {
+                    // R-CLIP-14: a selected clip's fade — the selection stays, its audio clips take the same fade
+                    for (const auto &o : mLive)
+                        if (!o.gone && o.v.c.kind == "audio" && o.v.c.id != mEditClip && mSelection.count(o.v.c.id)) mEditGroup.insert(o.v.c.id);
+                    mSelected = mEditClip;
+                }
+                if (mEditGroup.empty()) selectClip(mEditClip);
+            }
             mEditMoved = true;
             // the pointer is the animation: the value it points at — from the clip as DRAWN, where the handle is — as the
             // service will store it
@@ -225,6 +248,26 @@ namespace solaris_ui
             if (!mEditMoved) { mEditClip.clear(); return false; } // a press with no drag: the click is the clip's
             mEditMoved = false;
             std::string send;
+            if (zone != 3 && !mEditGroup.empty())
+            {
+                // R-CLIP-14: every selected audio clip's fade where it was let go, then ONE line for all of them
+                const bool out = zone == 2;
+                for (auto &l : mLive)
+                    if (!l.gone && (l.v.c.id == mEditClip || mEditGroup.count(l.v.c.id)))
+                    {
+                        const auto &c = l.v.c;
+                        const double v = fadeHeldValue(l, out);
+                        if (out) { l.fout.set(v); l.foutLast = v; l.houtLast = std::max(v, overlapPart(c.fadeOutHeard, c.fadeOut)); l.hout.set(l.houtLast); }
+                        else { l.fin.set(v); l.finLast = v; l.hinLast = std::max(v, overlapPart(c.fadeInHeard, c.fadeIn)); l.hin.set(l.hinLast); }
+                        if (std::fabs(v - (out ? c.fadeOut : c.fadeIn)) > 1e-9) send += " " + c.id + (out ? ".fadeOut=" : ".fadeIn=") + beatText(v);
+                    }
+                if (!send.empty()) send = "set" + send;
+                mEditGroup.clear();
+                mEditClip.clear();
+                if (!send.empty() && onCommand) onCommand(send);
+                return true;
+            }
+            mEditGroup.clear();
             for (auto &l : mLive)
                 if (!l.gone && l.v.c.id == mEditClip)
                 {
@@ -295,7 +338,7 @@ namespace solaris_ui
             for (bool out : {false, true})
             {
                 const Rect h = fadeHandleRect(v.c.id, out);
-                const bool held = mEditMoved && mEditClip == v.c.id && mEditZone == (out ? 2 : 1);
+                const bool held = fadeHeld(v.c.id, out);
                 drawRoundedRect(t, h, radius::hairline(), Paint::filled(fade(palette::foreground(), (held ? 1.0 : 0.7) * a)));
             }
         // reversed at the right, its tempo and pitch at the left: just above its gain line (below it when the line is

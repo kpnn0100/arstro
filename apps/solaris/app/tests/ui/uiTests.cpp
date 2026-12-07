@@ -9394,6 +9394,44 @@ static void test_a_selections_clips_resize_together()
     pass("a selection's clips resize together (R-CLIP-13): one end dragged, each length changes by the same beats; one `set` line");
 }
 
+static void test_a_selections_fades_move_together()
+{
+    // R-CLIP-14 (user request 2026-12-07: "also fadeout fade in should apply too"): a fade handle of one audio clip in a
+    // selection dragged — every selected audio clip shows the same fade while held, ONE `set` line for all on release
+    sltest::Rig r("ui-fade-many", 1280, 800);
+    r.cmd("project new " + r.song("Fades") + ".slp --bpm 120");
+    r.cmd("clip add --src vox.wav --at 0 --length 4");
+    r.cmd("clip add --src vox.wav --at 8 --length 4");
+    r.cmd("clip add --src vox.wav --at 16 --length 4");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    const auto &cs = r.svc->model().clips;
+    const std::string a = cs[0].id, b = cs[1].id, c = cs[2].id;
+    r.click(world(tl, tl.clipRect(a)));
+    r.settle();
+    {
+        const artboard::Rect k = world(tl, tl.clipRect(b));
+        r.app->pointer(1, cx(k), cy(k), 0, r.now, false, true);
+        r.app->pointer(0, cx(k), cy(k), 0, r.now, false, true);
+        r.app->pointer(2, cx(k), cy(k), 0, r.now + 40.0, false, true);
+        r.settle();
+    }
+    assert(tl.clipSelected(a) && tl.clipSelected(b) && !tl.clipSelected(c));
+    const artboard::Rect hi = world(tl, tl.fadeHandleRect(a, false));
+    const size_t before = r.sent.size();
+    r.drag(cx(hi), cy(hi), cx(hi) + 28.0, cy(hi), 6, false);
+    assert(tl.clipFadeLive(a, false) == 1.0 && tl.clipFadeLive(b, false) == 1.0 && tl.clipFadeLive(c, false) == 0.0 && r.sent.size() == before);
+    r.app->pointer(2, cx(hi) + 28.0, cy(hi), 0, r.now);
+    r.settle();
+    assert(r.sent.size() == before + 1 && r.sent.back() == "set " + a + ".fadeIn=1 " + b + ".fadeIn=1");
+    assert(r.svc->model().clips[0].fadeIn == 1.0 && r.svc->model().clips[1].fadeIn == 1.0 && r.svc->model().clips[2].fadeIn == 0.0);
+    const artboard::Rect ho = world(tl, tl.fadeHandleRect(b, true));
+    r.drag(cx(ho), cy(ho), cx(ho) - 14.0, cy(ho), 6);
+    r.settle();
+    assert(r.sent.back() == "set " + a + ".fadeOut=0.5 " + b + ".fadeOut=0.5" && tl.clipSelected(a) && tl.clipSelected(b));
+    pass("a selection's fades move together (R-CLIP-14): one handle dragged, every selected audio clip's fade; one `set` line");
+}
+
 static void test_a_click_after_a_pause_keeps_drawing()
 {
     // D-32 (user report 2026-12-07: "really lag to open a midi … the UI got freeze when open midi track", desktop): an input
@@ -9521,6 +9559,7 @@ int main(int argc, char **argv)
     RUN(test_a_strips_menu_mutes_and_solos_it);
     RUN(test_right_clicking_an_s_unsolos_every_strip);
     RUN(test_a_selections_clips_resize_together);
+    RUN(test_a_selections_fades_move_together);
     RUN(test_an_audio_clip_draws_its_waveform);
     RUN(test_a_click_after_a_pause_keeps_drawing);
     RUN(test_drum_factorys_window_draws_through_the_grammar);

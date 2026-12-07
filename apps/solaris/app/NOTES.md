@@ -125,6 +125,7 @@ helpers it borrows.
 | Lanes › an audio clip | its waveform (R-UI-34): the host's `filePeaks` (the service's, 200 a second per file), a couple of files a frame, faded in; `Timeline::waveAmount(src)` |
 | Mixer › a strip's card right-clicked › Mute / Solo | `set <ch>.mute=true|false` · `set <ch>.solo=true|false` — first in every strip's menu, a bus's too (R-MIX-22) |
 | Lanes › a selected clip's right edge dragged (2+ selected) | `set <a>.length=… <b>.length=…` — each by the same beats, one line (R-CLIP-13) |
+| Lanes › a selected audio clip's fade handle dragged (2+ selected) | `set <a>.fadeIn=… <b>.fadeIn=…` (or fadeOut) — the same fade on each, one line (R-CLIP-14) |
 | Mixer S / a track header's S right-clicked, anything soloed | `set <a>.solo=false <b>.solo=false …` — every soloed strip, one line; nothing soloed → the menu (R-MIX-23) |
 | Dock › a mixer tab · the chevron · its top edge dragged · a fold header | nothing — the page shown, the dock folded or sized, a group folded (the view's) |
 | Dock › "+" in the tabs | `mixer add` |

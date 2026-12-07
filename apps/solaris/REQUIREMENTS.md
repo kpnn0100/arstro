@@ -435,6 +435,10 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
   two or more dragged — every selected clip's length changes by the same beats, each never shorter than one grid step;
   the selection stays; let go, ONE `set <a>.length=… <b>.length=…` line (one undo step). The left edge (R-CLIP-12) still
   trims only the clip held.
+- **R-CLIP-14 A selection's fades move together** (DR-CLIP-14) (user request, 2026-12-07: *"also fadeout fade in should
+  apply too"*): a fade-in or fade-out handle (R-EDIT-1) of a clip in a selection of two or more dragged — every selected
+  audio clip takes the same fade length (each within its own length less its other fade); the selection stays; let go,
+  ONE `set <a>.fadeIn=… <b>.fadeIn=…` line. The gain line still edits only the clip held.
 - **R-TIME-1 Beats are authoritative**, 960 PPQ; seconds are derived from the tempo (was SR-TIME-1).
 - **R-TIME-2 One tempo and one meter** per project; a tempo/meter map is reserved (was SR-TIME-2/5).
 - **R-TIME-3 Sample-accurate:** notes start on their exact sample (R-DSP-5) (was SR-TIME-3).
