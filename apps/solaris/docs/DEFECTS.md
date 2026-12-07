@@ -162,6 +162,16 @@ skill, which never fixes; fixed by `arstro.solaris.implement`). Reproductions li
 
 ## Closed
 
+### D-33 Every render of a bridged plugin with a value set was silent (Serum through yabridge) — closed 2026-12-07
+- **Found:** 2026-12-07, calibrating Pulsar against Serum for the Sugary Side remake: `set dv_1.p35=0.1` then `render` —
+  "dv_1 (Serum) was offline — it overran its budget; it is silent in the file", 15 s later. With no value set, Serum played.
+- **Cause:** `startPlugin` gave a render's instance the song's values in a block of NO frames (VST3's optional flush) and
+  waited 15 s for it. Serum through yabridge never answers one, so the wait ran out and the instance went offline. Not a
+  display: the same with an X server (Xvfb) given.
+- **Fix:** the values go in one engine block of silence (silent input for an effect), which every plugin answers.
+  **Guard:** `test_a_plugin_plays_in_a_song` — a fake plugin that never answers an empty block (`noEmptyBlock`) still
+  renders at the level set; a mutant with the empty block back fails it. Measured with Serum: Env1 attack 0.3 → 152 ms.
+
 ### D-32 After a pause, a click drew one frame: an opening piano roll froze until the mouse moved — closed 2026-12-07
 - **Found:** 2026-12-07, the user (desktop): *"really lag to open a midi … the UI got freeze when open midi track"*. Not
   seen in the rig (it draws every frame). Reproduced in the desktop app on a copy of Sugary Side with a frame-time probe:

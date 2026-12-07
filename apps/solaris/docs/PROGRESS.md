@@ -22,6 +22,8 @@ patches by Pulsar with Serum's own tables): Pulsar takes a sample (`--sample` / 
 = `sample` plays it, cut into 2048-point cycles — a Serum table's frames. Measured through solaris-cc with Serum's
 `MsPw.wav`: its first and last frames give different harmonics, both unlike the basic table. `device draw` now refuses a
 device whose sample is a wavetable (it took "plays a sample" for "is a drum"). The plugin has no file: basic table there.
+`[x]` D-33: a render of a bridged plugin (Serum through yabridge) with a value set was silent — its values now go in a
+block of silence, not an empty one.
 
 **2026-12-07 (lanes and dock).** `[x]` the user's list: a track's header focuses its strip in the dock (R-LANE-8); the view
 slides at the edge — a scrub held there, a playing playhead past 85 % (R-TIME-9); zoom has no floor and stays at the pointer,

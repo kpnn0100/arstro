@@ -286,6 +286,7 @@ namespace
         int started = 0, latency = 0;
         std::string crash;                 // a class id
         bool liveOnMain = false;           // a block with a live budget processed on the service's thread (a warm-up would)
+        bool noEmptyBlock = false;         // D-33: like Serum through yabridge, it never answers a block of no frames
         // N26: its editor — the title it was opened with; no display; what it will say on its own; what it was sent
         std::string editorTitle;
         bool noDisplay = false;
@@ -313,6 +314,7 @@ namespace
         {
             if (frames > 0 && budget < 1.0 && std::this_thread::get_id() == gMainThread) w->liveOnMain = true;
             if (dead) return false;
+            if (w->noEmptyBlock && frames == 0) { dead = true; return false; } // the wait runs out: offline
             if (w->crash == uid && frames > 0) { dead = true; return false; } // at a block: after its engine was built
             if (reset) held.clear();
             for (int k = 0; k < nChanges; ++k)
@@ -4357,6 +4359,11 @@ static void test_a_plugin_plays_in_a_song()
     assert(contains(r.no("set dv_1.p1=1.5"), "dv_1.p1 must be between 0.0 and 1.0"));
     assert(contains(r.no("set dv_1.p9=0.5"), "p1"));
     assert(std::fabs(rms(render("pl-quarter"), 0, 48000) / a - 0.5) < 0.01);
+    // D-33: a render's instance is given the song's values before it plays — in a block it answers. One that never
+    // answers a block of no frames (Serum through yabridge) went offline there, and every render with a value set was silent
+    w.noEmptyBlock = true;
+    assert(std::fabs(rms(render("pl-quarter-bridged"), 0, 48000) / a - 0.5) < 0.01);
+    w.noEmptyBlock = false;
     r.ok("set dv_1.p1=\"=0\"");                                     // a formula drives it (R-AUTO-1): by name, at build
     assert(rms(render("pl-bound"), 0, 48000) == 0.0);
     r.ok("bind clear dv_1.p1");

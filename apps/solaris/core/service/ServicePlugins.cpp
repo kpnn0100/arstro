@@ -129,9 +129,12 @@ namespace solaris
                 double v = 0;
                 if (pluginParamId(kv.first, id) && parseNumber(kv.second, v) && std::isfinite(v)) set.push_back(PluginChange{id, 0, std::min(1.0, std::max(0.0, v))});
             }
-            float none[1] = {0.0f};
-            float *out[2] = {none, none};
-            if (!set.empty()) c->inst->process(nullptr, out, 0, false, nullptr, 0, set.data(), (int)set.size(), 15.0);
+            // D-33: a block of SILENCE, not of no frames — VST3's flush is optional, and a bridged plugin (Serum through
+            // yabridge) never answers one, so the wait ran out and every render of a plugin with a value set was silent
+            std::vector<float> l((size_t)c->maxBlock, 0.0f), r((size_t)c->maxBlock, 0.0f), z((size_t)c->maxBlock, 0.0f);
+            float *out[2] = {l.data(), r.data()};
+            const float *in[2] = {z.data(), z.data()}; // an effect is given silence to read
+            if (!set.empty()) c->inst->process(in, out, c->maxBlock, false, nullptr, 0, set.data(), (int)set.size(), 15.0);
         }
         setPluginType(*c, names);
         return c;
