@@ -9309,6 +9309,49 @@ static void test_a_strips_menu_mutes_and_solos_it()
     pass("a strip's menu (R-MIX-22): a bus's begins Mute / Solo — one `set` line each; muted, it reads Unmute");
 }
 
+static void test_right_clicking_an_s_unsolos_every_strip()
+{
+    // R-MIX-23 (user request 2026-12-07: "when right click solo button, if solo is turned on, deselect solo on all track"):
+    // a right-click on ANY S — the dock's or a track header's — while something is soloed sends ONE line unsoloing them all;
+    // with nothing soloed the strip's menu opens as before
+    sltest::Rig r("ui-solo-clear", 1280, 800);
+    r.cmd("project new " + r.song("Solos") + ".slp --bpm 120");
+    r.cmd("clip add --instrument drumfactory --at 0 --length 4");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    auto &dock = r.app->project().dock();
+    std::vector<std::string> ids;
+    int row = -1;
+    for (int i = 0; i < tl.rowCount(); ++i)
+        if (!tl.rowStrip(i).empty()) { ids.push_back(tl.rowStrip(i)); row = i; }
+    assert(ids.size() == 2);
+    auto soloed = [&] { int n = 0; for (const auto &s : r.svc->model().strips) n += s.solo; return n; };
+    // the track header's S
+    r.cmd("set " + ids[0] + ".solo=true " + ids[1] + ".solo=true");
+    r.settle();
+    assert(soloed() == 2);
+    const artboard::Rect so = world(tl, tl.soloRect(row));
+    r.click(so.x + so.w * 0.5, so.y + so.h * 0.5, 2);
+    r.settle();
+    assert(soloed() == 0 && !r.app->menu().isOpen());
+    assert(sentLine(r, "set " + ids[0] + ".solo=false " + ids[1] + ".solo=false") || sentLine(r, "set " + ids[1] + ".solo=false " + ids[0] + ".solo=false"));
+    // the dock's S, on a strip that is NOT the soloed one
+    r.cmd("set " + ids[0] + ".solo=true");
+    r.settle();
+    for (int t = 0; t < 3 && dock.soloRect(ids[1]).w <= 1.0; ++t) { dock.setTab(t); r.settle(); }
+    const artboard::Rect ds = world(dock, dock.soloRect(ids[1]));
+    assert(ds.w > 1.0);
+    r.click(ds.x + ds.w * 0.5, ds.y + ds.h * 0.5, 2);
+    r.settle();
+    assert(soloed() == 0 && sentLine(r, "set " + ids[0] + ".solo=false") && !r.app->menu().isOpen());
+    // nothing soloed: the strip's menu, as before (R-MIX-22)
+    r.click(ds.x + ds.w * 0.5, ds.y + ds.h * 0.5, 2);
+    r.settle();
+    assert(r.app->menu().isOpen() && r.app->menu().item(1).label == "Solo");
+    pass("right-clicking an S (R-MIX-23): with anything soloed, ONE `set` line unsolos every strip — header or dock; else the menu");
+}
+
 static void test_a_click_after_a_pause_keeps_drawing()
 {
     // D-32 (user report 2026-12-07: "really lag to open a midi … the UI got freeze when open midi track", desktop): an input
@@ -9434,6 +9477,7 @@ int main(int argc, char **argv)
     RUN(test_the_view_slides_at_the_edge);
     RUN(test_a_tracks_header_focuses_its_strip_in_the_mixer);
     RUN(test_a_strips_menu_mutes_and_solos_it);
+    RUN(test_right_clicking_an_s_unsolos_every_strip);
     RUN(test_an_audio_clip_draws_its_waveform);
     RUN(test_a_click_after_a_pause_keeps_drawing);
     RUN(test_drum_factorys_window_draws_through_the_grammar);

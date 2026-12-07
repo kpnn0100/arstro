@@ -4959,6 +4959,12 @@ is slid (eased) to `kFollowTo`. Verified by `test_the_view_slides_at_the_edge` (
 `MixerDock::handleGesture` RightClick on a strip's card: Mute/Unmute, Solo/Unsolo first, then a rule. Verified by
 `test_a_strips_menu_mutes_and_solos_it`.
 
+### DR-MIX-23 Right-click an S to clear every solo (R-MIX-23, 2026-12-07)
+
+`MixerDock::handleGesture` RightClick on `Part::Solo` and `Timeline::handleGesture` RightClick on a header's `soloRect`: with
+any strip soloed (the model's `strips[].solo`; the timeline's `mMuteSolo`), one `set` line of every soloed strip's
+`.solo=false`; else on to the strip's or lane's menu. Verified by `test_right_clicking_an_s_unsolos_every_strip`.
+
 ### DR-UI-34 An audio clip shows its waveform (R-UI-34, 2026-12-07)
 
 `SolarisService::filePeaks` (`kPeaksPerSecond` 200; from `pcmFor`, kept in `mPeaks` by resolved path) → `AppHooks::filePeaks`

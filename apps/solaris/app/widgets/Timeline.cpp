@@ -1617,6 +1617,17 @@ namespace solaris_ui
         case Gesture::Type::RightClick:
         {
             if (local.x < kHeaderW && local.y >= top())
+                for (int i = 0; i < (int)mRows.size(); ++i)
+                    if (!rowStrip(i).empty() && soloRect(i).contains(local))
+                    {
+                        // R-MIX-23: an S's right-click, while anything is soloed, unsolos every strip — the dock's ONE line
+                        std::string line;
+                        for (const auto &[id, ms] : mMuteSolo)
+                            if (ms.second) line += " " + id + ".solo=false";
+                        if (!line.empty()) { if (onCommand) onCommand("set" + line); return true; }
+                        break;
+                    }
+            if (local.x < kHeaderW && local.y >= top())
             {
                 // a lane's menu (R-LANE-3): whose track it is — or a plain lane — each one line
                 const int ri = rowAt(local.y);

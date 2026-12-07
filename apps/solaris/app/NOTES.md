@@ -124,6 +124,7 @@ helpers it borrows.
 | Lanes › the ruler scrubbed to an edge · playing past 85 % | `transport seek <beat>` as the view slides (deeper, faster) · nothing — the view slides, eased, to put the playhead at 20 % (R-TIME-9; `Timeline::edgeSlide`) |
 | Lanes › an audio clip | its waveform (R-UI-34): the host's `filePeaks` (the service's, 200 a second per file), a couple of files a frame, faded in; `Timeline::waveAmount(src)` |
 | Mixer › a strip's card right-clicked › Mute / Solo | `set <ch>.mute=true|false` · `set <ch>.solo=true|false` — first in every strip's menu, a bus's too (R-MIX-22) |
+| Mixer S / a track header's S right-clicked, anything soloed | `set <a>.solo=false <b>.solo=false …` — every soloed strip, one line; nothing soloed → the menu (R-MIX-23) |
 | Dock › a mixer tab · the chevron · its top edge dragged · a fold header | nothing — the page shown, the dock folded or sized, a group folded (the view's) |
 | Dock › "+" in the tabs | `mixer add` |
 | Dock › an effect's chip dragged up or down its card (never the generator) | `device move <dv> --to <index>` once let go — the chip the pointer's, the others making room, eased; past the effects shown, to the rack's end (R-FX-5a) |

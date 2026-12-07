@@ -1527,6 +1527,10 @@ a process is the host's (law 12).
 - **R-MIX-22 A strip's menu mutes and solos it** (DR-MIX-22) (user request, 2026-12-07: *"can right click to mute or solo a
   bus"*): every strip's menu in the dock — a bus's, a source's — begins with Mute / Unmute and Solo / Unsolo, ONE `set
   <ch>.mute=…` / `.solo=…` line each, as its M and S buttons send.
+- **R-MIX-23 Right-click an S to clear every solo** (DR-MIX-23) (user request, 2026-12-07: *"when right click solo button,
+  if solo is turned on, deselect solo on all track"*): a right-click on any strip's S — the dock's or a track header's
+  (R-LANE-4) — while any strip is soloed sends ONE `set <a>.solo=false <b>.solo=false …` line, so it is one undo step;
+  with nothing soloed it opens the strip's menu as before (R-MIX-22 / R-LANE-3).
 - **R-VER build** (R-VER-1…4): versions of a song — built (N37, DR-VER-1).
 - **R-COLLECT-1 Collect and save**: `project collect` copies every file the song uses into its folder and rewrites
   the paths; a relink window for missing files (`clip relink <ac> <file>`, or a folder searched).

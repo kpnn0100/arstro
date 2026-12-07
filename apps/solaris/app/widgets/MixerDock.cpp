@@ -1736,6 +1736,13 @@ namespace solaris_ui
         {
             const Hit h = hitAt(local);
             if (openParam(h, g.pos)) return true; // a number: its own menu (R-MIX-16)
+            if (h.part == Part::Solo) // R-MIX-23: an S's right-click, while anything is soloed, unsolos every strip — ONE line
+            {
+                std::string line;
+                for (const auto &s : mModel.strips)
+                    if (s.solo) line += " " + s.id + ".solo=false";
+                if (!line.empty()) { send("set" + line); return true; }
+            }
             if (h.part == Part::Tab && h.index < (int)mMixers.size() && onMenu)
             {
                 const std::string id = mMixers[(size_t)h.index].id, name = mMixers[(size_t)h.index].name;
