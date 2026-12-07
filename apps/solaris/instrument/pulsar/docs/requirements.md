@@ -92,3 +92,9 @@ R- lines named here, in `apps/solaris/REQUIREMENTS.md`.
   flat at a turning point, never outside two neighbours' values, a step where two points share an x; before the first
   point its value, after the last the last's; an x behind its neighbour is held at it. Header-only, so a panel draws
   the function the engine plays. Parameters appended; the shape's choice appended to its list.
+- `REQ-pulsar-11` — **The layer plays a sound given to it** (source: user request, 2026-12-07: Serum's patches remade
+  by Pulsar, *"yeah, add that feature"* — their wavetables loaded). Pulsar takes a sample as the wavetable device does
+  (REQ-wavetable-3): `--sample <file>` / `<dv>.sample`, and `wt.table` = `sample` plays it — cut into cycles of 2048
+  points, a Serum table's frame (at most 256 frames; shorter than one cycle: stretched to one), `wt.position` across
+  them. Pulsar keeps no copy: the file is the song's (`sample=`), given again at every build. Without a sound the
+  `sample` table is the basic one. The plugin build has no file to give, so there it is the basic table.

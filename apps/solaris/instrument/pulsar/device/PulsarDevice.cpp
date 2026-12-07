@@ -468,6 +468,8 @@ namespace arstro
                 mVoice->allNotesOff();
                 mLayer->allNotesOff();
             }
+            // REQ-pulsar-11: a sound given is the layer's — its "sample" table, cut into cycles of 2048 (a Serum table's frames)
+            void setSample(const float *x, long long frames, int channels, double rate) override { mLayer->setSample(x, frames, channels, rate); }
             void pitchBend(double a) override { mVoice->pitchBend(a); mLayer->pitchBend(a); }
             void modWheel(double a) override { mVoice->modWheel(a); mLayer->modWheel(a); mWheel = a; }
             void setTransport(const Transport &t) override { mTransport = t; mHasTransport = true; }
@@ -700,6 +702,7 @@ namespace arstro
                          "switch; two more LFOs, four macros and the mod wheel move any continuous parameter through an "
                          "eight-slot matrix.";
         pulsar.params = pulsarSpecs();
+        pulsar.takesSample = true; // REQ-pulsar-11: the wavetable layer's "sample" table
         pulsar.groupLabels = {{"osc1", "Oscillator 1"}, {"osc2", "Oscillator 2"}, {"sub", "Sub & Noise"}, {"filter", "Filter"},
                               {"fenv", "Filter Envelope"}, {"amp", "Amp Envelope"}, {"penv", "Pitch Envelope"}, {"lfo", "LFO"},
                               {"voice", "Voice"}, {"vibrato", "Vibrato"}, {"", "Output"}};

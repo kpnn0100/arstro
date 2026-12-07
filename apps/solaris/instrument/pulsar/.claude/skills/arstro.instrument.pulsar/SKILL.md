@@ -19,7 +19,7 @@ dubstep, festival trap … add to solaris"*. One instrument, one folder: its sou
 | part | file (in `apps/solaris/instrument/pulsar/`) |
 |---|---|
 | voice | `dsp/AnalogSynth.{h,cpp}` — math `dsp/README.md` (A1)–(A23), (P1)–(P9) |
-| device | `device/PulsarDevice.{h,cpp}` — `instrument::pulsar()` (its type), `instrument::analogPart()` (the voice as a part), `pulsarSlots()` (the rack, in chain order), `pulsarSpecs()`, `PulsarDevice`; the rack's effects and the wavetable layer are the DSP library's `DeviceRegistry::part("eq")`, `"reverb"`, … |
+| device | `device/PulsarDevice.{h,cpp}` — `instrument::pulsar()` (its type), `instrument::analogPart()` (the voice as a part), `pulsarSlots()` (the rack, in chain order), `pulsarSpecs()`, `PulsarDevice`; the rack's effects and the wavetable layer are the DSP library's `DeviceRegistry::part("eq")`, `"reverb"`, …; a sample given (`takesSample`, REQ-pulsar-11) is the layer's `wt.table=sample` — a Serum table's 2048-point frames |
 | face (deck) | `face/PulsarDeck.{h,cpp}` — the standalone's own deck, used by Solaris, the plugin and `app/` (behind `PulsarHost`) |
 | the panel under it | Solaris's `app/widgets/AnalogFace` + `FaceLayouts.h` (the designed layout), `AnalogFace::Skin::Neon`, `app/Theme.h` `neon::` |
 | in Solaris | `face/PulsarInSolaris.h` (`SolarisPulsarHost`: a key `note preview` / `note release`, presets `preset load` / `preset save`, the tempo the song's, the level the strip's meter) |

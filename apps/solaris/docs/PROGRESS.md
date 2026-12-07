@@ -17,6 +17,12 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-07 (Pulsar plays a wavetable file).** `[x]` REQ-pulsar-11 (user request, for the Sugary Side remake: Serum's
+patches by Pulsar with Serum's own tables): Pulsar takes a sample (`--sample` / `<dv>.sample`) and its layer's `wt.table`
+= `sample` plays it, cut into 2048-point cycles — a Serum table's frames. Measured through solaris-cc with Serum's
+`MsPw.wav`: its first and last frames give different harmonics, both unlike the basic table. `device draw` now refuses a
+device whose sample is a wavetable (it took "plays a sample" for "is a drum"). The plugin has no file: basic table there.
+
 **2026-12-07 (lanes and dock).** `[x]` the user's list: a track's header focuses its strip in the dock (R-LANE-8); the view
 slides at the edge — a scrub held there, a playing playhead past 85 % (R-TIME-9); zoom has no floor and stays at the pointer,
 the wiggle gone (R-UI-33, amends R-UI-17(b)); audio clips draw their waveforms (R-UI-34); a strip's menu mutes and solos it

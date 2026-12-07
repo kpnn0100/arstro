@@ -670,7 +670,8 @@ namespace solaris
         DeviceNode *d = mProject.device(dv);
         if (!d) { err = "no device `" + dv + "`"; return false; }
         const DeviceType *t = DeviceRegistry::find(d->type);
-        if (!t || !t->takesSample || t->takesDefinition) { err = dv + " (" + d->type + ") plays no drawn sound — only a device like drumfactory does"; return false; }
+        // a wavetable's sample is cut into cycles (Pulsar's layer, REQ-pulsar-11) — a drawn one-shot is no table
+        if (!t || !t->takesSample || t->takesDefinition || t->paramIndex("wt.table") >= 0) { err = dv + " (" + d->type + ") plays no drawn sound — only a device like drumfactory does"; return false; }
         if (mPath.empty()) { err = "save the song first: a drawn sound is kept as a file beside it"; return false; }
         if (!mHost.writeWav) { err = "this build cannot write audio files"; return false; }
         std::vector<float> mono;

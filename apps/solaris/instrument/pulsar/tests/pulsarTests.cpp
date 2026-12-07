@@ -487,3 +487,37 @@ TEST(Pulsar_lfo_plays_the_curve_that_was_drawn)
     for (size_t i = 0; i < u.size(); ++i) { differ += u[i] != w[i]; finite &= std::isfinite(u[i]); }
     CHECK(differ == 0 && finite);
 }
+
+// REQ-pulsar-11: a sound given to Pulsar is its layer's "sample" table — a sine cycle given plays a sine.
+TEST(Pulsar_layer_plays_the_sound_it_was_given)
+{
+    configure48();
+    CHECK(DeviceRegistry::find("pulsar")->takesSample);
+    auto make = [](bool give) {
+        auto d = DeviceRegistry::create("pulsar");
+        const DeviceType &t = d->type();
+        const auto &tables = t.params[(size_t)t.paramIndex("wt.table")].choices;
+        d->setParam("osc1.level", 0); d->setParam("voice.drift", 0); // the voice silent: only the layer sounds
+        d->setParam("wt.on", 1); d->setParam("wt.voices", 1); d->setParam("wt.position", 1); // the basic table's far end is no sine
+        d->setParam("wt.table", (double)(std::find(tables.begin(), tables.end(), "sample") - tables.begin()));
+        if (give)
+        {
+            std::vector<float> cycle(2 * 2048); // a stereo sine cycle, interleaved
+            for (int n = 0; n < 2048; ++n) cycle[2 * n] = cycle[2 * n + 1] = (float)std::sin(2 * M_PI * n / 2048.0);
+            d->setSample(cycle.data(), 2048, 2, 48000);
+        }
+        return d;
+    };
+    // how bright: the slope's rms over the level's — 2π·f/fs for a pure sine, far more with harmonics
+    auto bright = [](const std::vector<Sample> &y) {
+        double e = 0, s = 0;
+        for (size_t i = 4801; i < 19200; ++i) { e += y[i] * y[i]; s += (y[i] - y[i - 1]) * (y[i] - y[i - 1]); }
+        return std::sqrt(s / e);
+    };
+    auto g = make(true), b = make(false);
+    const auto given = play(*g, 24000), basic = play(*b, 24000);
+    std::printf("    a sine cycle given: brightness %.4f (a pure 220 Hz sine 0.0288), the basic table %.4f; level %.3f\n", bright(given), bright(basic), rms(given, 4800, 9600));
+    CHECK(rms(given, 4800, 9600) > 0.01);
+    CHECK(bright(given) < 0.04);
+    CHECK(bright(basic) > 2 * bright(given));
+}
