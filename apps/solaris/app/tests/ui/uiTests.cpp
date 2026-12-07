@@ -9259,6 +9259,53 @@ static void test_a_strips_menu_mutes_and_solos_it()
     pass("a strip's menu (R-MIX-22): a bus's begins Mute / Solo — one `set` line each; muted, it reads Unmute");
 }
 
+static void test_a_click_after_a_pause_keeps_drawing()
+{
+    // D-32 (user report 2026-12-07: "really lag to open a midi … the UI got freeze when open midi track", desktop): an input
+    // stamped its activity with the LAST frame's clock — seconds old after a pause — so the redraw window had closed before
+    // it opened: a double-click drew one frame and the opening roll froze until the mouse moved. The rig draws every frame
+    // and never saw it; this asks the App what the desktop asks it (needsRedraw) after an idle pause
+    sltest::Rig r("ui-idle-click", 1280, 800);
+    r.cmd("project new " + r.song("Idle") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
+    r.cmd("notes add pt_1 \"C4@0:1 E4@1:1\"");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    r.now += 5000.0;                                   // five idle seconds: no frame, no input
+    assert(!r.app->needsRedraw(r.now));
+    {
+        // a click that opens nothing (empty lanes): only the after-input window keeps the hovers and the press drawn
+        const auto lanes = world(tl, artboard::Rect{0, 0, 0, 0});
+        const double ex = lanes.x + tl.width.value() - 40.0, ey = lanes.y + tl.height.value() - 20.0;
+        r.app->pointer(1, ex, ey, 0, r.now);
+        r.app->pointer(0, ex, ey, 0, r.now);
+        r.app->pointer(2, ex, ey, 0, r.now + 40.0);
+        r.now += 40.0;
+        r.frame();
+        assert(r.app->needsRedraw(r.now + 300.0)); // the stale stamp closed this window before it opened
+        r.now += 5000.0;
+    }
+    const auto c = world(tl, tl.clipRect("ac_1"));
+    r.app->pointer(0, cx(c), cy(c), 0, r.now);
+    r.app->pointer(2, cx(c), cy(c), 0, r.now + 40.0);
+    r.app->pointer(0, cx(c), cy(c), 0, r.now + 120.0);
+    r.app->pointer(2, cx(c), cy(c), 0, r.now + 160.0);
+    r.now += 160.0;
+    assert(r.app->needsRedraw(r.now));                 // the click's frame
+    r.frame();                                         // it stamps the activity with ITS clock
+    assert(r.app->needsRedraw(r.now + 300.0));          // … so the roll's opening goes on being drawn
+    auto &wl = r.app->project().windows();
+    assert(wl.window("roll:pt_1") && wl.window("roll:pt_1")->appearing());
+    // a window opened with no input at all (a script, the agent): it asks for its own frames while it appears
+    r.settle();
+    r.now += 5000.0;
+    assert(!r.app->needsRedraw(r.now));
+    wl.window("roll:pt_1")->close();
+    r.frame();
+    assert(r.app->needsRedraw(r.now + 50.0));
+    pass("a click after a pause keeps drawing (D-32): its activity stamped by the next frame's clock, the opening roll drawn through; a window opening or closing on its own asks for frames");
+}
+
 static void test_an_audio_clip_draws_its_waveform()
 {
     // R-UI-34 (user request 2026-12-07: "waveform of audio should show it's waveform"): the file's peaks over the span the
@@ -9338,6 +9385,7 @@ int main(int argc, char **argv)
     RUN(test_a_tracks_header_focuses_its_strip_in_the_mixer);
     RUN(test_a_strips_menu_mutes_and_solos_it);
     RUN(test_an_audio_clip_draws_its_waveform);
+    RUN(test_a_click_after_a_pause_keeps_drawing);
     RUN(test_drum_factorys_window_draws_through_the_grammar);
     RUN(test_pulsars_face_is_a_machine);
     RUN(test_pulsars_window_is_the_standalones);

@@ -61,6 +61,7 @@ namespace solaris_ui
         void close();
         bool isOpen() const { return mWanted; }
         double appearAmount() const { return mAppear.value(); } // LIVE
+        bool appearing() const { return mWanted != mApplied || mAppear.isAnimating(); } // D-32: opening or closing
         artboard::Rect titleRect() const { return artboard::Rect{0, 0, width.value(), kTitleH}; }
         artboard::Rect closeRect() const { return artboard::Rect{width.value() - 6.5 - 19.5, 3.25, 19.5, 19.5}; }
         /** R-WIN-5: the corner a window is resized by (local). */
@@ -98,6 +99,13 @@ namespace solaris_ui
     {
     public:
         WindowLayer() { clipToBounds = true; }
+        /** D-32: a window opening or closing — frames wanted though nothing was touched (one opened by a script). */
+        bool wantsFrames() const
+        {
+            for (const auto &kv : mWindows)
+                if (kv.second->appearing()) return true;
+            return false;
+        }
         /** Open (or bring forward) the window of device `dv`. */
         FloatWindow &openDevice(const std::string &dv);
         FloatWindow *window(const std::string &key) const;

@@ -49,6 +49,8 @@ namespace solaris_ui
          *  window over the point, then the dock's top edge, then the lanes. */
         Cursor cursorAt(const artboard::Point &world) const;
         MixerDock &dock() { return *mDock; }
+        /** Frames wanted beyond the App's after-input window (D-32): the lanes' and the dock's longer animations. */
+        bool wantsFrames() const;
         WindowLayer &windows() { return *mWindows; }
         /** A right-click, offered before anyone else: a window's parameter row takes it (R-WIN-3). */
         bool contextClick(artboard::Point world) { return mWindows->contextClick(world); }

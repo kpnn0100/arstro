@@ -289,5 +289,6 @@ namespace solaris_ui
         t.setFill(fg);
         t.drawText(s, r.x + 10.0, textfit::baseline(r.y + r.h * 0.5, 11.0), 11.0, font::sans());
     }
+    bool ProjectScreen::wantsFrames() const { return mTimeline->wantsFrames() || mDock->wantsFrames() || mWindows->wantsFrames(); }
 }
 }

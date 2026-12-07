@@ -217,6 +217,11 @@ namespace solaris_ui
 
         AppHooks mHooks;
         double mW, mH, mNowMs = 0.0, mLastActivityMs = -1e9;
+        /** D-32: an input marks activity; the NEXT frame stamps it with ITS clock — stamped with mNowMs (the last frame's,
+         *  seconds old after a pause) the redraw window had closed before it opened: a click drew one frame, an opening
+         *  piano roll froze until the mouse moved. */
+        bool mActivityPending = false;
+        void touch() { mLastActivityMs = mNowMs; mActivityPending = true; }
         artboard::Point mPointer{-1.0, -1.0};            // where the pointer last was (R-UI-14)
         std::shared_ptr<HomeScreen> mHome;
         std::shared_ptr<ProjectScreen> mProject;

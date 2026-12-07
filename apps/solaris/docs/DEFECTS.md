@@ -162,6 +162,22 @@ skill, which never fixes; fixed by `arstro.solaris.implement`). Reproductions li
 
 ## Closed
 
+### D-32 After a pause, a click drew one frame: an opening piano roll froze until the mouse moved — closed 2026-12-07
+- **Found:** 2026-12-07, the user (desktop): *"really lag to open a midi … the UI got freeze when open midi track"*. Not
+  seen in the rig (it draws every frame). Reproduced in the desktop app on a copy of Sugary Side with a frame-time probe:
+  after a double-click on a clip, ONE frame was drawn and every tick then reported `needsRedraw` false — the roll's window
+  stayed at its first frame of fading in.
+- **Cause:** every input stamped `App::mLastActivityMs` with `mNowMs` — the LAST frame's clock, seconds old after a pause —
+  so the 600 ms after-input window (`kActiveWindowMs`) had closed before it opened. Any animation started by a click after
+  a pause (a window opening, a hover, a selection) advanced only when more input came. Longer animations (the dock's focus
+  ring, a scrub held at an edge, waveforms arriving) were not covered by the window at all.
+- **Fix:** an input marks activity (`touch()`); the next frame stamps it with its own clock (`App::render`), and
+  `needsRedraw` answers true while one is pending. `ProjectScreen::wantsFrames` asks the lanes, the dock and the windows
+  for frames their own animations need (a window opening or closing, a zoom easing, a held edge scrub, a waveform to ask).
+  **Guard:** `test_a_click_after_a_pause_keeps_drawing` (a click on empty lanes after five idle seconds keeps frames
+  coming 300 ms on — a mutant with the old stamp fails it; a roll opening and a window closing on their own ask for frames).
+  The open itself was never slow: 0.6 ms, frames 3–10 ms on Sugary Side.
+
 ### D-31 A choice whose name has a space could not be chosen on an instrument's face — closed 2026-12-02
 - **Found:** 2026-12-02, writing R-UI-20's selector test: `AnalogFace::send` wrote `set dv_1.filter.mode=lowpass 12`,
   and the grammar read `12` as a second address — `refused: expected <address>=<value>, got \`12\``. So on the Analog

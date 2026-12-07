@@ -92,6 +92,7 @@ namespace solaris_ui
          *  accent for a moment (in, held, out). The view's; nothing is sent. */
         void focusStrip(const std::string &id);
         double focusAmount(const std::string &id) const { return id == mFocusId ? mFocusAmt.value() : 0.0; } // LIVE
+        bool wantsFrames() const { return !mFocusWant.empty() || mFocusUntil > 0.0 || mFocusAmt.isAnimating(); } // D-32: the ring held then fading
         artboard::Rect tabRect(int t) const;
         artboard::Rect addMixerRect() const;
         artboard::Rect toggleRect() const;

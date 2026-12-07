@@ -372,7 +372,7 @@ namespace solaris_ui
     {
         mPhysW = std::max(1.0, width);
         mPhysH = std::max(1.0, height);
-        mLastActivityMs = mNowMs;
+        touch();
         applyLogicalSize();
     }
 
@@ -521,7 +521,7 @@ namespace solaris_ui
     void App::copy(const std::string &text)
     {
         // R-UI-11: the host's clipboard; a copy says so
-        mLastActivityMs = mNowMs;
+        touch();
         if (!onCopy) { showToast(say("This window has no clipboard")); return; }
         onCopy(text);
         showToast(say("Copied {1}", text), ToastKind::Info);
@@ -529,7 +529,7 @@ namespace solaris_ui
 
     bool App::dispatch(const std::string &line)
     {
-        mLastActivityMs = mNowMs;
+        touch();
         if (!mHooks.dispatch) return false;
         std::string err;
         if (mHooks.dispatch(line, err)) return true;
@@ -541,7 +541,7 @@ namespace solaris_ui
 
     void App::beginRender(const std::string &line, const std::string &file)
     {
-        mLastActivityMs = mNowMs;
+        touch();
         if (!mRenderLine.empty()) return; // one at a time: the modal already has the window
         mRenderLine = line;
         const auto slash = file.find_last_of('/');
@@ -716,7 +716,7 @@ namespace solaris_ui
         // R-FAM-2: the window's close button — a song with unsaved edits asks first; what is not saved is closed as
         // Home's "Don't save" closes it (the service drops its autosave: nothing offers to recover what was declined)
         const auto &m = mHooks.model ? mHooks.model() : emptyModel();
-        mLastActivityMs = mNowMs;
+        touch();
         if (m.screen != "project" || !m.dirty) { if (onQuit) onQuit(); return; }
         askUnsaved([this] {
             const auto &now = mHooks.model ? mHooks.model() : emptyModel();
@@ -805,6 +805,8 @@ namespace solaris_ui
         if (m.settings.uiScale != mScaleWant || (m.settings.highContrast ? 1 : 0) != mContrastWant) return true;
         if (mLangFade.isAnimating() || solaris_strings::resolve(m.settings.language, mOsLanguage) != mLangTo) return true; // R-ACCESS-2: a dissolve
         if (mSettings->appearAmount() > 0.0 || mExport->appearAmount() > 0.0 || mRelink->appearAmount() > 0.0 || mConflicts->appearAmount() > 0.0 || mMenu->isOpen() || mHistory->appearAmount() > 0.0) return true;
+        if (mActivityPending) return true; // an input since the last frame: that frame stamps it (render)
+        if (mProject->wantsFrames()) return true; // R-UI-33/R-TIME-9/R-UI-34/R-LANE-8: an animation longer than the window
         return nowMs - mLastActivityMs < kActiveWindowMs;
     }
 
@@ -812,7 +814,7 @@ namespace solaris_ui
     {
         x = (x - mOx) / mScale.value(); // R-ACCESS-1: the inverse of the root transform, once, at the entry point (R-HOST-2: its origin too)
         y = (y - mOy) / mScale.value();
-        mLastActivityMs = mNowMs;
+        touch();
         if (kind == 0)
         {
             mProject->setInteracting(true);
@@ -835,7 +837,7 @@ namespace solaris_ui
     {
         x = (x - mOx) / mScale.value(); // R-ACCESS-1, R-HOST-2
         y = (y - mOy) / mScale.value();
-        mLastActivityMs = mNowMs;
+        touch();
         RawPointer rp{};
         rp.kind = RawPointer::Kind::Scroll;
         rp.pos = Point{x, y};
@@ -1022,7 +1024,7 @@ namespace solaris_ui
 
     bool App::key(const KeyEvent &e)
     {
-        mLastActivityMs = mNowMs;
+        touch();
         if (!mRenderLine.empty() || mRenderAmt.value() > 0.001) return true; // R-RENDER-4: modal — it swallows the keys
         if (focusKeyPress(e)) return true; // R-ACCESS-1: Tab, and while the focus is held Enter / Space / the arrows / Escape
         if (mMenu->isOpen()) { mMenu->dispatchKey(e); return true; }
@@ -1183,6 +1185,7 @@ namespace solaris_ui
     void App::render(IRenderTarget &target, double nowMs)
     {
         mNowMs = nowMs;
+        if (mActivityPending) { mLastActivityMs = nowMs; mActivityPending = false; } // D-32: the input's window opens NOW
         // R-RENDER-4: the frame before this one painted the "Rendering…" modal whole — NOW the line goes out. The service
         // runs it to its end here, so this frame's clock is stale when it returns: what was showing is painted again, as
         // it was, and everything the render changed (the modal's close, the toast) starts on the next frame's clock

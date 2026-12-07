@@ -758,6 +758,22 @@ namespace solaris_ui
         mScrollY.setExtent(top(), std::max(0.0, height.value() - top()), (mRows.size() + 1) * kRowH);
     }
 
+    bool Timeline::wantsFrames() const
+    {
+        if (mZoomAnchored || mPpb.isAnimating() || (mRuler == RulerDrag::Scrub && mScrubX >= 0.0)) return true;
+        if (std::fabs(mScrollX.value() - mScrollX.target()) > 0.01) return true;
+        for (const auto &kv : mPeaks)
+            if (kv.second.a.isAnimating()) return true;
+        if (filePeaks)
+            for (const auto &l : mLive)
+                if (!l.gone && l.v.c.kind == "audio" && !l.v.c.src.empty() && !l.v.c.offline && !mPeaks.count(l.v.c.src))
+                {
+                    const Rect r = clipRect(l.v.c.id);
+                    if (r.right() >= kHeaderW && r.x <= width.value() && r.w >= 1.0) return true; // a waveform still to ask
+                }
+        return false;
+    }
+
     double Timeline::waveAmount(const std::string &src) const
     {
         const auto it = mPeaks.find(src);

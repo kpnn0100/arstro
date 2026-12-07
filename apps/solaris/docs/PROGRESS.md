@@ -20,8 +20,8 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 **2026-12-07 (lanes and dock).** `[x]` the user's list: a track's header focuses its strip in the dock (R-LANE-8); the view
 slides at the edge — a scrub held there, a playing playhead past 85 % (R-TIME-9); zoom has no floor and stays at the pointer,
 the wiggle gone (R-UI-33, amends R-UI-17(b)); audio clips draw their waveforms (R-UI-34); a strip's menu mutes and solos it
-(R-MIX-22). `[?]` "optimize midi open": NOT reproduced — on Sugary Side (151 strips, 1903 clips) the roll opens in 0.6 ms and
-its first frames take 3–6 ms in the rig; asked the user where and how long. NEXT: the user's answer; the user's test.
+(R-MIX-22). `[x]` "optimize midi open": D-32 — not slow, FROZEN: after a pause a click drew one frame, so the opening
+roll stalled until the mouse moved (the activity stamp was the last frame's clock); fixed and guarded. NEXT: the user's test.
 
 **2026-12-05 (Venturi).** `[x]` the compressor, Venturi by arstro — design C3 "Tall" (R-FX-22, R-UI-32,
 REQ-venturi-1…7), `ArstroVenturi.vst3`, in "+ Effect". `[!]` not heard by the user; the window and the plugin not tried

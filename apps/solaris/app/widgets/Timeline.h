@@ -225,6 +225,9 @@ namespace solaris_ui
         std::function<bool(const std::string &src, std::shared_ptr<const std::vector<float>> &peaks, double &perSecond)> filePeaks;
         double waveAmount(const std::string &src) const; // R-UI-34: a file's waveform, faded in as it arrives (LIVE; 0 none)
         bool zoomAnchored() const { return mZoomAnchored; }               // R-UI-33: a zoom is easing about the pointer
+        /** D-32: frames wanted with no input — a zoom easing, a scrub held at an edge (R-TIME-9), a waveform to ask or fading
+         *  in (R-UI-34), the view sliding. */
+        bool wantsFrames() const;
         std::function<void(std::vector<cosmo_v2::ContextMenu::Item> items, artboard::Point world)> onMenu;
         std::function<void(const std::string &text)> onCopy;      // the host's clipboard: Copy ID (R-UI-11)
         std::function<double()> idsAmount;                        // View › Show IDs, eased by the screen (R-UI-11)
