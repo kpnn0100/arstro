@@ -509,7 +509,7 @@ namespace solaris_ui
         std::map<std::string, std::pair<bool, bool>> mMuteSolo;
         std::map<std::string, MsLive> mMs;
         cosmo_v2::HoverFade mMsHover; // by row * 2 + (0 mute, 1 solo)
-        std::vector<std::pair<std::string, std::string>> mInstruments; // R-UI-16: the registry's instruments — type, label
+        std::vector<std::pair<std::string, std::string>> mInstruments; // R-UI-16: the registry's instruments — `--instrument <type>` or a scanned plugin's `--plugin <id>` (R-VST-6), label
         mutable double mEmptyBtnW = 132.0;                             // the button's width, measured in the paint
         artboard::AnimatedProperty mEmptyHover{0.0};
         bool mEmptyOver = false, mEmptyOverLast = false;

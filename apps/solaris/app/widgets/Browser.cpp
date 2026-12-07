@@ -94,6 +94,7 @@ namespace solaris_ui
     {
         mFolders = m.settings.folders;
         mTypes = m.deviceTypes;
+        mPlugins = m.plugins;
         if (!mFirstTabChosen)
         {
             // R-UI-16: a machine with no sample folder opens on Instruments — the way to a first sound — decided ONCE,
@@ -168,6 +169,13 @@ namespace solaris_ui
                 mRows.push_back(Item{"header", std::string(kind) == "instrument" ? say("Instruments") : say("Effects"), "", ""}); // uppercased where drawn
                 for (const auto &t : mTypes)
                     if (t.kind == kind) mRows.push_back(Item{kind, t.label, t.name, t.name});
+                for (const auto &pl : mPlugins) // R-VST-6: another maker's, as the scan found them — after ours, named with its maker
+                    if (pl.kind == kind)
+                    {
+                        Item it{"plugin", pl.name, pl.id, pl.vendor};
+                        it.role = kind;
+                        mRows.push_back(it);
+                    }
             }
         }
         else if (mTab == kPresets)
@@ -583,7 +591,7 @@ namespace solaris_ui
             }
             else if (it.kind == "favourites") starGlyph(t, ib, ic, 0.0);
             else if (it.kind == "audio") waveGlyph(t, ib, ic);
-            else if (it.kind == "instrument" || (it.kind == "preset" && it.role == "instrument")) glyph::speaker(t, ib, ic, 1.1);
+            else if (it.kind == "instrument" || ((it.kind == "preset" || it.kind == "plugin") && it.role == "instrument")) glyph::speaker(t, ib, ic, 1.1);
             else if (it.kind == "pattern" || it.kind == "midi") notesGlyph(t, ib, ic);
             else if (it.kind == "newmidi")
             {

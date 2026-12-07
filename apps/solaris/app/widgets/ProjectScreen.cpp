@@ -116,7 +116,7 @@ namespace solaris_ui
             mWindows->setSampleHint(sampler);
             const bool over = sampler.empty() && overLanes(world, beat, row);
             const bool newLane = row >= mTimeline->rowCount();
-            mTimeline->setDropHint(over && it.kind != "effect" && !(it.kind == "preset" && it.role != "instrument"), beat, row, it.label + (newLane ? "  \xC2\xB7  " + say("new lane") : std::string())); // words: shown where drawn
+            mTimeline->setDropHint(over && it.kind != "effect" && !((it.kind == "preset" || it.kind == "plugin") && it.role != "instrument"), beat, row, it.label + (newLane ? "  \xC2\xB7  " + say("new lane") : std::string())); // words: shown where drawn
             mGhostWanted = true;
             mGhostAt = toLocal(world);
             mGhostLabel = it.label;
@@ -155,6 +155,8 @@ namespace solaris_ui
         if (it.kind == "midi") // R-MIDI-1: a .mid is a pattern — on a track it plays through it, anywhere else a new Pulsar's
             return onCommand("pattern import " + q(it.value) + (track ? " --lane " + q(lane) : std::string(" --instrument pulsar")) + " --at " + beats(beat));
         if (it.kind == "instrument") return onCommand("clip add --instrument " + it.value + " --at " + beats(beat) + " --length 4" + onLane);
+        if (it.kind == "plugin" && it.role == "instrument") // R-VST-6: another maker's instrument — a strip, its track, a clip: ONE line
+            return onCommand("clip add --plugin " + it.value + " --at " + beats(beat) + " --length 4" + onLane);
         if (it.kind == "pattern")
         {
             // R-BROWSE-4: onto an instrument's track it plays through that instrument; anywhere else through the one
@@ -170,7 +172,7 @@ namespace solaris_ui
         if (it.kind == "preset" && it.role == "instrument") // R-PRESET-1: a new instrument with its preset, ONE line
             return onCommand("clip add --instrument " + it.value + " --preset " + q(it.label) + " --at " + beats(beat) + " --length 4" + onLane);
         if (it.kind == "preset" && onNotice) { onNotice("A preset of an effect loads onto its device \xE2\x80\x94 its window's Presets."); return false; }
-        if (it.kind == "effect" && onNotice) onNotice("An effect goes on a mixer strip \xE2\x80\x94 drop it in the mixer.");
+        if ((it.kind == "effect" || it.kind == "plugin") && onNotice) onNotice("An effect goes on a mixer strip \xE2\x80\x94 drop it in the mixer.");
         return false;
     }
 

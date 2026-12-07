@@ -48,7 +48,7 @@ namespace solaris_ui
 
         struct Item
         {
-            std::string kind;   // folder | dir | up | audio | instrument | effect | pattern | newmidi | preset | search | favourites | clearsearch | header | empty (label + note: the words)
+            std::string kind;   // folder | dir | up | audio | instrument | effect | plugin (another maker's, scanned: value its id, role instrument | effect — R-VST-6) | pattern | newmidi | preset | search | favourites | clearsearch | header | empty (label + note: the words)
             std::string label, value, note;
             std::string strip;  // a pattern: the strip its newest clip plays through ("" = none) — where a drop off a track goes (R-BROWSE-4)
             std::string role;   // R-PRESET-1: a preset's — `instrument` or `effect` (its type is `value`, its name `label`)
@@ -109,13 +109,14 @@ namespace solaris_ui
         double rowY(int i) const; // row i's LIVE top in the list, before scrolling
         int rowAt(const artboard::Point &p) const;
         double listTop() const { return kTabsH + 1.0; }
-        static bool draggable(const Item &i) { return i.kind == "audio" || i.kind == "instrument" || i.kind == "effect" || i.kind == "pattern" || i.kind == "midi" || i.kind == "preset"; }
+        static bool draggable(const Item &i) { return i.kind == "audio" || i.kind == "instrument" || i.kind == "effect" || i.kind == "pattern" || i.kind == "midi" || i.kind == "preset" || i.kind == "plugin"; }
 
         int mTab = kSamples;
         std::string mPath;                        // the folder being browsed ("" = the folder list)
         std::vector<std::string> mFolders;
         std::vector<solaris::BrowserEntry> mEntries;
         std::vector<solaris::DeviceTypeModel> mTypes;
+        std::vector<solaris::PluginModel> mPlugins; // R-VST-6: the plugins the machine's scan found
         std::vector<std::pair<std::string, std::string>> mSongSounds; // label, src
         std::vector<Item> mSongMidi;                  // R-BROWSE-4: the song's patterns, as rows
         std::vector<solaris::PresetModel> mPresets;   // R-PRESET-1

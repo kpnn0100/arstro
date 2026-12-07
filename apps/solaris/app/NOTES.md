@@ -137,7 +137,8 @@ helpers it borrows.
 | Dock › a send · dragged sideways | Pre/Post-fader → `set <sd>.pre=…` · Make it the main output → `route` then `send delete` · Remove → `send delete <sd>` · `set <sd>.gain=<dB>` |
 | Dock › a strip, right-click (not on a number) | Rename… → `set <ch>.name="…"` · Copy ID · Move its clips to ▸ (the strips of its kind) → `strip relink <ch> --to <ch2>` · Delete strip → `strip delete <ch>` |
 | Dock › a strip, right-click › Sidechain to ▸ (its `keyTargets`) | `send add <ch> --to <ch2> --sidechain` — shown "key <target>" in amber |
-| Dock › "+ Line" (after a page's last card) | Audio line · Bus · VCA · each instrument → `strip add --kind audio\|bus\|vca\|instrument [--instrument <type>] --mixer <mx>` |
+| Dock › "+ Line" (after a page's last card) | Audio line · Bus · VCA · each instrument → `strip add --kind audio\|bus\|vca\|instrument [--instrument <type>] --mixer <mx>`; each scanned instrument plugin → `strip add --kind instrument --plugin <id> --mixer <mx>` (R-VST-6) |
+| Browser › Instruments › a scanned plugin's row (its maker beside it) dropped on the lanes · double-clicked | `clip add --plugin <id> --at <b> --length 4 [--lane …]` (R-VST-6); its effects listed under Effects |
 | Dock › a strip, right-click › VCA ▸ (the song's VCAs; None when it follows one) | `set <ch>.vca=<vca>\|none` (R-MIX-19) — then "VCA <name> <dB>" over its fader, faded in, its dB easing as the VCA moves (sliding right beside a bound gain's tag) |
 | Dock › a VCA's card (R-MIX-19) | "VCA · moves N", its members named where a rack would be; a fader (`set <vca>.gain=…`), M and S — no meter, pan, sends or route (none to press); its menu offers no Freeze, Bounce or VCA |
 | Dock › a strip, right-click › Invert Phase (" · on" when on) | `set <ch>.phase=on\|off` (R-MIX-20) — then a "Ø" in the accent at the right of its card's sub line, faded in |

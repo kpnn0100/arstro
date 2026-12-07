@@ -1753,6 +1753,55 @@ static void test_the_rack_shows_its_generator_apart_and_slides()
     pass("The rack in two sections (R-FX-5b): GENERATOR — the instrument's chip, opening it; an audio strip's clips — or INPUT on a bus and the master, then EFFECTS; the effect chips keyed (R-FX-5a): a shell's move slides them, eased; one too many fades into \"+2 more\"");
 }
 
+static void test_a_scanned_instrument_plugin_is_offered_where_ours_are()
+{
+    // R-VST-6 amended (user, 2026-12-07: "i don't see serum in instruments" — Serum scanned, offered nowhere): another
+    // maker's instrument the scan found is in the browser's Instruments (after ours, its maker beside it), the lanes'
+    // instrument menu and the mixer's "+ Line" — each ONE line, as ours are; its effects under Effects
+    using arstro::solaris_ui::Browser;
+    sltest::Rig r("ui-plugin-instruments", 1280, 800);
+    r.cmd("project new " + r.song("Plugins") + ".slp --bpm 120");
+    r.cmd("plugins scan");                                            // the rig's: Sweet Pad (an instrument), Air Verb
+    r.settle();
+    auto &b = r.app->project().browser();
+    b.setTab(Browser::kInstruments);
+    r.settle();
+    int pad = -1, verb = -1, drums = -1;
+    for (int i = 0; i < b.rowCount(); ++i)
+    {
+        const auto it = b.row(i);
+        if (it.kind == "plugin" && it.label == "Sweet Pad") { pad = i; assert(it.role == "instrument" && it.note == "Acme"); }
+        if (it.kind == "plugin" && it.label == "Air Verb") { verb = i; assert(it.role == "effect"); }
+        if (it.kind == "instrument" && it.label == "Drum Factory") drums = i;
+    }
+    assert(pad > drums && drums >= 0 && verb > pad);
+    // a double-click: a new strip of it, its track, a first clip — ONE line, the drop's
+    r.click(world(b, b.rowRect(pad)));
+    r.click(world(b, b.rowRect(pad)));
+    r.settle();
+    assert(contains(r.sent.back(), "clip add --plugin 0123456789ABCDEF0123456789ABCDEF --at ") && contains(r.sent.back(), " --length 4"));
+    bool made = false;
+    for (const auto &s : r.svc->model().strips)
+        for (const auto &d : s.devices) made |= d.type == "vst3" && s.kind == "instrument";
+    assert(made);
+    // the lanes' instrument menu (Song › Add Instrument…'s) and the mixer's "+ Line" name it, and send its line
+    auto menu = r.app->project().timeline().instrumentMenu();
+    bool inLanes = false;
+    for (const auto &m : menu) inLanes |= m.label == "Sweet Pad";
+    assert(inLanes);
+    auto &dock = r.app->project().dock();
+    r.click(world(dock, dock.addLineRect()));
+    r.settle();
+    int at = -1;
+    for (int i = 0; i < r.app->menu().itemCount(); ++i)
+        if (r.app->menu().item(i).label == "Sweet Pad") at = i;
+    assert(r.app->menu().isOpen() && at >= 0);
+    r.click(r.app->menu().itemRect(at));
+    assert(contains(r.sent.back(), "strip add --kind instrument --plugin 0123456789ABCDEF0123456789ABCDEF --mixer "));
+    r.settle();
+    pass("a scanned instrument plugin (R-VST-6): in the browser's Instruments after ours with its maker, its effect under Effects; a double-click is `clip add --plugin`; the lanes' instrument menu and the mixer's + Line name it, ONE line each");
+}
+
 static void test_an_effect_is_dragged_to_its_place()
 {
     // R-FX-5a: an effect's chip dragged up or down its card follows the pointer while the others make room (eased); let
@@ -7560,6 +7609,7 @@ namespace
         std::vector<std::string> v = {m.projectName, "main"};
         for (const auto &d : m.devices) v.push_back(d.name);
         for (const auto &d : m.midiDevices) v.push_back(d.name);
+        for (const auto &p : m.plugins) { v.push_back(p.name); v.push_back(p.vendor); } // another maker's names (R-VST-6), as they are
         for (const auto &l : m.settings.languages) v.push_back(l.name);
         for (const auto &k : m.settings.keys)
         {
@@ -9400,6 +9450,7 @@ int main(int argc, char **argv)
     RUN(test_the_export_sheet_is_one_render_line);
     RUN(test_an_instrument_track_is_armed_from_its_header);
     RUN(test_the_rack_shows_its_generator_apart_and_slides);
+    RUN(test_a_scanned_instrument_plugin_is_offered_where_ours_are);
     RUN(test_an_effect_is_dragged_to_its_place);
     RUN(test_mixer_matrix_effects_and_device_panel);
     RUN(test_song_bar_menus_and_settings_sections);

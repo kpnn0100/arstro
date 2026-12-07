@@ -115,7 +115,9 @@ namespace solaris_ui
         for (const auto &s : m.strips) mStrips.push_back(StripRef{s.id, s.name, s.kind});
         mInstruments.clear(); // R-UI-16
         for (const auto &t : m.deviceTypes)
-            if (t.kind == "instrument") mInstruments.push_back({t.name, t.label});
+            if (t.kind == "instrument") mInstruments.push_back({"--instrument " + t.name, t.label});
+        for (const auto &pl : m.plugins) // R-VST-6: another maker's instruments too
+            if (pl.kind == "instrument") mInstruments.push_back({"--plugin " + pl.id, pl.name});
         mMuteSolo.clear(); // R-LANE-4
         for (const auto &s : m.strips) mMuteSolo[s.id] = {s.mute, s.solo};
         mLength = m.lengthBeats;
@@ -428,9 +430,9 @@ namespace solaris_ui
         std::vector<cosmo_v2::ContextMenu::Item> items;
         for (const auto &in : mInstruments)
         {
-            const std::string type = in.first;
+            const std::string what = in.first;
             // the line the browser's drop sends: a strip, its track, a first clip to write in — ONE line
-            items.push_back({in.second, [this, type] { if (onCommand) onCommand("clip add --instrument " + type + " --at 0 --length 4"); }});
+            items.push_back({in.second, [this, what] { if (onCommand) onCommand("clip add " + what + " --at 0 --length 4"); }});
         }
         return items;
     }

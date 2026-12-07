@@ -989,7 +989,11 @@ controller, normalised parameters and saved state.
 - **R-VST-5 Verified:** the SDK's validator passes both plugins; an offline host renders each and
   equals the DSP device's own render sample for sample at the same parameters, notes and block size.
 - **R-VST-6 Reserved:** hosting other makers' VST3 in Solaris (scan `~/.vst3`, load, process, their
-  editor window) — host work (R-SVC-4).
+  editor window) — host work (R-SVC-4). **AMENDED (user, 2026-12-07: *"i don't see serum in instruments"* — Serum, a
+  Windows plugin bridged by yabridge into `~/.vst3`, was scanned and played but offered only to the command line): an
+  INSTRUMENT the scan found is offered wherever Solaris's own instruments are — the browser's Instruments (after ours,
+  its maker beside it; its effects under Effects), the lanes' instrument menu (Song › Add Instrument…) and the mixer's
+  "+ Line" — each ONE line (`clip add --plugin <id>`, `strip add --kind instrument --plugin <id>`), as ours are.**
 - **R-VST-7 Their own editor, in the Arstro look** (user request, 2026-10-09, third brief: *"make the
   Basic Synth a vst3 app and make the UI follow Arstro theme like Cosmo/Interstellar and Solaris, drum
   machine also"*; the user chose "plugins with an Arstro editor", not standalone apps): each plugin opens

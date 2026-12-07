@@ -1404,6 +1404,9 @@ namespace solaris_ui
                 const std::string type = t.name;
                 items.push_back({t.label, [this, mx, type] { send("strip add --kind instrument --instrument " + type + " --mixer " + mx); }});
             }
+        for (const auto &pl : mModel.plugins) // R-VST-6: another maker's instruments, as the scan found them
+            if (pl.kind == "instrument")
+                items.push_back({pl.name, [this, mx, pid = pl.id] { send("strip add --kind instrument --plugin " + pid + " --mixer " + mx); }});
         onMenu(std::move(items), world);
     }
 

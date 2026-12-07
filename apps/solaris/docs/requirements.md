@@ -3961,6 +3961,15 @@ mid-close; an effect plugin's list. Shots: plugin-device, plugin-offline, plugin
 plugin instrument given a face, Editor never closing. Found while looking at the shots: a plugin's "%" unit hung on
 its normalised value read "0.45 %" beside a unitless one's "60 %" — the units dropped.
 
+**Offered as ours are (R-VST-6 amended, 2026-12-07).** A scanned instrument is a row of the browser's Instruments —
+kind `plugin`, its id the value, its maker the note, `role` instrument — after the registry's, and a scanned effect one
+under Effects (`app/widgets/Browser.cpp`, the Instruments tab); dropped or double-clicked it is `clip add --plugin <id>
+--at <b> --length 4` (`ProjectScreen::place`); the lanes' instrument menu (`Timeline::instrumentMenu`, `--plugin <id>`)
+and the mixer's "+ Line" (`MixerDock::openAddLine`, `strip add --kind instrument --plugin <id> --mixer <mx>`) name it
+too. Verified by `test_a_scanned_instrument_plugin_is_offered_where_ours_are` (the rig's Sweet Pad: its row after Drum
+Factory with "Acme", Air Verb under Effects, the double-click's line and the strip it made, the lanes' menu, + Line's
+line); the word tests take a plugin's name and maker as the model's data.
+
 ### DR-CTRL-1 MIDI learn and the transport keys (R-CTRL-1) — part 1, the service; part 2, the window
 **A control** is `<n>` (any channel) or `<ch>/<n>` (`controlKey`, `core/service/ServiceControl.cpp:23`, refusing
 anything else by its form). `map add <cc> <address>` (`mapCommand`, `:135`) takes any address `describeAddress` takes
