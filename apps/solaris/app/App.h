@@ -130,6 +130,17 @@ namespace solaris_ui
         /** The service's `render.finished`, as the host heard it (the host subscribes; the app links no service):
          *  said in an info toast — the file and the master's peak. */
         void renderFinished(const std::string &out, const std::string &peakDb);
+        /** R-RENDER-5: where the running render is, as the service told the host from inside it (stage "render" /
+         *  "loudness" / "write" / "video" / "done"; `fraction` of the whole job; the song's seconds done and in all; file k
+         *  of n). The host repaints after it — `render` then only paints, the card's bar filling to the fraction (eased,
+         *  kCatchUpMs) with the stage, the time done of the song's, elapsed and about how long is left. */
+        void renderProgress(const std::string &stage, double fraction, double songSec, double songTotalSec, int file, int files,
+                            const std::string &fileName, double nowMs);
+        bool renderRunning() const { return mRenderRunning; }
+        bool renderKnown() const { return mRenderKnown; }           // a fraction has come: the bar fills, no sweep
+        double renderFraction() const { return mRenderFrac.value(); } // LIVE: the bar's fill, 0 … 1
+        std::string renderTitle() const;                            // "Rendering the mix… 42%"
+        std::string renderDetail() const;                           // "0:42 of 3:10 · 12 s elapsed · about 6 s left"
         bool renderPending() const { return !mRenderLine.empty(); }  // asked for, not yet sent
         double renderAmount() const { return mRenderAmt.value(); }   // LIVE: the modal's fade
         artboard::Rect renderCardRect() const;                       // its card (logical units)
@@ -289,6 +300,12 @@ namespace solaris_ui
         artboard::AnimatedProperty mRenderAmt{0.0};
         bool mRenderOpening = false, mRenderPainted = false, mRenderCloseWanted = false;
         double mRenderT0 = 0.0; // when the modal began to open: the sweep's clock (R-FAM-6)
+        // R-RENDER-5: the render running (the line sent, not yet answered), what it last said, when it began
+        bool mRenderRunning = false, mRenderKnown = false;
+        artboard::AnimatedProperty mRenderFrac{0.0};
+        std::string mRenderStage, mRenderFileNow;
+        double mRenderSongSec = 0.0, mRenderSongTotal = 0.0, mRenderStartMs = 0.0, mRenderTarget = 0.0;
+        int mRenderFileK = 0, mRenderFiles = 0;
         void paintRender(artboard::IRenderTarget &target) const;
     };
 }

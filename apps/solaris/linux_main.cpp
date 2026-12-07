@@ -358,6 +358,22 @@ int main(int argc, char **argv)
     a->svc.subscribe([a](const solaris::Event &e) {
         if (a->app && e.kind == solaris::Event::Kind::RenderFinished) a->app->renderFinished(e.field("out"), e.field("peak"));
     });
+    // R-RENDER-5: a render holds this thread to its end — from inside it, at most ~30 times a second, the card is told
+    // where it is and painted at once (expose only: no input, no timer, nothing re-enters the service)
+    a->svc.onRenderProgress([a, last = -1e9](const solaris::SolarisService::RenderProgress &p) mutable {
+        const double now = nowMs(*a);
+        if (!a->app || !a->app->renderRunning() || (now - last < 33.0 && p.stage != "write")) return; // the window's own render only
+        last = now;
+        a->app->renderProgress(p.stage, p.fraction, p.songSec, p.songTotalSec, p.file, p.files, p.fileName, now);
+        if (GdkWindow *w = gtk_widget_get_window(a->area))
+        {
+            gtk_widget_queue_draw(a->area);
+            G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+            gdk_window_process_updates(w, TRUE);
+            G_GNUC_END_IGNORE_DEPRECATIONS
+            gdk_display_flush(gdk_window_get_display(w));
+        }
+    });
     a->app->onPickSongToOpen = [a] {
         const std::string p = pick(a, GTK_FILE_CHOOSER_ACTION_OPEN, "Open song", "_Open", true, std::string());
         if (!p.empty()) a->app->openSongPicked(p);

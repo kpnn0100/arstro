@@ -704,6 +704,15 @@ R-VER, applied to an arrangement:
 
 ## R-PLAY — real-time playback — ✅ IMPLEMENTED on one device (1–2: DR-PLAY-1/2) — 3 ✅ (peaks DR-PLAY-3; RMS, held peak, clip latch DR-METER-2) — several devices: P2, R-DEV-2/4
 
+- **R-RENDER-5 An export shows how far it is** (DR-RENDER-5) (user request, 2026-12-07: *"exporting song need more detail
+  progress so user know if it being progress"*): while a render from the window runs, the service tells the host where it
+  is from inside it (stage, fraction of the whole job never going back, the song's time done of its length, file k of n)
+  and the host repaints the card at once (~30 a second): its bar FILLS to the fraction (eased, kCatchUpMs) instead of the
+  sweep (R-FAM-6, kept until the first progress), the title the stage and percent ("Rendering the mix… 42%", "Writing
+  files…", "Measuring loudness…", "Adding the video…"), the detail "0:42 of 3:10 · 0:12 elapsed · about 0:06 left" or
+  "File 2 of 5", the file being written. The repaint draws only — no input, no timer, nothing re-enters the service — and
+  only for the window's own render. What the render writes does not depend on it. Amends R-RENDER-4's frame that stands
+  after the render: it now reads "Rendered 100%" with the time it took.
 - **R-PLAY-1 Playback runs the same graph the render runs** on the clock device's callback;
   offline and live produce the same samples (was SR-RT-1..3, SR-SCOPE-2).
 - **R-PLAY-2 The audio thread never allocates, locks or does I/O;** edits reach it through lock-free

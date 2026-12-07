@@ -141,6 +141,18 @@ namespace solaris
         static constexpr double kPeaksPerSecond = 200.0;
         bool filePeaks(const std::string &src, std::shared_ptr<const std::vector<float>> &peaks, double &perSecond);
         void subscribe(std::function<void(const Event &)> sink) { mSinks.push_back(std::move(sink)); }
+        /** R-RENDER-5: where a `render` is while it runs, told to the host from inside it (the render holds the thread, so
+         *  no event could reach a window before it ends). `stage` is "render" (the song's audio, `songSec` of `songTotalSec`;
+         *  past the end the tail, `songSec` > total), "loudness" (measured for --normalize), "write" (file `file` of
+         *  `files`, named `fileName`) or "video"; `fraction` 0 … 1 of the whole job, never going back. Nothing the render
+         *  writes depends on it. */
+        struct RenderProgress
+        {
+            std::string stage, fileName;
+            double fraction = 0, songSec = 0, songTotalSec = 0;
+            int file = 0, files = 0;
+        };
+        void onRenderProgress(std::function<void(const RenderProgress &)> fn) { mRenderProgress = std::move(fn); }
         /** The open document (null on Home) — for tests and the host's title bar. */
         const Project *project() const { return mOpen ? &mProject : nullptr; }
         /** R-HOST-1: a version's mix for a HOST that plays the song itself (Interstellar's song clip) — what
@@ -391,6 +403,7 @@ namespace solaris
         AppModel mModel;
         std::string mOutput;
         std::vector<std::function<void(const Event &)>> mSinks;
+        std::function<void(const RenderProgress &)> mRenderProgress; // R-RENDER-5
         std::vector<Event> mPending; // an edit's events, emitted only once the whole command has landed
         bool mBindingsTouched = false; // a formula or an automation changed: playback needs a new engine
         // R-HIST-1: the history is a TREE of the song as each edit left it, keyed by an id that is never reused

@@ -124,6 +124,7 @@ helpers it borrows.
 | Lanes › the ruler scrubbed to an edge · playing past 85 % | `transport seek <beat>` as the view slides (deeper, faster) · nothing — the view slides, eased, to put the playhead at 20 % (R-TIME-9; `Timeline::edgeSlide`) |
 | Lanes › an audio clip | its waveform (R-UI-34): the host's `filePeaks` (the service's, 200 a second per file), a couple of files a frame, faded in; `Timeline::waveAmount(src)` |
 | Mixer › a strip's card right-clicked › Mute / Solo | `set <ch>.mute=true|false` · `set <ch>.solo=true|false` — first in every strip's menu, a bus's too (R-MIX-22) |
+| Export / Render card while rendering | no line — the service's progress: bar filled to the fraction, stage %, song time, elapsed, left, file k of n (R-RENDER-5) |
 | Lanes › a selected clip's right edge dragged (2+ selected) | `set <a>.length=… <b>.length=…` — each by the same beats, one line (R-CLIP-13) |
 | Lanes › a selected audio clip's fade handle dragged (2+ selected) | `set <a>.fadeIn=… <b>.fadeIn=…` (or fadeOut) — the same fade on each, one line (R-CLIP-14) |
 | Mixer S / a track header's S right-clicked, anything soloed | `set <a>.solo=false <b>.solo=false …` — every soloed strip, one line; nothing soloed → the menu (R-MIX-23) |

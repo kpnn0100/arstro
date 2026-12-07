@@ -4959,6 +4959,16 @@ is slid (eased) to `kFollowTo`. Verified by `test_the_view_slides_at_the_edge` (
 `MixerDock::handleGesture` RightClick on a strip's card: Mute/Unmute, Solo/Unsolo first, then a rule. Verified by
 `test_a_strips_menu_mutes_and_solos_it`.
 
+### DR-RENDER-5 An export shows how far it is (R-RENDER-5, 2026-12-07)
+
+`SolarisService::onRenderProgress` / `RenderProgress` (SolarisService.h); `ServiceRender.cpp`'s `tell` — every block of the
+song (0 … 90 %), its tail (… 92 %), `loudness` (92 %), each file in `write` (93 … 100 %), `video`, `done` (100 %).
+`App::renderProgress` (eased `mRenderFrac`, never back), `renderTitle`, `renderDetail`, `paintRender`'s filled bar;
+`App::render` while `mRenderRunning` only paints. `linux_main.cpp`: the hook, ≤ 30 a second, `gdk_window_process_updates`
+(expose only), only while `renderRunning()`. The test Rig paints the same way. Verified by
+`test_an_export_shows_how_far_it_is`; `test_a_render_from_the_window_is_seen_and_said` amended (the standing frame reads
+"Rendered 100%").
+
 ### DR-CLIP-13 A selection's clips resize together (R-CLIP-13, 2026-12-07)
 
 `Timeline::handleGesture` DragStart on a selected clip's right edge fills `mResizeGroup` (each selected clip's length) and

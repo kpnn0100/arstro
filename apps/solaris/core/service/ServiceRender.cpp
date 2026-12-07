@@ -233,6 +233,22 @@ namespace solaris
         engine::PortBuffers pb;
         const int chunk = 4096;
         long long pos = start;
+        // R-RENDER-5: the song's audio is 90 % of the job, its tail and loudness 3 %, the files the rest
+        const int files = 1 + (int)stems.size() + (c.has("ports") ? (int)portData.size() : 0);
+        double said = 0.0;
+        auto tell = [&](const std::string &stage, double f, const std::string &file = std::string(), int k = 0) {
+            if (!mRenderProgress) return;
+            RenderProgress p;
+            p.stage = stage;
+            p.fraction = said = std::max(said, std::clamp(f, 0.0, 1.0));
+            p.songSec = (double)(std::min(pos, endLate) - start) / rate + (double)std::max(0LL, pos - endLate) / rate;
+            p.songTotalSec = (double)(end - start) / rate;
+            p.file = k;
+            p.files = files;
+            p.fileName = file;
+            mRenderProgress(p);
+        };
+        tell("render", 0.0);
         while (true)
         {
             const bool inSong = pos < endLate;
@@ -248,6 +264,8 @@ namespace solaris
                     for (size_t ch = 0; ch < portData[i].size(); ++ch)
                         portData[i][ch].insert(portData[i][ch].end(), pb.ports[i][ch].begin(), pb.ports[i][ch].end());
             pos += n;
+            if (pos <= endLate) tell("render", 0.9 * (double)(pos - start) / (double)std::max(1LL, endLate - start));
+            else tell("render", 0.9 + 0.02 * std::min(1.0, (double)(pos - endLate) / (double)std::max(1LL, tailCap)));
             // (R-RENDER-3) past the end: stop at the first block the master spends below −90 dBFS
             if (!inSong && eng.masterMeter().peak[0] < floor && eng.masterMeter().peak[1] < floor) break;
         }
@@ -275,6 +293,7 @@ namespace solaris
         std::string normalized;
         if (normalize)
         {
+            tell("loudness", 0.92);
             LoudnessMeter lm(2);
             TruePeakMeter tp(2);
             lm.process(master[0].data(), master[1].data(), (int)len);
@@ -301,6 +320,8 @@ namespace solaris
         // integer depths: TPDF dither onto the grid (the DSP library's), seeded per file — the same song, the same bytes
         uint32_t fileNo = 0;
         auto write = [&](const std::string &path, std::vector<std::vector<float>> &chs) {
+            const auto slash = path.find_last_of('/');
+            tell("write", 0.93 + 0.07 * (double)fileNo / (double)files, slash == std::string::npos ? path : path.substr(slash + 1), (int)fileNo + 1);
             if (!lossy && bits != 32)
             {
                 Dither d(bits, Dither::kSeed + fileNo);
@@ -314,6 +335,7 @@ namespace solaris
             // R-VIDEO-1: the picture's first frame is `offset` seconds into the song — in this file, less where it starts
             const Video &vd = rated.videos[0];
             const double startAt = vd.offset - (double)beatsToSamples(rated, from) / rate;
+            tell("video", 0.93, out.substr(out.find_last_of('/') == std::string::npos ? 0 : out.find_last_of('/') + 1), 1);
             if (!mHost.muxVideo(resolvePath(vd.src), startAt, master, rate, out, err)) return false;
         }
         else if (!write(out, master)) return false;
@@ -343,6 +365,7 @@ namespace solaris
         }
         const float mpk = std::max(eng.masterMeter().maxPeak[0], eng.masterMeter().maxPeak[1]);
         if (mpk > 1.0f) mLastRenderPeaks.push_back("clipping: the master peaked at +" + dbText(mpk) + " dBFS in the last render");
+        tell("done", 1.0);
         emit(Event(Event::Kind::RenderFinished).with("out", out).with("frames", (long long)master[0].size()).with("peak", dbText(mpk)));
         return true;
     }

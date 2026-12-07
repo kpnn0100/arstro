@@ -557,6 +557,58 @@ namespace solaris_ui
         showToast(say("Rendered {1} \xE2\x80\x94 peak {2} dBFS", name, peakDb), ToastKind::Info);
     }
 
+    void App::renderProgress(const std::string &stage, double fraction, double songSec, double songTotalSec, int file, int files,
+                             const std::string &fileName, double nowMs)
+    {
+        mRenderStage = stage;
+        mRenderSongSec = songSec;
+        mRenderSongTotal = songTotalSec;
+        mRenderFileK = file;
+        mRenderFiles = files;
+        mRenderFileNow = fileName;
+        const double f = std::clamp(fraction, mRenderTarget, 1.0); // never back
+        if (!mRenderKnown) { mRenderKnown = true; mRenderFrac.set(mRenderFrac.value()); }
+        mRenderFrac.update(nowMs); // from where it is now: the fill follows, never restarts from a stale start
+        if (f != mRenderTarget) { mRenderTarget = f; mRenderFrac.animateTo(f, motion::kCatchUpMs, Easing::EaseOutCubic, nowMs); }
+    }
+
+    namespace
+    {
+        std::string clockText(double sec)
+        {
+            const long s = std::lround(std::max(0.0, sec));
+            char b[32];
+            if (s >= 3600) std::snprintf(b, sizeof b, "%ld:%02ld:%02ld", s / 3600, s / 60 % 60, s % 60);
+            else std::snprintf(b, sizeof b, "%ld:%02ld", s / 60, s % 60);
+            return b;
+        }
+    }
+
+    std::string App::renderTitle() const
+    {
+        if (!mRenderKnown) return tr("Rendering\xE2\x80\xA6");
+        const std::string pct = std::to_string((int)std::floor(mRenderTarget * 100.0 + 1e-9)) + "%";
+        if (mRenderStage == "loudness") return fillIn(tr("Measuring loudness\xE2\x80\xA6 {1}"), pct);
+        if (mRenderStage == "write") return fillIn(tr("Writing files\xE2\x80\xA6 {1}"), pct);
+        if (mRenderStage == "video") return fillIn(tr("Adding the video\xE2\x80\xA6 {1}"), pct);
+        if (mRenderStage == "done") return fillIn(tr("Rendered {1}"), pct);
+        return fillIn(tr("Rendering the mix\xE2\x80\xA6 {1}"), pct);
+    }
+
+    std::string App::renderDetail() const
+    {
+        if (!mRenderKnown) return tr("The window waits until the file is written.");
+        const double el = std::max(0.0, mNowMs - mRenderStartMs) / 1000.0;
+        std::string d;
+        if (mRenderStage == "write") d = fillIn(tr("File {1} of {2}"), std::to_string(mRenderFileK), std::to_string(mRenderFiles));
+        else if (mRenderStage == "render" && mRenderSongSec > mRenderSongTotal) d = fillIn(tr("The tail, past {1}"), clockText(mRenderSongTotal));
+        else if (mRenderStage == "render") d = fillIn(tr("{1} of {2}"), clockText(mRenderSongSec), clockText(mRenderSongTotal));
+        d += (d.empty() ? "" : " \xC2\xB7 ") + fillIn(tr("{1} elapsed"), clockText(el));
+        if (mRenderTarget >= 0.05 && mRenderTarget < 1.0 && el >= 1.0)
+            d += " \xC2\xB7 " + fillIn(tr("about {1} left"), clockText(el * (1.0 - mRenderTarget) / mRenderTarget));
+        return d;
+    }
+
     Rect App::renderCardRect() const
     {
         const double w = std::min(360.0, mW - 32.0), h = 119.0; // a modal's 8/16 rhythm: 20 pad, three lines, 12, the bar
@@ -597,13 +649,14 @@ namespace solaris_ui
         const double pad = 20.0, room = c.w - 2.0 * pad;
         drawRoundedRect(target, c, radius::control(), Paint::filledStroked(faded(palette::popover()), faded(palette::border()), 1.0));
         target.setFill(faded(palette::foreground()));
-        target.drawText(textfit::ellipsize(target, tr("Rendering\xE2\x80\xA6"), room, 14.0, font::sansSemiBold()), c.x + pad, c.y + pad + 14.0, 14.0, font::sansSemiBold());
+        target.drawText(textfit::ellipsize(target, renderTitle(), room, 14.0, font::sansSemiBold()), c.x + pad, c.y + pad + 14.0, 14.0, font::sansSemiBold());
         target.setFill(faded(palette::secondaryForeground()));
-        target.drawText(textfit::ellipsize(target, mRenderFile, room, 11.0, font::mono()), c.x + pad, c.y + pad + 38.0, 11.0, font::mono()); // a file's name: mono
+        const std::string fileShown = mRenderKnown && mRenderStage == "write" && !mRenderFileNow.empty() ? mRenderFileNow : mRenderFile;
+        target.drawText(textfit::ellipsize(target, fileShown, room, 11.0, font::mono()), c.x + pad, c.y + pad + 38.0, 11.0, font::mono()); // a file's name: mono
         target.setFill(faded(palette::mutedForeground()));
-        target.drawText(textfit::ellipsize(target, tr("The window waits until the file is written."), room, 11.0, font::sans()), c.x + pad, c.y + pad + 60.0, 11.0, font::sans());
+        target.drawText(textfit::ellipsize(target, renderDetail(), room, 11.0, font::sans()), c.x + pad, c.y + pad + 60.0, 11.0, font::sans());
         // R-FAM-6: the family's 3 px progress bar — a neutral track, the accent's segment sweeping along it
-        const Rect bar = renderBarRect(), seg = renderSegmentRect();
+        const Rect bar = renderBarRect(), seg = mRenderKnown ? Rect{bar.x, bar.y, bar.w * mRenderFrac.value(), bar.h} : renderSegmentRect(); // R-RENDER-5: a fraction fills it
         drawRoundedRect(target, bar, radius::pill(), Paint::filled(palette::whiteAlpha(0.08 * a)));
         if (seg.w > 0.5) drawRoundedRect(target, seg, std::min(radius::pill(), seg.w * 0.5), Paint::filled(faded(palette::primary())));
     }
@@ -1185,6 +1238,13 @@ namespace solaris_ui
     void App::render(IRenderTarget &target, double nowMs)
     {
         mNowMs = nowMs;
+        if (mRenderRunning)
+        {
+            // R-RENDER-5: a repaint from inside the render — the card's bar and words move; nothing else is advanced or asked
+            mRenderFrac.update(nowMs);
+            paintPass(target, rootTransform(), mLangTo);
+            return;
+        }
         if (mActivityPending) { mLastActivityMs = nowMs; mActivityPending = false; } // D-32: the input's window opens NOW
         // R-RENDER-4: the frame before this one painted the "Rendering…" modal whole — NOW the line goes out. The service
         // runs it to its end here, so this frame's clock is stale when it returns: what was showing is painted again, as
@@ -1194,7 +1254,14 @@ namespace solaris_ui
             const std::string line = std::move(mRenderLine);
             mRenderLine.clear();
             mRenderPainted = false;
+            // R-RENDER-5: while it runs, the host repaints from its progress — `render` only paints then (below)
+            mRenderRunning = true;
+            mRenderKnown = false;
+            mRenderFrac.set(0.0);
+            mRenderTarget = 0.0;
+            mRenderStartMs = nowMs;
             dispatch(line);
+            mRenderRunning = false;
             mRenderCloseWanted = true;
             paintPass(target, rootTransform(), mLangTo);
             return;

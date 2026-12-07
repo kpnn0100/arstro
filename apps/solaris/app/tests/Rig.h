@@ -290,6 +290,8 @@ namespace sltest
         int w, h;
         double now = 1000.0;
         std::vector<std::string> sent;   // every line the app dispatched, in order
+        struct Progress { std::string stage; double fraction, live; std::string title, detail; int file, files; };
+        std::vector<Progress> progress; // R-RENDER-5: every progress the render told, and what the card showed after it
         std::vector<std::string> copied; // the host's clipboard: every text the app copied (R-UI-11)
         struct VideoAsk { std::string file; double t; int w, h; };
         std::vector<VideoAsk> videoAsks; // R-VIDEO-1: every frame the Video window asked the host for
@@ -318,6 +320,16 @@ namespace sltest
             // R-RENDER-4: the host hears the service's events and tells the App a render was written (as linux_main does)
             svc->subscribe([this](const arstro::solaris::Event &e) {
                 if (app && e.kind == arstro::solaris::Event::Kind::RenderFinished) app->renderFinished(e.field("out"), e.field("peak"));
+            });
+            // R-RENDER-5: as linux_main — the render's progress told to the App and painted at once, from inside it; each
+            // paint's state kept for the tests
+            svc->onRenderProgress([this](const arstro::solaris::SolarisService::RenderProgress &p) {
+                if (!app) return;
+                now += 33.0;
+                app->renderProgress(p.stage, p.fraction, p.songSec, p.songTotalSec, p.file, p.files, p.fileName, now);
+                target.setContext(mCr);
+                app->render(target, now);
+                progress.push_back({p.stage, p.fraction, app->renderFraction(), app->renderTitle(), app->renderDetail(), p.file, p.files});
             });
             // R-VIDEO-1: the host's decoder, faked — a 16:9 picture fitted to the box: a dusk sky, an amber band whose
             // left edge is the frame's time (a second a tenth of the width), so each frame reads as its own

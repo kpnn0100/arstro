@@ -31,7 +31,8 @@ the wiggle gone (R-UI-33, amends R-UI-17(b)); audio clips draw their waveforms (
 (R-MIX-22). `[x]` "optimize midi open": D-32 — not slow, FROZEN: after a pause a click drew one frame, so the opening
 roll stalled until the mouse moved (the activity stamp was the last frame's clock); fixed and guarded. `[x]` right-clicking
 any S with something soloed unsolos every strip in one line (R-MIX-23). `[x]` a selection's clips resize
-together from one clip's end (R-CLIP-13). `[x]` and their fades from one clip's handle (R-CLIP-14). NEXT: the user's test.
+together from one clip's end (R-CLIP-13). `[x]` and their fades from one clip's handle (R-CLIP-14). `[x]` an export shows how far it is —
+stage, percent, song time, elapsed, time left, file k of n (R-RENDER-5). NEXT: the user's test.
 
 **2026-12-05 (Venturi).** `[x]` the compressor, Venturi by arstro — design C3 "Tall" (R-FX-22, R-UI-32,
 REQ-venturi-1…7), `ArstroVenturi.vst3`, in "+ Effect". `[!]` not heard by the user; the window and the plugin not tried

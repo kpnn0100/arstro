@@ -8201,9 +8201,10 @@ static void test_a_render_from_the_window_is_seen_and_said()
         bool title = false, file = false, waits = false;
         for (const auto &d : r.spy.drawn)
         {
-            if (d.text == "Rendering\xE2\x80\xA6") title = true;
+            // R-RENDER-5 amends it: the render told its progress, so the frame after it says it is done — 100 %, the time
+            if (d.text == "Rendered 100%") title = true;
             if (d.text == "mix.wav") file = true;
-            if (contains(d.text, "waits until the file is written")) waits = true;
+            if (contains(d.text, "elapsed")) waits = true;
         }
         assert(title && file && waits);
     }
@@ -9432,6 +9433,40 @@ static void test_a_selections_fades_move_together()
     pass("a selection's fades move together (R-CLIP-14): one handle dragged, every selected audio clip's fade; one `set` line");
 }
 
+static void test_an_export_shows_how_far_it_is()
+{
+    // R-RENDER-5 (user request 2026-12-07: "exporting song need more detail progress so user know if it being progress"):
+    // while the render runs the card is repainted from inside it — the bar FILLS to the fraction (eased, never back), the
+    // title says the stage and the percent, the detail the song's time done of its length and the time elapsed; then each
+    // file written, k of n; it ends at 100 %
+    sltest::Rig r("ui-render-progress", 1280, 800);
+    r.cmd("project new " + r.song("Long") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 32");      // 16 s: many blocks
+    r.cmd("note add " + r.svc->model().clips[0].pattern + " --pitch 57 --at 0 --length 1");
+    r.settle();
+    const std::string out = r.dir + "/long.wav";
+    r.app->beginRender("render --out " + out + " --stems " + r.svc->model().strips[0].id, out);
+    int guard = 0;
+    while (r.progress.empty() && ++guard < 100) r.frame();
+    assert(!r.progress.empty() && !r.app->renderRunning());
+    const auto &p = r.progress;
+    assert(p.front().stage == "render" && p.front().fraction == 0.0 && p.back().stage == "done" && p.back().fraction == 1.0);
+    bool eased = false, timed = false, files = false;
+    for (size_t i = 1; i < p.size(); ++i)
+    {
+        assert(p[i].fraction >= p[i - 1].fraction);                                    // never back
+        if (p[i].live > 0.0 && p[i].live < p[i].fraction) eased = true;                // the fill catches up, eased
+        if (p[i].stage == "render" && p[i].fraction > 0.3 && p[i].fraction < 0.8)
+            timed = p[i].title.find('%') != std::string::npos && p[i].title.rfind("Rendering the mix", 0) == 0 &&
+                    p[i].detail.find(" of 0:16") != std::string::npos && p[i].detail.find("elapsed") != std::string::npos;
+        if (p[i].stage == "write" && p[i].file == 2 && p[i].files == 2) files = p[i].detail.rfind("File 2 of 2", 0) == 0;
+    }
+    assert(eased && timed && files);
+    r.settle();
+    assert(r.app->renderAmount() == 0.0);
+    pass("an export shows how far it is (R-RENDER-5): the bar fills to the fraction, eased; stage, percent, song time, elapsed; file k of n");
+}
+
 static void test_a_click_after_a_pause_keeps_drawing()
 {
     // D-32 (user report 2026-12-07: "really lag to open a midi … the UI got freeze when open midi track", desktop): an input
@@ -9560,6 +9595,7 @@ int main(int argc, char **argv)
     RUN(test_right_clicking_an_s_unsolos_every_strip);
     RUN(test_a_selections_clips_resize_together);
     RUN(test_a_selections_fades_move_together);
+    RUN(test_an_export_shows_how_far_it_is);
     RUN(test_an_audio_clip_draws_its_waveform);
     RUN(test_a_click_after_a_pause_keeps_drawing);
     RUN(test_drum_factorys_window_draws_through_the_grammar);

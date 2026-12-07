@@ -132,6 +132,16 @@
 "Export the mix as WAV" = "Xuất bản trộn thành WAV";
 "Rendering…" = "Đang kết xuất…";
 "The window waits until the file is written." = "Cửa sổ chờ đến khi tệp được ghi xong.";
+"Measuring loudness… {1}" = "Đang đo độ lớn… {1}";
+"Writing files… {1}" = "Đang ghi tệp… {1}";
+"Adding the video… {1}" = "Đang ghép video… {1}";
+"Rendered {1}" = "Đã kết xuất {1}";
+"Rendering the mix… {1}" = "Đang kết xuất bản phối… {1}";
+"File {1} of {2}" = "Tệp {1} / {2}";
+"The tail, past {1}" = "Phần đuôi, sau {1}";
+"{1} of {2}" = "{1} / {2}";
+"{1} elapsed" = "đã qua {1}";
+"about {1} left" = "còn khoảng {1}";
 "Rendered {1} — peak {2} dBFS" = "Đã kết xuất {1} — đỉnh {2} dBFS";
 "Render the mix and a stem per strip" = "Kết xuất bản trộn và mỗi kênh một tệp";
 "Export the mix" = "Xuất bản trộn";
