@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulsar Wavetable Oscillator</title>
+<style>
+@font-face{font-family:"Roboto";src:url("fonts/Roboto/Roboto-Regular.ttf");font-weight:400}
+@font-face{font-family:"Roboto";src:url("fonts/Roboto/Roboto-Medium.ttf");font-weight:500}
+@font-face{font-family:"Roboto";src:url("fonts/Roboto/Roboto-Bold.ttf");font-weight:700}
+@font-face{font-family:"JetBrains Mono";src:url("fonts/JetBrainsMono/JetBrainsMono-Regular.ttf")}
+/* the page around the artboards */
+:root{--bg:#0f1012;--fg:#ececee;--muted:#9a9ca4;--line:#2a2c31;--accent:#f0711f;
+  /* Pulsar's neon (app/Theme.h neon::) */
+  --in:#2A1246;--out:#0A0714;--mag:#FF3FB4;--cy:#49E6FF;--vio:#8A5CFF;--ttl:#FF7AD0;--tx:#EADCFF;--mut:#9A86C4;--disp:#07040F;--capL:#2F2052;--capD:#120A22}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Roboto",system-ui,sans-serif;padding:28px 16px 64px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+h1{font-size:26px;margin:0}
+.lede{color:var(--muted);max-width:76ch;line-height:1.55;margin:8px 0 0}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:13px}
+.bar button{font:inherit;color:var(--fg);background:#1b1c20;border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+.bar button:hover{border-color:var(--accent)}
+.opt{display:flex;flex-direction:column;gap:10px}
+.opt h2{font-size:18px;margin:0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.opt h2 b{font-family:"JetBrains Mono",monospace;font-weight:400;color:var(--accent);font-size:14px}
+.opt p{margin:0;color:var(--muted);max-width:86ch;line-height:1.5}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+.same{border-top:1px solid var(--line);padding-top:18px;color:var(--muted);line-height:1.6;max-width:86ch}
+.same strong{color:var(--fg)}
+/* the row of the Main page the change touches: Sub · Osc 1 · Osc 2 · Filter, 1170 wide as the face is */
+.row{width:1170px;height:330px;padding:12px 32.5px;display:flex;gap:6.5px;background:radial-gradient(900px 500px at 50% 0,var(--in),var(--out));font-size:11px;color:var(--tx);user-select:none}
+.mod{border:1px solid rgba(255,255,255,.10);border-radius:8px;background:rgba(255,255,255,.045);padding:9px 10px 8px;display:flex;flex-direction:column;gap:7px;min-width:0;position:relative}
+.mh{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ttl)}
+.mh::after{content:"";flex:1;height:1px;background:rgba(255,122,208,.35)}
+.led{width:7px;height:7px;border-radius:50%;background:var(--mag);box-shadow:0 0 6px var(--mag)}
+.ghost{flex:none;opacity:.5;align-items:center;justify-content:center;color:var(--mut);letter-spacing:.14em;font-size:10px;font-weight:700}
+.scr{position:relative;background:var(--disp);border:1px solid rgba(255,63,180,.45);border-radius:6px;overflow:hidden;flex:none}
+.scr canvas{display:block;width:100%;height:100%}
+.scr.over{border-color:var(--cy);box-shadow:0 0 0 2px rgba(73,230,255,.35) inset}
+.tag{position:absolute;left:8px;top:6px;font-family:"JetBrains Mono",monospace;font-size:9.5px;color:var(--cy);pointer-events:none}
+.tag.r{left:auto;right:8px;color:var(--mut)}
+.scr.drag .tag.r{display:none}
+.hint{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-size:9px;color:var(--mut);pointer-events:none}
+.keys{display:flex;gap:4px}
+.key{flex:1;text-align:center;font-size:9.5px;font-weight:700;letter-spacing:.06em;padding:6px 0;border-radius:5px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);color:var(--mut);cursor:pointer}
+.key.on{color:#fff;background:linear-gradient(#ff3fb4aa,#8a5cff66);border-color:var(--mag);box-shadow:0 0 8px rgba(255,63,180,.5)}
+.sel{display:flex;align-items:center;gap:6px;background:var(--disp);border:1px solid rgba(255,255,255,.16);border-radius:5px;font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--cy);padding:5px 8px;cursor:pointer}
+.sel i{font-style:normal;color:var(--mut);cursor:pointer;padding:0 3px}
+.sel span{flex:1;text-align:center}
+.sel.in{position:absolute;left:6px;right:6px;bottom:5px;padding:3px 8px;background:rgba(7,4,15,.8)}
+.sel small{color:var(--mut);font-size:9px}
+.knobs{display:flex;justify-content:space-between;gap:2px}
+.k{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:0}
+.k svg{width:34px;height:34px;overflow:visible}
+.k em{font-style:normal;font-size:9.5px;white-space:nowrap}
+.k s{text-decoration:none;font-family:"JetBrains Mono",monospace;font-size:8.5px;color:var(--cy);white-space:nowrap}
+.k.pos{cursor:ns-resize}
+.k.dim{opacity:.32}
+.menu{position:absolute;z-index:5;left:10px;right:10px;background:#120a22;border:1px solid var(--mag);border-radius:6px;padding:8px;display:none;grid-template-columns:1fr 1fr;gap:4px 10px;box-shadow:0 8px 30px #000a}
+.menu.open{display:grid}
+.menu h4{margin:0 0 2px;font-size:8.5px;letter-spacing:.16em;color:var(--ttl);grid-column:auto}
+.menu div{display:flex;flex-direction:column;gap:3px}
+.menu a{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--tx);padding:3px 6px;border-radius:4px;cursor:pointer}
+.menu a:hover{background:rgba(255,255,255,.08)}
+.menu a.on{color:var(--cy);background:rgba(73,230,255,.1)}
+.slide{position:absolute;right:5px;top:8px;bottom:8px;width:6px;border-radius:3px;background:rgba(255,255,255,.08)}
+.slide u{position:absolute;left:-3px;width:12px;height:12px;border-radius:50%;background:var(--mag);box-shadow:0 0 8px var(--mag)}
+.cols{display:flex;gap:10px;flex:1;min-height:0}
+.side{display:flex;flex-direction:column;justify-content:center;width:150px;flex:none}
+.side .knobs{display:grid;grid-template-columns:repeat(3,1fr);row-gap:10px}
+.side .k svg{width:30px;height:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Pulsar: each oscillator is a wavetable</h1>
+    <p class="lede">The Wavetable module is gone from the Main page and its width goes to the two oscillators. Each oscillator plays a basic shape or a table; a table has a position. Three ways to lay that out below, all sharing one state. Pick a wave, drag the Pos knob (or the screen), and <strong style="color:var(--fg)">drop a sound file on any oscillator screen</strong>: the page finds its note, cuts it into cycles and shows the table it would become.</p>
+  </div>
+  <div class="bar">
+    <span>Try without a file:</span>
+    <button id="demoVoice">A sung "ah → ee" at A2</button>
+    <button id="demoPluck">A plucked string at E3</button>
+    <span id="status"></span>
+  </div>
+
+  <section class="opt">
+    <h2><b>A</b> One more key: TABLE <small style="color:var(--muted);font-weight:400;font-size:13px">— recommended</small></h2>
+    <p>The four shape keys stay where your hands know them. A fifth key, TABLE, switches the oscillator to a table: a selector appears under the keys and the Width knob becomes Pos. Smallest change from the face you chose; a shape is still one click.</p>
+    <div class="scroll"><div class="row" id="rowA"></div></div>
+  </section>
+
+  <section class="opt">
+    <h2><b>B</b> One picker, like Serum</h2>
+    <p>No keys. One name under the screen opens a list in two columns, Basic and Wavetable; the arrows step through all of them. Pos is always on the panel and goes dim for a basic shape. Cleaner, but a shape is two clicks.</p>
+    <div class="scroll"><div class="row" id="rowB"></div></div>
+  </section>
+
+  <section class="opt">
+    <h2><b>C</b> Big screen, position on the glass</h2>
+    <p>The screen takes most of the module and the position is a slider on its edge (drag anywhere on the screen); the knobs move to a column beside it. The best view of the table, but the knobs get tighter and the module no longer matches the Filter and Sub beside it.</p>
+    <div class="scroll"><div class="row" id="rowC"></div></div>
+  </section>
+
+  <div class="same">
+    <strong>The same in all three.</strong> The table is drawn frame behind frame; the lit frame is where Pos is, and it moves when an envelope or the matrix moves the position. A dropped file that is already a table (Serum's 2048-point frames) is taken as it is; any other sound has its note found and is cut at that note. The table is saved inside the song, the preset and the plugin's state, never as a path. The tables offered: basic, pwm, harmonics, formant, sync, fold, and yours.<br><br>
+    <strong>What I assumed.</strong> Oscillator 2 looks and works exactly like oscillator 1 (drawn dimmed here to keep the page short). The old layer's own filter (its Cutoff, Res, Env) is not carried over: a table now goes through the same ladder filter as everything else. Old songs and presets that used the layer are moved onto an oscillator that was silent in that patch, and the open tells you what it did. "Env Pos" (the filter envelope pulling the position) becomes one small knob beside Pos in the build.
+  </div>
+</div>
+
+<script>
+// ── shared state ──
+const N = 256;                       // points of a cycle on this page (2048 in the build)
+const S = { wave: 'harmonics', pos: 0.3, user: null, userName: '', userNote: '' };
+const BASIC = ['saw', 'pulse', 'tri', 'sine'];
+const TABLES = ['basic', 'pwm', 'harmonics', 'formant', 'sync', 'fold', 'user'];
+const isTable = w => TABLES.includes(w);
+const tri = t => (t < .5 ? 4 * t - 1 : 3 - 4 * t);
+function shape(w) { const y = new Float32Array(N); for (let i = 0; i < N; i++) { const t = i / N; y[i] = w === 'saw' ? 2 * t - 1 : w === 'pulse' ? (t < .5 ? 1 : -1) : w === 'tri' ? tri(t) : Math.sin(2 * Math.PI * t); } return y; }
+function norm(y) { let m = 1e-9; for (const v of y) m = Math.max(m, Math.abs(v)); for (let i = 0; i < y.length; i++) y[i] /= m; return y; }
+const built = {};
+function table(w) {
+  if (w === 'user') return S.user || table('basic');
+  if (built[w]) return built[w];
+  const F = 32, out = [];
+  for (let f = 0; f < F; f++) {
+    const p = f / (F - 1), y = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const t = i / N;
+      if (w === 'basic') { const a = Math.sin(2 * Math.PI * t), b = tri(t + .25 > 1 ? t - .75 : t + .25), c = 2 * t - 1, d = t < .5 ? 1 : -1; const q = p * 3, k = Math.min(2, Math.floor(q)), u = q - k, s = [a, b, c, d]; y[i] = s[k] * (1 - u) + s[k + 1] * u; }
+      else if (w === 'pwm') y[i] = t < .5 - .45 * p ? 1 : -1;
+      else if (w === 'harmonics') { let v = 0; const h = 1 + Math.floor(p * 15); for (let k = 1; k <= h + 1; k++) v += Math.sin(2 * Math.PI * k * t) / k * (k === h + 1 ? p * 15 - (h - 1) : 1); y[i] = v; }
+      else if (w === 'formant') { const fq = 2 + p * 10; y[i] = Math.sin(2 * Math.PI * fq * t) * Math.pow(Math.sin(Math.PI * t), 2); }
+      else if (w === 'sync') { const r = 1 + p * 5; y[i] = 2 * ((t * r) % 1) - 1; }
+      else if (w === 'fold') { const g = 1 + p * 5; y[i] = Math.sin(g * Math.PI / 2 * Math.sin(2 * Math.PI * t)); }
+    }
+    out.push(norm(y));
+  }
+  return built[w] = out;
+}
+
+// ── a sound → a table (REQ-pulsar-14, at this page's size) ──
+const NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+function noteName(hz) { const m = Math.round(69 + 12 * Math.log2(hz / 440)); return NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
+function findPeriod(x, rate) {   // normalised autocorrelation over the loudest second; parabola between samples
+  let at = 0, best = 0; const win = Math.min(x.length, 8192);
+  for (let s = 0; s + win <= x.length; s += win >> 1) { let e = 0; for (let i = s; i < s + win; i += 4) e += x[i] * x[i]; if (e > best) { best = e; at = s; } }
+  const lo = Math.floor(rate / 2000), hi = Math.min(Math.floor(rate / 20), (win >> 1) - 2), r = new Float32Array(hi + 2);
+  for (let lag = lo - 1; lag <= hi + 1; lag++) { let a = 0, e = 0; for (let i = at; i < at + win - lag; i++) { a += x[i] * x[i + lag]; e += x[i] * x[i] + x[i + lag] * x[i + lag]; } r[lag] = e > 0 ? 2 * a / e : 0; }
+  let top = 0; for (let l = lo; l <= hi; l++) top = Math.max(top, r[l]);
+  if (top < 0.5) return 0;
+  for (let l = lo; l <= hi; l++) if (r[l] > 0.9 * top && r[l] >= r[l - 1] && r[l] >= r[l + 1]) { const d = r[l - 1] - 2 * r[l] + r[l + 1]; return l + (d ? .5 * (r[l - 1] - r[l + 1]) / d : 0); }
+  return 0;
+}
+function toTable(x, rate, name) {
+  let frames = [], note = '';
+  if (x.length % 2048 === 0 && x.length / 2048 <= 256) {            // already a table
+    for (let f = 0; f < x.length / 2048; f++) { const y = new Float32Array(N); for (let i = 0; i < N; i++) y[i] = x[f * 2048 + i * 8]; frames.push(y); }
+    note = 'table file';
+  } else {
+    const T = findPeriod(x, rate);
+    if (!T) { say('No clear note in "' + name + '": it would be refused.'); return; }
+    const cycles = Math.floor(x.length / T), keep = Math.min(256, cycles);
+    for (let k = 0; k < keep; k++) { const c = Math.floor(k * cycles / keep), y = new Float32Array(N); for (let i = 0; i < N; i++) { const p = (c + i / N) * T, j = Math.floor(p), u = p - j; y[i] = (x[j] || 0) * (1 - u) + (x[j + 1] || 0) * u; } frames.push(y); }
+    note = noteName(rate / T) + ' · ' + (rate / T).toFixed(1) + ' Hz';
+  }
+  let m = 1e-9; for (const y of frames) for (const v of y) m = Math.max(m, Math.abs(v)); for (const y of frames) for (let i = 0; i < N; i++) y[i] /= m;
+  S.user = frames; S.userName = name.replace(/\.[^.]+$/, ''); S.userNote = note; S.wave = 'user';
+  say('"' + name + '" → ' + frames.length + ' frames, ' + note); paint();
+}
+function say(t) { document.getElementById('status').textContent = t; }
+async function dropped(file) { try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const b = await ac.decodeAudioData(await file.arrayBuffer()); const x = new Float32Array(b.length); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += d[i] / b.numberOfChannels; } toTable(x, b.sampleRate, file.name); } catch (e) { say('Could not read ' + file.name); } }
+function demo(kind) {
+  const rate = 48000, n = rate * 1.2, x = new Float32Array(n), f0 = kind === 'voice' ? 110 : 164.81;
+  for (let i = 0; i < n; i++) { const t = i / rate, p = i / n; let v = 0;
+    if (kind === 'voice') { const f1 = 700 - 420 * p, f2 = 1100 + 1200 * p; for (let h = 1; h <= 30; h++) { const f = h * f0, g = Math.exp(-Math.pow((f - f1) / 140, 2)) + .7 * Math.exp(-Math.pow((f - f2) / 200, 2)) + .04; v += g * Math.sin(2 * Math.PI * f * t + h); } }
+    else for (let h = 1; h <= 24; h++) v += Math.sin(2 * Math.PI * h * f0 * t) / h * Math.exp(-t * (1 + h * 1.4));
+    x[i] = v; }
+  toTable(x, rate, kind === 'voice' ? 'ah-ee A2.wav' : 'pluck E3.wav');
+}
+
+// ── the screen ──
+function draw(cv, big) {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d;
+  const g = cv.getContext('2d'); g.scale(d, d); const W = r.width, H = r.height; g.clearRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 1; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(W * i / 4, 0); g.lineTo(W * i / 4, H); g.stroke(); }
+  if (!isTable(S.wave)) { const y = shape(S.wave); g.beginPath(); for (let i = 0; i <= N; i++) { const px = 10 + (W - 20) * i / N, py = H / 2 - y[i % N] * (H * .34); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.strokeStyle = '#49E6FF'; g.lineWidth = 1.6; g.shadowColor = '#49E6FF'; g.shadowBlur = 6; g.stroke(); g.shadowBlur = 0; return; }
+  const T = table(S.wave), F = T.length, show = Math.min(F, big ? 40 : 28), dx = W * .26, dy = H * .46, w = W - dx - 20, amp = H * (big ? .13 : .15), x0 = 10, y0 = H - 14 - amp;
+  const lit = S.pos * (F - 1);
+  const line = (y, k, on) => { const ox = x0 + dx * k, oy = y0 - dy * k; g.beginPath(); g.moveTo(ox, oy + amp + 4); for (let i = 0; i <= N; i += 2) g.lineTo(ox + w * i / N, oy - y[i % N] * amp); g.lineTo(ox + w, oy + amp + 4); g.closePath(); g.fillStyle = on ? 'rgba(40,8,40,.94)' : 'rgba(7,4,15,.92)'; g.fill();
+    g.beginPath(); for (let i = 0; i <= N; i += 2) { const px = ox + w * i / N, py = oy - y[i % N] * amp; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+    if (on) { g.strokeStyle = '#FF3FB4'; g.lineWidth = 2; g.shadowColor = '#FF3FB4'; g.shadowBlur = 8; } else { g.strokeStyle = 'rgba(73,230,255,' + (.75 - .5 * k) + ')'; g.lineWidth = 1; g.shadowBlur = 0; } g.stroke(); g.shadowBlur = 0; };
+  const litY = new Float32Array(N), a = Math.min(F - 1, Math.floor(lit)), b = Math.min(F - 1, a + 1), u = lit - a; for (let i = 0; i < N; i++) litY[i] = T[a][i] * (1 - u) + T[b][i] * u;
+  const kLit = F > 1 ? lit / (F - 1) : 0; let done = false;
+  for (let s = show - 1; s >= 0; s--) { const k = show > 1 ? s / (show - 1) : 0; if (!done && k < kLit) { line(litY, kLit, true); done = true; } line(T[Math.round(k * (F - 1))], k, false); }
+  if (!done) line(litY, kLit, true);
+}
+
+// ── the modules ──
+const knob = (label, val, turn, cls = '') => `<div class="k ${cls}"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="2.4" stroke-dasharray="61.3 81.7" transform="rotate(135 17 17)"/><circle class="arc" cx="17" cy="17" r="13" fill="none" stroke="#FF3FB4" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${61.3 * turn} 200" transform="rotate(135 17 17)"/><circle cx="17" cy="17" r="9.5" fill="url(#cap)"/><circle class="dot" cx="${17 + 6 * Math.cos((135 + 270 * turn) * Math.PI / 180)}" cy="${17 + 6 * Math.sin((135 + 270 * turn) * Math.PI / 180)}" r="1.5" fill="#FF3FB4"/></svg><em>${label}</em><s>${val}</s></div>`;
+const posKnob = dim => knob('Pos', Math.round(S.pos * 100) + ' %', S.pos, 'pos' + (dim ? ' dim' : ''));
+const tune = () => knob('Octave', '0 oct', .5) + knob('Semi', '0 st', .5) + knob('Fine', '0.0 ct', .5) + knob('Level', '80 %', .8);
+const uni = () => knob('Unison', '3', .33) + knob('Detune', '30 %', .3) + knob('Blend', '50 %', .5) + knob('Spread', '70 %', .7);
+const tableLabel = () => S.wave === 'user' ? (S.userName || 'drop a sound') : S.wave;
+const tags = () => isTable(S.wave) ? `<div class="tag">${tableLabel()}${S.wave === 'user' && S.userNote ? ' · ' + S.userNote : ''}</div><div class="tag r">${table(S.wave).length} frames</div>` : `<div class="hint">drop a sound here to make a table</div>`;
+const menu = () => `<div class="menu" style="top:150px"><div><h4>BASIC</h4>${BASIC.map(w => `<a data-w="${w}" class="${S.wave === w ? 'on' : ''}">${w}</a>`).join('')}</div><div><h4>WAVETABLE</h4>${TABLES.map(w => `<a data-w="${w}" class="${S.wave === w ? 'on' : ''}">${w === 'user' ? 'user: ' + (S.userName || 'drop a sound') : w}</a>`).join('')}</div></div>`;
+const sub = `<div class="mod ghost" style="width:124px">SUB &amp; NOISE</div>`, filt = `<div class="mod ghost" style="width:189px">FILTER</div>`;
+const osc2 = `<div class="mod ghost" style="width:384px">OSCILLATOR 2 — the same</div>`;
+const head = `<div class="mh"><span class="led"></span>OSCILLATOR 1</div>`;
+function modA() { const t = isTable(S.wave);
+  return `<div class="mod" style="width:384px">${head}<div class="scr" style="height:110px"><canvas></canvas>${tags()}${t ? `<div class="sel in"><i data-step="-1">◀</i><span>${tableLabel()}</span><i data-step="1">▶</i></div>` : ''}</div>
+  <div class="keys">${BASIC.map(w => `<div class="key ${S.wave === w ? 'on' : ''}" data-w="${w}">${w.toUpperCase()}</div>`).join('')}<div class="key ${t ? 'on' : ''}" data-w="${t ? S.wave : 'basic'}">TABLE</div></div>
+  <div class="knobs">${tune()}${t ? posKnob(false) : knob('Width', '50 %', .5)}</div><div class="knobs">${uni()}<div class="k"></div></div></div>`; }
+function modB() { const t = isTable(S.wave);
+  return `<div class="mod" style="width:384px">${head}<div class="scr" style="height:112px"><canvas></canvas>${tags()}</div>
+  <div class="sel" data-menu="1"><i data-step="-1">◀</i><span>${t ? tableLabel() : S.wave} <small>${t ? 'wavetable' : 'basic'}</small></span><i data-step="1">▶</i></div>${menu()}
+  <div class="knobs">${tune()}${posKnob(!t)}</div><div class="knobs">${uni()}${knob('Width', '50 %', .5, S.wave === 'pulse' ? '' : 'dim')}</div></div>`; }
+function modC() { const t = isTable(S.wave);
+  return `<div class="mod" style="width:384px">${head}<div class="cols"><div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0"><div class="scr drag" style="flex:1"><canvas data-big="1"></canvas>${tags()}${t ? `<div class="slide"><u style="top:calc(${(1 - S.pos) * 100}% - 6px)"></u></div>` : ''}</div>
+  <div class="sel" data-menu="1"><i data-step="-1">◀</i><span>${t ? tableLabel() : S.wave} <small>${t ? 'wavetable' : 'basic'}</small></span><i data-step="1">▶</i></div>${menu().replace('top:150px', 'top:120px')}</div>
+  <div class="side"><div class="knobs">${knob('Octave', '0', .5) + knob('Semi', '0', .5) + knob('Fine', '0.0', .5) + knob('Level', '80 %', .8) + knob('Unison', '3', .33) + knob('Detune', '30 %', .3) + knob('Blend', '50 %', .5) + knob('Spread', '70 %', .7) + (t ? posKnob(false) : knob('Width', '50 %', .5))}</div></div></div></div>`; }
+const ALL = [...BASIC, ...TABLES];
+let openMenu = null;
+function paint() {
+  const defs = `<svg width="0" height="0" style="position:absolute"><defs><radialGradient id="cap" cx="35%" cy="30%"><stop offset="0" stop-color="#2F2052"/><stop offset="1" stop-color="#120A22"/></radialGradient></defs></svg>`;
+  for (const [id, f] of [['rowA', modA], ['rowB', modB], ['rowC', modC]]) { const row = document.getElementById(id); row.innerHTML = defs + sub + f() + osc2 + filt; if (openMenu === id) row.querySelector('.menu')?.classList.add('open'); wire(row, id); }
+  document.querySelectorAll('.scr canvas').forEach(c => draw(c, !!c.dataset.big));
+}
+function redraw() { document.querySelectorAll('.scr canvas').forEach(c => draw(c, !!c.dataset.big)); document.querySelectorAll('.k.pos').forEach(k => { k.querySelector('s').textContent = Math.round(S.pos * 100) + ' %'; k.querySelector('.arc').setAttribute('stroke-dasharray', 61.3 * S.pos + ' 200'); const a = (135 + 270 * S.pos) * Math.PI / 180, d = k.querySelector('.dot'); d.setAttribute('cx', 17 + 6 * Math.cos(a)); d.setAttribute('cy', 17 + 6 * Math.sin(a)); }); document.querySelectorAll('.slide u').forEach(u => u.style.top = `calc(${(1 - S.pos) * 100}% - 6px)`); }
+function dragPos(el) { el.addEventListener('pointerdown', e => { if (!isTable(S.wave)) return; el.setPointerCapture(e.pointerId); let y = e.clientY; const mv = ev => { S.pos = Math.max(0, Math.min(1, S.pos + (y - ev.clientY) / 160)); y = ev.clientY; redraw(); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', () => el.removeEventListener('pointermove', mv), { once: true }); }); }
+function wire(row, id) {
+  row.querySelectorAll('[data-w]').forEach(el => el.onclick = e => { e.stopPropagation(); S.wave = el.dataset.w; openMenu = null; paint(); });
+  row.querySelectorAll('[data-step]').forEach(el => el.onclick = e => { e.stopPropagation(); const list = id === 'rowA' ? TABLES : ALL, i = list.indexOf(S.wave); S.wave = list[(i + +el.dataset.step + list.length) % list.length]; paint(); });
+  row.querySelectorAll('[data-menu]').forEach(el => el.onclick = () => { openMenu = openMenu === id ? null : id; paint(); });
+  row.querySelectorAll('.k.pos').forEach(dragPos); row.querySelectorAll('.scr.drag').forEach(dragPos);
+  row.querySelectorAll('.scr').forEach(s => { s.ondragover = e => { e.preventDefault(); s.classList.add('over'); }; s.ondragleave = () => s.classList.remove('over'); s.ondrop = e => { e.preventDefault(); s.classList.remove('over'); if (e.dataTransfer.files[0]) dropped(e.dataTransfer.files[0]); }; });
+}
+document.getElementById('demoVoice').onclick = () => demo('voice');
+document.getElementById('demoPluck').onclick = () => demo('pluck');
+addEventListener('resize', redraw);
+const q = new URLSearchParams(location.search); if (q.get('wave')) S.wave = q.get('wave'); if (q.get('pos')) S.pos = +q.get('pos');
+paint(); if (q.get('demo')) demo(q.get('demo'));
+document.fonts && document.fonts.ready.then(redraw);
+</script>
+</body>
+</html>

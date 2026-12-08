@@ -98,3 +98,47 @@ R- lines named here, in `apps/solaris/REQUIREMENTS.md`.
   points, a Serum table's frame (at most 256 frames; shorter than one cycle: stretched to one), `wt.position` across
   them. Pulsar keeps no copy: the file is the song's (`sample=`), given again at every build. Without a sound the
   `sample` table is the basic one. The plugin build has no file to give, so there it is the basic table.
+
+## The oscillators are wavetables — SPECIFIED 2026-12-08, not built (the face's design is the user's to pick first)
+
+Source: user request, 2026-12-08: *"remove wavetable, each osc is now a wavetable — osc selected will now like serum,
+there will be basic shape and advanced shape with wavetable so that pos will contribute as a param — user can drag
+and drop a sample to the wave table and it decode the sample into 3d map of wave (auto detect the note of the sample
+and load it in like a 3d map wave (show on UI)), must be save as a wavetable not path so that i can be move to
+another computer"*. Options for the face: `docs/wavetable-options.html`.
+
+- `REQ-pulsar-12` — **Each oscillator plays a shape or a table.** `osc1.wave` / `osc2.wave` keep their four analog
+  shapes (saw, pulse, triangle, sine — the band-limited steps of (A2)–(A3), unchanged to the sample) and gain the
+  tables after them, appended: `basic`, `pwm`, `harmonics`, `formant`, `sync`, `fold` (the library's built-ins, W5) and
+  `user` (REQ-pulsar-14). A table is read by the library's `Wavetable` (W2)–(W4) inside the same voice: the same
+  unison (≤ 7, the JP detune law), high-pass at the note, 2× rate, ladder, envelopes, drift — one voice, two sources.
+  New per oscillator, appended: `oscN.position` (0 … 1, where in the table; nothing for a shape) and `oscN.posenv`
+  (−1 … 1, how far the filter envelope pulls it). `oscN.position` is a matrix destination like any other.
+- `REQ-pulsar-13` — **The wavetable layer is withdrawn** (**AMENDS REQ-pulsar-6 and REQ-pulsar-11**: neither is in
+  force once this is built). The fourteen `wt.*` parameters are RETIRED, not recycled: their places in the parameter
+  order stay (a plugin's parameter id is its index, REQ-vst-3) but they are no longer offered, drawn, documented or
+  stored. What the withdrawal must not break: a song or preset written before it still opens — its `wt.*` lines are
+  moved onto an oscillator that is silent in that patch (oscillator 2 first: table, position, posenv, tuning, level,
+  unison, spread), the layer's own filter (`wt.cutoff`, `wt.res`, `wt.env`) is dropped and the open SAYS so, naming
+  the device; where both oscillators sound, the layer replaces oscillator 2 and the open says that too. The 29
+  factory presets that used the layer are rewritten by hand to the new oscillators, not migrated.
+- `REQ-pulsar-14` — **A sound given to an oscillator becomes its table.** One command (and one drop on the
+  oscillator's screen): `device table <dv> <osc1|osc2> --src <file>` decodes the file, finds its note, cuts it into
+  single cycles and makes them the oscillator's `user` table, selecting it. A file that already IS a table (its length
+  a whole number of 2048-point frames, at most 256 — Serum's) is taken as it is. Otherwise the note is found
+  (the strongest period between 20 Hz and 2 kHz by normalised autocorrelation, refined between samples), the sound is
+  cut at that period into cycles, each resampled to 2048 points, and at most 256 of them kept, evenly spread across
+  the sound; a sound with no clear note is refused, saying so. The command prints the note it found and the number of
+  frames. `--clear` takes the table away (the oscillator falls back to `basic`).
+- `REQ-pulsar-15` — **The table is the song's, not a path.** The cycles are stored IN the song (`.slp`, per device,
+  per oscillator: 16-bit points, base64), in a preset saved from it, and in the plugin's state — so a song opened on
+  another computer plays the same with no file beside it. The file the table came from is remembered only as a name
+  to show. `<dv>.sample` on a Pulsar is withdrawn with the layer (REQ-pulsar-11).
+- `REQ-pulsar-16` — **The oscillator's screen shows what it plays.** A shape: its one cycle, as now. A table: its
+  frames drawn one behind another (a 3D map), the frame at `position` lit and moving as the position moves (by hand,
+  by the envelope, by the matrix); the table's name and, for a table made from a sound, the note found. The Wavetable
+  module leaves the Main page and the two oscillators take its width. The model publishes each table's mesh (thinned),
+  name, frames and note, so a second front end draws the same.
+
+Open decisions (the user's): which face option; whether the layer's own filter is missed (a third source with its own
+filter is not offered any more); whether a table should also be exportable as a `.wav` (Serum's format).
