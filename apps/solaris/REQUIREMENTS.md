@@ -2093,6 +2093,12 @@ a process is the host's (law 12).
   the pointer's on every event, but the SONG is told a frame at most (33 ms): the newest value only, and where the
   hand lets go — the face's own time is never the service's (design rule R2); a control's routes are read once a
   bind, not once a frame.
+- **R-UI-36c The sources lead the page** ✅ (DR-UI-36) (user request, 2026-12-08: *"let the source section wider …
+  for filter and amp the visual is shorten, for modulation too, so that source take the most space, lead the focus to
+  the sources"*). **AMENDS R-UI-36's proportions:** 01 Sources is 640 of the page's 1180 (it was 520) — an
+  oscillator's screen 250 wide (was 150), its dials wider apart; 02 Filter and 03 Amp share 260 (was 320), the plot
+  and the envelope shorter; 04 Modulation is 280 (was 340), its envelope's screen shorter, the LFO's narrower. The
+  macro list shows five rows: the four a song starts with and "+ Add macro" without a scroll.
 - **R-UI-37 The lab's compact layout, for a small touch screen** ✅ (DR-UI-37) (user request, 2026-12-08: *"also make
   me a compact design for small touch screen"*, then of the page *"it need to be more clean, no unwanted space"*, then
   *"implement it"* — `instrument/pulsar/docs/lab-compact.html`). The same face in a second layout, 800 × 480, scaled to

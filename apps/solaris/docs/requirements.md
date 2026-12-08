@@ -4799,6 +4799,10 @@ the selector's name → `onMenu` list; `DevicePanel::tableAt`, `WindowLayer::tab
 Tests: uiTests `test_a_sound_dropped_on_an_oscillator_becomes_its_table` (the position caught mid-ease, the drop's
 light mid-tween), `test_an_instruments_face_is_an_analog_panel` (the selector's step); frames looked at.
 
+**R-UI-36c (2026-12-08).** `PulsarLab.cpp`: `kColB` 640, `kColC` 900, `kSubX` 548, `kOscW` 250, `kOscDial` 55.2; the page's
+`layout()` sets `mPlot` (236 × 62), `mCutoff`, `mLfoScreen` (180 × 84), `mSync`, `mMacroList` (five rows); `DevicePanel::tableAt`
+reads the oscillators' column to 548. Tests as R-UI-36's (they aim at published rects); the frame looked at.
+
 ### DR-UI-37 The lab's compact layout (R-UI-37, 2026-12-08)
 
 `PulsarLab::setCompact` / `layoutCompact` / `paintCompact` (the page's larger rects are members a layout sets:

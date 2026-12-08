@@ -17,6 +17,9 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-08 (the lab: the sources lead).** `[x]` R-UI-36c (user request): Sources 640 wide with 250-wide oscillator
+screens; Filter + Amp 260, Modulation 280, their screens shorter; five macro rows in view. NEXT: the user's test.
+
 **2026-12-08 (the lab's compact layout; wavetable presets).** `[x]` R-UI-37 (the user accepted the page and asked
 for it built): `pulsar --layout compact` is the lab face at 800 × 480 — a rail of sections, finger-sized cells, a strip
 with a fine step and a MOD sheet of sources to tap. `[x]` 46 presets made of wavetables (user request: "especially

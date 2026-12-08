@@ -5111,24 +5111,22 @@ static void test_pulsars_face_is_the_lab()
     assert(f->setEquation("osc1.position", "vel*0.5 + pitch*0.2"));
     r.settle();
     assert(f->routeCount("osc1.position") == 2);
-    // macros: four to begin with, one more added — one line
-    assert(f->macroCount() == 4);
+    // macros: four to begin with and "+ Add macro" under them, all in view; one more added — one line
+    assert(f->macroCount() == 4 && f->addMacroRect().w > 0.0 && f->macroScroll() == 0.0);
+    r.click(at(f->addMacroRect()));
+    r.settle();
+    assert(sentLine(r, "set dv_1.macro.count=5") && f->macroCount() == 5);
     {
-        // the list shows four rows: the wheel brings the fifth — "+ Add macro" — into it
+        // six rows now, five in view: the wheel brings the last one in — the rows EASE a row on (R-UI-36b), caught mid-way
         const artboard::Rect m1 = at(f->macroBarRect(1));
-        assert(f->addMacroRect().w <= 0.0 && f->macroScroll() == 0.0);
         r.app->wheel(cx(m1), cy(m1), 1.0, false, false, false);
         r.frame();
         r.frame();
         if (f->macroScroll() == 0.0) { r.app->wheel(cx(m1), cy(m1), -2.0, false, false, false); r.frame(); r.frame(); }
-        assert(f->macroScroll() > 0.0 && f->macroScroll() < 1.0);   // R-UI-36b: the rows EASE a row on — caught mid-way
+        assert(f->macroScroll() > 0.0 && f->macroScroll() < 1.0);
         r.settle();
-        assert(f->macroScroll() == 1.0);
+        assert(f->macroScroll() == 1.0 && f->addMacroRect().w > 0.0);
     }
-    assert(f->addMacroRect().w > 0.0);
-    r.click(at(f->addMacroRect()));
-    r.settle();
-    assert(sentLine(r, "set dv_1.macro.count=5") && f->macroCount() == 5);
     // R-INST-19: a macro's name tapped is typed — ONE `device label` line, the name the song's
     assert(f->macroName(2) == "macro 2" && f->macroNameRect(2).w > 0.0);
     r.click(at(f->macroNameRect(2)));
