@@ -2,6 +2,7 @@
 #include "../plughost/PlugShared.h"
 #include "Plugins.h"
 #include <atomic>
+#ifndef _WIN32 // R-VST-6 hosts out of process with POSIX spawn, eventfds and shared memory; Windows has no helper yet
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -16,11 +17,13 @@
 #include <unistd.h>
 
 extern char **environ;
+#endif
 
 namespace arstro
 {
 namespace solaris_host
 {
+#ifndef _WIN32
     namespace
     {
         using plughost::Shared;
@@ -335,5 +338,12 @@ namespace solaris_host
         if (!p->start(bundle, uid, rate, maxBlock, err)) return nullptr;
         return p;
     }
+#else
+    std::unique_ptr<solaris::IPluginInstance> loadPlugin(const std::string &, const std::string &, double, int, std::string &err)
+    {
+        err = "other makers' plugins are not hosted on Windows yet (solaris-plughost is Linux-only)";
+        return nullptr;
+    }
+#endif
 }
 }

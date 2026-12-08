@@ -60,25 +60,25 @@ endif()
 # Unix line socket that moves lines and never parses them — linked, not copied, as R-UI-4 reuses
 # cosmo's widgets); ControlLog.cpp gives it the one log symbol it needs from cosmo's host, and
 # ControlServer is the Solaris half: each line to dispatchText, each answer framed. GTK-free, so the
-# tests drive it with no window (tests/faces).
-if(UNIX)
-  add_library(solaris_control STATIC
-    ControlServer.cpp
-    ControlLog.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../cosmo/ControlChannel.cpp)
-  target_include_directories(solaris_control PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-  target_link_libraries(solaris_control PUBLIC solaris_core)
-  # R-AGENT-3: the user's agent as a process. cosmo's ProcessAssistant, COMPILED IN PLACE with Solaris's
-  # profile (AgentRunner.cpp); cosmo's include root is PRIVATE, so no header of cosmo's can shadow one
-  # of the window's. Needs arstro_ntwb's Json, as cosmo's does.
-  if(TARGET arstro_ntwb)
-    target_sources(solaris_control PRIVATE
-      AgentRunner.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/../../cosmo/AssistProcess.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/../../cosmo/HttpLite.cpp)
-    target_include_directories(solaris_control PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../cosmo)
-    target_link_libraries(solaris_control PRIVATE arstro_ntwb)
-    target_compile_definitions(solaris_control PUBLIC SOLARIS_HAVE_AGENT=1
-      PRIVATE SOLARIS_SKILLS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../.claude/skills")
-  endif()
+# tests drive it with no window (tests/faces). Built on Windows too: there the channel's open() refuses
+# with its reason (cosmo/ControlChannel.cpp has no named pipe yet), so `solaris --control` says why.
+add_library(solaris_control STATIC
+  ControlServer.cpp
+  ControlLog.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../../cosmo/ControlChannel.cpp)
+target_include_directories(solaris_control PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(solaris_control PUBLIC solaris_core)
+# R-AGENT-3: the user's agent as a process. cosmo's ProcessAssistant, COMPILED IN PLACE with Solaris's
+# profile (AgentRunner.cpp); cosmo's include root is PRIVATE, so no header of cosmo's can shadow one
+# of the window's. Needs arstro_ntwb's Json, as cosmo's does.
+if(TARGET arstro_ntwb AND UNIX) # the agent process: POSIX spawn and pipes
+  target_sources(solaris_control PRIVATE
+    AgentRunner.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../cosmo/AssistProcess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../cosmo/HttpLite.cpp)
+  target_include_directories(solaris_control PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../cosmo)
+  target_link_libraries(solaris_control PRIVATE arstro_ntwb)
+  target_compile_definitions(solaris_control PUBLIC SOLARIS_HAVE_AGENT=1
+    PRIVATE SOLARIS_SKILLS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../.claude/skills")
 endif()
+

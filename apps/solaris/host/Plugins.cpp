@@ -7,12 +7,14 @@
 #include <cstring>
 #include <fcntl.h>
 #include <filesystem>
+#ifndef _WIN32 // the helper is spawned and read through a pipe; Windows has no helper yet (R-VST-6)
 #include <poll.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 extern char **environ;
+#endif
 namespace fs = std::filesystem;
 
 namespace arstro
@@ -58,6 +60,7 @@ namespace solaris_host
 #endif
     }
 
+#ifndef _WIN32
     namespace
     {
         /** One bundle read by the helper: its lines, or why not. */
@@ -119,8 +122,15 @@ namespace solaris_host
         }
     }
 
+#endif
+
     bool scanPlugins(const std::vector<std::string> &dirs, std::vector<solaris::PluginModel> &out, std::vector<std::string> &problems, std::string &err)
     {
+#ifdef _WIN32
+        (void)dirs; (void)out; (void)problems;
+        err = "other makers' plugins are not hosted on Windows yet (solaris-plughost is Linux-only)";
+        return false;
+#else
         const std::string helper = plughostPath();
         if (helper.empty() || access(helper.c_str(), X_OK) != 0) { err = "this build has no plugin host (solaris-plughost: the VST3 SDK was not found)"; return false; }
         std::vector<std::string> bundles;
@@ -145,6 +155,7 @@ namespace solaris_host
             if (!readBundle(helper, b, out, why)) problems.push_back(fs::path(b).filename().string() + ": " + why);
         }
         return true;
+#endif
     }
 }
 }

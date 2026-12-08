@@ -21,6 +21,12 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
+# MinGW's <cmath> hides M_PI and friends under strict -std=c++17 (CMAKE_CXX_EXTENSIONS OFF)
+# unless this is defined; the DSP library and Solaris use them throughout.
+if(WIN32)
+  add_compile_definitions(_USE_MATH_DEFINES)
+endif()
+
 option(ARSTRO_BUILD_COSMO "Build the cosmo photo editor GUI" ON)
 option(ARSTRO_BUILD_INTERSTELLAR "Build Interstellar (interstellar_core, interstellar-cc, GUI)" ON)
 option(ARSTRO_BUILD_SOLARIS "Build Solaris (the DAW: solaris_model, engine, core, solaris-cc, GUI)" ON)
@@ -56,6 +62,14 @@ add_subdirectory(core/Mcp)
 # arstro_kitchen_sink and arstro_piano_demo executables (selectable/launchable
 # targets) and a `demo` convenience target that renders the piano showcase WAV.
 if(ARSTRO_BUILD_DSP)
+  # The submodule must be at the commit this tree records: after a pull without
+  # `git submodule update`, its older checkout lacks headers the instruments include
+  # (device/Device.h, instrument/Instrument.h) and the build fails file by file.
+  if(NOT EXISTS "${CMAKE_SOURCE_DIR}/core/DigitalSignalProcessing/src/device/Device.h")
+    message(FATAL_ERROR "core/DigitalSignalProcessing is missing or out of date. Run:\n"
+                        "  git submodule update --init --recursive\n"
+                        "then configure again.")
+  endif()
   add_subdirectory(core/DigitalSignalProcessing)
 endif()
 
