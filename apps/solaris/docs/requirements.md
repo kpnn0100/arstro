@@ -4817,6 +4817,15 @@ or its deck in Solaris's window): `test_an_instruments_face_is_an_analog_panel`,
 `test_pulsars_window_is_the_standalones`, `test_presets_in_the_window` — that face is tested in
 `plugins/tests/editorTests.cpp` and the standalone's `appTests.cpp`.
 
+**R-UI-36a (2026-12-08).** `PulsarLab`: `setPresets(PulsarHost *)` (Solaris's `SolarisPulsarHost`), `reloadPresets`
+(folders: Init first, then by name; presets by name; what plays is kept by NAME, since a save changes the machine's
+list and no model revision brings it), `stepPreset` (the playing preset's folder, stopping at its ends), `savePreset`
+/ `saveAs` (the default's and a shipped name refused), the browser (`paintBrowser`; while open only it and the bar
+answer). `DevicePanel::layout` scales the face by min(1, W / 1180, bodyH / 640); `WindowLayer::layout` sizes the lab's
+window to the layer each frame. Test: `test_pulsars_face_is_the_lab` — the browser mid-fade, a row's line, a step
+forward and back and none past the folder's first, Save on a shipped preset asking a name, the refusals, Save As then
+Save (`--replace`), and in a 1000 × 620 app the face at 0.823, 971 × 527, whole inside, a control still found.
+
 ### DR-MIX-21 The dock's cards fit its height (R-MIX-21, 2026-12-03)
 
 `MixerDock.cpp` `geoOf(x, w, by, bh, hit)`: `kRackBand` 154, `kFullBody` 332; `rackH = clamp(bh − 178, 0, 154)`, every

@@ -17,6 +17,11 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-08 (the lab's presets; a window it fits).** `[x]` R-UI-36a (user request after seeing the lab): the bar's
+previous · name · next · save · save as; the name's browser of folders; a step within the folder in its listed order;
+the default and shipped presets never written over; the face scaled down into a window kept inside the app. NEXT:
+the user's test.
+
 **2026-12-08 (Pulsar's lab face).** `[x]` REQ-pulsar-17…19, R-UI-36 (the user accepted the page on localhost): in
 Solaris Pulsar is one flat page — sources, filter, amp, modulation, an effects rack, the selected control — where a
 right-click, a dropped source and a typed equation write the same matrix route; macros to twenty, vel and pitch as

@@ -185,6 +185,7 @@ namespace solaris_ui
         std::shared_ptr<TruePositionEditor> mPosition; // R-UI-28
         std::shared_ptr<SolarisPositionAccess> mPositionAccess;
         std::shared_ptr<PulsarLab> mLab;     // R-UI-36
+        size_t mLabPresets = 0;
         std::shared_ptr<PrismEditor> mPrism; // R-UI-29
         std::shared_ptr<SolarisPrismAccess> mPrismAccess;
         std::shared_ptr<EntangleEditor> mEntangle; // R-UI-31

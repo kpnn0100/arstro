@@ -2066,6 +2066,18 @@ a process is the host's (law 12).
   page, `voice` a sheet of what the page leaves out. The last change is lit (R-WIN-2); a bound parameter says its
   binding, is drawn where it plays and takes no drag (R-MIX-16). The plugin's editor and the standalone keep the
   machine face until asked.
+- **R-UI-36a The lab's presets, and a window it always fits** ✅ (DR-UI-36) (user request, 2026-12-08: *"presets
+  should show pop up that have folder to choose preset that is in folder like before — have button to move to next
+  preset in the folder (make sure this order is correct) — need button to save and save as, can not overide default
+  preset — right now the UI is too big it exceed the windows, make sure no content is hidden because windows size"*).
+  The top bar carries previous · the preset's name · next · save · save as. The name opens a browser over the page
+  (it fades): FOLDERS on the left — the default's first, then by name, each with its count — and the presets of the
+  one chosen on the right, by name; a row is ONE `preset load`. A step loads the next or the previous of the PLAYING
+  preset's folder in that listed order and stops at the folder's ends. Save writes over the user's own preset; the
+  default (Init) and a shipped preset are NEVER written over — Save asks for a name there, and Save As refuses the
+  default's and a shipped preset's names, saying why in the bar. The window is the design's size where the app has
+  room and smaller where it has not: the face is SCALED down into it (never up), the window kept whole inside the
+  app — no control is ever outside it.
 - **R-UI-18 Small things the frames showed** (UI audit from rendered frames, 2026-11-17). (a) The
   Settings sheet is `min(900, the window − 64)` wide and `min(700, the window − 64)` high (it was a
   fixed 720 × 520, which cut its rows' hints off with the window's room unused); a hint that still

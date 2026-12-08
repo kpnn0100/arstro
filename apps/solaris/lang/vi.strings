@@ -708,7 +708,6 @@
 "no free route: all 32 are in use" = "hết đường điều biến: cả 32 đang dùng";
 "not understood: {1}" = "không hiểu: {1}";
 "octave" = "quãng tám";
-"presets" = "mẫu âm";
 "shape" = "dạng sóng";
 "sync" = "đồng bộ";
 "this control cannot be modulated" = "núm này không điều biến được";
@@ -773,3 +772,7 @@
 "2 bar" = "2 bar";
 "free" = "free";
 "out" = "out";
+"save" = "lưu";
+"save as" = "lưu thành";
+"Init is the default: save under another name" = "Init là mẫu gốc: hãy lưu với tên khác";
+"a factory preset has that name: save under another" = "đã có mẫu mặc định mang tên đó: hãy lưu với tên khác";

@@ -17,6 +17,7 @@
 #pragma once
 #include "../../../app/Theme.h"
 #include "AppModel.h"
+#include "PulsarDeck.h" // PulsarHost, PulsarPreset: where presets come from and go
 #include "../../../../cosmo/widgets/ContextMenu.h"
 #include <functional>
 #include <map>
@@ -49,6 +50,29 @@ namespace solaris_ui
         static constexpr double kTurnPx = 160.0;            // a drag this far is the whole turn; Shift is five times finer
 
         explicit PulsarLab(PulsarLabHost host);
+        /** Where its presets come from and go (Solaris's: `preset load` / `preset save`); none: the bar says so. */
+        void setPresets(PulsarHost *presets) { mPresetHost = presets; reloadPresets(); }
+        void reloadPresets();
+        // ── presets (R-UI-36a): a bar — previous · the name (it opens the browser) · next · Save · Save As — and a
+        //    browser of FOLDERS and the presets in the one chosen. A step moves within the playing preset's folder, in
+        //    the order the browser lists it, and stops at its ends. Save writes over the user's own; the default and a
+        //    shipped preset are never written over — Save is Save As for them, and Save As refuses their names.
+        std::string presetName() const { return mPresetName; }
+        std::string presetError() const { return mPresetError; }
+        artboard::Rect presetStepRect(int dir) const;
+        artboard::Rect presetNameRect() const;
+        artboard::Rect saveRect(int which) const;                      // 0 Save · 1 Save As
+        bool browserOpen() const { return mBrowserOn; }
+        double browserAmount() const { return mBrowser.value(); }      // LIVE
+        int folderCount() const { return (int)mCats.size(); }
+        std::string folderName(int k) const { return k >= 0 && k < (int)mCats.size() ? mCats[(size_t)k] : std::string(); }
+        int folder() const { return mCat; }
+        std::vector<std::string> folderPresets(int k) const;           // in the order listed
+        artboard::Rect folderRect(int k) const;
+        artboard::Rect presetRowRect(const std::string &name) const;   // empty: not in the folder shown (or scrolled away)
+        bool stepPreset(int dir);
+        bool savePreset();                                             // false: it asked for a name instead (Save As)
+        bool saveAs(const std::string &name);                          // false: refused, `presetError` says why
         /** `bindings`: the song's formulas and automations — a parameter one decides is drawn where it PLAYS and takes no drag. */
         void bind(const solaris::DeviceModel &d, const std::vector<solaris::BindingModel> &bindings = {});
         double litAmount(const std::string &param) const;             // LIVE: the last change's light (R-WIN-2)
@@ -106,7 +130,7 @@ namespace solaris_ui
         struct Hit
         {
             enum Kind { Dial, Slider, Step, Name, Choice, EnvTab, LfoTab, Chip, MacroBar, AddMacro, LfoScreen, Sync, RackRow, RackSwitch, RackRemove,
-                        AddEffect, TermBar, TermRemove, Equation, Help, Voice, Presets } kind;
+                        AddEffect, TermBar, TermRemove, Equation, Help, Voice, Presets, PresetStep, Save, SaveAs, Folder, PresetRow } kind;
             artboard::Rect r;
             std::string a;      // a parameter, a source, a slot
             int i = 0;
@@ -142,6 +166,16 @@ namespace solaris_ui
         std::vector<artboard::Point> lfoPoints(int k) const;
 
         PulsarLabHost mHost;
+        PulsarHost *mPresetHost = nullptr;
+        std::vector<PulsarPreset> mPresets;
+        std::vector<std::string> mCats;
+        std::string mPresetName = "Init", mPresetError;
+        int mPreset = -1, mCat = 0, mPresetScroll = 0;
+        bool mBrowserOn = false;
+        artboard::AnimatedProperty mBrowser{0.0};
+        std::vector<int> inFolder(int k) const;
+        bool loadPreset(int index);
+        void paintBrowser(artboard::IRenderTarget &t) const;
         std::map<std::string, Prm> mP;
         std::vector<std::string> mOrder;             // the parameters in the model's order
         std::vector<solaris::TableModel> mTables;

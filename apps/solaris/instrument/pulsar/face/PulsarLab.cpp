@@ -53,6 +53,9 @@ namespace solaris_ui
         const Rect kEq{802.0, 504.0, 170.0, 58.0};
         const Rect kRange{984.0, 504.0, 184.0, 100.0};
         const Rect kVoiceSheet{300.0, 46.0, 580.0, 262.0};
+        const Rect kPrev{268.0, 7.0, 24.0, 26.0}, kName{292.0, 7.0, 176.0, 26.0}, kNext{468.0, 7.0, 24.0, 26.0}, kSave{500.0, 7.0, 48.0, 26.0}, kSaveAs{552.0, 7.0, 64.0, 26.0};
+        const Rect kBrowser{268.0, 37.0, 430.0, 312.0};
+        constexpr double kFolderW = 150.0, kBrowseRow = 22.0;
 
         struct Slot { const char *prefix, *title; };
         const Slot kRack[] = {{"dist", "Distortion"}, {"crush", "Crusher"}, {"vowel", "Vowel"}, {"fxfilter", "FX Filter"}, {"comp", "Multiband"},
@@ -422,15 +425,163 @@ namespace solaris_ui
         return out;
     }
 
+    // ── presets ─────────────────────────────────────────────────────────────────────────────
+
+    void PulsarLab::reloadPresets()
+    {
+        // what plays is known by its NAME: a preset just saved is in the host's list only once the host has read it again
+        const std::string playing = mPreset >= 0 && mPreset < (int)mPresets.size() ? mPresets[(size_t)mPreset].name : mPresetName;
+        mPresets = mPresetHost ? mPresetHost->presets() : std::vector<PulsarPreset>();
+        bool hasInit = false;
+        for (const auto &q : mPresets) hasInit |= q.init;
+        if (mPresetHost && !hasInit)
+        {
+            PulsarPreset init; // the default is always there to go back to (R-PRESET-4)
+            init.name = "Init"; init.init = true;
+            mPresets.insert(mPresets.begin(), init);
+        }
+        mCats.clear();
+        for (auto &q : mPresets)
+        {
+            if (q.category.empty()) q.category = q.init ? "Init" : "User";
+            if (std::find(mCats.begin(), mCats.end(), q.category) == mCats.end()) mCats.push_back(q.category);
+        }
+        // the default's folder first, then by name — and in a folder, by name: the order a step walks
+        std::sort(mCats.begin(), mCats.end(), [](const std::string &a, const std::string &b) { return a == "Init" ? b != "Init" : b == "Init" ? false : a < b; });
+        std::stable_sort(mPresets.begin(), mPresets.end(), [](const PulsarPreset &a, const PulsarPreset &b) { return a.name < b.name; });
+        mPreset = -1;
+        for (int i = 0; i < (int)mPresets.size(); ++i)
+            if (!playing.empty() && mPresets[(size_t)i].name == playing) mPreset = i;
+        if (mPreset < 0 && mPresetHost && mPresetName == "Init") mPresetName = mPresetHost->startName();
+        if (mCat >= (int)mCats.size()) mCat = 0;
+    }
+    std::vector<int> PulsarLab::inFolder(int k) const
+    {
+        std::vector<int> out;
+        if (k < 0 || k >= (int)mCats.size()) return out;
+        for (int i = 0; i < (int)mPresets.size(); ++i)
+            if (mPresets[(size_t)i].category == mCats[(size_t)k]) out.push_back(i);
+        return out;
+    }
+    std::vector<std::string> PulsarLab::folderPresets(int k) const
+    {
+        std::vector<std::string> out;
+        for (int i : inFolder(k)) out.push_back(mPresets[(size_t)i].name);
+        return out;
+    }
+    bool PulsarLab::loadPreset(int index)
+    {
+        if (!mPresetHost || index < 0 || index >= (int)mPresets.size()) return false;
+        std::string shown, err;
+        if (!mPresetHost->loadPreset(mPresets[(size_t)index], shown, err)) { mPresetError = mPresets[(size_t)index].name + ": " + err; return false; }
+        mPreset = index;
+        mPresetName = shown.empty() ? mPresets[(size_t)index].name : shown;
+        mPresetError.clear();
+        for (int k = 0; k < (int)mCats.size(); ++k)
+            if (mCats[(size_t)k] == mPresets[(size_t)index].category) mCat = k;
+        return true;
+    }
+    bool PulsarLab::stepPreset(int dir)
+    {
+        // within the playing preset's folder (the one shown when none plays), in the listed order; it stops at the ends
+        reloadPresets();
+        int folder = mCat;
+        if (mPreset >= 0)
+            for (int k = 0; k < (int)mCats.size(); ++k)
+                if (mCats[(size_t)k] == mPresets[(size_t)mPreset].category) folder = k;
+        const auto in = inFolder(folder);
+        if (in.empty()) return false;
+        const auto at = std::find(in.begin(), in.end(), mPreset);
+        int next;
+        if (at == in.end()) next = dir > 0 ? 0 : (int)in.size() - 1;
+        else next = (int)(at - in.begin()) + (dir > 0 ? 1 : -1);
+        if (next < 0 || next >= (int)in.size()) return false;
+        const bool ok = loadPreset(in[(size_t)next]);
+        layout();
+        return ok;
+    }
+    bool PulsarLab::saveAs(const std::string &raw)
+    {
+        std::string name = raw;
+        const auto a = name.find_first_not_of(' '), b = name.find_last_not_of(' ');
+        name = a == std::string::npos ? std::string() : name.substr(a, b - a + 1);
+        if (!mPresetHost || name.empty()) return false;
+        bool mine = false;
+        for (const auto &q : mPresets)
+        {
+            if (q.name != name) continue;
+            if (q.init) { mPresetError = tr(N_("Init is the default: save under another name")); return false; }
+            if (q.factory) { mPresetError = tr(N_("a factory preset has that name: save under another")); return false; }
+            mine = true;
+        }
+        if (name == "Init") { mPresetError = tr(N_("Init is the default: save under another name")); return false; }
+        std::string err;
+        if (!mPresetHost->savePreset(name, mine, err)) { mPresetError = err; return false; } // the user's own of that name: written over
+        mPresetError.clear();
+        mPresetName = name;
+        mPreset = -1; // what plays now is the one just named (found by that name once the host lists it)
+        reloadPresets();
+        for (int i = 0; i < (int)mPresets.size(); ++i)
+            if (mPresets[(size_t)i].name == name && !mPresets[(size_t)i].factory) mPreset = i;
+        if (mPreset >= 0)
+            for (int k = 0; k < (int)mCats.size(); ++k)
+                if (mCats[(size_t)k] == mPresets[(size_t)mPreset].category) mCat = k;
+        layout();
+        return true;
+    }
+    bool PulsarLab::savePreset()
+    {
+        reloadPresets(); // (a save changes the machine's presets, not the song: no model change brings the list — read now)
+        const PulsarPreset *cur = mPreset >= 0 && mPreset < (int)mPresets.size() ? &mPresets[(size_t)mPreset] : nullptr;
+        if (cur && !cur->init && !cur->factory) return saveAs(cur->name); // the user's own: written over
+        // the default and the shipped are never written over: a copy, named
+        if (mHost.ask)
+        {
+            const Point at = worldTransform().apply(Point{kSaveAs.x, kSaveAs.bottom()});
+            mHost.ask(cur && !cur->init ? cur->name + " 2" : std::string("My Sound"), at, [this](const std::string &typed) { if (!typed.empty()) saveAs(typed); });
+        }
+        return false;
+    }
+    Rect PulsarLab::presetStepRect(int dir) const { return dir < 0 ? kPrev : kNext; }
+    Rect PulsarLab::presetNameRect() const { return kName; }
+    Rect PulsarLab::saveRect(int which) const { return which == 0 ? kSave : kSaveAs; }
+    Rect PulsarLab::folderRect(int k) const
+    {
+        for (const auto &h : mHits)
+            if (h.kind == Hit::Folder && h.i == k) return h.r;
+        return Rect{};
+    }
+    Rect PulsarLab::presetRowRect(const std::string &name) const
+    {
+        for (const auto &h : mHits)
+            if (h.kind == Hit::PresetRow && h.a == name) return h.r;
+        return Rect{};
+    }
+
     // ── where things are ────────────────────────────────────────────────────────────────────
 
     void PulsarLab::layout()
     {
         mHits.clear();
-        add(Hit::Presets, Rect{268.0, 7.0, 210.0, 26.0});
+        add(Hit::PresetStep, kPrev, std::string(), -1);
+        add(Hit::Presets, kName);
+        add(Hit::PresetStep, kNext, std::string(), 1);
+        add(Hit::Save, kSave);
+        add(Hit::SaveAs, kSaveAs);
         add(Hit::Voice, Rect{1082.0, 7.0, 54.0, 26.0});
         add(Hit::Help, Rect{1142.0, 7.0, 26.0, 26.0});
         if (mHelpOn) return; // the tutorial is over everything: only its own key answers
+        if (mBrowserOn)
+        {
+            // the browser is over the page: its folders, the presets of the one chosen — and nothing under it answers
+            for (int k = 0; k < (int)mCats.size() && k < 13; ++k) add(Hit::Folder, Rect{kBrowser.x, kBrowser.y + 6.0 + k * kBrowseRow, kFolderW, kBrowseRow}, mCats[(size_t)k], k);
+            const auto in = inFolder(mCat);
+            const int shown = (int)((kBrowser.h - 12.0) / kBrowseRow);
+            mPresetScroll = std::clamp(mPresetScroll, 0, std::max(0, (int)in.size() - shown));
+            for (int k = 0; k < shown && k + mPresetScroll < (int)in.size(); ++k)
+                add(Hit::PresetRow, Rect{kBrowser.x + kFolderW, kBrowser.y + 6.0 + k * kBrowseRow, kBrowser.w - kFolderW, kBrowseRow}, mPresets[(size_t)in[(size_t)(k + mPresetScroll)]].name, in[(size_t)(k + mPresetScroll)]);
+            return;
+        }
         if (mVoiceOn)
         {
             const auto vp = voiceParams();
@@ -639,6 +790,7 @@ namespace solaris_ui
             p.lit.update(nowMs);
         }
         mHelp.update(nowMs);
+        mBrowser.update(nowMs);
         mVoice.update(nowMs);
         mDropLight.update(nowMs);
     }
@@ -874,9 +1026,32 @@ namespace solaris_ui
         case Gesture::Type::Click:
         {
             const Hit *h = hitAt(local);
+            auto browse = [&](bool on) {
+                mBrowserOn = on;
+                mBrowser.animateTo(on ? 1.0 : 0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, mNow);
+                if (on) { reloadPresets(); mPresetScroll = 0; if (mPreset >= 0) for (int k = 0; k < (int)mCats.size(); ++k) if (mCats[(size_t)k] == mPresets[(size_t)mPreset].category) mCat = k; }
+                layout();
+            };
+            if (mBrowserOn && (!h || (h->kind != Hit::Folder && h->kind != Hit::PresetRow && h->kind != Hit::Presets && h->kind != Hit::PresetStep &&
+                                      h->kind != Hit::Save && h->kind != Hit::SaveAs)))
+            {
+                browse(false); // a click anywhere else lets it go, and does nothing more
+                return true;
+            }
             if (!h) return true;
             switch (h->kind)
             {
+            case Hit::PresetStep: stepPreset(h->i); break;
+            case Hit::Folder: mCat = h->i; mPresetScroll = 0; layout(); break;
+            case Hit::PresetRow: if (loadPreset(h->i)) browse(false); break;
+            case Hit::Save: savePreset(); break;
+            case Hit::SaveAs:
+                if (mHost.ask && mPresetHost)
+                {
+                    const PulsarPreset *cur = mPreset >= 0 && mPreset < (int)mPresets.size() ? &mPresets[(size_t)mPreset] : nullptr;
+                    mHost.ask(cur && !cur->init ? cur->name + " 2" : std::string("My Sound"), g.pos, [this](const std::string &typed) { if (!typed.empty()) saveAs(typed); });
+                }
+                break;
             case Hit::Step: setChoice(h->a, choice(h->a) + h->i); break;
             case Hit::Choice: setChoice(h->a, h->i); break;
             case Hit::Name:
@@ -953,7 +1128,10 @@ namespace solaris_ui
                 mHelp.animateTo(0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, mNow);
                 layout();
                 break;
-            case Hit::Presets: if (mHost.presets) mHost.presets(g.pos); break;
+            case Hit::Presets:
+                if (mPresetHost) browse(!mBrowserOn);
+                else if (mHost.presets) mHost.presets(g.pos);
+                break;
             default: break;
             }
             return true;
@@ -999,7 +1177,8 @@ namespace solaris_ui
         case Gesture::Type::Scroll:
         {
             const int step = g.delta.y > 0 ? -1 : g.delta.y < 0 ? 1 : 0;
-            if (kMacroList.contains(local)) { mMacroScroll += step; layout(); }
+            if (mBrowserOn) { if (kBrowser.contains(local)) { mPresetScroll += step * 3; layout(); } }
+            else if (kMacroList.contains(local)) { mMacroScroll += step; layout(); }
             else if (kRackList.contains(local)) { mRackScroll += step; layout(); }
             return true;
         }
@@ -1396,9 +1575,17 @@ namespace solaris_ui
         text(t, "PULSAR", 16.0, 25.5, 14.0, font::sansSemiBold(), cText(), 4.6);
         text(t, tr(N_("WAVETABLE SYNTHESIZER")), 118.0, 25.0, 9.0, font::sans(), cMuted(), 1.2);
         {
-            const Rect pr{268.0, 7.0, 210.0, 26.0}, vr = voiceRect(), hr = helpRect();
-            stroke(t, pr, cLine());
-            textC(t, tr(N_("presets")), pr.x + pr.w * 0.5, pr.y + 17.0, 10.5, font::mono(), cText());
+            const Rect vr = voiceRect(), hr = helpRect();
+            const PulsarPreset *cur = mPreset >= 0 && mPreset < (int)mPresets.size() ? &mPresets[(size_t)mPreset] : nullptr;
+            stroke(t, Rect{kPrev.x, kPrev.y, kNext.right() - kPrev.x, kPrev.h}, mBrowserOn ? cText() : cLine());
+            tri(t, kPrev.x + 12.0, kPrev.y + 13.0, -1, cMuted());
+            tri(t, kNext.x + 12.0, kNext.y + 13.0, 1, cMuted());
+            const std::string shown = !mPresetError.empty() ? mPresetError : mPresetName;
+            textC(t, textfit::ellipsize(t, shown, kName.w - 8.0, 10.5, font::mono()), kName.x + kName.w * 0.5, kName.y + 17.0, 10.5, font::mono(), mPresetError.empty() ? cText() : cLevel());
+            stroke(t, kSave, cLine());
+            textC(t, tr(N_("save")), kSave.x + kSave.w * 0.5, kSave.y + 17.0, 10.0, font::mono(), cur && !cur->init && !cur->factory ? cText() : cMuted());
+            stroke(t, kSaveAs, cLine());
+            textC(t, tr(N_("save as")), kSaveAs.x + kSaveAs.w * 0.5, kSaveAs.y + 17.0, 10.0, font::mono(), cText());
             stroke(t, vr, mVoiceOn ? cText() : cLine());
             textC(t, tr(N_("voice")), vr.x + vr.w * 0.5, vr.y + 17.0, 10.0, font::mono(), mVoiceOn ? cText() : cMuted());
             stroke(t, hr, mHelpOn ? cText() : cLine());
@@ -1617,7 +1804,38 @@ namespace solaris_ui
             text(t, label, chip.x + 16.0, chip.y + 13.0, 10.0, font::mono(), cText());
         }
         paintVoice(t);
+        paintBrowser(t);
         paintHelp(t);
+    }
+
+    void PulsarLab::paintBrowser(IRenderTarget &t) const
+    {
+        const double a = mBrowser.value();
+        if (a <= 0.001) return;
+        t.pushLayer(a);
+        fill(t, kBrowser, cPanel());
+        stroke(t, kBrowser, cText());
+        line(t, kBrowser.x + kFolderW + 0.5, kBrowser.y, kBrowser.x + kFolderW + 0.5, kBrowser.bottom(), cLine());
+        const std::string playing = mPreset >= 0 && mPreset < (int)mPresets.size() ? mPresets[(size_t)mPreset].name : std::string();
+        if (mBrowserOn)
+            for (const auto &h : mHits)
+            {
+                if (h.kind == Hit::Folder)
+                {
+                    const bool on = h.i == mCat;
+                    if (on) fill(t, Rect{h.r.x + 1.0, h.r.y, h.r.w - 1.0, h.r.h}, cText());
+                    text(t, textfit::ellipsize(t, h.a, h.r.w - 44.0, 10.5, font::sans()), h.r.x + 10.0, h.r.y + 15.0, 10.5, font::sans(), on ? cBg() : cText());
+                    textR(t, std::to_string(inFolder(h.i).size()), h.r.right() - 8.0, h.r.y + 15.0, 9.0, font::mono(), on ? cBg() : cDim());
+                }
+                else if (h.kind == Hit::PresetRow)
+                {
+                    const bool on = h.a == playing;
+                    if (on) fill(t, Rect{h.r.x + 1.0, h.r.y, 2.0, h.r.h}, cLevel());
+                    text(t, textfit::ellipsize(t, h.a, h.r.w - 70.0, 10.5, font::mono()), h.r.x + 12.0, h.r.y + 15.0, 10.5, font::mono(), on ? cText() : cMuted());
+                    if (h.i >= 0 && h.i < (int)mPresets.size() && mPresets[(size_t)h.i].factory) textR(t, tr(N_("factory")), h.r.right() - 10.0, h.r.y + 15.0, 8.5, font::sans(), cDim());
+                }
+            }
+        t.popLayer();
     }
 }
 }

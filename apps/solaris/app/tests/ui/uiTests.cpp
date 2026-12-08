@@ -5050,7 +5050,13 @@ static void test_pulsars_face_is_the_lab()
     // R-UI-36: Pulsar in Solaris is the lab face — one page; a control turned is one line; a source dropped on a control,
     // the right-click and the equation write the same route; macros are added; the rack is reordered; the tutorial fades
     sltest::Rig r("ui-lab", 1440, 900);
+    // its presets: four shipped ones in two folders
+    std::filesystem::remove_all(r.dir + "/presets");
+    std::filesystem::create_directories(r.dir + "/presets/factory/pulsar");
+    for (const auto &pr : {std::pair<const char *, const char *>{"Deep Sub", "Bass"}, {"Acid Line", "Bass"}, {"Wobble", "Bass"}, {"Glass", "Lead"}})
+        std::ofstream(r.dir + "/presets/factory/pulsar/" + pr.first + ".slpreset") << "arstro-preset = 1\ntype = pulsar\ncategory = " << pr.second << "\nfilter.cutoff = 1800.0\n";
     r.cmd("project new " + r.song("Lab") + ".slp --bpm 140");
+    r.cmd("preset list"); // the folders read afresh
     r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2, dv_1
     r.settle();
     auto &wl = r.app->project().windows();
@@ -5165,7 +5171,92 @@ static void test_pulsars_face_is_the_lab()
     r.settle();
     assert(f->voiceAmount() == 1.0 && f->controlRect("voice.glide").w > 0.0 && f->controlRect("osc1.level").w <= 0.0);
     r.write(r.dir + "/pulsar-lab-voice.png");
-    pass("Pulsar's face is the lab (R-UI-36): one page; a dial dragged is its lines and a shell's value eases in; the cutoff a slider on the plot's axis; a source dropped on a control, and the equation typed, write the same routes; a macro added; the rack listed, switched, reordered and emptied; the LFO's sync a slider and its curve drawn; the tutorial and the voice sheet fade");
+    r.click(at(f->voiceRect()));
+    r.settle();
+    // R-UI-36a: presets — the name opens a browser of FOLDERS (the default's first) and the presets of the one chosen;
+    // it fades — caught mid-way; a row is ONE `preset load`; a step is the next of THAT folder, in the listed order
+    assert(f->voiceAmount() == 0.0 && !f->browserOpen() && f->presetStepRect(1).w > 0.0 && f->saveRect(0).w > 0.0 && f->saveRect(1).w > 0.0);
+    r.click(at(f->presetNameRect()));
+    r.frame();
+    r.frame();
+    assert(f->browserOpen() && f->browserAmount() > 0.0 && f->browserAmount() < 1.0);
+    r.settle();
+    assert(f->browserAmount() == 1.0 && f->folderCount() >= 2 && f->folderName(0) == "Init");
+    int folder = -1;
+    for (int k = 1; k < f->folderCount(); ++k)
+        if (folder < 0 && f->folderPresets(k).size() >= 2) folder = k;
+    assert(folder > 0);
+    const std::vector<std::string> in = f->folderPresets(folder);
+    assert(std::is_sorted(in.begin(), in.end()));                     // by name: the order a step walks
+    r.click(at(f->folderRect(folder)));
+    r.settle();
+    assert(f->folder() == folder && f->presetRowRect(in[0]).w > 0.0 && f->controlRect("osc1.level").w <= 0.0); // nothing under it answers
+    r.click(at(f->presetRowRect(in[0])));
+    r.settle();
+    assert(sentLine(r, "preset load dv_1 \"" + in[0] + "\"") && f->presetName() == in[0] && !f->browserOpen() && f->browserAmount() == 0.0);
+    r.click(at(f->presetStepRect(1)));
+    r.settle();
+    assert(sentLine(r, "preset load dv_1 \"" + in[1] + "\"") && f->presetName() == in[1]);
+    r.click(at(f->presetStepRect(-1)));
+    r.settle();
+    assert(f->presetName() == in[0]);
+    const size_t loads = r.sent.size();
+    r.click(at(f->presetStepRect(-1)));                               // the folder's first: a step back goes nowhere
+    r.settle();
+    assert(f->presetName() == in[0] && r.sent.size() == loads);
+    // Save on a shipped preset never writes over it: it asks for a name (Save As); the default's and a shipped
+    // preset's names are refused, saying so; the user's own is saved, and Save then writes over THAT — one line each
+    r.click(at(f->saveRect(0)));
+    r.settle();
+    assert(r.app->menu().isRenaming() && r.sent.size() == loads);
+    r.key(27);
+    r.settle();
+    assert(!f->saveAs("Init") && !f->presetError().empty() && !f->saveAs(in[1]) && r.sent.size() == loads);
+    assert(f->saveAs("Lab Test Sound"));
+    r.settle();
+    assert(sentLine(r, "preset save dv_1 \"Lab Test Sound\"") && f->presetName() == "Lab Test Sound" && f->presetError().empty());
+    r.click(at(f->saveRect(0)));
+    r.settle();
+    assert(sentLine(r, "preset save dv_1 \"Lab Test Sound\" --replace"));
+    r.write(r.dir + "/pulsar-lab-saved.png");
+    r.click(at(f->presetNameRect()));
+    r.settle();
+    r.write(r.dir + "/pulsar-lab-browser.png");
+    r.click(at(f->presetNameRect()));
+    r.settle();
+    // R-UI-36a: a window smaller than the face hides nothing — the face is scaled down to the room there is
+    {
+        auto &w = *wl.window("dev:dv_1");
+        assert(f->scaleX.value() == 1.0);
+        r.resize(1000, 620);
+        r.settle();
+        wl.close("dev:dv_1");
+        r.settle();
+        wl.openDevice("dv_1");
+        r.settle();
+        auto *g2 = wl.devicePanel("dv_1")->lab();
+        auto &w2 = *wl.window("dev:dv_1");
+        (void)w;
+        const double sc = g2->scaleX.value();
+        // (the rig's `world` only moves a rect: a scaled face is mapped by both its corners)
+        auto scaled = [&](const artboard::Rect &rc) {
+            const artboard::Point a = g2->worldTransform().apply(artboard::Point{rc.x, rc.y}), b = g2->worldTransform().apply(artboard::Point{rc.right(), rc.bottom()});
+            return artboard::Rect{a.x, a.y, b.x - a.x, b.y - a.y};
+        };
+        const artboard::Rect all = scaled(artboard::Rect{0.0, 0.0, Lab::kW, Lab::kH});
+        std::printf("    in a 1000 x 620 window: the face at %.3f, %.0f x %.0f at (%.0f, %.0f)\n", sc, all.w, all.h, all.x, all.y);
+        assert(sc < 1.0 && sc > 0.5 && g2->scaleY.value() == sc);
+        assert(all.x >= -0.5 && all.y >= -0.5 && all.right() <= 1000.5 && all.bottom() <= 620.5); // all of it inside the app's window
+        const artboard::Rect win = world(w2, artboard::Rect{0.0, 0.0, w2.width.value(), w2.height.value()});
+        assert(all.x >= win.x - 0.5 && all.right() <= win.right() + 0.5 && all.bottom() <= win.bottom() + 0.5);
+        // … and a control is still where the pointer finds it
+        const artboard::Rect res = scaled(g2->controlRect("filter.res"));
+        r.click(cx(res), res.y + res.h * 0.3);
+        r.settle();
+        assert(g2->selected() == "filter.res");
+        r.write(r.dir + "/pulsar-lab-small.png");
+    }
+    pass("Pulsar's face is the lab (R-UI-36): one page; a dial dragged is its lines and a shell's value eases in; the cutoff a slider on the plot's axis; a source dropped on a control, and the equation typed, write the same routes; a macro added; the rack listed, switched, reordered and emptied; the LFO's sync a slider and its curve drawn; the tutorial and the voice sheet fade; presets in folders, stepped within a folder in its order, Save never over the default or a shipped one; a small window scales the face, hiding nothing (R-UI-36a)");
 }
 
 static void test_a_sample_is_heard_from_the_browser()

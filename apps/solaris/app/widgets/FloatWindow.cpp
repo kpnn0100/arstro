@@ -522,6 +522,16 @@ namespace solaris_ui
         for (auto &kv : mWindows)
         {
             FloatWindow &w = *kv.second;
+            if (kv.first.rfind("dev:", 0) == 0 && static_cast<DevicePanel &>(w.content()).lab())
+            {
+                // R-UI-36a: Pulsar's lab window is its design's size where there is room and SMALLER where there is not
+                // (the face scales into it) — whole inside the layer either way: nothing of it is ever off the screen
+                const double fw = PulsarLab::kW + 2.0, fh = PulsarLab::kH + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0;
+                const double chrome = fh - PulsarLab::kH, sc = std::min(1.0, std::min(W / fw, (H - chrome) / PulsarLab::kH));
+                w.width.set(std::max(320.0, std::floor(PulsarLab::kW * sc) + 2.0));
+                w.height.set(std::max(200.0, std::floor(PulsarLab::kH * sc) + chrome));
+                w.y.set(std::clamp(w.y.value(), 0.0, std::max(0.0, H - w.height.value())));
+            }
             // a window resized out of the layer comes back inside it (R4)
             w.x.set(std::clamp(w.x.value(), 0.0, std::max(0.0, W - w.width.value())));
             w.y.set(std::clamp(w.y.value(), 0.0, std::max(0.0, H - FloatWindow::kTitleH)));

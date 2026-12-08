@@ -309,6 +309,8 @@ namespace solaris_ui
             };
             h.presets = [this](Point world) { openPresets(world); };
             mLab = std::make_shared<PulsarLab>(std::move(h));
+            mPulsarHost = std::make_shared<SolarisPulsarHost>(*this); // its presets: `preset load` / `preset save` (R-PRESET-1, -4)
+            mLab->setPresets(mPulsarHost.get());
             mLab->bind(d);
             addChild(mLab);
             mBody->visible = false;
@@ -423,7 +425,11 @@ namespace solaris_ui
                 if (x.id == mDevice) { mOwner = s.name; mStrip = s.id; }
         if (mOwner.empty()) mOwner = say("Master"); // words: shown where drawn
         if (mFace) mFace->bind(*d, m.bindings);
-        if (mLab) mLab->bind(*d, m.bindings);
+        if (mLab)
+        {
+            mLab->bind(*d, m.bindings);
+            mLab->reloadPresets(); // the model's list, as it stands (a save, a folder read again)
+        }
         mBody->lastChanged = d->lastChanged;
         for (auto &r : mBody->rows)
             for (const auto &p : d->params)
@@ -466,8 +472,14 @@ namespace solaris_ui
         }
         if (mLab)
         {
-            mLab->x.set(std::max(0.0, std::floor((W - PulsarLab::kW) * 0.5))); // R-UI-36: one size, centred
+            // R-UI-36a: its one design, scaled DOWN to the room there is — a window smaller than the face (a small screen)
+            // hides nothing; never scaled up
+            const double sc = std::min(1.0, std::min(W / PulsarLab::kW, bodyH / PulsarLab::kH));
+            mLab->scaleX.set(sc);
+            mLab->scaleY.set(sc);
+            mLab->x.set(std::max(0.0, std::floor((W - PulsarLab::kW * sc) * 0.5)));
             mLab->y.set(bodyTop());
+
             return;
         }
         if (mDrum)
