@@ -45,7 +45,8 @@ namespace solaris_ui
         // the modulation (280) are narrower beside them, their screens shorter
         constexpr double kColB = 640.0, kColC = 900.0, kSubX = 548.0;
         constexpr double kOscW = 250.0, kOscDial = 55.2;
-        constexpr double kRackW = 250.0, kFxW = 300.0;
+        constexpr double kRackW = 250.0, kFxW = 298.0;   // R-UI-36d: the effects end where the oscillators do (548)
+        constexpr double kMid = 226.0;                    // … and under the sub and the amp the filter runs from that wall to the modulation
         
         
         
@@ -170,14 +171,14 @@ namespace solaris_ui
         std::string suffixOf(const std::string &n) { const auto d = n.rfind('.'); return d == std::string::npos ? n : n.substr(d + 1); }
         std::string prefixOf(const std::string &n) { const auto d = n.find('.'); return d == std::string::npos ? std::string() : n.substr(0, d); }
         // the short names a player reads on the face — words, so the table's (lang/*.strings); named here for the table
-        [[maybe_unused]] const char *const kWords[] = {N_("oct"), N_("semi"), N_("fine"), N_("pos"), N_("width"), N_("uni"), N_("det"), N_("blend"), N_("sprd"), N_("level"), N_("res"), N_("drv"), N_("atk"), N_("dec"), N_("sus"), N_("rel"), N_("vol"), N_("rate"), N_("fbk"), N_("hicut"), N_("thr"), N_("key"), N_("vel"), N_("amt"), N_("env>pos"), N_("cutoff"), N_("tone"), N_("mix"), N_("depth"), N_("size"), N_("time"), N_("bits"), N_("vowel"), N_("ratio"), N_("gain"), N_("low"), N_("high"), N_("glide"), N_("bend"), N_("drift"), N_("pitch"), N_("amp"), N_("fade"), N_("mode"), N_("phase"), N_("tri"), N_("harm"), N_("form"), N_("sqr"), N_("lp24"), N_("lp12"), N_("bp12"), N_("hp12"), N_("4 bar"), N_("2 bar"), N_("free"), N_("out")};
+        [[maybe_unused]] const char *const kWords[] = {N_("noise"), N_("oct"), N_("semi"), N_("fine"), N_("pos"), N_("width"), N_("uni"), N_("det"), N_("blend"), N_("sprd"), N_("level"), N_("res"), N_("drv"), N_("atk"), N_("dec"), N_("sus"), N_("rel"), N_("vol"), N_("rate"), N_("fbk"), N_("hicut"), N_("thr"), N_("key"), N_("vel"), N_("amt"), N_("env>pos"), N_("cutoff"), N_("tone"), N_("mix"), N_("depth"), N_("size"), N_("time"), N_("bits"), N_("vowel"), N_("ratio"), N_("gain"), N_("low"), N_("high"), N_("glide"), N_("bend"), N_("drift"), N_("pitch"), N_("amp"), N_("fade"), N_("mode"), N_("phase"), N_("tri"), N_("harm"), N_("form"), N_("sqr"), N_("lp24"), N_("lp12"), N_("bp12"), N_("hp12"), N_("4 bar"), N_("2 bar"), N_("free"), N_("out")};
         /** A parameter's name on the face: short, lower case (the user: "position -> pos, drive -> drv"). */
         std::string shortName(const std::string &param)
         {
             static const std::pair<const char *, const char *> k[] = {
                 {"octave", "oct"}, {"position", "pos"}, {"unison", "uni"}, {"detune", "det"}, {"spread", "sprd"}, {"resonance", "res"}, {"drive", "drv"},
                 {"attack", "atk"}, {"decay", "dec"}, {"sustain", "sus"}, {"release", "rel"}, {"volume", "vol"}, {"feedback", "fbk"}, {"highcut", "hicut"},
-                {"threshold", "thr"}, {"keytrack", "key"}, {"velocity", "vel"}, {"amount", "amt"}, {"posenv", "env>pos"}, {"noise", "level"}};
+                {"threshold", "thr"}, {"keytrack", "key"}, {"velocity", "vel"}, {"amount", "amt"}, {"posenv", "env>pos"}, {"noise", "noise"}};
             const std::string s = suffixOf(param);
             for (const auto &e : k)
                 if (s == e.first) return tr(e.second);
@@ -619,8 +620,8 @@ namespace solaris_ui
         add(Hit::Voice, Rect{1082.0, 7.0, 54.0, 26.0});
         add(Hit::Help, Rect{1142.0, 7.0, 26.0, 26.0});
         mBar = mHits.size();
-        mPlot = Rect{652.0, 72.0, 236.0, 62.0};
-        mCutoff = Rect{652.0, 134.0, 236.0, 16.0};
+        mPlot = Rect{kSubX + 12.0, kMid + 32.0, kColC - kSubX - 24.0, 80.0};
+        mCutoff = Rect{kSubX + 12.0, kMid + 112.0, kColC - kSubX - 24.0, 16.0};
         mLfoScreen = Rect{912.0, 234.0, 180.0, 84.0};
         mSync = Rect{1098.0, 304.0, 70.0, 14.0};
         mMacroList = Rect{912.0, 346.0, 256.0, 105.0}; // five rows: the four macros a song starts with, and "+ Add macro"
@@ -641,16 +642,16 @@ namespace solaris_ui
         add(Hit::Step, Rect{492.0, 92.0, 20.0, 22.0}, "sub.wave", 1);
         add(Hit::Choice, Rect{kSubX + 8.0, 134.0, 38.0, 18.0}, "sub.octave", 0);
         add(Hit::Choice, Rect{474.0, 134.0, 38.0, 18.0}, "sub.octave", 1);
-        add(Hit::Dial, Rect{kSubX + 8.0, 162.0, 76.0, 60.0}, "sub.level");
-        add(Hit::Dial, Rect{kSubX + 8.0, 384.0, 76.0, 60.0}, "sub.noise");
+        add(Hit::Dial, Rect{kSubX + 4.0, 158.0, 42.0, 60.0}, "sub.level"); // R-UI-36d: the noise is the sub's neighbour, in its block
+        add(Hit::Dial, Rect{kSubX + 46.0, 158.0, 42.0, 60.0}, "sub.noise");
         // 02 filter, 03 amp
         add(Hit::Slider, mCutoff, "filter.cutoff");
-        for (int k = 0; k < 5; ++k) add(Hit::Choice, Rect{mPlot.x + k * mPlot.w / 5.0, 168.0, mPlot.w / 5.0, 22.0}, "filter.mode", k);
-        add(Hit::Dial, Rect{768.0, 192.0, 60.0, 60.0}, "filter.res");
-        add(Hit::Dial, Rect{828.0, 192.0, 60.0, 60.0}, "filter.drive");
+        for (int k = 0; k < 5; ++k) add(Hit::Choice, Rect{kColC - 12.0 - 230.0 + k * 46.0, kMid + 5.0, 46.0, 20.0}, "filter.mode", k); // its type: beside its name
+        add(Hit::Dial, Rect{kColC - 132.0, kMid + 148.0, 60.0, 60.0}, "filter.res");
+        add(Hit::Dial, Rect{kColC - 72.0, kMid + 148.0, 60.0, 60.0}, "filter.drive");
         {
             static const char *names[] = {"amp.attack", "amp.decay", "amp.sustain", "amp.release", "volume"};
-            for (int k = 0; k < 5; ++k) add(Hit::Dial, Rect{652.0 + k * 47.2, 356.0, 47.2, 60.0}, names[k]);
+            for (int k = 0; k < 5; ++k) add(Hit::Dial, Rect{652.0 + k * 47.2, 150.0, 47.2, 60.0}, names[k]);
         }
         // 04 modulation
         add(Hit::Chip, Rect{1066.0, 49.0, 46.0, 18.0}, "vel");
@@ -1780,7 +1781,8 @@ namespace solaris_ui
             textC(t, "?", hr.x + hr.w * 0.5, hr.y + 18.0, 12.0, font::sansSemiBold(), mHelpOn ? cText() : cMuted());
         }
         line(t, 0.0, kTop + 0.5, kW, kTop + 0.5, cLine());
-        line(t, kColB + 0.5, kTop, kColB + 0.5, kBody, cLine());
+        line(t, kColB + 0.5, kTop, kColB + 0.5, kMid, cLine());
+        line(t, kSubX, kMid + 0.5, kColC, kMid + 0.5, cLine());
         line(t, kColC + 0.5, kTop, kColC + 0.5, kBody, cLine());
         line(t, 0.0, kBody + 0.5, kW, kBody + 0.5, cLine());
         line(t, kRackW + 0.5, kBody, kRackW + 0.5, kH, cLine());
@@ -1810,10 +1812,9 @@ namespace solaris_ui
             tri(t, pk.right() - 10.0, pk.y + 11.0, 1, cMuted());
             textC(t, shortChoice(choiceName("sub.wave")), pk.x + pk.w * 0.5, pk.y + 15.0, 10.0, font::mono(), cText());
             text(t, tr(N_("octave")), kSubX + 8.0, 129.0, 9.0, font::mono(), cMuted());
-            minor(t, tr(N_("NOISE")), kSubX + 8.0, 376.0, kColB - 8.0);
         }
         // 02 filter, 03 amp
-        major(t, "02", tr(N_("FILTER")), kColB, kTop);
+        major(t, "02", tr(N_("FILTER")), kSubX, kMid);
         paintFilter(t, mPlot);
         {
             const Prm *p = prm("filter.cutoff");
@@ -1835,24 +1836,24 @@ namespace solaris_ui
             for (const auto &tk : ticks)
             {
                 const double x = mCutoff.x + mCutoff.w * std::log(tk.first / 20.0) / std::log(1000.0), w = textW(t, tk.second, 8.0, font::mono());
-                text(t, tk.second, tk.first <= 20.0 ? x : tk.first >= 20000.0 ? x - w : x - w * 0.5, 161.0, 8.0, font::mono(), cDim());
+                text(t, tk.second, tk.first <= 20.0 ? x : tk.first >= 20000.0 ? x - w : x - w * 0.5, mCutoff.bottom() + 11.0, 8.0, font::mono(), cDim());
             }
             if (const Prm *m = prm("filter.mode"))
                 for (int k = 0; k < (int)m->spec.choices.size() && k < 5; ++k)
                 {
-                    const Rect kr{mPlot.x + k * mPlot.w / 5.0, 168.0, mPlot.w / 5.0, 22.0};
+                    const Rect kr{kColC - 12.0 - 230.0 + k * 46.0, kMid + 5.0, 46.0, 20.0};
                     const bool on = k == choice("filter.mode");
                     if (on) fill(t, kr, cText());
                     stroke(t, Rect{kr.x, kr.y, kr.w + 1.0, kr.h}, cLine());
-                    textC(t, shortChoice(m->spec.choices[(size_t)k]), kr.x + kr.w * 0.5, kr.y + 15.0, 10.0, font::mono(), on ? cBg() : cMuted());
+                    textC(t, shortChoice(m->spec.choices[(size_t)k]), kr.x + kr.w * 0.5, kr.y + 14.0, 9.5, font::mono(), on ? cBg() : cMuted());
                 }
-            text(t, shortName("filter.cutoff"), mPlot.x, 212.0, 9.0, font::mono(), cMuted());
-            if (p && p->bound) text(t, bindingText(p->spec.formula), mPlot.x, 233.0, 15.0, font::mono(), palette::primary());
-            else if (p) text(t, formatValue(p->spec, fromUnit(p->spec, pos)), mPlot.x, 233.0, 15.0, font::mono(), cText());
+            text(t, shortName("filter.cutoff"), mPlot.x, kMid + 168.0, 9.0, font::mono(), cMuted());
+            if (p && p->bound) text(t, bindingText(p->spec.formula), mPlot.x, kMid + 192.0, 17.0, font::mono(), palette::primary());
+            else if (p) text(t, formatValue(p->spec, fromUnit(p->spec, pos)), mPlot.x, kMid + 192.0, 17.0, font::mono(), cText());
             if (p && p->lit.value() > 0.001) fill(t, mCutoff, A(cText(), 0.10 * p->lit.value()));
         }
-        major(t, "03", tr(N_("AMP")), kColB, 258.0);
-        paintEnv(t, "amp", Rect{652.0, 288.0, 236.0, 60.0}, cText());
+        major(t, "03", tr(N_("AMP")), kColB, kTop);
+        paintEnv(t, "amp", Rect{652.0, 72.0, 236.0, 70.0}, cText());
         // 04 modulation
         major(t, "04", tr(N_("MODULATION")), kColC, kTop);
         for (const auto &h : mHits)

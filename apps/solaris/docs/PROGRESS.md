@@ -17,6 +17,9 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-08 (the lab: noise in the sub, amp over a wide filter, one wall).** `[x]` R-UI-36d (user request). NEXT: the
+user's test.
+
 **2026-12-08 (the lab: the sources lead).** `[x]` R-UI-36c (user request): Sources 640 wide with 250-wide oscillator
 screens; Filter + Amp 260, Modulation 280, their screens shorter; five macro rows in view. NEXT: the user's test.
 

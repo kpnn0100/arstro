@@ -2099,6 +2099,14 @@ a process is the host's (law 12).
   oscillator's screen 250 wide (was 150), its dials wider apart; 02 Filter and 03 Amp share 260 (was 320), the plot
   and the envelope shorter; 04 Modulation is 280 (was 340), its envelope's screen shorter, the LFO's narrower. The
   macro list shows five rows: the four a song starts with and "+ Add macro" without a scroll.
+- **R-UI-36d The noise in the sub, the amp over a wide filter, the effects' wall the oscillators'** ✅ (DR-UI-36) (user
+  request, 2026-12-08: *"try put noise in the sub, swap filter and amp, expand the filter so the left of filter touch
+  the wall of sources — 5 shorter, so the right wall of sources match the right wall of effect"*). **AMENDS R-UI-36c's
+  middle:** the sub's block holds its level AND the noise's, side by side, and ends half way down; 03 Amp is beside it,
+  at the top; 02 Filter is under both, from the oscillators' wall (548) to the modulation's (900) — its plot 328 wide,
+  its type a row of keys beside its name, the cutoff's reading and Res / Drive under the slider. 05 Effects ends at
+  548 (its module 298 wide), so that one wall runs from the page's top to its bottom. The numbers stay the signal's
+  (filter 02, amp 03) though the amp is drawn above.
 - **R-UI-37 The lab's compact layout, for a small touch screen** ✅ (DR-UI-37) (user request, 2026-12-08: *"also make
   me a compact design for small touch screen"*, then of the page *"it need to be more clean, no unwanted space"*, then
   *"implement it"* — `instrument/pulsar/docs/lab-compact.html`). The same face in a second layout, 800 × 480, scaled to

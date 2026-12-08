@@ -4803,6 +4803,11 @@ light mid-tween), `test_an_instruments_face_is_an_analog_panel` (the selector's 
 `layout()` sets `mPlot` (236 × 62), `mCutoff`, `mLfoScreen` (180 × 84), `mSync`, `mMacroList` (five rows); `DevicePanel::tableAt`
 reads the oscillators' column to 548. Tests as R-UI-36's (they aim at published rects); the frame looked at.
 
+**R-UI-36d (2026-12-08).** `PulsarLab.cpp`: `kMid` 226 (the wall under the sub and the amp), `kFxW` 298; `sub.level` and
+`sub.noise` 42-wide cells side by side (the noise's name on the face is `noise`); the amp's dials at y 150; `mPlot`
+(328 × 80) and `mCutoff` from `kSubX + 12`; the filter's keys in its title row. The frame looked at; the nine UI tests
+that open Pulsar's window pass, each alone.
+
 ### DR-UI-37 The lab's compact layout (R-UI-37, 2026-12-08)
 
 `PulsarLab::setCompact` / `layoutCompact` / `paintCompact` (the page's larger rects are members a layout sets:
