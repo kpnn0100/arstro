@@ -11,9 +11,9 @@
 @font-face{font-family:"JetBrains Mono";src:url("fonts/JetBrainsMono/JetBrainsMono-Regular.ttf")}
 :root{--page:#0b0c0e;--pfg:#ececee;--pmut:#9a9ca4;--pline:#2a2c31;--accent:#f0711f}
 /* the instrument's own tokens: two tones of one design */
-.syn{--bg:#0E0F11;--panel:#141518;--well:#0A0B0C;--line:#26282D;--line2:#34373D;--tx:#E6E7EA;--mut:#8A8D96;--dim:#5A5D66;--sel:#F0711F;
+.syn{--lvl:#F0711F;--bg:#0E0F11;--panel:#141518;--well:#0A0B0C;--line:#26282D;--line2:#34373D;--tx:#E6E7EA;--mut:#8A8D96;--dim:#5A5D66;--sel:#F0711F;
   --env:#E8A33A;--lfo:#3EC6D8;--macro:#9B7BFF;--key:#62CC7C}
-.syn.paper{--bg:#F3F3F0;--panel:#FFFFFF;--well:#F7F7F4;--line:#DDDDD7;--line2:#C9C9C2;--tx:#17181C;--mut:#6B6E76;--dim:#A3A5AB;--sel:#DD5A0C;
+.syn.paper{--lvl:#DD5A0C;--bg:#F3F3F0;--panel:#FFFFFF;--well:#F7F7F4;--line:#DDDDD7;--line2:#C9C9C2;--tx:#17181C;--mut:#6B6E76;--dim:#A3A5AB;--sel:#DD5A0C;
   --env:#B87400;--lfo:#0E8FA3;--macro:#6A45E0;--key:#23883F}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--pfg);font-family:"Roboto",system-ui,sans-serif;padding:26px 16px 64px}
@@ -63,13 +63,13 @@ h1{font-size:25px;margin:0}
 .dial svg{width:38px;height:38px;overflow:visible}
 .dial em{font-style:normal;font-size:9.5px;color:var(--mut)}
 .dial s{text-decoration:none;font-family:"JetBrains Mono",monospace;font-size:9px}
-.dial.sel{border-color:var(--sel)}
+.dial.sel{border-color:var(--tx)}
 .dial.over{border-color:var(--tx);border-style:dashed}
 .list{display:flex;flex-direction:column;border:1px solid var(--line)}
 .list a{padding:5px 8px;font-family:"JetBrains Mono",monospace;font-size:10px;color:var(--mut);cursor:pointer;display:flex;gap:8px;align-items:center}
 .list a+a{border-top:1px solid var(--line)}
 .list a.on{color:var(--bg);background:var(--tx)}
-.stab{display:flex;gap:0;margin-bottom:6px}
+.stab{display:flex;gap:0;margin-bottom:5px}
 .stab b{font-weight:500;font-size:9.5px;letter-spacing:.1em;padding:4px 9px;border:1px solid var(--line);margin-right:-1px;color:var(--mut);cursor:pointer;display:flex;gap:6px;align-items:center}
 .stab b.on{color:var(--tx);border-bottom-color:var(--tx)}
 .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line2);padding:2px 7px 2px 5px;font-family:"JetBrains Mono",monospace;font-size:9.5px;cursor:grab;background:var(--panel)}
@@ -89,7 +89,7 @@ h1{font-size:25px;margin:0}
 .fax i::before{content:"";position:absolute;left:50%;top:0;height:5px;width:1px;background:var(--line2)}
 .fax b{position:absolute;top:-1px;width:9px;height:15px;margin-left:-4.5px;background:var(--tx)}
 .fax u{position:absolute;height:3px}
-.fax.sel{border-color:var(--sel)}
+.fax.sel{border-color:var(--tx)}
 .fax.over{border-style:dashed;border-color:var(--tx)}
 /* inspector */
 .insp{height:118px;border-top:1px solid var(--line);display:flex;background:var(--panel)}
@@ -98,12 +98,13 @@ h1{font-size:25px;margin:0}
 .insp h5{margin:0 0 6px;font-size:9px;letter-spacing:.16em;color:var(--mut);font-weight:500}
 .insp .big{font-family:"JetBrains Mono",monospace;font-size:20px}
 .term{display:flex;align-items:center;gap:8px;height:20px}
-.term .nm{width:66px;font-family:"JetBrains Mono",monospace;font-size:10px}
+.term .nm{width:48px;font-family:"JetBrains Mono",monospace;font-size:10px}
 .term .x{color:var(--mut);cursor:pointer;padding:0 4px}
 .term s{text-decoration:none;font-family:"JetBrains Mono",monospace;font-size:9px;width:38px;text-align:right}
 .bar.bi u{left:50%}
 .eq{width:100%;background:var(--well);border:1px solid var(--line2);color:var(--tx);font-family:"JetBrains Mono",monospace;font-size:11px;padding:5px 8px;outline:none}
-.eq:focus{border-color:var(--sel)}
+.eq:focus{border-color:var(--tx)}
+textarea.eq{resize:none;display:block;line-height:1.5}
 .hint{color:var(--mut);font-size:9.5px;margin-top:5px;line-height:1.4}
 /* menu */
 .menu{position:absolute;z-index:20;background:var(--panel);border:1px solid var(--tx);min-width:210px;padding:6px 0;box-shadow:0 10px 30px rgba(0,0,0,.35)}
@@ -123,8 +124,24 @@ h1{font-size:25px;margin:0}
 .add2{color:var(--mut);cursor:pointer;justify-content:center;font-size:10px}
 .add2:hover{color:var(--tx)}
 .blk.off{opacity:.38}
+.fill{flex:1;min-height:0;display:flex;flex-direction:column}
+.rowfill{display:flex;gap:8px;flex:1;min-height:0}
+.stack{display:flex;flex-direction:column;gap:5px;min-height:0}
+.grow{flex:1;min-height:0}
+.dials.spread{height:100%;align-content:space-between}
+.list.tall a{flex:1}
+.seg{display:flex;border:1px solid var(--line)}
+.seg b{flex:1;text-align:center;font-weight:400;font-family:"JetBrains Mono",monospace;font-size:9px;padding:3px 0;color:var(--mut);cursor:pointer}
+.seg b.on{background:var(--tx);color:var(--bg)}
+.beat{height:38px;display:grid;place-items:center;font-size:15px;color:var(--lfo)}
+.cols3{display:flex;flex:1;min-height:0}
+.cols3 .blk{border-top:0}
+.cols3 .blk+.blk{border-left:1px solid var(--line)}
+.cols3 .blk:first-child{flex:1;min-width:0}
+.frow .n{font-family:"JetBrains Mono",monospace;font-size:9px;color:var(--mut);width:12px}
+.stab b[draggable]{cursor:grab}
 .frow{display:flex;align-items:center;gap:8px;padding:4px 10px;border-bottom:1px solid var(--line);cursor:grab}
-.frow.sel{background:var(--well);box-shadow:2px 0 0 var(--sel) inset}
+.frow.sel{background:var(--well);box-shadow:2px 0 0 var(--tx) inset}
 .frow.over{box-shadow:0 -2px 0 var(--sel) inset}
 .frow .h{color:var(--dim);font-family:"JetBrains Mono",monospace;letter-spacing:-2px}
 .frow .n{font-family:"JetBrains Mono",monospace;font-size:9px;color:var(--mut);width:14px}
@@ -155,7 +172,7 @@ h1{font-size:25px;margin:0}
 <div class="wrap">
   <div>
     <h1>Pulsar, redesigned as a lab instrument</h1>
-    <p class="lede">One design, live. <b>Right-click any dial</b> (or the cutoff slider) to modulate it; <b>drag a coloured chip</b> — an envelope, an LFO, a macro, VEL or PITCH — onto a dial to do the same; edit the <b>equation</b> in the strip at the bottom and watch its range. Add macros in the list, add, remove and reorder effects in the rack at the bottom left, and press <b>?</b> for the tutorial. Everything is on one page.</p>
+    <p class="lede">One design, live. <b>Right-click any dial</b> (or the cutoff slider) to modulate it; <b>drag a source</b> — an ENV or LFO tab, a macro's number, VEL or PITCH — onto a dial to do the same; draw each LFO's curve on its screen; edit the <b>equation</b> in the strip at the bottom and watch its range. Add macros in the list, add, remove and reorder effects in the rack at the bottom left, and press <b>?</b> for the tutorial. Everything is on one page.</p>
   </div>
   <div class="scroll"><div class="syn" id="syn"></div></div>
   <div class="notes">
@@ -183,7 +200,8 @@ h1{font-size:25px;margin:0}
 const $=s=>document.querySelector(s), syn=$('#syn');
 // ── state ──
 const S={view:'synth',tone:'graphite',sel:'filter.cutoff',help:false,ftype:'LP 24',envTab:0,lfoTab:0,fxSel:0,menu:null,
-  wave:{osc1:'harmonics',osc2:'saw'},
+  wave:{osc1:'harmonics',osc2:'saw',sub:'sine'},subOct:'-1',bpm:140,
+  lfos:[0,1,2].map(k=>({sync:k?'free':'1/4',pts:k==1?[{x:0,y:-1},{x:1,y:1}]:[{x:0,y:0},{x:.22,y:1},{x:.5,y:.1},{x:.78,y:-1},{x:1,y:0}]})),
   macros:[{n:'Brightness',v:.35},{n:'Motion',v:.6},{n:'Macro 3',v:0},{n:'Macro 4',v:0}],
   fx:[{t:'Distortion',on:true},{t:'Chorus',on:true},{t:'Delay',on:false},{t:'Reverb',on:true}]};
 const FXALL=['Distortion','Crusher','Vowel','FX Filter','Multiband','Pump','Phaser','Flanger','Chorus','Delay','Reverb','Tone','Width'];
@@ -192,12 +210,13 @@ const P={};
 const pct=v=>Math.round(v*100)+' %';
 function def(id,label,v,fmt){P[id]={label,v,d:v,fmt:fmt||pct,terms:[]};}
 for(const o of['osc1','osc2']){def(o+'.octave','Octave',.5,v=>Math.round(v*6-3)+' oct');def(o+'.semi','Semi',.5,v=>Math.round(v*24-12)+' st');def(o+'.fine','Fine',.5,v=>(v*200-100).toFixed(0)+' ct');def(o+'.level','Level',o=='osc1'?.8:.4);def(o+'.pos','Position',.3);def(o+'.unison','Unison',.34,v=>1+Math.round(v*6)+'');def(o+'.detune','Detune',.3);def(o+'.blend','Blend',.5);def(o+'.spread','Spread',.7);def(o+'.width','Width',.5);}
-def('sub.level','Sub',.2);def('sub.noise','Noise',0);
+def('sub.level','Level',.2);def('sub.noise','Level',0);
 const hz=v=>20*Math.pow(1000,v), hzText=v=>{const f=hz(v);return f>=1000?(f/1000).toFixed(2)+' kHz':f.toFixed(0)+' Hz'};
 def('filter.cutoff','Cutoff',.62,hzText);def('filter.res','Resonance',.25);def('filter.drive','Drive',.1,v=>(v*24).toFixed(1)+' dB');
 const ms=v=>{const t=Math.pow(v,3)*10000;return t>=1000?(t/1000).toFixed(2)+' s':t.toFixed(0)+' ms'};
 def('amp.attack','Attack',.07,ms);def('amp.decay','Decay',.3,ms);def('amp.sustain','Sustain',.8);def('amp.release','Release',.29,ms);def('amp.volume','Volume',.8,v=>(v*66-60).toFixed(1)+' dB');
 for(let k=1;k<=3;k++){def('env'+k+'.attack','Attack',.08,ms);def('env'+k+'.decay','Decay',.31,ms);def('env'+k+'.sustain','Sustain',k==1?.2:0);def('env'+k+'.release','Release',.27,ms);def('lfo'+k+'.rate','Rate',.3+.15*k,v=>(0.01*Math.pow(3000,v)).toFixed(2)+' Hz');}
+for(const id of['osc1.level','osc2.level','sub.level','sub.noise','amp.volume'])P[id].lv=true;
 // a first patch that shows the idea
 P['filter.cutoff'].terms=[{s:'env1',a:.3},{s:'macro1',a:.2},{s:'pitch',a:.1}];P['osc1.pos'].terms=[{s:'lfo1',a:.25}];P['amp.volume'].terms=[{s:'vel',a:.15}];
 // ── sources ──
@@ -214,41 +233,44 @@ function arc(cx,cy,r,a,b){if(b<a)[a,b]=[b,a];const d0=135+270*a,d1=135+270*b,[x0
 const cl=v=>Math.max(0,Math.min(1,v));
 function dial(id){const p=P[id];let rings='';p.terms.forEach((t,i)=>{const[lo,hi]=rangeOf(t.s),a=cl(p.v+t.a*lo),b=cl(p.v+t.a*hi);if(Math.abs(b-a)>.004)rings+=`<path d="${arc(22,22,18.5+i*3,a,b)}" fill="none" stroke="${colorOf(t.s)}" stroke-width="2"/>`;});
   const[tx,ty]=pol(22,22,9,135+270*p.v);
-  return `<div class="dial${S.sel==id?' sel':''}" data-id="${id}"><svg viewBox="0 0 44 44"><path d="${arc(22,22,14,0,1)}" fill="none" stroke="var(--line2)" stroke-width="2"/><path d="${arc(22,22,14,0,Math.max(p.v,.004))}" fill="none" stroke="var(--tx)" stroke-width="2"/><line x1="22" y1="22" x2="${tx.toFixed(2)}" y2="${ty.toFixed(2)}" stroke="var(--tx)" stroke-width="1.5"/>${rings}</svg><em>${p.label}</em><s>${p.fmt(p.v)}</s></div>`;}
-const dials=(ids,cols)=>`<div class="dials" style="grid-template-columns:repeat(${cols},1fr)">${ids.map(dial).join('')}</div>`;
+  return `<div class="dial${S.sel==id?' sel':''}" data-id="${id}"><svg viewBox="0 0 44 44"><path d="${arc(22,22,14,0,1)}" fill="none" stroke="var(--line2)" stroke-width="2"/><path d="${arc(22,22,14,0,Math.max(p.v,.004))}" fill="none" stroke="${p.lv?'var(--lvl)':'var(--tx)'}" stroke-width="${p.lv?2.6:2}"/><line x1="22" y1="22" x2="${tx.toFixed(2)}" y2="${ty.toFixed(2)}" stroke="${p.lv?'var(--lvl)':'var(--tx)'}" stroke-width="1.5"/>${rings}</svg><em>${p.label}</em><s>${p.fmt(p.v)}</s></div>`;}
+const dials=(ids,cols,cls='')=>`<div class="dials ${cls}" style="grid-template-columns:repeat(${cols},1fr)">${ids.map(dial).join('')}</div>`;
 const major=(n,t,side='')=>`<div class="major"><u>${n}</u><b>${t}</b><s>${side}</s></div>`;
 const minor=(t,e='')=>`<div class="minor">${t}<em>${e}</em></div>`;
 // ── the synth view ──
 const WAVES=['saw','pulse','triangle','sine','basic','pwm','harmonics','formant','sync','fold','user'];
 function osc(o,n){const w=S.wave[o],tab=WAVES.indexOf(w)>=4;
-  return `<div class="blk">${minor('OSCILLATOR '+n,tab?'wavetable':'shape')}<div style="display:flex;gap:10px"><div style="width:150px;flex:none"><div class="scr" style="height:96px"><canvas data-scr="osc" data-o="${o}"></canvas></div><div class="pick" data-wave="${o}" style="margin-top:5px"><i data-step="-1">◀</i><span>${w}</span><i data-step="1">▶</i></div></div><div style="flex:1">${dials([o+'.octave',o+'.semi',o+'.fine',o+'.level',o+'.pos',o+'.unison',o+'.detune',o+'.blend',o+'.spread',o+'.width'],5)}</div></div></div>`;}
+  return `<div class="blk fill">${minor('OSCILLATOR '+n,tab?'wavetable':'shape')}<div class="rowfill"><div class="stack" style="width:150px;flex:none"><div class="scr grow"><canvas data-scr="osc" data-o="${o}"></canvas></div><div class="pick" data-wave="${o}"><i data-step="-1">◀</i><span>${w}</span><i data-step="1">▶</i></div></div><div style="flex:1">${dials([o+'.octave',o+'.semi',o+'.fine',o+'.pos',o+'.width',o+'.unison',o+'.detune',o+'.blend',o+'.spread',o+'.level'],5,'spread')}</div></div></div>`;}
+function subBlk(){return `<div class="blk fill" style="width:92px;flex:none;border-left:1px solid var(--line);border-top:0">${minor('SUB')}<div class="stack" style="gap:6px"><div class="pick" data-wave="sub"><i data-step="-1">◀</i><span>${S.wave.sub}</span><i data-step="1">▶</i></div><div class="mono" style="font-size:9px;color:var(--mut);margin-bottom:-3px">OCTAVE</div><div class="seg">${['-1','-2'].map(x=>`<b class="${S.subOct==x?'on':''}" data-suboct="${x}">${x}</b>`).join('')}</div>${dial('sub.level')}</div><div style="flex:1"></div>${minor('NOISE')}${dial('sub.noise')}</div>`;}
 function filterBlk(){const p=P['filter.cutoff'],x=p.v*100;let segs='';p.terms.forEach((t,i)=>{const[lo,hi]=rangeOf(t.s),a=cl(p.v+t.a*lo),b=cl(p.v+t.a*hi);segs+=`<u style="left:${Math.min(a,b)*100}%;width:${Math.abs(b-a)*100}%;top:${3+i*4}px;background:${colorOf(t.s)}"></u>`;});
   const ticks=[20,100,1000,10000].map(f=>`<i style="left:${Math.log(f/20)/Math.log(1000)*100}%">${f>=1000?f/1000+'k':f}</i>`).join('');
-  return `<div class="blk"><div style="display:flex;gap:8px"><div class="list" style="width:62px;flex:none;align-self:flex-start">${['LP 24','LP 12','BP 12','HP 12','Off'].map(t=>`<a class="${S.ftype==t?'on':''}" data-ftype="${t}">${t}</a>`).join('')}</div><div style="flex:1;min-width:0"><div class="scr" style="height:104px"><canvas data-scr="filter"></canvas></div><div class="fax${S.sel=='filter.cutoff'?' sel':''}" data-id="filter.cutoff" data-h="1">${ticks}${segs}<b style="left:${x}%"></b></div><div class="mono" style="display:flex;justify-content:space-between;margin-top:4px;font-size:10px"><span style="color:var(--mut)">CUTOFF</span><span>${p.fmt(p.v)}</span></div></div><div style="width:50px;flex:none">${dial('filter.res')}${dial('filter.drive')}</div></div></div>`;}
-function modCol(){const e='env'+(S.envTab+1),l='lfo'+(S.lfoTab+1);
+  return `<div class="blk fill"><div class="rowfill"><div class="list tall" style="width:62px;flex:none">${['LP 24','LP 12','BP 12','HP 12','Off'].map(t=>`<a class="${S.ftype==t?'on':''}" data-ftype="${t}">${t}</a>`).join('')}</div><div class="stack" style="flex:1;min-width:0;gap:0"><div class="scr grow"><canvas data-scr="filter"></canvas></div><div class="fax${S.sel=='filter.cutoff'?' sel':''}" data-id="filter.cutoff" data-h="1">${ticks}${segs}<b style="left:${x}%"></b></div><div class="mono" style="display:flex;justify-content:space-between;margin-top:5px;font-size:10px"><span style="color:var(--mut)">CUTOFF</span><span>${p.fmt(p.v)}</span></div></div><div class="stack" style="width:52px;flex:none;justify-content:space-between">${dial('filter.res')}${dial('filter.drive')}</div></div></div>`;}
+const SYNC=['free','4 bars','2 bars','1/1','1/2','1/4','1/8','1/16','1/4 T','1/8 T','1/4 D','1/8 D'];
+function modCol(){const e='env'+(S.envTab+1),l='lfo'+(S.lfoTab+1),L=S.lfos[S.lfoTab];
   return `<div class="major"><u>04</u><b>MODULATION</b><s style="display:flex;gap:5px">${chip('vel')}${chip('pitch')}</s></div>`+
-  `<div class="blk"><div class="stab">${[0,1,2].map(k=>`<b class="${S.envTab==k?'on':''}" data-envtab="${k}"><span class="dot" style="--c:var(--env)"></span>ENV ${k+1}</b>`).join('')}<span style="margin-left:auto">${chip(e)}</span></div><div class="scr" style="height:40px;margin-bottom:4px"><canvas data-scr="env" data-e="${e}"></canvas></div>${dials([e+'.attack',e+'.decay',e+'.sustain',e+'.release'],4)}</div>`+
-  `<div class="blk"><div class="stab">${[0,1,2].map(k=>`<b class="${S.lfoTab==k?'on':''}" data-lfotab="${k}"><span class="dot" style="--c:var(--lfo)"></span>LFO ${k+1}</b>`).join('')}<span style="margin-left:auto">${chip(l)}</span></div><div style="display:flex;gap:8px"><div class="scr" style="height:56px;flex:1"><canvas data-scr="lfo"></canvas></div><div style="width:50px">${dial(l+'.rate')}</div></div></div>`+
-  `<div class="blk" style="flex:1;min-height:0;display:flex;flex-direction:column">${minor('MACROS',S.macros.length+' of 20')}<div class="list" style="overflow:auto;flex:1;min-height:0">${S.macros.map((m,i)=>`<div class="mrow"><span class="chip mono" draggable="true" data-src="macro${i+1}" style="--c:var(--macro)">${i+1}</span><span class="nm" data-rename="${i}" title="double-click to rename">${m.n}</span><div class="bar" data-macro="${i}" style="--c:var(--macro)"><u style="width:${m.v*100}%"></u></div><s>${pct(m.v)}</s></div>`).join('')}${S.macros.length<20?'<div class="mrow add2" data-addmacro="1">+ Add macro</div>':''}</div></div>`;}
+  `<div class="blk"><div class="stab">${[0,1,2].map(k=>`<b class="${S.envTab==k?'on':''}" draggable="true" data-src="env${k+1}" data-envtab="${k}" title="click to show · drag onto a dial"><span class="dot" style="--c:var(--env)"></span>ENV ${k+1}</b>`).join('')}</div><div class="scr" style="height:42px;margin-bottom:4px"><canvas data-scr="env" data-e="${e}"></canvas></div>${dials([e+'.attack',e+'.decay',e+'.sustain',e+'.release'],4)}</div>`+
+  `<div class="blk"><div class="stab">${[0,1,2].map(k=>`<b class="${S.lfoTab==k?'on':''}" draggable="true" data-src="lfo${k+1}" data-lfotab="${k}" title="click to show · drag onto a dial"><span class="dot" style="--c:var(--lfo)"></span>LFO ${k+1}</b>`).join('')}</div><div class="rowfill" style="height:92px;flex:none"><div class="scr" style="flex:1;cursor:crosshair" title="drag a point · double-click adds or removes one"><canvas data-scr="lfo"></canvas></div><div class="stack" style="width:74px;flex:none;justify-content:space-between">${L.sync=='free'?dial(l+'.rate'):`<div class="dial" style="cursor:default"><div class="beat mono">${L.sync}</div><em>of the beat</em><s>${S.bpm} bpm</s></div>`}<div class="pick" data-sync="1"><i data-step="-1">◀</i><span>${L.sync=='free'?'free':'sync'}</span><i data-step="1">▶</i></div></div></div></div>`+
+  `<div class="blk fill">${minor('MACROS',S.macros.length+' of 20')}<div class="list" style="overflow:auto;flex:1;min-height:0">${S.macros.map((m,i)=>`<div class="mrow"><span class="chip mono" draggable="true" data-src="macro${i+1}" style="--c:var(--macro)">${i+1}</span><span class="nm" data-rename="${i}" title="double-click to rename">${m.n}</span><div class="bar" data-macro="${i}" style="--c:var(--macro)"><u style="width:${m.v*100}%"></u></div><s>${pct(m.v)}</s></div>`).join('')}${S.macros.length<20?'<div class="mrow add2" data-addmacro="1">+ Add macro</div>':''}</div></div>`;}
 function inspector(){const p=P[S.sel];if(!p)return'';const total=[0,0];p.terms.forEach(t=>{const[lo,hi]=rangeOf(t.s);total[0]+=Math.min(t.a*lo,t.a*hi);total[1]+=Math.max(t.a*lo,t.a*hi);});
-  const W=250,row=7,x=v=>(cl(v)*W).toFixed(1);let bars='';p.terms.forEach((t,i)=>{const[lo,hi]=rangeOf(t.s),a=p.v+t.a*lo,b=p.v+t.a*hi;bars+=`<rect x="${x(Math.min(a,b))}" y="${8+i*row}" width="${Math.max(1,Math.abs(cl(b)-cl(a))*W).toFixed(1)}" height="4" fill="${colorOf(t.s)}"/>`;});
-  const ty=10+Math.max(1,p.terms.length)*row;
-  const prev=`<svg width="${W}" height="${ty+12}" style="display:block;overflow:visible"><rect x="0" y="2" width="${W}" height="${ty}" fill="var(--well)" stroke="var(--line)"/>${bars}<rect x="${x(p.v+total[0])}" y="${ty+6}" width="${Math.max(1,(cl(p.v+total[1])-cl(p.v+total[0]))*W).toFixed(1)}" height="3" fill="var(--tx)"/><line x1="${x(p.v)}" x2="${x(p.v)}" y1="0" y2="${ty+11}" stroke="var(--tx)" stroke-width="1.5"/></svg>`;
-  return `<div class="major"><u>06</u><b>CONTROL</b><s class="mono" style="color:var(--tx)">${S.sel} · ${p.fmt(p.v)}</s></div><div class="blk" style="display:flex;gap:16px;flex:1"><div style="flex:1;min-width:0">${minor('MODULATED BY')}${p.terms.length?p.terms.map((t,i)=>`<div class="term"><span class="dot" style="--c:${colorOf(t.s)}"></span><span class="nm">${t.s}</span><div class="bar bi" data-term="${i}" style="--c:${colorOf(t.s)}"><u style="${t.a>=0?`width:${t.a*50}%`:`left:${50+t.a*50}%;width:${-t.a*50}%`}"></u></div><s>${(t.a>=0?'+':'')+t.a.toFixed(2)}</s><span class="x" data-del="${i}">×</span></div>`).join(''):'<div class="hint">Nothing yet. Right-click the control, or drag a chip onto it.</div>'}</div>
-  <div style="width:${W}px;flex:none">${minor('EQUATION')}<input class="eq" id="eq" spellcheck="false" value="${eqText(p)}" placeholder="env1*0.5 + lfo1*0.2 + macro1">${`<div style="margin-top:8px">`+minor('RANGE',p.fmt(cl(p.v+total[0]))+' … '+p.fmt(cl(p.v+total[1])))+prev+'</div>'}</div></div>`;}
+  const W=176,row=12,x=v=>(cl(v)*W).toFixed(1);let bars='';p.terms.forEach((t,i)=>{const[lo,hi]=rangeOf(t.s),a=p.v+t.a*lo,b=p.v+t.a*hi;bars+=`<rect x="${x(Math.min(a,b))}" y="${8+i*row}" width="${Math.max(1,Math.abs(cl(b)-cl(a))*W).toFixed(1)}" height="6" fill="${colorOf(t.s)}"/>`;});
+  const ty=84;
+  const prev=`<svg width="${W}" height="${ty+14}" style="display:block;overflow:visible"><rect x="0" y="0" width="${W}" height="${ty}" fill="var(--well)" stroke="var(--line)"/>${bars}<rect x="${x(p.v+total[0])}" y="${ty+5}" width="${Math.max(1,(cl(p.v+total[1])-cl(p.v+total[0]))*W).toFixed(1)}" height="4" fill="var(--tx)"/><line x1="${x(p.v)}" x2="${x(p.v)}" y1="0" y2="${ty+12}" stroke="var(--tx)" stroke-width="1.5"/></svg>`;
+  return `<div class="major"><u>06</u><b>CONTROL</b><s class="mono" style="color:var(--tx)">${S.sel} · ${p.fmt(p.v)}</s></div><div class="cols3"><div class="blk">${minor('MODULATED BY',p.terms.length+'')}${p.terms.length?p.terms.map((t,i)=>`<div class="term"><span class="dot" style="--c:${colorOf(t.s)}"></span><span class="nm">${t.s}</span><div class="bar bi" data-term="${i}" style="--c:${colorOf(t.s)}"><u style="${t.a>=0?`width:${t.a*50}%`:`left:${50+t.a*50}%;width:${-t.a*50}%`}"></u></div><s>${(t.a>=0?'+':'')+t.a.toFixed(2)}</s><span class="x" data-del="${i}">×</span></div>`).join(''):'<div class="hint">Nothing yet. Right-click the control, or drag a source onto it.</div>'}</div>
+  <div class="blk" style="width:190px;flex:none">${minor('EQUATION')}<textarea class="eq" id="eq" spellcheck="false" rows="3" placeholder="env1*0.5 + lfo1*0.2 + macro1">${eqText(p)}</textarea><div class="hint">Added to the value. Enter applies.<br>env1…3 · lfo1…3 · macro1…${S.macros.length} · vel · pitch</div></div>
+  <div class="blk" style="width:${W+24}px;flex:none">${minor('RANGE',p.fmt(cl(p.v+total[0]))+' … '+p.fmt(cl(p.v+total[1])))}${prev}</div></div>`;}
 function fxBand(){const f=S.fx[S.fxSel];
-  return `<div class="col rack">${major('05','EFFECTS',S.fx.length+' of 13')}<div class="rows">${S.fx.map((x,i)=>`<div class="frow${S.fxSel==i?' sel':''}" draggable="true" data-fx="${i}"><span class="h">::</span><span class="nm">${x.t}</span><canvas class="mini" data-scr="fx" data-t="${x.t}" data-i="${i}"></canvas><span class="led${x.on?' on':''}" data-fxon="${i}"></span><span class="x" data-fxdel="${i}">×</span></div>`).join('')}${S.fx.length<13?'<div class="frow add2" data-fxadd="1">+ Add effect</div>':''}</div></div>
-  <div class="col" style="width:330px">${f?`<div class="major"><u>${S.fxSel+1}</u><b>${f.t.toUpperCase()}</b><s>${f.on?'':'bypassed'}</s></div><div class="blk${f.on?'':' off'}"><div class="scr" style="height:70px;margin-bottom:6px"><canvas data-scr="fx" data-t="${f.t}" data-i="${S.fxSel}"></canvas></div>${dials(FXP[f.t].map(n=>fxParam(S.fxSel,f.t,n)),4)}</div>`:'<div class="blk hint">No effect. Add one from the list.</div>'}</div>
+  return `<div class="col rack">${major('05','EFFECTS',S.fx.length+' of 13')}<div class="rows">${S.fx.map((x,i)=>`<div class="frow${S.fxSel==i?' sel':''}" draggable="true" data-fx="${i}"><span class="h">::</span><span class="n">${i+1}</span><span class="nm">${x.t}</span><canvas class="mini" data-scr="fx" data-t="${x.t}" data-i="${i}"></canvas><span class="led${x.on?' on':''}" data-fxon="${i}"></span><span class="x" data-fxdel="${i}">×</span></div>`).join('')}${S.fx.length<13?'<div class="frow add2" data-fxadd="1">+ Add effect</div>':''}</div></div>
+  <div class="col" style="width:300px">${f?`<div class="major"><u>05.${S.fxSel+1}</u><b>${f.t.toUpperCase()}</b><s>${f.on?'on':'bypassed'}</s></div><div class="blk fill${f.on?'':' off'}"><div class="scr grow" style="margin-bottom:4px"><canvas data-scr="fx" data-t="${f.t}" data-i="${S.fxSel}"></canvas></div>${dials(FXP[f.t].map(n=>fxParam(S.fxSel,f.t,n)),4)}</div>`:`<div class="major"><u>05.–</u><b>NO EFFECT</b></div><div class="blk hint">Add one from the list.</div>`}</div>
   <div class="col" style="flex:1">${inspector()}</div>`;}
-function synthView(){return `<div class="body" style="flex:none;height:398px"><div class="col" style="width:520px">${major('01','SOURCES')}<div style="display:flex;flex:1;min-height:0"><div style="flex:1;min-width:0">${osc('osc1',1)}${osc('osc2',2)}</div><div class="blk" style="width:70px;border-left:1px solid var(--line);border-top:0">${minor('SUB')}${dial('sub.level')}<div style="height:14px"></div>${minor('NOISE')}${dial('sub.noise')}</div></div></div>
-  <div class="col" style="width:320px">${major('02','FILTER')}${filterBlk()}${major('03','AMP')}<div class="blk"><div class="scr" style="height:66px;margin-bottom:4px"><canvas data-scr="env" data-e="amp"></canvas></div>${dials(['amp.attack','amp.decay','amp.sustain','amp.release','amp.volume'],5)}</div></div>
+function synthView(){return `<div class="body" style="flex:none;height:412px"><div class="col" style="width:520px">${major('01','SOURCES')}<div style="display:flex;flex:1;min-height:0"><div class="stack" style="flex:1;min-width:0;gap:0">${osc('osc1',1)}${osc('osc2',2)}</div>${subBlk()}</div></div>
+  <div class="col" style="width:320px">${major('02','FILTER')}${filterBlk()}${major('03','AMP')}<div class="blk"><div class="scr" style="height:74px;margin-bottom:4px"><canvas data-scr="env" data-e="amp"></canvas></div>${dials(['amp.attack','amp.decay','amp.sustain','amp.release','amp.volume'],5)}</div></div>
   <div class="col" style="flex:1">${modCol()}</div></div><div class="band">${fxBand()}</div>`;}
 function fxParam(i,t,n){const id='fx'+i+'.'+t+'.'+n;if(!P[id])def(id,n,n=='Mix'?.35:n=='Feedback'?.4:.5);return id;}
 function helpView(){const c=(n,t,b)=>`<div class="card"><u>${n}</u><b>${t}</b><p>${b}</p></div>`;
   return `<div class="help"><h3>HOW TO USE PULSAR<small>press ? again to close</small></h3>
   ${c('1','Read it left to right','<span>01 Sources</span> make the sound, <span>02 Filter</span> shapes it, <span>03 Amp</span> sets its level over time, <span>04 Modulation</span> moves things, <span>05 Effects</span> come last, and <span>06 Control</span> shows what moves the control you clicked.')}
   ${c('2','Turn a control','Drag a dial up or down. Hold <span class="kbd">Shift</span> for fine steps. Double-click to reset. The cutoff is a slider under the filter plot: drag it sideways.')}
-  ${c('3','Modulate anything','<span>Right-click</span> a control and pick a source, or <span>drag a coloured chip</span> onto it. Amber is an envelope, cyan an LFO, violet a macro, green the keys.')}
+  ${c('3','Modulate anything','<span>Right-click</span> a control and pick a source, or <span>drag a source</span> onto it: an ENV or LFO tab, the number of a macro, vel or pitch. Amber is an envelope, cyan an LFO, violet a macro, green the keys.')}
   ${c('4','Read the rings','Each source draws an outer arc on the dial: from the value to where that source can push it. More arcs, more sources.')}
   ${c('5','Use 06 Control','Click a control to select it. <span>06 Control</span> lists its sources and amounts, and the same thing as an <span>equation</span> you can type, with its range drawn.')}
   ${c('6','Macros, velocity and pitch','Add up to 20 macros and name them. <span>vel</span> and <span>pitch</span> are the note you play: drop them on a control so harder or higher notes change it.')}</div>`;}
@@ -268,10 +290,12 @@ function paint(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.w
     for(let s=N-1;s>=0;s--)ridge(s/(N-1),s/(N-1),false);ridge(pos,pos,true);return;}
   if(k=='filter'){const c=P['filter.cutoff'].v,q=P['filter.res'].v,t=S.ftype;const f=x=>{const d=(x-c)*9;let y;if(t=='Off')return .1;if(t.startsWith('LP'))y=-Math.max(0,d)*(t=='LP 24'?.55:.3);else if(t.startsWith('HP'))y=-Math.max(0,-d)*.3;else y=-Math.abs(d)*.3;return Math.max(-1,y+.1+q*.8*Math.exp(-d*d*6));};
     g.beginPath();g.moveTo(6,H);for(let i=0;i<=160;i++)g.lineTo(6+i/160*(W-12),H/2-f(i/160)*(H/2-8));g.lineTo(W-6,H);g.closePath();g.globalAlpha=.08;g.fillStyle=tx;g.fill();g.globalAlpha=1;line(f);
-    const X=6+c*(W-12);g.strokeStyle=css('--sel');g.lineWidth=1;g.beginPath();g.moveTo(X,0);g.lineTo(X,H);g.stroke();return;}
+    const X=6+c*(W-12);g.strokeStyle=tx;g.globalAlpha=.5;g.lineWidth=1;g.beginPath();g.moveTo(X,0);g.lineTo(X,H);g.stroke();g.globalAlpha=1;return;}
   if(k=='env'){const e=cv.dataset.e,a=P[e+'.attack'].v,dc=P[e+'.decay'].v,s=P[e+'.sustain'].v,rl=P[e+'.release'].v,xs=[0,.05+a*.25,.05+a*.25+.05+dc*.25,.7,.7+.04+rl*.25],ys=[0,1,s,s,0];
     g.beginPath();xs.forEach((x,i)=>{const X=6+x*(W-12),Y=H-6-ys[i]*(H-14);i?g.lineTo(X,Y):g.moveTo(X,Y);});g.strokeStyle=e=='amp'?tx:css('--env');g.lineWidth=1.5;g.stroke();return;}
-  if(k=='lfo'){line(x=>Math.sin(2*Math.PI*x*(1+P['lfo'+(S.lfoTab+1)+'.rate'].v*4))*.85,200,css('--lfo'));return;}
+  if(k=='lfo'){const pts=S.lfos[S.lfoTab].pts,X=x=>8+x*(W-16),Y=y=>H/2-y*(H/2-9);g.strokeStyle=mut;g.lineWidth=1;for(let q=1;q<4;q++){g.beginPath();g.moveTo(X(q/4),0);g.lineTo(X(q/4),H);g.stroke();}
+    g.beginPath();g.moveTo(X(0),Y(curveAt(pts,0)));for(let i=1;i<=200;i++)g.lineTo(X(i/200),Y(curveAt(pts,i/200)));g.strokeStyle=css('--lfo');g.lineWidth=1.6;g.stroke();g.lineTo(X(1),Y(0));g.lineTo(X(0),Y(0));g.closePath();g.globalAlpha=.1;g.fillStyle=css('--lfo');g.fill();g.globalAlpha=1;
+    for(const p of pts){g.fillStyle=css('--well');g.strokeStyle=css('--lfo');g.lineWidth=1.5;g.beginPath();g.rect(X(p.x)-3.5,Y(p.y)-3.5,7,7);g.fill();g.stroke();}return;}
   if(k=='fx'){const t=cv.dataset.t,i=cv.dataset.i,pv=n=>(P['fx'+i+'.'+t+'.'+n]||{v:.5}).v;
     if(t=='Distortion'){line(x=>x*2-1,60,mut,1);line(x=>Math.tanh((x*2-1)*(1+pv('Drive')*9))*.9);}
     else if(t=='Crusher'){const st=3+Math.round((1-pv('Bits'))*0+pv('Bits')*10);line(x=>Math.round(Math.sin(2*Math.PI*x*2)*st)/st*.85,240);}
@@ -286,21 +310,26 @@ function paint(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.w
     else if(t=='Tone'){line(x=>(x<.3?(pv('Low')-.5)*1.4*(1-x/.3):0)+(x>.7?(pv('High')-.5)*1.4*((x-.7)/.3):0),200);}
     else if(t=='Width'){const w=pv('Width');g.beginPath();g.ellipse(W/2,H/2,(H/2-10)*(.25+w*1.5),(H/2-10)*.9,0,0,7);g.strokeStyle=tx;g.lineWidth=1.4;g.stroke();g.beginPath();g.moveTo(W/2,6);g.lineTo(W/2,H-6);g.strokeStyle=mut;g.stroke();}
   }}
+function curveAt(p,x){const n=p.length;if(x<=p[0].x)return p[0].y;if(x>=p[n-1].x)return p[n-1].y;let i=0;while(x>p[i+1].x)i++;const h=p[i+1].x-p[i].x||1e-6,d=k=>(p[k+1].y-p[k].y)/((p[k+1].x-p[k].x)||1e-6),m=k=>{if(k==0||k==n-1)return 0;const a=d(k-1),b=d(k);return a*b<=0?0:2*a*b/(a+b);},t=(x-p[i].x)/h,t2=t*t,t3=t2*t;return(2*t3-3*t2+1)*p[i].y+(t3-2*t2+t)*h*m(i)+(-2*t3+3*t2)*p[i+1].y+(t3-t2)*h*m(i+1);}
+function lfoHit(e){const cv=e.target.closest('canvas[data-scr="lfo"]');if(!cv)return null;const r=cv.getBoundingClientRect(),pts=S.lfos[S.lfoTab].pts,x=(e.clientX-r.left-8)/(r.width-16),y=-(e.clientY-r.top-r.height/2)/(r.height/2-9);let best=-1,bd=1e9;pts.forEach((p,i)=>{const dd=Math.hypot((p.x-x)*(r.width-16),(p.y-y)*(r.height/2-9));if(dd<bd){bd=dd;best=i;}});return{r,x:cl(x),y:Math.max(-1,Math.min(1,y)),i:bd<10?best:-1,pts};}
 // ── gestures (delegated: the DOM is rebuilt on every change) ──
 let drag=null;
 const idAt=e=>{const d=e.target.closest('[data-id]');return d?d.dataset.id:null;};
 syn.addEventListener('pointerdown',e=>{if(e.button)return;if(S.menu&&!e.target.closest('.menu')){S.menu=null;render();}
   const t=e.target,q=s=>t.closest(s);
   if(q('.menu'))return;
+  {const h=lfoHit(e);if(h){if(h.i>=0){drag={k:'lfo',i:h.i,r:h.r};}return;}}
   if(q('[data-term]')){drag={k:'term',i:+q('[data-term]').dataset.term,el:q('[data-term]')};move(e);return;}
   if(q('[data-macro]')){drag={k:'macro',i:+q('[data-macro]').dataset.macro,el:q('[data-macro]')};move(e);return;}
   const id=idAt(e);if(id){S.sel=id;const el=q('[data-id]');drag=el.dataset.h?{k:'h',id,r:el.getBoundingClientRect()}:{k:'v',id,y:e.clientY,v:P[id].v};if(drag.k=='h')move(e);else render();}});
-function move(e){if(!drag)return;if(drag.k=='v'){P[drag.id].v=cl(drag.v+(drag.y-e.clientY)/(e.shiftKey?800:160));}
+function move(e){if(!drag)return;if(drag.k=='lfo'){const pts=S.lfos[S.lfoTab].pts,r=drag.r,i=drag.i,x=cl((e.clientX-r.left-8)/(r.width-16)),y=Math.max(-1,Math.min(1,-(e.clientY-r.top-r.height/2)/(r.height/2-9)));pts[i].y=Math.round(y*50)/50;if(i>0&&i<pts.length-1)pts[i].x=Math.max(pts[i-1].x+.02,Math.min(pts[i+1].x-.02,x));render();return;}
+  if(drag.k=='v'){P[drag.id].v=cl(drag.v+(drag.y-e.clientY)/(e.shiftKey?800:160));}
   else if(drag.k=='h'){P[drag.id].v=cl((e.clientX-drag.r.left)/drag.r.width);}
   else{const r=(drag.r=drag.r||drag.el.getBoundingClientRect()),x=cl((e.clientX-r.left)/r.width);if(drag.k=='macro')S.macros[drag.i].v=x;else P[S.sel].terms[drag.i].a=Math.round((x*2-1)*100)/100;}
   render();}
 addEventListener('pointermove',move);addEventListener('pointerup',()=>drag=null);
-syn.addEventListener('dblclick',e=>{const id=idAt(e);if(id){P[id].v=P[id].d;render();return;}const rn=e.target.closest('[data-rename]');if(rn){const n=prompt('Macro name',S.macros[+rn.dataset.rename].n);if(n){S.macros[+rn.dataset.rename].n=n.slice(0,18);render();}}});
+syn.addEventListener('dblclick',e=>{{const h=lfoHit(e);if(h){if(h.i>0&&h.i<h.pts.length-1)h.pts.splice(h.i,1);else if(h.i<0&&h.pts.length<8){h.pts.push({x:h.x,y:h.y});h.pts.sort((a,b)=>a.x-b.x);}render();return;}}
+  const id=idAt(e);if(id){P[id].v=P[id].d;render();return;}const rn=e.target.closest('[data-rename]');if(rn){const n=prompt('Macro name',S.macros[+rn.dataset.rename].n);if(n){S.macros[+rn.dataset.rename].n=n.slice(0,18);render();}}});
 syn.addEventListener('click',e=>{const t=e.target,d=s=>{const el=t.closest('['+s+']');return el?el.getAttribute(s):null;};let v;
   if((v=d('data-msrc'))){addTerm(S.menuFor,v);S.menu=null;}
   else if((v=d('data-mact'))){const p=P[S.menuFor];if(v=='clear')p.terms=[];if(v=='reset')p.v=p.d;S.sel=S.menuFor;S.menu=null;if(v=='eq'){render();$('#eq')&&$('#eq').focus();return;}}
@@ -309,7 +338,8 @@ syn.addEventListener('click',e=>{const t=e.target,d=s=>{const el=t.closest('['+s
   else if((v=d('data-ftype')))S.ftype=v;else if((v=d('data-envtab')))S.envTab=+v;else if((v=d('data-lfotab')))S.lfoTab=+v;
   else if(d('data-addmacro')){if(S.macros.length<20)S.macros.push({n:'Macro '+(S.macros.length+1),v:0});}
   else if((v=d('data-del'))){P[S.sel].terms.splice(+v,1);}
-  else if((v=d('data-step'))){const o=d('data-wave'),i=WAVES.indexOf(S.wave[o]);S.wave[o]=WAVES[(i+ +v+WAVES.length)%WAVES.length];}
+  else if((v=d('data-step'))){const o=d('data-wave');if(o){const list=o=='sub'?WAVES.slice(0,4):WAVES,i=list.indexOf(S.wave[o]);S.wave[o]=list[(i+ +v+list.length)%list.length];}else{const L=S.lfos[S.lfoTab],i=SYNC.indexOf(L.sync);L.sync=SYNC[(i+ +v+SYNC.length)%SYNC.length];}}
+  else if((v=d('data-suboct')))S.subOct=v;
   else if((v=d('data-fxon'))){S.fx[+v].on=!S.fx[+v].on;}else if((v=d('data-fxdel'))){S.fx.splice(+v,1);S.fxSel=0;}
   else if(d('data-fxadd')){const r=t.getBoundingClientRect(),o=syn.getBoundingClientRect();S.menu=`<div class="menu" style="left:${r.left-o.left}px;top:${Math.max(48,r.top-o.top-330)}px"><h6>ADD AN EFFECT</h6>${FXALL.map(n=>`<a data-mfx="${n}">${n}</a>`).join('')}</div>`;}
   else if((v=d('data-fx')))S.fxSel=+v;else return;render();});
@@ -317,7 +347,7 @@ syn.addEventListener('contextmenu',e=>{const id=idAt(e);if(!id)return;e.preventD
 function openMenu(id,cx,cy){const o=syn.getBoundingClientRect();S.sel=id;S.menuFor=id;const row=l=>l.map(s=>`<span class="chip mono" data-msrc="${s}" style="--c:${colorOf(s)}">${s}</span>`).join('');
   S.menu=`<div class="menu" style="left:${Math.min(cx-o.left,o.width-230)}px;top:${Math.min(cy-o.top,o.height-330)}px"><h6>${id.toUpperCase()} — MODULATE BY</h6><h6>ENVELOPE</h6><div class="rowc">${row(['env1','env2','env3'])}</div><h6>LFO</h6><div class="rowc">${row(['lfo1','lfo2','lfo3'])}</div><h6>MACRO</h6><div class="rowc">${row(S.macros.map((m,i)=>'macro'+(i+1)))}</div><h6>KEYS</h6><div class="rowc">${row(['vel','pitch'])}</div><hr><a data-mact="eq">Edit equation…</a><a data-mact="clear">Clear modulation</a><a data-mact="reset">Reset to default</a></div>`;render();}
 syn.addEventListener('change',e=>{if(e.target.id=='eq'){P[S.sel].terms=parseEq(e.target.value);render();}});
-syn.addEventListener('keydown',e=>{if(e.target.id=='eq'&&e.key=='Enter')e.target.blur();});
+syn.addEventListener('keydown',e=>{if(e.target.id=='eq'&&e.key=='Enter'){e.preventDefault();e.target.blur();}});
 // chips and effect rows: drag and drop
 let dragFx=null;
 syn.addEventListener('dragstart',e=>{const c=e.target.closest('[data-src]'),f=e.target.closest('[data-fx]');if(c)e.dataTransfer.setData('text/plain','src:'+c.dataset.src);else if(f){dragFx=+f.dataset.fx;e.dataTransfer.setData('text/plain','fx');}});
