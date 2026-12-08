@@ -22,6 +22,9 @@ namespace solaris
         std::string output;                     // the clock device's id ("" = the system default)
         std::string input;
         std::vector<std::string> folders;       // R-SET-1: the browser's quick-access list, in order
+        // R-VST-12: where `plugins scan` looks — once the user has edited it (`pluginFoldersSet`); until then the host's
+        std::vector<std::string> pluginFolders;
+        bool pluginFoldersSet = false;
         std::vector<std::pair<std::string, std::string>> ports; // port name → "<device id>:<first channel>"
         // R-SET-3: the rest of the sheet
         bool metronome = false;                 // clicks while playing (R-TIME-4), never in a render

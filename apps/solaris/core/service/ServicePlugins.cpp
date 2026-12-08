@@ -41,6 +41,12 @@ namespace solaris
         }
     }
 
+    std::vector<std::string> SolarisService::pluginFolders() const
+    {
+        if (mSettings.pluginFoldersSet) return mSettings.pluginFolders;
+        return mHost.defaultPluginFolders ? mHost.defaultPluginFolders() : std::vector<std::string>{};
+    }
+
     bool SolarisService::pluginsCommand(const Command &c, std::string &err)
     {
         if (!mPluginsLoaded) loadPlugins();
@@ -50,11 +56,41 @@ namespace solaris
             for (const auto &p : mPlugins) mOutput += line(p);
             return true;
         }
+        if (c.kind == K::PluginsFolders)
+        {
+            for (const auto &f : pluginFolders()) mOutput += f + "\n";
+            return true;
+        }
+        if (c.kind == K::PluginsFolderAdd || c.kind == K::PluginsFolderRemove) // R-VST-12: the machine's list, kept
+        {
+            const std::string path = c.arg(0);
+            std::vector<std::string> fs = pluginFolders();
+            const auto it = std::find(fs.begin(), fs.end(), path);
+            if (c.kind == K::PluginsFolderAdd)
+            {
+                if (it != fs.end()) { err = path + " is already a plugin folder"; return false; }
+                std::vector<BrowserEntry> probe;
+                if (mHost.listDir && !mHost.listDir(path, probe, err)) { err = "cannot list " + path + (err.empty() ? "" : ": " + err); return false; }
+                fs.push_back(path);
+            }
+            else
+            {
+                if (it == fs.end()) { err = path + " is not a plugin folder (plugins folders names them)"; return false; }
+                fs.erase(it);
+            }
+            const Settings keep = mSettings;
+            mSettings.pluginFolders = fs;
+            mSettings.pluginFoldersSet = true;
+            if (!saveSettings(err)) { mSettings = keep; return false; }
+            emit(Event(Event::Kind::SettingsChanged).with("what", "pluginFolders"));
+            return true;
+        }
         // K::PluginsScan
         if (!mHost.scanPlugins) { err = "this build hosts no plugins (the VST3 SDK was not found when it was made)"; return false; }
         std::vector<PluginModel> found;
         std::vector<std::string> problems;
-        if (!mHost.scanPlugins(found, problems, err)) return false;
+        if (!mHost.scanPlugins(pluginFolders(), found, problems, err)) return false;
+        mPluginProblems = problems; // R-VST-12: the sheet says them
         std::stable_sort(found.begin(), found.end(), [](const PluginModel &a, const PluginModel &b) { return a.name < b.name; });
         mPlugins = found;
         if (!mHost.pluginsPath.empty())

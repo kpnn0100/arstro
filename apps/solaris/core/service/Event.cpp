@@ -45,7 +45,7 @@ namespace solaris
             {EK::RenderFinished, "render.finished", {"out", "frames", "peak"}, "A render was written; peak is the master's, dBFS."},
             {EK::RenderFailed, "render.failed", {"why"}, "A render stopped with an error."},
             {EK::AuditReport, "audit.report", {"findings"}, "How many findings `audit` printed."},
-            {EK::SettingsChanged, "settings.changed", {"what"}, "A machine setting changed and was saved: sampleRate, bufferSize, output, input, port.<name>, folders, key.<action> (R-SET-4) …"},
+            {EK::SettingsChanged, "settings.changed", {"what"}, "A machine setting changed and was saved: sampleRate, bufferSize, output, input, port.<name>, folders, pluginFolders (R-VST-12), key.<action> (R-SET-4) …"},
             {EK::DevicesChanged, "devices.changed", {"count"}, "`devices list` found this many devices."},
             {EK::BrowseChanged, "browse.changed", {"path", "entries"}, "The browser now lists this folder — or, a search (path `search:<text>` / `favourites`), what it found."},
             {EK::LibraryChanged, "library.changed", {"path", "tags"}, "R-PRESET-3: a file's tags (favourite among them) changed and were saved; tags comma-separated, '' none."},

@@ -4644,6 +4644,18 @@ Snap all to notes) and `test_drum_factorys_window_draws_through_the_grammar` (`a
 clicked is ONE `device draw` line, read back from its file; one undo restores sound and root; Ctrl+wheel through the
 App). Frames `plugin-editor-drumfactory*.png` looked at.
 
+### DR-VST-12 The plugin folders are the user's (R-VST-12)
+`core/Settings.h` `pluginFolders` / `pluginFoldersSet` (the file: `pluginFolders = custom`, then `pluginFolder = <path>`
+lines — `core/Settings.cpp`); `core/service/ServicePlugins.cpp` `pluginFolders()` (the user's once set, else the host's
+`defaultPluginFolders`), the case for `plugins folders` / `plugins folder add|remove` (probed through `listDir`, saved,
+`settings.changed what=pluginFolders`), and the scan handed exactly those folders (`Host::scanPlugins` takes them; the
+desktop, CLI and NTWB hosts pass `solaris_host::pluginSearchPath` as the default). The model: `settings.pluginFolders`,
+`settings.pluginFoldersDefault`, `pluginProblems` (the last scan's, this session). The window: `app/widgets/SettingsSheet.cpp`
+`paintPlugins` — the Plugins page (`kPlugins`), rows keyed by path that grow in and shrink out, Add folder… (App's
+`onAddPluginFolder` → the host's picker), Scan now whose label cross-fades to "Scanning…" and whose line `advance` sends
+only once a paint drew it whole, the found/could-not-read line cross-fading, each problem under it. Tests:
+`test_plugin_folders_are_the_users_to_edit` (service), `test_settings_plugin_folders` (UI).
+
 ### DR-VST-11 Drum Factory by arstro (R-VST-11)
 `core/DigitalSignalProcessing/apps/vst3`: `arstro_vst3_drumfactory` (factory kind 4, "Drum Factory by arstro",
 `kInstrumentDrum`); Pulsar's name "Pulsar by arstro"; vendor "arstro"; `stateText` / `readSample` / `takeSample`;

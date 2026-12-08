@@ -210,7 +210,7 @@ namespace sltest
         h.factoryTemplatesPath = dir + "/templates/factory";
         h.libraryPath = dir + "/library";                 // R-PRESET-3: likewise
         h.pluginsPath = dir + "/plugins";                 // R-VST-6: likewise — and two plugins, played in process
-        h.scanPlugins = [](std::vector<arstro::solaris::PluginModel> &out, std::vector<std::string> &, std::string &) {
+        h.scanPlugins = [](const std::vector<std::string> &, std::vector<arstro::solaris::PluginModel> &out, std::vector<std::string> &, std::string &) {
             out = {arstro::solaris::PluginModel{"0123456789ABCDEF0123456789ABCDEF", "Sweet Pad", "Acme", "instrument", "/vst3/Sweet.vst3"},
                    arstro::solaris::PluginModel{"FEDCBA9876543210FEDCBA9876543210", "Air Verb", "Acme", "effect", "/vst3/Air.vst3"}};
             return true;

@@ -1032,6 +1032,15 @@ controller, normalised parameters and saved state.
   rendered headless at its size and looked at; a slider dragged makes `performEdit` with the shared
   mapping's value; a host change is caught mid-tween; a pad click reaches the processor as a note; and
   the editor runs embedded in a real VST3 host window on X11 (the SDK's editor host, L5).
+- **R-VST-12 The plugin folders are the user's** ✅ (DR-VST-12) (user request, 2026-12-08: *"need a plugin scan manager in
+  setting so that user can add or remove plugin folder"*). Settings › Plugins lists the folders `plugins scan` looks in —
+  the host's defaults (R-VST-6: `SOLARIS_VST3_PATH`, else `~/.vst3`, `/usr/lib/vst3`, `/usr/local/lib/vst3`) until the
+  user edits the list, then theirs, kept with the machine's settings (an emptied list stays empty). "Add folder…" (the
+  host's picker) is `plugins folder add <path>`, a row's × `plugins folder remove <path>`, each ONE line, refused for a
+  folder already there, not there, or that cannot be listed; `plugins folders` prints them. "Scan now" is `plugins scan`,
+  sent once "Scanning…" is drawn (the scan holds the thread, R2); the page says how many plugins it found and each
+  bundle it could not read. Adding or removing a folder does not scan by itself — the user scans when ready. **AMENDS
+  R-VST-6** (where a scan looks: a list the user owns, no longer fixed).
 - **R-VST-11 Drum Factory by arstro, and the plugins named by their maker** (user, 2026-12-02: *"make the plugin for
   me name Drum Factory by arstro, pulsar need also name by arstro"*). `ArstroDrumFactory.vst3`, "Drum Factory by arstro"
   (DSP REQ-drumfactory-5, REQ-vst-11), its editor R-UI-24, its drawn sound in its state; Pulsar listed as "Pulsar by

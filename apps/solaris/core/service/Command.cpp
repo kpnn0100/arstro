@@ -498,10 +498,15 @@ namespace solaris
             {K::SampleUntag, "sample untag", "<file> <tag>", 2, 2, {}, "Take a tag off a sound (R-PRESET-3).", "R-PRESET-3"},
             {K::SampleFavourite, "sample favourite", "<file> [on|off]", 1, 2, {}, "Mark a sound a favourite, or not (R-PRESET-3; on when not said).", "R-PRESET-3"},
             {K::PluginsScan, "plugins scan", "", 0, 0, {},
-             "Find the VST3 plugins where this machine keeps them (R-VST-6: SOLARIS_VST3_PATH, else ~/.vst3, /usr/lib/vst3, "
-             "/usr/local/lib/vst3) — each bundle read in a process of its own, so one that crashes loses only itself (said). "
+             "Find the VST3 plugins in the plugin folders (R-VST-12: `plugins folders`; until edited SOLARIS_VST3_PATH, else "
+             "~/.vst3, /usr/lib/vst3, /usr/local/lib/vst3) — each bundle read in a process of its own, so one that crashes loses only itself (said). "
              "Prints each found and each problem; the list is the machine's, kept.", "R-VST-6"},
             {K::PluginsList, "plugins list", "", 0, 0, {}, "The VST3 plugins the last scan found (R-VST-6).", "R-VST-6"},
+            {K::PluginsFolders, "plugins folders", "", 0, 0, {}, "The folders `plugins scan` looks in, one a line (R-VST-12).", "R-VST-12"},
+            {K::PluginsFolderAdd, "plugins folder add", "<path>", 1, 1, {},
+             "Look for plugins in one more folder too (R-VST-12; the machine's, kept — scan to find what is there).", "R-VST-12"},
+            {K::PluginsFolderRemove, "plugins folder remove", "<path>", 1, 1, {},
+             "Stop looking for plugins in a folder (R-VST-12; the folder itself is untouched — scan to drop what it held).", "R-VST-12"},
             {K::DeviceReload, "device reload", "<dv>", 1, 1, {},
              "Start a plugin device's process again — after a crash or an overrun took it offline — from its last state "
              "(R-VST-6). Not an edit. Prints `playing`, or `offline: <why>`.", "R-VST-6"},

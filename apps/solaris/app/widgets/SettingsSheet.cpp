@@ -25,7 +25,8 @@ namespace solaris_ui
         constexpr double kPageTop = 34.0;    // a page's title, then its first row
         constexpr int kDoneId = 900, kAddId = 901, kResetId = 902, kRailBase = 950, kRemoveBase = 1000, kKeyChipBase = 2000, kKeyAddBase = 4000,
                       kMapRemoveBase = 6000, // R-CTRL-1
-                      kPortFieldBase = 7000; // R-DEV-1
+                      kPortFieldBase = 7000, // R-DEV-1
+                      kPluginAddId = 903, kScanId = 904, kPluginRemoveBase = 8000; // R-VST-12
         constexpr double kKeyRowGap = 4.0;   // R-SET-4: the keymap's rows sit close — one action a line
         constexpr double kRowLabelGap = 13.0;
         constexpr double kAreaGap = 22.0;
@@ -39,7 +40,7 @@ namespace solaris_ui
                                                    "auditionLevel", "newBpm", "newSig", "reducedMotion", "autosave", "driver", "midiInputs", "recordQuantize", "countIn",
                                                    "surface", "surfacePort", "uiScale", "highContrast", "language", "cpuPercent", "threads"};
         // the sections (R-SET-3, R-SET-5) and the rows each page holds
-        const char *kTitles[SettingsSheet::kSections] = {N_("Audio"), N_("Playback"), N_("New songs"), N_("Sample folders"), N_("Interface"), N_("Keyboard"), N_("MIDI")};
+        const char *kTitles[SettingsSheet::kSections] = {N_("Audio"), N_("Playback"), N_("New songs"), N_("Sample folders"), N_("Interface"), N_("Keyboard"), N_("MIDI"), N_("Plugins")};
         const std::vector<int> kPageRows[SettingsSheet::kSections] = {
             {SettingsSheet::kOutput, SettingsSheet::kInput, SettingsSheet::kRate, SettingsSheet::kBuffer, SettingsSheet::kCpu, SettingsSheet::kThreads, SettingsSheet::kDriver, SettingsSheet::kMidiIn}, // R-PERF-4: the CPU beside the buffer
             {SettingsSheet::kMetronome, SettingsSheet::kClickLevel, SettingsSheet::kPreviewLevel, SettingsSheet::kRecQuant, SettingsSheet::kCountIn},
@@ -48,6 +49,7 @@ namespace solaris_ui
             {SettingsSheet::kLanguage, SettingsSheet::kUiScale, SettingsSheet::kContrast, SettingsSheet::kMotion, SettingsSheet::kAutosave}, // R-ACCESS-2, R-ACCESS-1 first
             {},
             {SettingsSheet::kSurface, SettingsSheet::kSurfacePort}, // R-CTRL-2; then R-CTRL-1's mapped controls (paintMidi)
+            {}, // R-VST-12: the plugin folders (paintPlugins)
         };
         bool isToggle(int row) { return row == SettingsSheet::kMetronome || row == SettingsSheet::kMotion || row == SettingsSheet::kContrast; }
         std::string num(double v)
@@ -295,6 +297,23 @@ namespace solaris_ui
                 mMapRows.push_back(std::move(r));
             }
         }
+        // R-VST-12: the plugin folders, keyed by path; what the last scan found and could not read
+        for (auto &r : mPluginRows)
+            r.leaving = std::find(s.pluginFolders.begin(), s.pluginFolders.end(), r.path) == s.pluginFolders.end();
+        for (const auto &f : s.pluginFolders)
+        {
+            bool have = false;
+            for (const auto &r : mPluginRows) have |= r.path == f && !r.leaving;
+            if (!have)
+            {
+                PluginFolderRow r;
+                r.path = f;
+                mPluginRows.push_back(std::move(r));
+            }
+        }
+        mPluginDefault = s.pluginFoldersDefault;
+        mPluginCount = m.plugins.size();
+        mPluginProblems = m.pluginProblems;
         // R-DEV-1/5: the song's ports, keyed by name — where each is on this machine, and (playing) how its device is
         mDevices = m.devices;
         auto deviceName = [&](const std::string &id) {
@@ -784,6 +803,46 @@ namespace solaris_ui
             }
             mSurfNoteFade.update(nowMs);
         }
+        // R-VST-12: the plugin folders grow in and shrink out (the first placement is set); the status cross-fades;
+        // "Scanning…" fades in, and the scan is sent only once a paint has drawn it whole (the scan holds the thread)
+        for (auto &r : mPluginRows)
+        {
+            if (r.fresh)
+            {
+                if (mPluginRowsPlaced) r.amount.animateTo(1.0, motion::kSelectMs, Easing::EaseOutCubic, nowMs);
+                else r.amount.set(1.0);
+                r.fresh = false;
+            }
+            if (r.leaving && !r.amount.isAnimating() && r.amount.value() > 0.0) r.amount.animateTo(0.0, motion::kSelectMs, Easing::EaseOutCubic, nowMs);
+            r.amount.update(nowMs);
+        }
+        mPluginRows.erase(std::remove_if(mPluginRows.begin(), mPluginRows.end(), [](const PluginFolderRow &r) { return r.leaving && r.amount.value() <= 0.0; }),
+                          mPluginRows.end());
+        mPluginRowsPlaced = true;
+        {
+            std::string n = fillIn(tr("Plugins found: {1}"), {std::to_string(mPluginCount)});
+            if (!mPluginProblems.empty()) n += "  \xC2\xB7 " + fillIn(tr("could not read: {1}"), {std::to_string(mPluginProblems.size())});
+            if (n != mPluginStatus)
+            {
+                if (mPluginStatusPlaced)
+                {
+                    mPluginStatusOld = mPluginStatus;
+                    mPluginStatusFade.set(0.0);
+                    mPluginStatusFade.animateTo(1.0, motion::kCrossFadeMs, Easing::EaseOutCubic, nowMs);
+                }
+                mPluginStatus = n;
+                mPluginStatusPlaced = true;
+            }
+            mPluginStatusFade.update(nowMs);
+        }
+        if (mScanWanted && mScanShown && !mScanFade.isAnimating() && mScanFade.value() >= 1.0)
+        {
+            mScanWanted = false;
+            mScanShown = false;
+            if (onCommand) onCommand("plugins scan"); // ONE line; the model comes back with what it found
+            mScanFade.animateTo(0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, nowMs);
+        }
+        mScanFade.update(nowMs);
         // R-CTRL-1: the mapping rows grow in and shrink out; the first placement is set
         for (auto &r : mMapRows)
         {
@@ -902,6 +961,13 @@ namespace solaris_ui
         if (mSection == kMidi)
             for (size_t i = 0; i < mMapRemove.size(); ++i)
                 if (mMapRemove[i].contains(p)) return kMapRemoveBase + (int)i;
+        if (mSection == kPlugins) // R-VST-12
+        {
+            if (mAddPluginFolder.contains(p)) return kPluginAddId;
+            if (mScan.contains(p)) return kScanId;
+            for (size_t i = 0; i < mPluginRemove.size(); ++i)
+                if (mPluginRemove[i].second.contains(p)) return kPluginRemoveBase + (int)i;
+        }
         if (mSection == kAudio)
             for (size_t i = 0; i < mPortFields.size(); ++i)
                 if (mPortFields[i].second.contains(p)) return kPortFieldBase + (int)i;
@@ -977,6 +1043,17 @@ namespace solaris_ui
             if (mSection == kMidi) // R-CTRL-1: a mapping forgotten — one line
                 for (size_t i = 0; i < mMapRemove.size() && i < mMapRemoveCc.size(); ++i)
                     if (mMapRemove[i].contains(local)) { if (onCommand) onCommand("map remove " + mMapRemoveCc[i]); return true; }
+            if (mSection == kPlugins) // R-VST-12: each ONE line
+            {
+                if (mAddPluginFolder.contains(local)) { if (onAddPluginFolder) onAddPluginFolder(); return true; }
+                if (mScan.contains(local))
+                {
+                    if (!mScanWanted) { mScanWanted = true; mScanShown = false; mScanFade.animateTo(1.0, motion::kHoverMs, Easing::EaseOutCubic, mNowMs); }
+                    return true;
+                }
+                for (const auto &rm : mPluginRemove)
+                    if (rm.second.contains(local)) { if (onCommand) onCommand("plugins folder remove " + q(rm.first)); return true; }
+            }
             if (mSection == kFolders)
             {
                 if (mAddFolder.contains(local)) { if (onAddFolder) onAddFolder(); return true; }
@@ -1077,6 +1154,7 @@ namespace solaris_ui
         t.setFill(palette::foreground());
         t.drawText(tr(kTitles[s]), 0.0, oy + 16.0, 14.0, font::sansSemiBold());
         if (s == kFolders) paintFolders(t, w, oy, px, py);
+        else if (s == kPlugins) paintPlugins(t, w, oy, px, py); // R-VST-12
         else if (s == kKeyboard) paintKeyboard(t, w, oy, px, py);
         else if (s == kMidi)
         {
@@ -1319,6 +1397,117 @@ namespace solaris_ui
         t.setFill(palette::foreground());
         t.drawText(lbl, add.x + 28.0, textfit::baseline(add.y + kChipH * 0.5, kFontPx), kFontPx, font::sans());
         mPages[kFolders]->contentH = (fy + 8.0 + kChipH + 12.0) - oy;
+    }
+
+    Rect SettingsSheet::pluginFolderRemoveRect(const std::string &path) const
+    {
+        for (const auto &r : mPluginRemove)
+            if (r.first == path) return r.second;
+        return Rect{};
+    }
+
+    double SettingsSheet::pluginFolderAmount(const std::string &path) const
+    {
+        for (const auto &r : mPluginRows)
+            if (r.path == path) return r.amount.value();
+        return 0.0;
+    }
+
+    void SettingsSheet::paintPlugins(IRenderTarget &t, double w, double oy, double px, double py) const
+    {
+        // R-VST-12: where `plugins scan` looks — each folder a row with its ×; Add folder…; Scan now and what it found
+        t.setFill(palette::mutedForeground());
+        const std::string hint = mPluginDefault ? tr("where a scan looks for VST3 plugins \xC2\xB7 the defaults") : tr("where a scan looks for VST3 plugins");
+        const double hx = t.measureText(tr(kTitles[kPlugins]), 14.0, font::sansSemiBold()) + 10.0;
+        t.drawText(textfit::ellipsize(t, hint, std::max(0.0, w - hx), 10.0, font::sans()), hx, oy + 16.0, 10.0, font::sans());
+        mPluginRemove.clear();
+        double fy = oy + kPageTop;
+        bool any = false;
+        for (const auto &r : mPluginRows) any |= !r.leaving;
+        if (!any && mPluginRows.empty())
+        {
+            t.setFill(fade(palette::mutedForeground(), 0.8));
+            t.drawText(textfit::ellipsize(t, tr("None \xE2\x80\x94 add the folders your VST3 plugins are in."), w, kFontPx, font::sans()), 0.0,
+                       textfit::baseline(fy + kFolderRowH * 0.5, kFontPx), kFontPx, font::sans());
+            fy += kFolderRowH;
+        }
+        for (size_t i = 0; i < mPluginRows.size(); ++i)
+        {
+            const PluginFolderRow &pr = mPluginRows[i];
+            const double a = pr.amount.value(), h = kFolderRowH * a;
+            if (h <= 0.01) continue;
+            const Rect row{0.0, fy, w, kFolderRowH};
+            const Rect rm{row.right() - 22.0, row.y + (row.h - 18.0) * 0.5, 18.0, 18.0};
+            t.save();
+            t.clipRect(0.0, fy, w, h); // growing in, shrinking out: the row's height eased, its content revealed
+            double hv = 0.0;
+            if (!pr.leaving)
+            {
+                hv = mHover.amount(kPluginRemoveBase + (int)mPluginRemove.size());
+                mPluginRemove.emplace_back(pr.path, Rect{rm.x + px, rm.y + py, rm.w, rm.h});
+            }
+            if (i + 1 < mPluginRows.size())
+            {
+                t.setStroke(fade(palette::border(), a), 1.0);
+                t.beginPath(); t.moveTo(row.x, fy + h); t.lineTo(row.right(), fy + h); t.strokePath();
+            }
+            t.setFill(fade(palette::foreground(), a));
+            t.drawText(tailFit(t, pr.path, w - 34.0, 10.0, font::mono()), row.x, textfit::baseline(row.y + row.h * 0.5, 10.0), 10.0, font::mono());
+            if (hv > 0.001) drawRoundedRect(t, rm, radius::control(), Paint::filled(palette::hoverWash(hv)));
+            const Color xc = fade(lerpColor(palette::mutedForeground(), palette::destructive(), hv), a);
+            glyph::line(t, rm.x + 5.5, rm.y + 5.5, rm.right() - 5.5, rm.bottom() - 5.5, xc, 1.3);
+            glyph::line(t, rm.right() - 5.5, rm.y + 5.5, rm.x + 5.5, rm.bottom() - 5.5, xc, 1.3);
+            t.restore();
+            fy += h;
+        }
+        // the two buttons: Add folder… (outlined) and Scan now (its label cross-fading to "Scanning…")
+        const std::string lbl = tr("Add folder\xE2\x80\xA6");
+        const double bw = t.measureText(lbl, kFontPx, font::sans()) + 40.0;
+        const Rect add{0.0, fy + 8.0, bw, kChipH};
+        mAddPluginFolder = Rect{add.x + px, add.y + py, add.w, add.h};
+        {
+            const double hv = mHover.amount(kPluginAddId);
+            drawRoundedRect(t, add, radius::control(),
+                            Paint::filledStroked(palette::primaryAlpha(0.10 * hv), lerpColor(palette::border(), palette::primary(), 0.5 + 0.5 * hv), 1.0));
+            glyph::plus(t, Rect{add.x + 10.0, add.y + (kChipH - 11.0) * 0.5, 11.0, 11.0}, palette::foreground(), 1.4);
+            t.setFill(palette::foreground());
+            t.drawText(lbl, add.x + 28.0, textfit::baseline(add.y + kChipH * 0.5, kFontPx), kFontPx, font::sans());
+        }
+        const std::string scanL = tr("Scan now"), scanningL = tr("Scanning\xE2\x80\xA6");
+        const double sw = std::max(t.measureText(scanL, kFontPx, font::sansMedium()), t.measureText(scanningL, kFontPx, font::sansMedium())) + 28.0;
+        const Rect scan{add.right() + 8.0, add.y, sw, kChipH};
+        mScan = Rect{scan.x + px, scan.y + py, scan.w, scan.h};
+        {
+            const double hv = mHover.amount(kScanId), sa = mScanFade.value();
+            drawRoundedRect(t, scan, radius::control(), Paint::filled(palette::primary()));
+            if (hv > 0.001) drawRoundedRect(t, scan, radius::control(), Paint::filled(palette::hoverWash(hv)));
+            const double base = textfit::baseline(scan.y + kChipH * 0.5, kFontPx);
+            t.setFill(fade(palette::primaryForeground(), 1.0 - sa));
+            t.drawText(scanL, scan.x + (scan.w - t.measureText(scanL, kFontPx, font::sansMedium())) * 0.5, base, kFontPx, font::sansMedium());
+            t.setFill(fade(palette::primaryForeground(), sa));
+            t.drawText(scanningL, scan.x + (scan.w - t.measureText(scanningL, kFontPx, font::sansMedium())) * 0.5, base, kFontPx, font::sansMedium());
+            if (mScanWanted && sa >= 1.0) mScanShown = true;
+        }
+        // what the last scan found, cross-fading when it changes; then each bundle it could not read
+        fy = add.bottom() + 10.0;
+        {
+            const double a = mPluginStatusFade.value(), base = textfit::baseline(fy + kFolderRowH * 0.5, 10.0);
+            if (a < 1.0)
+            {
+                t.setFill(fade(palette::mutedForeground(), 1.0 - a));
+                t.drawText(textfit::ellipsize(t, mPluginStatusOld, w, 10.0, font::sans()), 0.0, base, 10.0, font::sans());
+            }
+            t.setFill(fade(palette::mutedForeground(), a));
+            t.drawText(textfit::ellipsize(t, mPluginStatus, w, 10.0, font::sans()), 0.0, base, 10.0, font::sans());
+            fy += kFolderRowH;
+        }
+        for (const auto &p : mPluginProblems)
+        {
+            t.setFill(fade(palette::destructive(), 0.85));
+            t.drawText(tailFit(t, p, w, 10.0, font::mono()), 0.0, textfit::baseline(fy + 9.0, 10.0), 10.0, font::mono());
+            fy += 18.0;
+        }
+        mPages[kPlugins]->contentH = (fy + 12.0) - oy;
     }
 
     void SettingsSheet::paintKeyboard(IRenderTarget &t, double w, double oy, double px, double py) const

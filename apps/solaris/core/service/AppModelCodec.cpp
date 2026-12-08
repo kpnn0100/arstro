@@ -330,6 +330,8 @@ namespace solaris
             {"settings.output", "string", "the clock device ('' = the system default)"},
             {"settings.input", "string", ""},
             {"settings.folders", "string[]", "the browser's quick-access folders, in order"},
+            {"settings.pluginFolders", "string[]", "R-VST-12: where `plugins scan` looks, in order"},
+            {"settings.pluginFoldersDefault", "bool", "R-VST-12: the list is still the host's defaults (never edited)"},
             {"settings.ports", "string[]", "<port>=<device>:<channel> on this machine"},
             {"settings.metronome", "bool", "clicks while playing (R-TIME-4), never in a render"},
             {"settings.metronomeLevel", "number", "dB"},
@@ -477,6 +479,7 @@ namespace solaris
             {"plugins[].vendor", "string", ""},
             {"plugins[].kind", "string", "instrument | effect"},
             {"plugins[].path", "string", "its bundle"},
+            {"pluginProblems", "string[]", "R-VST-12: each bundle the last scan in this session could not read, and why"},
             {"revision", "int", "bumps on every change", false},
         };
         return f;
@@ -879,6 +882,7 @@ namespace solaris
         j.set("settings", Json::object().set("sampleRate", m.settings.sampleRate).set("bufferSize", m.settings.bufferSize)
                               .set("latencyMs", m.settings.latencyMs).set("output", m.settings.output).set("input", m.settings.input)
                               .set("folders", strings(m.settings.folders)).set("ports", strings(m.settings.ports))
+                              .set("pluginFolders", strings(m.settings.pluginFolders)).set("pluginFoldersDefault", m.settings.pluginFoldersDefault)
                               .set("metronome", m.settings.metronome).set("metronomeLevel", m.settings.metronomeLevel).set("auditionLevel", m.settings.auditionLevel)
                               .set("newBpm", m.settings.newBpm).set("newSig", m.settings.newSig).set("reducedMotion", m.settings.reducedMotion)
                               .set("uiScale", (long long)m.settings.uiScale).set("highContrast", m.settings.highContrast)
@@ -971,6 +975,7 @@ namespace solaris
         for (const auto &x : m.plugins)
             plugins.push(Json::object().set("id", x.id).set("name", x.name).set("vendor", x.vendor).set("kind", x.kind).set("path", x.path));
         j.set("plugins", plugins);
+        j.set("pluginProblems", strings(m.pluginProblems)); // R-VST-12
         if (!stable) j.set("revision", m.revision);
         return j;
     }

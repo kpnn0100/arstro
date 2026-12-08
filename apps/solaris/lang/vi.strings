@@ -653,3 +653,11 @@
 "Unmute" = "Bật tiếng";
 "Solo" = "Độc tấu";
 "Unsolo" = "Bỏ độc tấu";
+"Plugins" = "Plugin";
+"where a scan looks for VST3 plugins" = "nơi quét tìm plugin VST3";
+"where a scan looks for VST3 plugins · the defaults" = "nơi quét tìm plugin VST3 · mặc định";
+"None — add the folders your VST3 plugins are in." = "Chưa có — hãy thêm các thư mục chứa plugin VST3 của bạn.";
+"Scan now" = "Quét ngay";
+"Scanning…" = "Đang quét…";
+"Plugins found: {1}" = "Plugin tìm thấy: {1}";
+"could not read: {1}" = "không đọc được: {1}";

@@ -103,7 +103,10 @@ namespace solaris
             std::string libraryPath;          // R-PRESET-3: the sample library — tags and favourites ("" = not kept)
             /** R-VST-6: every VST3 bundle where this machine keeps them, read out of process — what was found, and a
              *  line per bundle that could not be read. Empty = this build hosts no plugins. */
-            std::function<bool(std::vector<PluginModel> &out, std::vector<std::string> &problems, std::string &err)> scanPlugins;
+            std::function<bool(const std::vector<std::string> &folders, std::vector<PluginModel> &out, std::vector<std::string> &problems,
+                               std::string &err)> scanPlugins;
+            /** R-VST-12: where a scan looks until the user edits the list (`plugins folder add|remove`). */
+            std::function<std::vector<std::string>()> defaultPluginFolders;
             std::string pluginsPath;          // … the machine's list of what was found ("" = not kept)
             /** R-VST-6: one instance of class `uid` in `bundle`, started where it cannot take the song with it (the
              *  host's: a process of its own) — null and why when it cannot be. Empty = this build plays no plugins. */
@@ -273,6 +276,9 @@ namespace solaris
         bool pluginsCommand(const Command &c, std::string &err);
         void loadPlugins();
         std::vector<PluginModel> mPlugins;
+        std::vector<std::string> mPluginProblems; // R-VST-12: the last scan's, this session
+        /** R-VST-12: where a scan looks — the user's list once edited, else the host's defaults. */
+        std::vector<std::string> pluginFolders() const;
         bool mPluginsLoaded = false;
         // … and those a song plays: a connection per device, made on first need and kept across engine swaps (a render
         // and a note preview make their own); `vst3` devices' type is their connection's

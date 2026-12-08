@@ -131,6 +131,8 @@ namespace solaris
         mModel.settings.output = mSettings.output;
         mModel.settings.input = mSettings.input;
         mModel.settings.folders = mSettings.folders;
+        mModel.settings.pluginFolders = pluginFolders(); // R-VST-12
+        mModel.settings.pluginFoldersDefault = !mSettings.pluginFoldersSet;
         for (const auto &p : mSettings.ports) mModel.settings.ports.push_back(p.first + "=" + p.second);
         mModel.settings.metronome = mSettings.metronome;
         mModel.settings.metronomeLevel = mSettings.metronomeLevel;
@@ -172,6 +174,7 @@ namespace solaris
         mModel.browser = mBrowser;
         if (!mPluginsLoaded) loadPlugins(); // R-VST-6: the machine's
         mModel.plugins = mPlugins;
+        mModel.pluginProblems = mPluginProblems; // R-VST-12
         if (!mLibraryLoaded) loadLibrary(); // R-PRESET-3: the machine's — on Home too
         mModel.library.clear();
         for (const auto &e : mLibrary)

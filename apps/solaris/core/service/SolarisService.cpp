@@ -147,6 +147,7 @@ namespace solaris
             case K::TemplateSave: case K::TemplateList: case K::TemplateDelete: // R-PRESET-2: … and its templates
             case K::SampleTag: case K::SampleUntag: case K::SampleFavourite:    // R-PRESET-3: … and its library
             case K::PluginsScan: case K::PluginsList: case K::DeviceReload: case K::DeviceEditor: // R-VST-6: … and its plugins
+            case K::PluginsFolders: case K::PluginsFolderAdd: case K::PluginsFolderRemove:          // R-VST-12: … and where they are
             case K::MapAdd: case K::MapRemove: case K::MapList: case K::MapLearn:                 // R-CTRL-1: … and its MIDI mappings
             case K::VersionList: case K::VersionDiff: case K::ProjectFiles:                       // R-VER, R-COLLECT-1: reading back
             case K::Launch: case K::LaunchStop: case K::LaunchBack:                               // R-LAUNCH-1: live, as the keyboard is
@@ -263,7 +264,7 @@ namespace solaris
         case K::SampleTag: case K::SampleUntag: case K::SampleFavourite:
             ok = libraryCommand(c, err);
             break;
-        case K::PluginsScan: case K::PluginsList:
+        case K::PluginsScan: case K::PluginsList: case K::PluginsFolders: case K::PluginsFolderAdd: case K::PluginsFolderRemove:
             ok = pluginsCommand(c, err);
             break;
         case K::DeviceReload:

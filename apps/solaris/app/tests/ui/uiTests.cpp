@@ -249,6 +249,46 @@ static void test_settings_folders()
     pass("Settings: remove and add sample folders as `folder` lines; a folder that cannot be listed is a toast, not silence");
 }
 
+static void test_settings_plugin_folders()
+{
+    // R-VST-12: the Plugins page — a folder added (the host's picker, ONE line) grows in; "Scan now" shows "Scanning…"
+    // whole BEFORE the scan is sent; what it found is said; a folder's × is ONE line and the row shrinks out
+    using arstro::solaris_ui::SettingsSheet;
+    sltest::Rig r("ui-plugin-folders", 1280, 800);
+    r.settle();
+    r.app->openSettings();
+    r.settle();
+    auto &s = r.app->settings();
+    r.click(s.railRect(SettingsSheet::kPlugins));
+    r.settle();
+    assert(s.pluginStatus() == "Plugins found: 0");
+    r.app->onPickFolder = [](std::function<void(const std::string &)> done) { done("/music/My VST3"); };
+    r.click(s.addPluginFolderRect());
+    assert(sentLine(r, "plugins folder add \"/music/My VST3\"") && r.svc->model().settings.pluginFolders == std::vector<std::string>{"/music/My VST3"});
+    double grow = 0.0;
+    for (int k = 0; k < 20 && grow == 0.0; ++k) { r.frame(); grow = s.pluginFolderAmount("/music/My VST3"); }
+    assert(grow > 0.0 && grow < 1.0); // caught growing in, not placed
+    r.settle();
+    // Scan now: the label cross-fades to "Scanning…", and only once that is drawn whole is the line sent
+    r.click(s.scanRect());
+    assert(!sentLine(r, "plugins scan"));
+    r.frame();
+    assert(!sentLine(r, "plugins scan") && s.scanningAmount() > 0.0 && s.scanningAmount() < 1.0);
+    for (int k = 0; k < 30 && !sentLine(r, "plugins scan"); ++k) r.frame();
+    assert(sentLine(r, "plugins scan") && r.svc->model().plugins.size() == 2);
+    r.settle();
+    assert(s.pluginStatus() == "Plugins found: 2" && s.scanningAmount() == 0.0);
+    // removed: one line, the row shrinks out
+    r.click(s.pluginFolderRemoveRect("/music/My VST3"));
+    assert(sentLine(r, "plugins folder remove \"/music/My VST3\"") && r.svc->model().settings.pluginFolders.empty());
+    double shrink = 1.0;
+    for (int k = 0; k < 20 && shrink == 1.0; ++k) { r.frame(); shrink = s.pluginFolderAmount("/music/My VST3"); }
+    assert(shrink > 0.0 && shrink < 1.0);
+    r.settle();
+    assert(s.pluginFolderAmount("/music/My VST3") == 0.0);
+    pass("Settings › Plugins (R-VST-12): a folder added grows in, removed shrinks out, each ONE line; Scan now sends `plugins scan` only once \"Scanning…\" is drawn whole; what it found said");
+}
+
 static void test_song_bar_and_keys()
 {
     sltest::Rig r("ui-bar", 1280, 800, false);                             // no output device: Play is refused
@@ -9568,6 +9608,7 @@ int main(int argc, char **argv)
     RUN(test_settings_combos_send_lines_and_ease);
     RUN(test_settings_in_pages);
     RUN(test_settings_folders);
+    RUN(test_settings_plugin_folders);
     RUN(test_song_bar_and_keys);
     RUN(test_the_tempo_is_set_in_the_song_bar);
     RUN(test_space_returns_and_ctrl_space_stays);

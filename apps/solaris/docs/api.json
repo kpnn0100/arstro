@@ -1440,7 +1440,7 @@
       "usage": "plugins scan",
       "args": "",
       "flags": [],
-      "summary": "Find the VST3 plugins where this machine keeps them (R-VST-6: SOLARIS_VST3_PATH, else ~/.vst3, /usr/lib/vst3, /usr/local/lib/vst3) — each bundle read in a process of its own, so one that crashes loses only itself (said). Prints each found and each problem; the list is the machine's, kept.",
+      "summary": "Find the VST3 plugins in the plugin folders (R-VST-12: `plugins folders`; until edited SOLARIS_VST3_PATH, else ~/.vst3, /usr/lib/vst3, /usr/local/lib/vst3) — each bundle read in a process of its own, so one that crashes loses only itself (said). Prints each found and each problem; the list is the machine's, kept.",
       "requirement": "R-VST-6"
     },
     {
@@ -1450,6 +1450,30 @@
       "flags": [],
       "summary": "The VST3 plugins the last scan found (R-VST-6).",
       "requirement": "R-VST-6"
+    },
+    {
+      "verb": "plugins folders",
+      "usage": "plugins folders",
+      "args": "",
+      "flags": [],
+      "summary": "The folders `plugins scan` looks in, one a line (R-VST-12).",
+      "requirement": "R-VST-12"
+    },
+    {
+      "verb": "plugins folder add",
+      "usage": "plugins folder add <path>",
+      "args": "<path>",
+      "flags": [],
+      "summary": "Look for plugins in one more folder too (R-VST-12; the machine's, kept — scan to find what is there).",
+      "requirement": "R-VST-12"
+    },
+    {
+      "verb": "plugins folder remove",
+      "usage": "plugins folder remove <path>",
+      "args": "<path>",
+      "flags": [],
+      "summary": "Stop looking for plugins in a folder (R-VST-12; the folder itself is untouched — scan to drop what it held).",
+      "requirement": "R-VST-12"
     },
     {
       "verb": "device reload",
@@ -1829,7 +1853,7 @@
       "fields": [
         "what"
       ],
-      "summary": "A machine setting changed and was saved: sampleRate, bufferSize, output, input, port.<name>, folders, key.<action> (R-SET-4) …"
+      "summary": "A machine setting changed and was saved: sampleRate, bufferSize, output, input, port.<name>, folders, pluginFolders (R-VST-12), key.<action> (R-SET-4) …"
     },
     {
       "name": "devices.changed",
@@ -3897,6 +3921,18 @@
       "stable": true
     },
     {
+      "path": "settings.pluginFolders",
+      "type": "string[]",
+      "summary": "R-VST-12: where `plugins scan` looks, in order",
+      "stable": true
+    },
+    {
+      "path": "settings.pluginFoldersDefault",
+      "type": "bool",
+      "summary": "R-VST-12: the list is still the host's defaults (never edited)",
+      "stable": true
+    },
+    {
       "path": "settings.ports",
       "type": "string[]",
       "summary": "<port>=<device>:<channel> on this machine",
@@ -4776,6 +4812,12 @@
       "path": "plugins[].path",
       "type": "string",
       "summary": "its bundle",
+      "stable": true
+    },
+    {
+      "path": "pluginProblems",
+      "type": "string[]",
+      "summary": "R-VST-12: each bundle the last scan in this session could not read, and why",
       "stable": true
     },
     {

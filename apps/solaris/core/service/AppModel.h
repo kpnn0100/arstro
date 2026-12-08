@@ -315,6 +315,8 @@ namespace solaris
         std::string threads = "auto";            // R-PERF-2: auto | 1 … 16
         int cpuPercent = 75;                     // R-PERF-4: the share of the cores "auto" may take
         int engineThreads = 1;                   // … what that comes to on this machine
+        std::vector<std::string> pluginFolders;  // R-VST-12: where `plugins scan` looks, in order
+        bool pluginFoldersDefault = true;        // … still the host's defaults (the user has not edited the list)
     };
 
     /** R-ARR-1: a named place in the song, and where its section ends (computed: its length, else the next marker). */
@@ -593,6 +595,7 @@ namespace solaris
         std::vector<TemplateModel> templates;    // R-PRESET-2: every song template, by name (the machine's — any screen)
         std::vector<LibraryEntry> library;       // R-PRESET-3: every tagged sound, by path (the machine's — any screen)
         std::vector<PluginModel> plugins;        // R-VST-6: the VST3 plugins the last scan found (the machine's)
+        std::vector<std::string> pluginProblems; // R-VST-12: each bundle the last scan in this session could not read
         std::vector<LaneGroupModel> groups;      // R-ARR-3: in the order of their first lanes
         std::vector<VersionModel> versions;      // R-VER: in creation order, each after its base
         std::string version;                     // R-VER: the open one's id, or "main" ("" with no song)

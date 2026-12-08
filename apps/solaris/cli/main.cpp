@@ -155,9 +155,10 @@ int main(int argc, char **argv)
     solaris_host::templatePaths(host.templatesPath, host.factoryTemplatesPath); // R-PRESET-2
     host.libraryPath = solaris_host::libraryPath(); // R-PRESET-3
     host.pluginsPath = solaris_host::pluginsListPath(); // R-VST-6
-    host.scanPlugins = [](std::vector<arstro::solaris::PluginModel> &out, std::vector<std::string> &problems, std::string &err) {
-        return solaris_host::scanPlugins(solaris_host::pluginSearchPath(), out, problems, err);
+    host.scanPlugins = [](const std::vector<std::string> &folders, std::vector<arstro::solaris::PluginModel> &out, std::vector<std::string> &problems, std::string &err) {
+        return solaris_host::scanPlugins(folders, out, problems, err);
     };
+    host.defaultPluginFolders = solaris_host::pluginSearchPath; // R-VST-12: until the user edits the list
     host.loadPlugin = solaris_host::loadPlugin; // R-VST-6: each in a process of its own
     SolarisService svc(host);
     // The event stream IS the log: a shell run with --watch shows exactly what a window would.

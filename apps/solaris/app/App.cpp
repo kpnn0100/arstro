@@ -173,6 +173,9 @@ namespace solaris_ui
         mSettings->onAddFolder = [this] {
             if (onPickFolder) onPickFolder([this](const std::string &path) { dispatch("folder add " + quote(path)); });
         };
+        mSettings->onAddPluginFolder = [this] { // R-VST-12
+            if (onPickFolder) onPickFolder([this](const std::string &path) { dispatch("plugins folder add " + quote(path)); });
+        };
 
         buildMenus();
         auto sink = [this](const Gesture &g) {

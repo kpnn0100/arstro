@@ -16,6 +16,11 @@ namespace solaris
         o << "input = " << input << "\n";
         for (const auto &f : folders) o << "folder = " << f << "\n";
         for (const auto &p : ports) o << "port." << p.first << " = " << p.second << "\n";
+        if (pluginFoldersSet) // R-VST-12: the user's list, even an empty one
+        {
+            o << "pluginFolders = custom\n";
+            for (const auto &f : pluginFolders) o << "pluginFolder = " << f << "\n";
+        }
         o << "metronome = " << (metronome ? "on" : "off") << "\n";
         o << "metronomeLevel = " << metronomeLevel << "\n";
         o << "auditionLevel = " << auditionLevel << "\n";
@@ -64,6 +69,8 @@ namespace solaris
             else if (k == "output") s.output = v;
             else if (k == "input") s.input = v;
             else if (k == "folder" && !v.empty()) s.folders.push_back(v);
+            else if (k == "pluginFolders") s.pluginFoldersSet = v == "custom";                                  // R-VST-12
+            else if (k == "pluginFolder" && !v.empty()) { s.pluginFolders.push_back(v); s.pluginFoldersSet = true; }
             else if (k.rfind("port.", 0) == 0 && k.size() > 5) s.ports.emplace_back(k.substr(5), v);
             else if (k == "metronome") s.metronome = v == "on";
             else if (k == "metronomeLevel") { const double d = std::atof(v.c_str()); if (d >= -40 && d <= 6) s.metronomeLevel = d; }

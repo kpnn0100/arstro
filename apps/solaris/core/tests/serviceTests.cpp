@@ -284,6 +284,7 @@ namespace
     struct PluginWorld
     {
         int started = 0, latency = 0;
+        std::vector<std::string> scannedFolders; // R-VST-12: where the last scan was told to look
         std::string crash;                 // a class id
         bool liveOnMain = false;           // a block with a live budget processed on the service's thread (a warm-up would)
         bool noEmptyBlock = false;         // D-33: like Serum through yabridge, it never answers a block of no frames
@@ -498,7 +499,9 @@ namespace
             h.factoryTemplatesPath = scratch() + "/templates/factory";
             h.libraryPath = scratch() + "/library";                 // R-PRESET-3: likewise
             h.pluginsPath = scratch() + "/plugins";                 // R-VST-6: likewise — and a scan that finds two, one bundle broken
-            h.scanPlugins = [](std::vector<PluginModel> &out, std::vector<std::string> &problems, std::string &) {
+            h.defaultPluginFolders = [] { return std::vector<std::string>{"/home/me/.vst3", "/usr/lib/vst3"}; }; // R-VST-12
+            h.scanPlugins = [w = plugins](const std::vector<std::string> &folders, std::vector<PluginModel> &out, std::vector<std::string> &problems, std::string &) {
+                w->scannedFolders = folders;
                 out = {PluginModel{"0123456789ABCDEF0123456789ABCDEF", "Sweet Pad", "Acme", "instrument", "/vst3/Sweet.vst3"},
                        PluginModel{"FEDCBA9876543210FEDCBA9876543210", "Air Verb", "Acme", "effect", "/vst3/Air.vst3"}};
                 problems = {"Broken.vst3: the plugin crashed while being read (Aborted)"};
@@ -4310,6 +4313,44 @@ static void test_plugins_are_scanned_and_listed()
     pass("plugins (R-VST-6): a scan's finds and its problems said, the list the machine's — kept and read back; `plugins list`");
 }
 
+static void test_plugin_folders_are_the_users_to_edit()
+{
+    // R-VST-12: the folders a scan looks in — the host's until edited; one added, one removed, each ONE line, kept with
+    // the machine's settings (read back by the next service, the list even when empty); the scan told exactly those;
+    // the refusals; the model says them and the last scan's problems
+    const std::string settings = scratch() + "/pf-settings.txt", recents = scratch() + "/pf-recents";
+    fs::remove(settings);
+    {
+        Run r(settings, recents);
+        assert(r.ok("plugins folders") == "/home/me/.vst3\n/usr/lib/vst3\n");
+        assert(r.svc.model().settings.pluginFoldersDefault && r.svc.model().settings.pluginFolders.size() == 2);
+        r.ok("plugins scan");
+        assert(r.fake.plugins->scannedFolders == (std::vector<std::string>{"/home/me/.vst3", "/usr/lib/vst3"}));
+        assert(r.svc.model().pluginProblems.size() == 1 && contains(r.svc.model().pluginProblems[0], "Broken.vst3"));
+        r.ok("plugins folder add \"/opt/My Plugins\"");
+        r.ok("plugins folder remove /usr/lib/vst3");
+        assert(contains(r.no("plugins folder add /home/me/.vst3"), "already a plugin folder"));
+        assert(contains(r.no("plugins folder remove /usr/lib/vst3"), "not a plugin folder"));
+        assert(contains(r.no("plugins folder add /nowhere/x"), "cannot list /nowhere/x"));
+        assert(!r.svc.model().settings.pluginFoldersDefault);
+        assert(r.svc.model().settings.pluginFolders == (std::vector<std::string>{"/home/me/.vst3", "/opt/My Plugins"}));
+        bool said = false;
+        for (const auto &e : r.events) said |= contains(e, "settings.changed") && contains(e, "what=pluginFolders");
+        assert(said);
+        r.ok("plugins scan");
+        assert(r.fake.plugins->scannedFolders == (std::vector<std::string>{"/home/me/.vst3", "/opt/My Plugins"}));
+    }
+    {
+        Run again(settings, recents); // kept
+        assert(again.ok("plugins folders") == "/home/me/.vst3\n/opt/My Plugins\n");
+        again.ok("plugins folder remove /home/me/.vst3");
+        again.ok("plugins folder remove \"/opt/My Plugins\"");
+    }
+    Run empty(settings, recents); // an emptied list stays empty — never the defaults back
+    assert(empty.ok("plugins folders").empty() && !empty.svc.model().settings.pluginFoldersDefault);
+    pass("plugin folders (R-VST-12): the host's until edited; add and remove each one line, kept (even empty); the scan looks there");
+}
+
 static void test_a_plugin_plays_in_a_song()
 {
     // R-VST-6: another maker's plugin in a song — an instrument strip made of one (and the refusals around it), its
@@ -7705,6 +7746,7 @@ int main()
     test_templates_start_songs();
     test_the_sample_library_tags_and_finds();
     test_plugins_are_scanned_and_listed();
+    test_plugin_folders_are_the_users_to_edit();
     test_a_plugin_plays_in_a_song();
     test_a_plugins_own_editor();
     test_midi_learn_and_the_transport_keys();

@@ -52,6 +52,8 @@ helpers it borrows.
 | Settings › Keyboard › Backspace · Escape while listening | `settings set "key.<action>=<the rest>"` (`none` when it was the last) · nothing — it stops listening |
 | Settings › Keyboard › Reset to defaults | `settings set key.<a>=default key.<b>=default …` — every changed action, ONE line |
 | Settings › Add folder… | the host's folder picker → `folder add "<path>"` |
+| Settings › Plugins › Add folder… · × on a folder | the host's folder picker → `plugins folder add "<path>"` · `plugins folder remove "<path>"` (R-VST-12) |
+| Settings › Plugins › Scan now | the label cross-fades to "Scanning…"; once drawn whole, `plugins scan`; the line under says what it found and could not read (R-VST-12) |
 | Song bar › Home | `project close` — behind cosmo's ConfirmDialog when unsaved (Save → `project save` then close) |
 | Song bar › Play/Stop, Space | `transport play` / `transport stop --return` — back where the time bar was put (R-TIME-7) |
 | Ctrl+Space | stopped: as Space; playing: `transport stop` — the time bar stays where it was heard, for now: the next play starts there, and Space's stop after it goes back to where the time bar was put (R-TIME-8) |

@@ -151,8 +151,11 @@ A line is `<verb…> <positional…> [--flag value]…`; chain lines with ` : ` 
 | `sample tag <file> <tag>` | Tag a sound in the machine's library (R-PRESET-3): a word of letters, digits or dashes, kept in lower case. No undo. | R-PRESET-3 |
 | `sample untag <file> <tag>` | Take a tag off a sound (R-PRESET-3). | R-PRESET-3 |
 | `sample favourite <file> [on\|off]` | Mark a sound a favourite, or not (R-PRESET-3; on when not said). | R-PRESET-3 |
-| `plugins scan` | Find the VST3 plugins where this machine keeps them (R-VST-6: SOLARIS_VST3_PATH, else ~/.vst3, /usr/lib/vst3, /usr/local/lib/vst3) — each bundle read in a process of its own, so one that crashes loses only itself (said). Prints each found and each problem; the list is the machine's, kept. | R-VST-6 |
+| `plugins scan` | Find the VST3 plugins in the plugin folders (R-VST-12: `plugins folders`; until edited SOLARIS_VST3_PATH, else ~/.vst3, /usr/lib/vst3, /usr/local/lib/vst3) — each bundle read in a process of its own, so one that crashes loses only itself (said). Prints each found and each problem; the list is the machine's, kept. | R-VST-6 |
 | `plugins list` | The VST3 plugins the last scan found (R-VST-6). | R-VST-6 |
+| `plugins folders` | The folders `plugins scan` looks in, one a line (R-VST-12). | R-VST-12 |
+| `plugins folder add <path>` | Look for plugins in one more folder too (R-VST-12; the machine's, kept — scan to find what is there). | R-VST-12 |
+| `plugins folder remove <path>` | Stop looking for plugins in a folder (R-VST-12; the folder itself is untouched — scan to drop what it held). | R-VST-12 |
 | `device reload <dv>` | Start a plugin device's process again — after a crash or an overrun took it offline — from its last state (R-VST-6). Not an edit. Prints `playing`, or `offline: <why>`. | R-VST-6 |
 | `device recipes [kind]` | Drum Factory's drums, `<kind>: <name>` a line — Kick, 808, Snare, Clap, Hat, Cymbal, Tom, Perc, FX — or one kind's. A name is what `device draw <dv> --recipe` takes (R-INST-17). | R-INST-17 |
 | `device draw <dv> [--data <base64 16-bit mono>] [--rate <Hz>] [--root <note>] [--recipe <name>]` | Give a device that plays a sound (Drum Factory) a sound DRAWN in its window (R-INST-15): `--data` the samples, 16-bit little-endian mono in base64 (DSP util/SampleText.h), `--rate` theirs (default the song's), `--root` the note it is tuned to. Kept as a WAV beside the song (`<song>-<dv>-drawn-<k>.wav`, never overwritten) and set as the device's sample — ONE edit, so undo gives the sound before. The song must have been saved once. `--recipe "<name>"` instead of --data: one of Drum Factory's own drums (`device recipes`), rendered at the song's rate and tuned to its own root (R-INST-17) — what its window's list does, for a shell. | R-INST-15 |
@@ -320,7 +323,7 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `render.finished` | out, frames, peak | A render was written; peak is the master's, dBFS. |
 | `render.failed` | why | A render stopped with an error. |
 | `audit.report` | findings | How many findings `audit` printed. |
-| `settings.changed` | what | A machine setting changed and was saved: sampleRate, bufferSize, output, input, port.<name>, folders, key.<action> (R-SET-4) … |
+| `settings.changed` | what | A machine setting changed and was saved: sampleRate, bufferSize, output, input, port.<name>, folders, pluginFolders (R-VST-12), key.<action> (R-SET-4) … |
 | `devices.changed` | count | `devices list` found this many devices. |
 | `browse.changed` | path, entries | The browser now lists this folder — or, a search (path `search:<text>` / `favourites`), what it found. |
 | `library.changed` | path, tags | R-PRESET-3: a file's tags (favourite among them) changed and were saved; tags comma-separated, '' none. |
@@ -664,6 +667,8 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `settings.output` | string | the clock device ('' = the system default) |
 | `settings.input` | string |  |
 | `settings.folders` | string[] | the browser's quick-access folders, in order |
+| `settings.pluginFolders` | string[] | R-VST-12: where `plugins scan` looks, in order |
+| `settings.pluginFoldersDefault` | bool | R-VST-12: the list is still the host's defaults (never edited) |
 | `settings.ports` | string[] | <port>=<device>:<channel> on this machine |
 | `settings.metronome` | bool | clicks while playing (R-TIME-4), never in a render |
 | `settings.metronomeLevel` | number | dB |
@@ -811,6 +816,7 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `plugins[].vendor` | string |  |
 | `plugins[].kind` | string | instrument \| effect |
 | `plugins[].path` | string | its bundle |
+| `pluginProblems` | string[] | R-VST-12: each bundle the last scan in this session could not read, and why |
 | `revision` | int | bumps on every change *(not in `--stable`)* |
 
 ## Devices — the DSP library's registry

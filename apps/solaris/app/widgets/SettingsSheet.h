@@ -85,7 +85,7 @@ namespace solaris_ui
     public:
         enum Row { kOutput = 0, kInput, kRate, kBuffer, kMetronome, kClickLevel, kPreviewLevel, kNewBpm, kNewSig, kMotion, kAutosave, kDriver, kMidiIn, kRecQuant, kCountIn,
                    kSurface, kSurfacePort, kUiScale, kContrast, kLanguage, kCpu, kThreads, kRows }; // kSurface…: R-CTRL-2, the MIDI page; kUiScale, kContrast: R-ACCESS-1; kLanguage: R-ACCESS-2
-        enum Section { kAudio = 0, kPlayback, kNewSongs, kFolders, kInterface, kKeyboard, kMidi, kSections }; // kMidi: R-CTRL-1
+        enum Section { kAudio = 0, kPlayback, kNewSongs, kFolders, kInterface, kKeyboard, kMidi, kPlugins, kSections }; // kMidi: R-CTRL-1; kPlugins: R-VST-12
         static constexpr double kCardW = 900.0, kCardH = 700.0; // at most (R-UI-18: it was a fixed 720 × 520, its hints cut off)
         /** The sheet's card (local): min(kCardW, the window − kMargin) × min(kCardH, the window − kMargin), centred (R-UI-18). */
         artboard::Rect card() const { return cardRect(); }
@@ -106,6 +106,8 @@ namespace solaris_ui
 
         std::function<void(const std::string &line)> onCommand;
         std::function<void()> onAddFolder;
+        /** R-VST-12: "Add folder…" on the Plugins page — the host's folder picker, then `plugins folder add`. */
+        std::function<void()> onAddPluginFolder;
         /** R-DEV-1: the menu a port's device field opens (the app's context menu, over the sheet). */
         std::function<void(std::vector<cosmo_v2::ContextMenu::Item> items, artboard::Point world)> onMenu;
 
@@ -139,6 +141,16 @@ namespace solaris_ui
         artboard::Rect doneRect() const { return mDone; }
         artboard::Rect addFolderRect() const { return mAddFolder; }
         artboard::Rect folderRemoveRect(int i) const { return i >= 0 && i < (int)mRemove.size() ? mRemove[(size_t)i] : artboard::Rect{}; }
+        /** R-VST-12, the Plugins page — from the last paint: "Add folder…", a folder's ×, "Scan now". */
+        artboard::Rect addPluginFolderRect() const { return mAddPluginFolder; }
+        artboard::Rect pluginFolderRemoveRect(const std::string &path) const;
+        artboard::Rect scanRect() const { return mScan; }
+        /** LIVE: a plugin folder's row presence (it grows in when added and shrinks out when removed). */
+        double pluginFolderAmount(const std::string &path) const;
+        /** LIVE: "Scanning…" shown (0 … 1) — the scan is sent only once it has been painted whole (R2). */
+        double scanningAmount() const { return mScanFade.value(); }
+        /** The status line under the list ("Plugins found: N", and what could not be read). */
+        std::string pluginStatus() const { return mPluginStatus; }
         /** R-CTRL-1, the MIDI page: mapping `i`'s remove (`settings.mappings[i]`), from the last paint. */
         artboard::Rect mapRemoveRect(int i) const { return i >= 0 && i < (int)mMapRemove.size() ? mMapRemove[(size_t)i] : artboard::Rect{}; }
         /** LIVE: a mapping row's presence — it grows in when made and shrinks out when forgotten (keyed by its control). */
@@ -208,6 +220,7 @@ namespace solaris_ui
         void paintFolders(artboard::IRenderTarget &t, double w, double oy, double px, double py) const;
         void paintKeyboard(artboard::IRenderTarget &t, double w, double oy, double px, double py) const;
         void paintMidi(artboard::IRenderTarget &t, double w, double oy, double px, double py) const;
+        void paintPlugins(artboard::IRenderTarget &t, double w, double oy, double px, double py) const; // R-VST-12
         std::string current(int row) const; // the row's setting, as its options' values spell it
         std::string rowWords(int row) const; // the line under a setting's name, as words (Words.h)
         void closeCombos();
@@ -270,6 +283,25 @@ namespace solaris_ui
         void openPortMenu(const PortRow &r, const artboard::Point &world);
         bool mMapPlaced = false;
         mutable artboard::Rect mDone, mAddFolder;
+        // R-VST-12: the plugin folders, keyed by path — a removed one stays to shrink out; the scan, sent once shown
+        struct PluginFolderRow
+        {
+            std::string path;
+            artboard::AnimatedProperty amount{0.0};
+            bool fresh = true, leaving = false;
+        };
+        std::vector<PluginFolderRow> mPluginRows;
+        bool mPluginRowsPlaced = false, mPluginDefault = true;
+        std::vector<std::string> mPluginProblems;
+        size_t mPluginCount = 0;
+        std::string mPluginStatus, mPluginStatusOld;
+        artboard::AnimatedProperty mPluginStatusFade{1.0};
+        bool mPluginStatusPlaced = false;
+        bool mScanWanted = false;
+        mutable bool mScanShown = false;           // the last paint drew "Scanning…" whole
+        artboard::AnimatedProperty mScanFade{0.0};
+        mutable artboard::Rect mAddPluginFolder, mScan;
+        mutable std::vector<std::pair<std::string, artboard::Rect>> mPluginRemove;
 
         // R-SET-4
         std::vector<KeyRowLive> mKeyRows;
