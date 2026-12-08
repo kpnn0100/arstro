@@ -55,7 +55,9 @@ namespace arstro
                 }
                 v.push_back({num("sub.level", "Sub", "", 0, 1, d.subLevel), [](P &p, double x) { p.subLevel = x; }});
                 v.push_back({choice("sub.octave", "Sub Octave", {"-1", "-2"}, -d.subOctave - 1), [](P &p, double x) { p.subOctave = -(int)x - 1; }});
-                v.push_back({choice("sub.wave", "Sub Wave", {"sine", "square"}, d.subWave == AnalogSynth::Sine ? 0 : 1), [](P &p, double x) { p.subWave = x < 0.5 ? AnalogSynth::Sine : AnalogSynth::Pulse; }});
+                v.push_back({choice("sub.wave", "Sub Wave", {"sine", "square", "saw", "triangle"}, d.subWave == AnalogSynth::Sine ? 0 : 1), [](P &p, double x) {
+                    static const AnalogSynth::Wave w[4] = {AnalogSynth::Sine, AnalogSynth::Pulse, AnalogSynth::Saw, AnalogSynth::Triangle};
+                    p.subWave = w[std::clamp((int)x, 0, 3)]; }});
                 v.push_back({num("sub.noise", "Noise", "", 0, 1, d.noise), [](P &p, double x) { p.noise = x; }});
                 v.push_back({choice("filter.mode", "Mode", {"lowpass 24", "lowpass 12", "bandpass 12", "highpass 12", "off"}, d.filterMode), [](P &p, double x) { p.filterMode = (AnalogSynth::FilterMode)(int)x; }});
                 v.push_back({num("filter.cutoff", "Cutoff", "Hz", 20, 20000, d.cutoff, true), [](P &p, double x) { p.cutoff = x; }});
@@ -293,11 +295,20 @@ namespace arstro
         }
 
         constexpr int kPulsarLfos = 2, kPulsarMacros = 4, kPulsarMods = 8, kPulsarEnvs = 3, kPulsarPoints = 8;
+        // REQ-pulsar-18 (appended): sixteen more macros (twenty in all), twenty-four more routes (thirty-two in all)
+        constexpr int kPulsarMacros2 = 16, kPulsarMods2 = 24;
         /** The matrix's sources, in an order that only grows (a host stores the index): the first eight, then
          *  (REQ-pulsar-9) a third LFO and three envelopes. */
         const std::vector<std::string> &pulsarSources()
         {
-            static const std::vector<std::string> v = {"none", "lfo 1", "lfo 2", "macro 1", "macro 2", "macro 3", "macro 4", "mod wheel", "lfo 3", "env 1", "env 2", "env 3"};
+            static const std::vector<std::string> v = [] {
+                std::vector<std::string> s = {"none", "lfo 1", "lfo 2", "macro 1", "macro 2", "macro 3", "macro 4", "mod wheel", "lfo 3", "env 1", "env 2", "env 3"};
+                // REQ-pulsar-18 (appended): macros 5 … 20, then what the note brings — its velocity and its pitch
+                for (int k = kPulsarMacros; k < kPulsarMacros + kPulsarMacros2; ++k) s.push_back("macro " + std::to_string(k + 1));
+                s.push_back("vel");
+                s.push_back("pitch");
+                return s;
+            }();
             return v;
         }
 
@@ -383,6 +394,28 @@ namespace arstro
                     out.push_back(num(l + ".p" + std::to_string(q + 1) + "y", "Point " + std::to_string(q + 1) + " Y", "", -1, 1, py[q]));
                 }
             }
+            // REQ-pulsar-18 (appended): macros 5 … 20 and how many a player has added (4 … 20: a face shows that many);
+            // routes 9 … 32, the same three parameters each; and each slot's place in the rack (1 … 13 — the signal runs
+            // through the slots that are on in the order of their places, a tie in the order they shipped in)
+            for (int k = kPulsarMacros; k < kPulsarMacros + kPulsarMacros2; ++k) out.push_back(num("macro." + std::to_string(k + 1), "Macro " + std::to_string(k + 1), "", 0, 1, 0));
+            out.push_back(num("macro.count", "Macros", "", kPulsarMacros, kPulsarMacros + kPulsarMacros2, kPulsarMacros, false, true));
+            {
+                std::vector<std::string> dests;
+                for (const auto &prm : out)
+                    if (prm.name == "mod1.dest") dests = prm.choices;
+                for (int k = kPulsarMods; k < kPulsarMods + kPulsarMods2; ++k)
+                {
+                    const std::string m = "mod" + std::to_string(k + 1);
+                    out.push_back(choice(m + ".source", "Source", pulsarSources(), 0));
+                    out.push_back(choice(m + ".dest", "Destination", dests, 0));
+                    out.push_back(num(m + ".amount", "Amount", "", -1, 1, 0));
+                }
+            }
+            for (const auto &sl : pulsarSlots())
+                out.push_back(num(std::string(sl.prefix) + ".place", "Place", "", 1, (double)pulsarSlots().size(), sl.chain + 1, false, true));
+            // … and whether a player has put it IN the rack (a face lists the slots that are in it or on; the sound is
+            // the switch's alone — a slot in the rack and off is silent)
+            for (const auto &sl : pulsarSlots()) out.push_back(choice(std::string(sl.prefix) + ".rack", "In Rack", {"off", "on"}, 0));
             return out;
         }
 
@@ -414,6 +447,7 @@ namespace arstro
                     Fx fx;
                     fx.device = createPart(slot.type);
                     fx.chain = slot.chain;
+                    fx.place = slot.chain + 1;
                     const int k = (int)mFx.size();
                     mRoutes[(size_t)at].kind = Route::Switch;
                     mRoutes[(size_t)at++].a = k;
@@ -436,6 +470,14 @@ namespace arstro
                 mLfo3At = at + 3 * kPulsarMods;
                 mEnvAt = mLfo3At + 3;
                 mCurveAt = mEnvAt + 4 * kPulsarEnvs;
+                mMacro2At = mCurveAt + (kPulsarLfos + 1) * (1 + 2 * kPulsarPoints);
+                mMod2At = mMacro2At + kPulsarMacros2 + 1;
+                mPlaceAt = mMod2At + 3 * kPulsarMods2;
+                for (int k = 0; k < (int)mFx.size(); ++k)
+                {
+                    mRoutes[(size_t)(mPlaceAt + k)].kind = Route::Place;
+                    mRoutes[(size_t)(mPlaceAt + k)].a = k;
+                }
                 // a destination's choice → the parameter of that name ("none" → −1)
                 for (const auto &name : t.params[(size_t)(mModAt + 1)].choices) mDest.push_back(t.paramIndex(name));
                 for (auto &b : mScratch) b.assign(kChunk, 0.0);
@@ -480,6 +522,9 @@ namespace arstro
                 for (auto &e : mEnv) e.stage = 1;
                 // a note struck ON a grid point (the first of a render above all) starts from the matrix's values, not
                 // from the values the matrix is about to replace
+                // REQ-pulsar-18: what the note brings — the LAST note's, for every route that reads them
+                mVel = std::clamp(v / 127.0, 0.0, 1.0);
+                mPitch = std::clamp((n - 60) / 60.0, -1.0, 1.0); // middle C 0, five octaves either way ±1
                 if (mClock % kMod == 0) tick(0);
                 mVoice->noteOn(n, v);
             }
@@ -529,10 +574,11 @@ namespace arstro
                 std::unique_ptr<Device> device;
                 bool on = false;
                 int chain = 0;
+                int place = 0; // REQ-pulsar-18: where the player put it (1 … 13)
             };
             struct Route
             {
-                enum Kind { Local, Voice, Switch, Fx } kind = Local;
+                enum Kind { Local, Voice, Switch, Fx, Place } kind = Local;
                 int a = 0, b = -1;         // Voice: its index, and the layer's of the same name; Switch / Fx: the slot; Layer: its index
                 std::vector<int> targets;  // Fx: the child's parameters
             };
@@ -556,6 +602,15 @@ namespace arstro
                 case Route::Fx:
                     for (int target : r.targets) mFx[(size_t)r.a].device->setParam(target, v);
                     break;
+                case Route::Place:
+                {
+                    // REQ-pulsar-18: the rack in the order of the slots' places (no allocation: thirteen ints sorted in place)
+                    mFx[(size_t)r.a].place = (int)std::lround(v);
+                    std::sort(mOrder.begin(), mOrder.end(), [this](int a, int b) {
+                        return mFx[(size_t)a].place != mFx[(size_t)b].place ? mFx[(size_t)a].place < mFx[(size_t)b].place : mFx[(size_t)a].chain < mFx[(size_t)b].chain;
+                    });
+                    break;
+                }
                 case Route::Local: break; // an LFO's, a macro's, the matrix's own: read at the grid
                 }
             }
@@ -640,17 +695,21 @@ namespace arstro
             {
                 stepEnvs();
                 bool any = false;
-                for (int k = 0; k < kPulsarMods; ++k)
+                for (int k = 0; k < kPulsarMods + kPulsarMods2; ++k)
                 {
-                    const int source = (int)param(mModAt + 3 * k), dest = mDest[(size_t)param(mModAt + 3 * k + 1)];
-                    const double amount = param(mModAt + 3 * k + 2);
+                    const int at = k < kPulsarMods ? mModAt + 3 * k : mMod2At + 3 * (k - kPulsarMods);
+                    const int source = (int)param(at), dest = mDest[(size_t)param(at + 1)];
+                    const double amount = param(at + 2);
                     if (source <= 0 || dest < 0 || amount == 0.0) continue;
                     double s;
                     if (source <= kPulsarLfos) s = lfo(source - 1, done);
                     else if (source <= kPulsarLfos + kPulsarMacros) s = param(mMacroAt + source - 1 - kPulsarLfos);
                     else if (source == 7) s = mWheel;
                     else if (source == 8) s = lfo(2, done);
-                    else s = mEnv[(size_t)(source - 9)].level; // 0 … 1
+                    else if (source <= 11) s = mEnv[(size_t)(source - 9)].level; // 0 … 1
+                    else if (source < 12 + kPulsarMacros2) s = param(mMacro2At + source - 12); // macros 5 … 20
+                    else if (source == 12 + kPulsarMacros2) s = mVel;   // 0 … 1
+                    else s = mPitch;                                      // −1 … 1
                     mAcc[(size_t)dest] += amount * s;
                     mTouched[(size_t)dest] = 1;
                     any = true;
@@ -685,7 +744,8 @@ namespace arstro
             std::vector<int> mDest;                  // a destination choice → a parameter (−1: none)
             std::vector<double> mAcc, mModLast;
             std::vector<char> mTouched, mWas;
-            int mLfoAt = 0, mMacroAt = 0, mModAt = 0, mLfo3At = 0, mEnvAt = 0, mCurveAt = 0;
+            int mLfoAt = 0, mMacroAt = 0, mModAt = 0, mLfo3At = 0, mEnvAt = 0, mCurveAt = 0, mMacro2At = 0, mMod2At = 0, mPlaceAt = 0;
+            double mVel = 0.0, mPitch = 0.0;         // REQ-pulsar-18: the last note's velocity (0 … 1) and pitch (−1 … 1)
             std::array<Env, kPulsarEnvs> mEnv{};
             std::array<char, 128> mKey{};
             int mHeld = 0;
@@ -734,13 +794,13 @@ namespace arstro
             if (g.first == "lfo") g.second = "Voice LFO"; // each voice's own, with its four fixed targets; the matrix's are LFO 1 … 3
         pulsar.groupLabels.insert(pulsar.groupLabels.end(), {{"lfo1", "LFO 1"}, {"lfo2", "LFO 2"}, {"lfo3", "LFO 3"}, {"macro", "Macros"},
                                                              {"env1", "Env 1"}, {"env2", "Env 2"}, {"env3", "Env 3"}});
-        for (int k = 0; k < kPulsarMods; ++k) pulsar.groupLabels.push_back({"mod" + std::to_string(k + 1), "Mod " + std::to_string(k + 1)});
+        for (int k = 0; k < kPulsarMods + kPulsarMods2; ++k) pulsar.groupLabels.push_back({"mod" + std::to_string(k + 1), "Mod " + std::to_string(k + 1)});
         // REQ-device-13: four pages — everything a sound is built from and moved by on the first; each voice's own
         // movers and the output; the matrix; the rack in the signal's order
         for (const char *g : {"sub", "osc1", "osc2", "filter", "amp", "env1", "env2", "env3", "lfo1", "lfo2", "lfo3", "macro", "voice"})
             pulsar.groupPages.push_back({g, "Main"});
         for (const char *g : {"lfo", "fenv", "penv", "vibrato", ""}) pulsar.groupPages.push_back({g, "Voice"});
-        for (int k = 0; k < kPulsarMods; ++k) pulsar.groupPages.push_back({"mod" + std::to_string(k + 1), "Matrix"});
+        for (int k = 0; k < kPulsarMods + kPulsarMods2; ++k) pulsar.groupPages.push_back({"mod" + std::to_string(k + 1), "Matrix"});
         {
             std::vector<const PulsarSlot *> chain;
             for (const auto &slot : pulsarSlots()) chain.push_back(&slot);

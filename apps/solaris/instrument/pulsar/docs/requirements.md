@@ -157,3 +157,38 @@ draws the basic table for `user`); the standalone app plays the basic table for 
 `table.*`); the wave list is one column with a rule between shapes and tables, not two columns; Width is not dimmed
 for a wave that has none, nor Pos for a shape; a table is not exportable as a `.wav`; whether the layer's own filter
 is missed (a third source with its own filter is not offered any more).
+
+## The lab face, and what it needed of the device — BUILT 2026-12-08 (the user accepted docs/lab-design.html: "i accept, implement it")
+
+Source: user request, 2026-12-08: *"matrix is hard to use, add macro, make every param now can right click and apply
+env, lfo or macro, user can add macro, upto 20 macro, show it like a list — env, lfo, macro ring will have different
+color or custom a equation like env1+lfo1+macro1 … should have preview range for equation with different color —
+filter type should in a list too, cutoff should be a slider following the UI of the frequency … remove env key and
+vel — add a drag and drop for vel and pitch … — should have tutorial page (? sign on top right) — make fx a panel
+like serum so that we can add and remove or reorder … each filter have their own visuallize — redesign make it clean
+minimalism lab like plugin … major, minor section"*; then, of the page: one page only, the sub's wave and octave, the
+ENV / LFO tabs dragged as sources, level last and orange, the LFO a drawn curve with a sync SLIDER, short lower-case
+names.
+
+- `REQ-pulsar-17` — **The sub plays any of the four shapes**: `sub.wave` = sine · square · saw · triangle (the last
+  two appended; the first two where they were).
+- `REQ-pulsar-18` — **More to move things with, and a rack in any order** (all appended; ids in `vst3/ParamIds.inc`):
+  macros 5 … 20 (`macro.5` …) and `macro.count` (4 … 20: how many a face shows); the matrix's sources gain `macro 5` …
+  `macro 20`, `vel` and `pitch` — the LAST note's velocity (0 … 1) and pitch (middle C 0, five octaves either way
+  ±1); routes 9 … 32 (`mod9.source`, `.dest`, `.amount` …); each slot's `place` (1 … 13: the signal runs through the
+  slots that are on in the order of their places, a tie in the order they shipped in) and `rack` (off · on: a face
+  lists a slot that is in the rack or on; the sound is the switch's alone). **Not per voice:** `vel` and `pitch` are
+  one value for the instrument, the last note's — a chord's notes share it.
+- `REQ-pulsar-19` — **The lab face** (Solaris R-UI-36; `face/PulsarLab`): one page, 1180 × 640 — 01 SOURCES · 02
+  FILTER · 03 AMP · 04 MODULATION over 05 EFFECTS and 06 CONTROL. A route is three parameters of the device's own
+  matrix, written three ways: a source dropped on a control, the control's right-click, the equation typed.
+  **What the accepted page showed and this does not, said so:** an effect cannot be in the rack twice (the rack is
+  the thirteen slots: add = in the rack and on, × = out and off); an equation is a SUM of scaled sources (no min,
+  max, abs or brackets — it is the matrix, not Solaris's formula grammar; what is not understood is refused, saying
+  what); macros have no names of their own (a name is not a parameter); the Paper tone is not built; the filter's
+  Env / Key / Vel and the voice's other controls are on the VOICE sheet (the top bar's key), not removed — old
+  patches keep sounding as they did; the face is Solaris's — the plugin's editor and the standalone still draw the
+  machine face, without the lab's additions.
+
+Tests: `tests/pulsarTests.cpp` `Pulsar_sub_shapes_more_sources_more_routes_and_a_rack_in_any_order`; Solaris
+`test_pulsars_face_is_the_lab`, `test_a_sound_dropped_on_an_oscillator_becomes_its_table`.

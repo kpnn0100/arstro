@@ -534,7 +534,7 @@ namespace arstro
             }
             if (subOn)
             {
-                const double y = wave(mParams.subWave == Sine ? Sine : Pulse, v.subPhase, v.subInc, 0.5) * mParams.subLevel;
+                const double y = wave(mParams.subWave <= Sine ? (int)mParams.subWave : (int)Sine, v.subPhase, v.subInc, 0.5) * mParams.subLevel;
                 v.subPhase += v.subInc;
                 if (v.subPhase >= 1.0) v.subPhase -= 1.0;
                 x[0] += y; x[1] += y;

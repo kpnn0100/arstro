@@ -21,6 +21,7 @@ dubstep, festival trap … add to solaris"*. One instrument, one folder: its sou
 |---|---|
 | voice | `dsp/AnalogSynth.{h,cpp}` — math `dsp/README.md` (A1)–(A23), (P1)–(P9) |
 | device | `device/PulsarDevice.{h,cpp}` — `instrument::pulsar()` (its type), `instrument::analogPart()` (the voice as a part), `pulsarSlots()` (the rack, in chain order), `pulsarSpecs()`, `PulsarDevice`; the rack's effects are the DSP library's `DeviceRegistry::part("eq")`, `"reverb"`, …; `tables = {osc1, osc2}` (`setTable`, REQ-pulsar-14); `paramIds` from `vst3/ParamIds.inc` (FROZEN — add a line at the end for a new parameter, never change one); `migratePulsar` rewrites a patch from before 2026-12-08 (the `wt.*` layer) |
+| face (lab, Solaris) | `face/PulsarLab.{h,cpp}` — behind `PulsarLabHost`; built by Solaris's `DevicePanel` |
 | face (deck) | `face/PulsarDeck.{h,cpp}` — the standalone's own deck, used by Solaris, the plugin and `app/` (behind `PulsarHost`) |
 | the panel under it | Solaris's `app/widgets/AnalogFace` + `FaceLayouts.h` (the designed layout), `AnalogFace::Skin::Neon`, `app/Theme.h` `neon::` |
 | in Solaris | `face/PulsarInSolaris.h` (`SolarisPulsarHost`: a key `note preview` / `note release`, presets `preset load` / `preset save`, the tempo the song's, the level the strip's meter) |
@@ -52,6 +53,13 @@ R-UI-26, R-UI-30; Pulsar's own `apps/solaris/instrument/pulsar/app/REQUIREMENTS.
   a table: Solaris's `device table <dv> <osc> --src <file>`, or a sample dropped on the oscillator; the cycles live in
   the song, never a path. `tools/make_presets.py` still writes `wt.*` for 29 presets — they migrate on load; the files
   in `presets/pulsar/` are already converted.
+
+- **2026-12-08: the lab face** (REQ-pulsar-17…19, Solaris R-UI-36; accepted on `docs/lab-design.html`).
+  `face/PulsarLab.{h,cpp}` is Pulsar's face IN SOLARIS — one page, a route = `modK.source/dest/amount` written by a
+  right-click, a dropped source or the equation; `app/Theme.h` `lab::`. The plugin's editor and the standalone still
+  use the machine face (`AnalogFace` Neon + `PulsarDeck`), built without the lab's additions. Not built, told to the
+  user: an effect twice in the rack, functions in equations, macro names, the Paper tone, per-voice vel/pitch.
+  A word drawn on the lab is the table's: add it to `lang/vi.strings` AND as `N_("…")` in the code (two UI tests check).
 
 ## Usual changes
 

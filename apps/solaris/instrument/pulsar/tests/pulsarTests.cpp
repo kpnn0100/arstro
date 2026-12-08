@@ -216,9 +216,9 @@ TEST(Pulsar_grows_only_at_its_end)
     CHECK(p.paramIndex("width.width") < p.paramIndex("lfo1.shape"));
     CHECK(p.paramIndex("lfo2.sync") < p.paramIndex("macro.1") && p.paramIndex("macro.4") < p.paramIndex("mod1.source"));
     CHECK(p.paramIndex("lfo3.shape") == p.paramIndex("mod8.amount") + 1); // REQ-pulsar-9 after everything before it
-    CHECK(p.paramIndex("lfo1.points") == p.paramIndex("env3.release") + 1 && p.params.back().name == "lfo3.p8y"); // REQ-pulsar-10 after that
+    CHECK(p.paramIndex("lfo1.points") == p.paramIndex("env3.release") + 1 && p.paramIndex("macro.5") == p.paramIndex("lfo3.p8y") + 1 && p.params.back().name == "width.rack"); // REQ-pulsar-10 after that
     const auto &src = p.params[(size_t)p.paramIndex("mod1.source")].choices;
-    CHECK(src[1] == "lfo 1" && src[7] == "mod wheel" && src[8] == "lfo 3" && src[9] == "env 1" && src.back() == "env 3");
+    CHECK(src[1] == "lfo 1" && src[7] == "mod wheel" && src[8] == "lfo 3" && src[9] == "env 1" && src[11] == "env 3" && src[12] == "macro 5" && src[27] == "macro 20" && src[28] == "vel" && src.back() == "pitch");
     // every group has a page, the pages in the order a player reads them (REQ-device-13)
     std::vector<std::string> pages;
     for (const auto &g : p.groupPages)
@@ -578,4 +578,84 @@ TEST(Pulsar_layer_is_withdrawn_its_ids_retired_and_old_patches_rewritten)
     f = {{"osc1.level", "0.8"}, {"wt.position", "0.9"}};
     CHECK(t.migrate(f).empty() && f.size() == 1);
     CHECK(t.migrate(f).empty() && f.size() == 1);
+}
+
+// REQ-pulsar-17, -18: the sub plays any of the four shapes; twenty macros, the note's velocity and pitch and thirty-two
+// routes move parameters as the first eight did; the rack runs in the order of its slots' places.
+TEST(Pulsar_sub_shapes_more_sources_more_routes_and_a_rack_in_any_order)
+{
+    configure48();
+    const DeviceType &t = *DeviceRegistry::find("pulsar");
+    auto choiceOf = [&](const char *param, const char *name) {
+        const auto &c = t.params[(size_t)t.paramIndex(param)].choices;
+        const auto it = std::find(c.begin(), c.end(), name);
+        CHECK(it != c.end());
+        return (double)(it - c.begin());
+    };
+    auto bright = [](const std::vector<Sample> &y) {
+        double e = 0, sl = 0;
+        for (size_t i = 4801; i < y.size(); ++i) { e += y[i] * y[i]; sl += (y[i] - y[i - 1]) * (y[i] - y[i - 1]); }
+        return std::sqrt(sl / e);
+    };
+    // the sub alone: a saw is far brighter than the sine it was, and the first two choices are where they were
+    const auto &sw = t.params[(size_t)t.paramIndex("sub.wave")].choices;
+    CHECK(sw.size() == 4 && sw[0] == "sine" && sw[1] == "square" && sw[2] == "saw" && sw[3] == "triangle");
+    auto sub = [&](const char *wave) {
+        auto d = DeviceRegistry::create("pulsar");
+        d->setParam("voice.drift", 0); d->setParam("osc1.level", 0); d->setParam("sub.level", 0.8); d->setParam("sub.wave", choiceOf("sub.wave", wave));
+        return play(*d, 24000);
+    };
+    const double bs = bright(sub("sine")), bw = bright(sub("saw")), bt = bright(sub("triangle"));
+    std::printf("    the sub's brightness: sine %.4f, triangle %.4f, saw %.4f\n", bs, bt, bw);
+    CHECK(bw > 4 * bs && bt > bs && bt < bw);
+    // a late macro on a late route IS the first macro on the first route: macro 17 through mod 30, to the bit
+    auto routed = [&](const char *mod, const char *source, const char *macro, double amount) {
+        auto d = DeviceRegistry::create("pulsar");
+        d->setParam("voice.drift", 0);
+        d->setParam(std::string(mod) + ".source", choiceOf("mod1.source", source));
+        d->setParam(std::string(mod) + ".dest", choiceOf("mod1.dest", "filter.cutoff"));
+        d->setParam(std::string(mod) + ".amount", amount);
+        if (macro) d->setParam(macro, 1.0);
+        return d;
+    };
+    auto first = routed("mod1", "macro 1", "macro.1", -0.6), late = routed("mod30", "macro 17", "macro.17", -0.6), plain = DeviceRegistry::create("pulsar");
+    plain->setParam("voice.drift", 0);
+    const auto yf = play(*first), yl = play(*late), yp = play(*plain);
+    CHECK(yf == yl && yf != yp);
+    CHECK(t.params[(size_t)t.paramIndex("macro.count")].min == 4 && t.params[(size_t)t.paramIndex("macro.count")].max == 20);
+    // the note's velocity and pitch (the LAST note's): one note, 57 at 100 — vel 100/127, pitch (57 − 60)/60 — so each
+    // route is the same sound as a macro held at that value
+    auto one = [](Device &d) {
+        std::vector<Sample> l(24000, 0.0), r(24000, 0.0);
+        d.noteOn(57, 100);
+        for (int at = 0; at < 24000; at += 128)
+        {
+            Sample *o[2] = {l.data() + at, r.data() + at};
+            d.process(o, 2, std::min(128, 24000 - at));
+        }
+        return l;
+    };
+    auto vel = routed("mod9", "vel", nullptr, -0.5), asVel = routed("mod1", "macro 1", nullptr, -0.5), noVel = routed("mod9", "vel", nullptr, 0.0);
+    asVel->setParam("macro.1", 100.0 / 127.0);
+    const auto yv = one(*vel);
+    CHECK(yv == one(*asVel) && yv != one(*noVel));
+    auto pit = routed("mod9", "pitch", nullptr, 1.0), asPit = routed("mod1", "macro 1", nullptr, -1.0);
+    pit->setParam("filter.cutoff", 2000); asPit->setParam("filter.cutoff", 2000);
+    asPit->setParam("macro.1", 3.0 / 60.0);
+    CHECK(one(*pit) == one(*asPit));
+    // the rack: by default the order it shipped in; the crusher moved AFTER the reverb is another sound, and moved back
+    // the first again
+    auto rack = [&](double crushPlace) {
+        auto d = DeviceRegistry::create("pulsar");
+        d->setParam("voice.drift", 0);
+        d->setParam("crush.on", 1); d->setParam("crush.bits", 4); d->setParam("reverb.on", 1); d->setParam("reverb.mix", 0.6);
+        if (crushPlace > 0) d->setParam("crush.place", crushPlace);
+        return play(*d, 24000);
+    };
+    const auto def = rack(0), same = rack(2), after = rack(13);
+    CHECK(t.params[(size_t)t.paramIndex("crush.place")].def == 2 && t.params[(size_t)t.paramIndex("reverb.place")].def == 11);
+    CHECK(def == same && def != after);
+    std::printf("    the crusher after the reverb: the sound moves by %.3f of its level\n", distance(def, after) / rms(def, 0, def.size()));
+    // every new parameter has its id, after the ones before
+    CHECK(t.paramId(t.paramIndex("macro.5")) == 230 && t.paramId(t.paramIndex("width.place")) == 331);
 }

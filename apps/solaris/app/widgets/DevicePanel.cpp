@@ -1,6 +1,7 @@
 #include "DevicePanel.h"
 #include "../../../../core/DigitalSignalProcessing/src/util/SampleText.h" // the one codec (DSP REQ-drumfactory-6)
 #include "FaceLayouts.h"
+#include "pulsar/face/PulsarLab.h"
 #include "AnalogFace.h"
 #include "pulsar/face/PulsarInSolaris.h"
 #include "drumfactory/face/DrumFactoryInSolaris.h"
@@ -280,6 +281,40 @@ namespace solaris_ui
             mBuilt = true;
             return;
         }
+        if (d.type == "pulsar" && analogFace && songControls)
+        {
+            // R-UI-36: Pulsar's face in Solaris is the lab — one page, every act one `set` line of this device
+            PulsarLabHost h;
+            h.set = [this](const std::string &assignments) {
+                // "a=1 b=\"x y\"" → "set dv.a=1 dv.b=\"x y\"": each name is this device's
+                std::string line = "set", word;
+                bool quote = false;
+                auto flush = [&] { if (!word.empty()) { line += " " + mDevice + "." + word; word.clear(); } };
+                for (char c : assignments)
+                {
+                    if (c == '"') quote = !quote;
+                    if (c == ' ' && !quote) flush();
+                    else word.push_back(c);
+                }
+                flush();
+                if (onCommand) onCommand(line);
+            };
+            h.menu = [this](std::vector<cosmo_v2::ContextMenu::Item> items, Point world) { if (onMenu) onMenu(std::move(items), world); };
+            h.ask = [this](const std::string &cur, Point world, std::function<void(const std::string &)> done) { if (onRename) onRename(cur, world, std::move(done)); };
+            h.more = [this](const std::string &param, Point world) {
+                if (const solaris::DeviceModel *dm = model())
+                    for (const auto &p : dm->params)
+                        if (p.name == param) return paramItems(p, (int)std::lround(p.value), world);
+                return std::vector<cosmo_v2::ContextMenu::Item>();
+            };
+            h.presets = [this](Point world) { openPresets(world); };
+            mLab = std::make_shared<PulsarLab>(std::move(h));
+            mLab->bind(d);
+            addChild(mLab);
+            mBody->visible = false;
+            mBuilt = true;
+            return;
+        }
         if (d.instrument && analogFace && d.plugin.empty()) // a plugin's face is its own editor (N26): here, its list
         {
             // R-UI-12: an instrument's face — the same generated parameters, as a hardware panel
@@ -290,6 +325,25 @@ namespace solaris_ui
                 mFace->brand = d.label;
             }
             applyFaceLayout(d.type, *mFace); // R-UI-22: a designed instrument's layout
+            if (d.type == "pulsar")
+            {
+                // the machine face (the plugin's editor, the standalone) shows what it was designed for: the lab's
+                // additions — macros 5 … 20, routes 9 … 32, the rack's places — are the lab's to show (R-UI-36)
+                solaris::DeviceModel old = d;
+                auto labOnly = [](const solaris::ParamModel &p) {
+                    const auto dot = p.name.find('.');
+                    const std::string group = p.name.substr(0, dot), tail = dot == std::string::npos ? std::string() : p.name.substr(dot + 1);
+                    if (tail == "place" || tail == "rack" || p.name == "macro.count") return true;
+                    if (group == "macro") return std::atoi(tail.c_str()) > 4;
+                    return group.rfind("mod", 0) == 0 && group.size() > 3 && std::atoi(group.c_str() + 3) > 8;
+                };
+                old.params.erase(std::remove_if(old.params.begin(), old.params.end(), labOnly), old.params.end());
+                old.groups.erase(std::remove_if(old.groups.begin(), old.groups.end(), [](const solaris::ParamGroupModel &g) {
+                                     return g.prefix.rfind("mod", 0) == 0 && g.prefix.size() > 3 && std::atoi(g.prefix.c_str() + 3) > 8;
+                                 }), old.groups.end());
+                mFace->build(old);
+            }
+            else
             mFace->build(d);
             addChild(mFace);
             if (d.type == "pulsar" && songControls)
@@ -369,6 +423,7 @@ namespace solaris_ui
                 if (x.id == mDevice) { mOwner = s.name; mStrip = s.id; }
         if (mOwner.empty()) mOwner = say("Master"); // words: shown where drawn
         if (mFace) mFace->bind(*d, m.bindings);
+        if (mLab) mLab->bind(*d, m.bindings);
         mBody->lastChanged = d->lastChanged;
         for (auto &r : mBody->rows)
             for (const auto &p : d->params)
@@ -407,6 +462,12 @@ namespace solaris_ui
         {
             mPosition->x.set(std::max(0.0, std::floor((W - TruePositionEditor::kWidth) * 0.5))); // R-UI-28: one size, centred
             mPosition->y.set(bodyTop());
+            return;
+        }
+        if (mLab)
+        {
+            mLab->x.set(std::max(0.0, std::floor((W - PulsarLab::kW) * 0.5))); // R-UI-36: one size, centred
+            mLab->y.set(bodyTop());
             return;
         }
         if (mDrum)
@@ -563,16 +624,27 @@ namespace solaris_ui
         }
     }
 
-    int DevicePanel::rowCount() const { return mFace ? mFace->controlCount() : (int)mBody->rows.size(); }
+    int DevicePanel::rowCount() const
+    {
+        if (mLab) { const solaris::DeviceModel *d = model(); return d ? (int)d->params.size() : 0; } // R-UI-36: every parameter, where the lab shows it
+        return mFace ? mFace->controlCount() : (int)mBody->rows.size();
+    }
 
     std::string DevicePanel::rowParam(int i) const
     {
+        if (mLab) { const solaris::DeviceModel *d = model(); return d && i >= 0 && i < (int)d->params.size() ? d->params[(size_t)i].name : std::string(); }
         if (mFace) return mFace->controlParam(i);
         return i >= 0 && i < rowCount() ? mBody->rows[(size_t)i].spec.name : std::string();
     }
 
     Rect DevicePanel::rowRect(int i) const
     {
+        if (mLab)
+        {
+            Rect r = mLab->controlRect(rowParam(i)); // empty: not on the page now (another tab, the voice sheet)
+            if (r.w > 0.0) { r.x += mLab->x.value(); r.y += mLab->y.value(); }
+            return r;
+        }
         if (mFace)
         {
             Rect r = mFace->controlRect(i); // a knob's cell or a switch's row, in the panel's coordinates
@@ -593,6 +665,7 @@ namespace solaris_ui
 
     std::string DevicePanel::readout(const std::string &param) const
     {
+        if (mLab) return mLab->readout(param);
         if (mFace) return mFace->valueText(param);
         for (const auto &r : mBody->rows)
             if (r.spec.name == param)
@@ -606,6 +679,7 @@ namespace solaris_ui
 
     double DevicePanel::litAmount(const std::string &param) const
     {
+        if (mLab) return mLab->litAmount(param);
         if (mFace) return mFace->litAmount(param);
         for (const auto &r : mBody->rows)
             if (r.spec.name == param) return r.lit.value();
@@ -710,10 +784,35 @@ namespace solaris_ui
     }
 
     Rect DevicePanel::removeRect() const { return Rect{width.value() - space::padX() - 55.25, 8.125, 55.25, 19.5}; }
+    void DevicePanel::openPresets(Point world)
+    {
+        // R-PRESET-1: its type's presets — each ONE `preset load` — and its values saved as one, named
+        const solaris::DeviceModel *d = model();
+        if (!d || !onMenu) return;
+        std::vector<cosmo_v2::ContextMenu::Item> items;
+        const std::string dv = d->id;
+        for (const auto &x : mModel.presets)
+            if (x.type == d->type)
+            {
+                const std::string name = x.name;
+                items.push_back({name + (x.factory ? "  \xC2\xB7 factory" : ""), [this, dv, name] { if (onCommand) onCommand("preset load " + dv + " \"" + name + "\""); }});
+            }
+        items.push_back({say("Save as Preset\xE2\x80\xA6"), [this, dv, world] {
+                             if (onRename) onRename("", world, [this, dv](const std::string &n) { if (onCommand && !n.empty()) onCommand("preset save " + dv + " \"" + n + "\""); });
+                         }});
+        onMenu(std::move(items), world);
+    }
+
     std::string DevicePanel::tableAt(Point world) const
     {
         const solaris::DeviceModel *d = model();
         if (!d || d->tables.empty()) return std::string();
+        if (mLab)
+        {
+            // R-UI-36: over an oscillator's block it is that oscillator's (the two share the left column, one over the other)
+            const Point local = mLab->toLocal(world);
+            if (local.x < 428.0 && local.y >= 261.0 && local.y < 452.0 && d->tables.size() > 1) return d->tables[1].name;
+        }
         if (mFace)
         {
             const Point local = mFace->toLocal(world);
@@ -779,6 +878,7 @@ namespace solaris_ui
     void DevicePanel::openParamMenu(int i, Point world)
     {
         if (i < 0 || i >= rowCount()) return;
+        if (mLab) { mLab->openMenuFor(rowParam(i), world); return; } // R-UI-36: the lab's menu — its sources, then the shared items
         if (mFace)
         {
             const int k = mFace->controlIndex(mFace->controlParam(i));
@@ -794,7 +894,11 @@ namespace solaris_ui
 
     void DevicePanel::openParamMenuFor(const solaris::ParamModel &spec, int choice, Point world)
     {
-        if (!onMenu) return;
+        if (onMenu) onMenu(paramItems(spec, choice, world), world);
+    }
+
+    std::vector<cosmo_v2::ContextMenu::Item> DevicePanel::paramItems(const solaris::ParamModel &spec, int choice, Point world)
+    {
         // the shared menu (R-WIN-3, R-UI-11): this row or knob says what it is, ParamMenu says what can be done
         ParamTarget p;
         p.address = mDevice + "." + spec.name;
@@ -819,7 +923,7 @@ namespace solaris_ui
         h.command = [this](const std::string &l) { return onCommand ? onCommand(l) : false; };
         h.rename = [this](const std::string &cur, Point at, std::function<void(const std::string &)> done) { if (onRename) onRename(cur, at, std::move(done)); };
         h.copy = [this](const std::string &text) { if (onCopy) onCopy(text); };
-        onMenu(paramMenuItems(p, h, world), world);
+        return paramMenuItems(p, h, world);
     }
 
     bool DevicePanel::handleGesture(const Gesture &g, const Point &local)
@@ -852,20 +956,7 @@ namespace solaris_ui
             if (bypassRect().contains(local)) { if (onCommand) onCommand("set " + d->id + ".bypass=" + (d->bypass ? "false" : "true")); return true; }
             if (presetsRect().contains(local) && onMenu)
             {
-                // R-PRESET-1: its type's presets — each ONE `preset load` — and its values saved as one, named
-                std::vector<cosmo_v2::ContextMenu::Item> items;
-                const std::string dv = d->id;
-                for (const auto &x : mModel.presets)
-                    if (x.type == d->type)
-                    {
-                        const std::string name = x.name;
-                        items.push_back({name + (x.factory ? "  \xC2\xB7 factory" : ""), [this, dv, name] { if (onCommand) onCommand("preset load " + dv + " \"" + name + "\""); }});
-                    }
-                const Point world = g.pos;
-                items.push_back({say("Save as Preset\xE2\x80\xA6"), [this, dv, world] {
-                                     if (onRename) onRename("", world, [this, dv](const std::string &n) { if (onCommand && !n.empty()) onCommand("preset save " + dv + " \"" + n + "\""); });
-                                 }});
-                onMenu(std::move(items), g.pos);
+                openPresets(g.pos);
                 return true;
             }
             return true;

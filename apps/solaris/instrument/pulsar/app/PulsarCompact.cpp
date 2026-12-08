@@ -270,6 +270,14 @@ namespace pulsar
             if (curveParam(name)) continue;
             const auto dot = name.find('.');
             const std::string prefix = dot == std::string::npos ? std::string() : name.substr(0, dot);
+            {
+                // REQ-pulsar-18: what the lab face added — macros 5 … 20, routes 9 … 32, the rack's places — is not on
+                // this small screen (thirty-two route keys would not be finger-sized); a host's shell still reaches it
+                const std::string tail = dot == std::string::npos ? std::string() : name.substr(dot + 1);
+                if (tail == "place" || tail == "rack" || name == "macro.count") continue;
+                if (prefix == "macro" && std::atoi(tail.c_str()) > 4) continue;
+                if (prefix.rfind("mod", 0) == 0 && prefix.size() > 3 && std::atoi(prefix.c_str() + 3) > 8) continue;
+            }
             int gi = -1;
             for (int g = 0; g < (int)mGroups.size(); ++g)
                 if (mGroups[(size_t)g].prefix == prefix) gi = g;

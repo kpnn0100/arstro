@@ -1,5 +1,6 @@
 #include "FloatWindow.h"
 #include "pulsar/face/PulsarDeck.h"
+#include "pulsar/face/PulsarLab.h"
 #include "AnalogFace.h"
 #include "drumfactory/face/DrumFactoryEditor.h"
 #include "trueposition/face/TruePositionEditor.h"
@@ -262,6 +263,7 @@ namespace solaris_ui
               : prism ? &place(std::make_shared<FloatWindow>(key, panel), PrismEditor::kWidth + 2.0, PrismEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
               : position ? &place(std::make_shared<FloatWindow>(key, panel), TruePositionEditor::kWidth + 2.0, TruePositionEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
               : drum ? &place(std::make_shared<FloatWindow>(key, panel), DrumFactoryEditor::kWidth + 2.0, DrumFactoryEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
+              : machine && panel->songControls ? &place(std::make_shared<FloatWindow>(key, panel), PulsarLab::kW + 2.0, PulsarLab::kH + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0) // R-UI-36
               : machine ? &place(std::make_shared<FloatWindow>(key, panel), 1172.0, machineHeight(*panel))
               : instrument ? &place(std::make_shared<FloatWindow>(key, panel), 820.0, 580.0) : &place(std::make_shared<FloatWindow>(key, panel), 390.0, 520.0);
             if (machine || drum || position || prism || entangle || venturi) w->setFixedSize(true); // R-UI-26: a designed face, one size

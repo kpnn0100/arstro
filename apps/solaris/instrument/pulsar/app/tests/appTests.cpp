@@ -480,7 +480,12 @@ namespace
             const std::string &n = type.params[p].name;
             const bool isCurve = n.compare(0, 3, "lfo") == 0 && n.size() > 5 && n[4] == '.' && (n.substr(5) == "points" || (n.size() == 8 && n[5] == 'p'));
             curve += isCurve;
-            assert(seen[p] == (isCurve ? 0 : 1));
+            // (REQ-pulsar-18: the lab's additions are not on this screen)
+            const auto dot = n.find('.');
+            const std::string grp = n.substr(0, dot), tail = dot == std::string::npos ? std::string() : n.substr(dot + 1);
+            const bool lab = tail == "place" || tail == "rack" || n == "macro.count" || (grp == "macro" && std::atoi(tail.c_str()) > 4) ||
+                             (grp.rfind("mod", 0) == 0 && grp.size() > 3 && std::atoi(grp.c_str() + 3) > 8);
+            assert(seen[p] == (isCurve || lab ? 0 : 1));
         }
         assert(curve == 51 && pages == 39); // (40 while Pulsar had its wavetable layer)
 

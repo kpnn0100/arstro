@@ -44,6 +44,7 @@ namespace solaris_ui
     class AnalogFace;
     class DrumFactoryEditor;
     class TruePositionEditor;
+    class PulsarLab;
     class PrismEditor;
     class SolarisPrismAccess;
     class EntangleEditor;
@@ -145,6 +146,11 @@ namespace solaris_ui
         std::function<bool(const std::string &device, float *db, int points)> readSpectrum; // R-UI-29: a device's output, drawn behind Prism's curve
         DrumFactoryEditor *drum() const { return mDrum.get(); }  // R-UI-24: Drum Factory's face, in the list's place
         TruePositionEditor *position() const { return mPosition.get(); } // R-UI-28: True Position's face, likewise
+        PulsarLab *lab() const { return mLab.get(); }                    // R-UI-36: Pulsar's face in Solaris, likewise
+        /** R-PRESET-1: the device's presets as a menu at `world` — each ONE `preset load` — and Save as Preset. */
+        void openPresets(artboard::Point world);
+        /** The shared menu's items for a parameter (R-WIN-3, R-UI-11) — what `openParamMenuFor` shows. */
+        std::vector<cosmo_v2::ContextMenu::Item> paramItems(const solaris::ParamModel &spec, int choice, artboard::Point world);
         PrismEditor *prism() const { return mPrism.get(); }              // R-UI-29: Prism's face, likewise
         EntangleEditor *entangle() const { return mEntangle.get(); }     // R-UI-31: Entangle's face, likewise
         VenturiEditor *venturi() const { return mVenturi.get(); }        // R-UI-32: Venturi's face, likewise
@@ -178,6 +184,7 @@ namespace solaris_ui
         std::shared_ptr<DrumFactoryEditor> mDrum; // R-UI-24
         std::shared_ptr<TruePositionEditor> mPosition; // R-UI-28
         std::shared_ptr<SolarisPositionAccess> mPositionAccess;
+        std::shared_ptr<PulsarLab> mLab;     // R-UI-36
         std::shared_ptr<PrismEditor> mPrism; // R-UI-29
         std::shared_ptr<SolarisPrismAccess> mPrismAccess;
         std::shared_ptr<EntangleEditor> mEntangle; // R-UI-31

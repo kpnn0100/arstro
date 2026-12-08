@@ -17,6 +17,13 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-08 (Pulsar's lab face).** `[x]` REQ-pulsar-17…19, R-UI-36 (the user accepted the page on localhost): in
+Solaris Pulsar is one flat page — sources, filter, amp, modulation, an effects rack, the selected control — where a
+right-click, a dropped source and a typed equation write the same matrix route; macros to twenty, vel and pitch as
+sources, thirty-two routes, the rack reordered. `[!]` UNVERIFIED: by the user on a display. NOT in it (said to the
+user): an effect twice in the rack, functions in an equation, macro names, the Paper tone, the plugin's editor and the
+standalone (they keep the machine face), per-voice vel / pitch. NEXT: the user's test.
+
 **2026-12-08 (Pulsar's oscillators are wavetables).** `[x]` REQ-pulsar-12…16, R-INST-18, R-UI-35 (user request; face
 option B picked on localhost): the wavetable layer is withdrawn — each oscillator plays a shape or a table (`basic` …
 `fold`, `user`) at `position`; `device table <dv> <osc> --src <file>` makes a sound the oscillator's table (its note

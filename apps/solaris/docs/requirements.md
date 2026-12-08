@@ -4799,6 +4799,24 @@ the selector's name → `onMenu` list; `DevicePanel::tableAt`, `WindowLayer::tab
 Tests: uiTests `test_a_sound_dropped_on_an_oscillator_becomes_its_table` (the position caught mid-ease, the drop's
 light mid-tween), `test_an_instruments_face_is_an_analog_panel` (the selector's step); frames looked at.
 
+### DR-UI-36 Pulsar's lab face (R-UI-36, 2026-12-08)
+
+`instrument/pulsar/face/PulsarLab.{h,cpp}` — a Segment behind `PulsarLabHost` (set / menu / ask / more / presets), built
+by `DevicePanel::build` for `pulsar` with song controls and bound with the model's bindings; `layout()` lists every
+hit (dial, slider, step, key, tab, chip, bar, row) for the page's state, and painting and gestures read that list.
+`terms()` / `route()` / `setEquation()` read and write `mod1` … `mod32`; `rack()` orders the slots by `place`.
+`app/Theme.h` `lab::` (its hues, with the reason). `DevicePanel`: `lab()`, `openPresets`, `paramItems` (the shared
+menu's items, appended to the lab's), `rowCount` / `rowParam` / `rowRect` / `readout` / `litAmount` / `tableAt` for the
+lab; the machine face is built from the model WITHOUT the lab's additions. `FloatWindow`: 1182 × (640 + header +
+title), fixed. Device: `PulsarDevice.cpp` REQ-pulsar-17, -18. Words: `lang/vi.strings`. Tests: uiTests
+`test_pulsars_face_is_the_lab` (a dial's lines, a value eased — caught mid-way, the cutoff slider, a source dropped,
+the equation and its refusal, a macro added, the rack listed / switched / reordered / emptied, the sync slider, the
+drawn curve, the tutorial mid-fade), `test_device_window_lists_parameters_and_binds_them` (lit, bound),
+`test_ids_shown_and_copied`, `test_midi_learn_in_the_window`; frames looked at. Retired (they drove the machine face
+or its deck in Solaris's window): `test_an_instruments_face_is_an_analog_panel`, `test_pulsars_face_is_a_machine`,
+`test_pulsars_window_is_the_standalones`, `test_presets_in_the_window` — that face is tested in
+`plugins/tests/editorTests.cpp` and the standalone's `appTests.cpp`.
+
 ### DR-MIX-21 The dock's cards fit its height (R-MIX-21, 2026-12-03)
 
 `MixerDock.cpp` `geoOf(x, w, by, bh, hit)`: `kRackBand` 154, `kFullBody` 332; `rackH = clamp(bh − 178, 0, 154)`, every

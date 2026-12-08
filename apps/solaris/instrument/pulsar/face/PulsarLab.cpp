@@ -1,0 +1,1623 @@
+#include "PulsarLab.h"
+#include "../../../app/widgets/AnalogFace.h" // responseDb: the filter's own documented curve
+#include "../../../app/widgets/ParamFormat.h"
+#include "../../../app/widgets/ParamMenu.h"
+#include "../../../../interstellar/app/widgets/TextFit.h"
+#include "../../../../../core/DigitalSignalProcessing/src/functional/MonotoneCurve.h" // an LFO's curve: the function the engine plays
+#include "generator/Wavetable.h"
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+
+namespace arstro
+{
+namespace solaris_ui
+{
+    using namespace artboard;
+    namespace textfit = interstellar_v1::textfit;
+    using paramfmt::formatValue;
+    using paramfmt::fromUnit;
+    using paramfmt::storeText;
+    using paramfmt::toUnit;
+
+    namespace
+    {
+        constexpr double kPi = 3.14159265358979323846;
+        // the lab's own hues (app/Theme.h `lab::` — one per kind of thing, said there)
+        Color cBg() { return lab::bg(); }
+        Color cPanel() { return lab::panel(); }
+        Color cWell() { return lab::well(); }
+        Color cLine() { return lab::line(); }
+        Color cLine2() { return lab::line2(); }
+        Color cText() { return lab::text(); }
+        Color cMuted() { return lab::muted(); }
+        Color cDim() { return lab::dim(); }
+        Color cLevel() { return lab::level(); }
+        Color cEnv() { return lab::env(); }
+        Color cLfo() { return lab::lfo(); }
+        Color cMacro() { return lab::macro(); }
+        Color cKey() { return lab::key(); }
+        Color A(Color c, double a) { c.a *= a; return c; }
+
+        constexpr double kTop = 40.0, kBody = 452.0;      // the top bar's bottom; the band's top
+        constexpr double kColB = 520.0, kColC = 840.0, kSubX = 428.0;
+        constexpr double kRackW = 250.0, kFxW = 300.0;
+        constexpr double kRowH = 22.0, kMacroRowH = 21.0;
+        const Rect kMacroList{852.0, 362.0, 316.0, 84.0};
+        const Rect kRackList{0.0, 482.0, kRackW, 154.0};
+        const Rect kLfoScreen{852.0, 242.0, 234.0, 92.0};
+        const Rect kSync{1094.0, 320.0, 74.0, 14.0};
+        const Rect kPlot{532.0, 72.0, 296.0, 78.0};
+        const Rect kCutoff{532.0, 150.0, 296.0, 16.0};
+        const Rect kEq{802.0, 504.0, 170.0, 58.0};
+        const Rect kRange{984.0, 504.0, 184.0, 100.0};
+        const Rect kVoiceSheet{300.0, 46.0, 580.0, 262.0};
+
+        struct Slot { const char *prefix, *title; };
+        const Slot kRack[] = {{"dist", "Distortion"}, {"crush", "Crusher"}, {"vowel", "Vowel"}, {"fxfilter", "FX Filter"}, {"comp", "Multiband"},
+                              {"pump", "Pump"}, {"phaser", "Phaser"}, {"flanger", "Flanger"}, {"chorus", "Chorus"}, {"delay", "Delay"},
+                              {"reverb", "Reverb"}, {"tone", "Tone"}, {"width", "Width"}};
+        const char *slotTitle(const std::string &p)
+        {
+            for (const auto &s : kRack)
+                if (p == s.prefix) return s.title;
+            return "";
+        }
+
+        void text(IRenderTarget &t, const std::string &s, double x, double base, double size, const std::string &font, const Color &c, double track = 0.0)
+        {
+            t.setFill(c);
+            t.drawText(s, x, base, size, font, track);
+        }
+        double textW(IRenderTarget &t, const std::string &s, double size, const std::string &font, double track = 0.0) { return t.measureText(s, size, font, track); }
+        void textR(IRenderTarget &t, const std::string &s, double right, double base, double size, const std::string &font, const Color &c)
+        {
+            text(t, s, right - textW(t, s, size, font), base, size, font, c);
+        }
+        void textC(IRenderTarget &t, const std::string &s, double cx, double base, double size, const std::string &font, const Color &c)
+        {
+            text(t, s, cx - 0.5 * textW(t, s, size, font), base, size, font, c);
+        }
+        void fill(IRenderTarget &t, const Rect &r, const Color &c)
+        {
+            t.setFill(c);
+            t.beginPath();
+            t.moveTo(r.x, r.y); t.lineTo(r.right(), r.y); t.lineTo(r.right(), r.bottom()); t.lineTo(r.x, r.bottom());
+            t.closePath();
+            t.fillPath();
+        }
+        void stroke(IRenderTarget &t, const Rect &r, const Color &c, double w = 1.0)
+        {
+            t.setStroke(c, w);
+            t.beginPath();
+            t.moveTo(r.x + 0.5, r.y + 0.5); t.lineTo(r.right() - 0.5, r.y + 0.5); t.lineTo(r.right() - 0.5, r.bottom() - 0.5); t.lineTo(r.x + 0.5, r.bottom() - 0.5);
+            t.closePath();
+            t.strokePath();
+        }
+        void line(IRenderTarget &t, double x0, double y0, double x1, double y1, const Color &c, double w = 1.0)
+        {
+            t.setStroke(c, w);
+            t.beginPath();
+            t.moveTo(x0, y0); t.lineTo(x1, y1);
+            t.strokePath();
+        }
+        void poly(IRenderTarget &t, const std::vector<Point> &p, const Color &c, double w)
+        {
+            if (p.size() < 2) return;
+            t.setStroke(c, w);
+            t.beginPath();
+            t.moveTo(p[0].x, p[0].y);
+            for (size_t k = 1; k < p.size(); ++k) t.lineTo(p[k].x, p[k].y);
+            t.strokePath();
+        }
+        /** A dial's arc as a polyline: `a` … `b` of its 270° travel (0 lower left, clockwise). */
+        void arc(IRenderTarget &t, double cx, double cy, double r, double a, double b, const Color &c, double w)
+        {
+            if (b < a) std::swap(a, b);
+            if (b - a < 1e-4) return;
+            const double from = 0.75 * kPi + 1.5 * kPi * a, to = 0.75 * kPi + 1.5 * kPi * b;
+            const int n = std::max(2, (int)std::ceil((to - from) / (kPi / 40.0)));
+            t.setStroke(c, w);
+            t.beginPath();
+            for (int k = 0; k <= n; ++k)
+            {
+                const double ang = from + (to - from) * k / n, x = cx + r * std::cos(ang), y = cy + r * std::sin(ang);
+                if (k == 0) t.moveTo(x, y);
+                else t.lineTo(x, y);
+            }
+            t.strokePath();
+        }
+        /** A step's arrow (the suite's font has no triangle): drawn. */
+        void tri(IRenderTarget &t, double cx, double cy, int dir, const Color &c)
+        {
+            t.setFill(c);
+            t.beginPath();
+            t.moveTo(cx + 3.0 * dir, cy); t.lineTo(cx - 2.5 * dir, cy - 3.5); t.lineTo(cx - 2.5 * dir, cy + 3.5);
+            t.closePath();
+            t.fillPath();
+        }
+        void screen(IRenderTarget &t, const Rect &r)
+        {
+            fill(t, r, cWell());
+            stroke(t, r, cLine());
+        }
+        /** A major section: its number, its name. */
+        void major(IRenderTarget &t, const char *n, const std::string &title, double x, double y)
+        {
+            text(t, n, x + 12.0, y + 20.0, 10.0, font::mono(), cMuted());
+            text(t, title, x + 12.0 + std::max(22.0, textW(t, n, 10.0, font::mono()) + 9.0), y + 20.5, 12.0, font::sansSemiBold(), cText(), 2.2);
+        }
+        /** A minor heading: small, muted, a rule to the right. */
+        void minor(IRenderTarget &t, const std::string &title, double x, double base, double right, const std::string &extra = std::string())
+        {
+            text(t, title, x, base, 9.0, font::sansMedium(), cMuted(), 1.4);
+            double at = x + textW(t, title, 9.0, font::sansMedium(), 1.4) + 8.0;
+            if (!extra.empty())
+            {
+                text(t, extra, at, base, 9.0, font::sans(), cDim());
+                at += textW(t, extra, 9.0, font::sans()) + 8.0;
+            }
+            if (right > at) line(t, at, base - 3.0, right, base - 3.0, cLine());
+        }
+
+        std::string suffixOf(const std::string &n) { const auto d = n.rfind('.'); return d == std::string::npos ? n : n.substr(d + 1); }
+        std::string prefixOf(const std::string &n) { const auto d = n.find('.'); return d == std::string::npos ? std::string() : n.substr(0, d); }
+        // the short names a player reads on the face — words, so the table's (lang/*.strings); named here for the table
+        [[maybe_unused]] const char *const kWords[] = {N_("oct"), N_("semi"), N_("fine"), N_("pos"), N_("width"), N_("uni"), N_("det"), N_("blend"), N_("sprd"), N_("level"), N_("res"), N_("drv"), N_("atk"), N_("dec"), N_("sus"), N_("rel"), N_("vol"), N_("rate"), N_("fbk"), N_("hicut"), N_("thr"), N_("key"), N_("vel"), N_("amt"), N_("env>pos"), N_("cutoff"), N_("tone"), N_("mix"), N_("depth"), N_("size"), N_("time"), N_("bits"), N_("vowel"), N_("ratio"), N_("gain"), N_("low"), N_("high"), N_("glide"), N_("bend"), N_("drift"), N_("pitch"), N_("amp"), N_("fade"), N_("mode"), N_("phase"), N_("tri"), N_("harm"), N_("form"), N_("sqr"), N_("lp24"), N_("lp12"), N_("bp12"), N_("hp12"), N_("4 bar"), N_("2 bar"), N_("free"), N_("out")};
+        /** A parameter's name on the face: short, lower case (the user: "position -> pos, drive -> drv"). */
+        std::string shortName(const std::string &param)
+        {
+            static const std::pair<const char *, const char *> k[] = {
+                {"octave", "oct"}, {"position", "pos"}, {"unison", "uni"}, {"detune", "det"}, {"spread", "sprd"}, {"resonance", "res"}, {"drive", "drv"},
+                {"attack", "atk"}, {"decay", "dec"}, {"sustain", "sus"}, {"release", "rel"}, {"volume", "vol"}, {"feedback", "fbk"}, {"highcut", "hicut"},
+                {"threshold", "thr"}, {"keytrack", "key"}, {"velocity", "vel"}, {"amount", "amt"}, {"posenv", "env>pos"}, {"noise", "level"}};
+            const std::string s = suffixOf(param);
+            for (const auto &e : k)
+                if (s == e.first) return tr(e.second);
+            return tr(s); // (the table's: a short name is a word a player reads — lang/*.strings)
+        }
+        std::string shortChoice(const std::string &c)
+        {
+            static const std::pair<const char *, const char *> k[] = {
+                {"triangle", "tri"}, {"harmonics", "harm"}, {"formant", "form"}, {"square", "sqr"}, {"lowpass 24", "lp24"}, {"lowpass 12", "lp12"},
+                {"bandpass 12", "bp12"}, {"highpass 12", "hp12"}, {"4 bars", "4 bar"}, {"2 bars", "2 bar"}};
+            for (const auto &e : k)
+                if (c == e.first) return tr(e.second);
+            return c;
+        }
+        Color sourceColor(const std::string &s)
+        {
+            if (s.rfind("env", 0) == 0) return cEnv();
+            if (s.rfind("lfo", 0) == 0) return cLfo();
+            if (s.rfind("macro", 0) == 0) return cMacro();
+            if (s == "vel" || s == "pitch") return cKey();
+            return cMuted(); // the mod wheel
+        }
+        void sourceRange(const std::string &s, double &lo, double &hi)
+        {
+            lo = 0.0; hi = 1.0;
+            if (s.rfind("lfo", 0) == 0 || s == "pitch") lo = -1.0;
+        }
+        /** "env 1" ↔ env1, "mod wheel" ↔ wheel: a source as an equation writes it. */
+        std::string token(const std::string &source)
+        {
+            if (source == "mod wheel") return "wheel";
+            std::string o;
+            for (char c : source)
+                if (c != ' ') o.push_back(c);
+            return o;
+        }
+        std::string quoted(const std::string &v) { return v.find(' ') != std::string::npos ? "\"" + v + "\"" : v; }
+        double waveAt(const std::string &w, double p)
+        {
+            p -= std::floor(p);
+            if (w == "saw") return 2.0 * p - 1.0;
+            if (w == "pulse" || w == "square") return p < 0.5 ? 1.0 : -1.0;
+            if (w == "triangle") return 1.0 - 4.0 * std::fabs(p - 0.5);
+            return std::sin(2.0 * kPi * p);
+        }
+        Rect cell(const Rect &area, int cols, int k, double h = 60.0)
+        {
+            const double w = area.w / cols;
+            return Rect{area.x + w * (k % cols), area.y + (k / cols) * (h + (area.h > h ? (area.h - 2.0 * h) : 0.0)), w, h};
+        }
+    }
+
+    PulsarLab::PulsarLab(PulsarLabHost host) : mHost(std::move(host))
+    {
+        width.set(kW);
+        height.set(kH);
+    }
+
+    // ── the model ───────────────────────────────────────────────────────────────────────────
+
+    void PulsarLab::bind(const solaris::DeviceModel &d, const std::vector<solaris::BindingModel> &bindings)
+    {
+        mTables = d.tables;
+        mLastChanged = d.lastChanged;
+        if (mOrder.size() != d.params.size())
+        {
+            mOrder.clear();
+            for (const auto &p : d.params) mOrder.push_back(p.name);
+        }
+        for (const auto &p : d.params)
+        {
+            Prm &q = mP[p.name];
+            q.spec = p;
+            q.bound = !p.formula.empty();
+            double v = p.value;
+            if (q.bound)
+                for (const auto &b : bindings) // a bound value: what it evaluates to now (R-MIX-16)
+                    if (b.address == d.id + "." + p.name) v = b.live;
+            q.pos = p.choices.empty() ? toUnit(p, v) : 0.0;
+        }
+        if (mFxSel.empty() || std::find_if(std::begin(kRack), std::end(kRack), [&](const Slot &s) { return mFxSel == s.prefix; }) == std::end(kRack))
+        {
+            const auto r = rack();
+            mFxSel = r.empty() ? std::string() : r.front();
+        }
+        layout();
+    }
+
+    const PulsarLab::Prm *PulsarLab::prm(const std::string &n) const { const auto it = mP.find(n); return it == mP.end() ? nullptr : &it->second; }
+    PulsarLab::Prm *PulsarLab::prm(const std::string &n) { const auto it = mP.find(n); return it == mP.end() ? nullptr : &it->second; }
+    double PulsarLab::value(const std::string &n, double fb) const { const Prm *p = prm(n); return p ? p->spec.value : fb; }
+    double PulsarLab::live(const std::string &n, double fb) const { const Prm *p = prm(n); return p ? (p->spec.choices.empty() ? fromUnit(p->spec, p->shown.value()) : p->spec.value) : fb; }
+    int PulsarLab::choice(const std::string &n) const { return (int)std::lround(value(n)); }
+    std::string PulsarLab::choiceName(const std::string &n) const
+    {
+        const Prm *p = prm(n);
+        const int k = choice(n);
+        return p && k >= 0 && k < (int)p->spec.choices.size() ? p->spec.choices[(size_t)k] : std::string();
+    }
+    double PulsarLab::litAmount(const std::string &n) const { const Prm *p = prm(n); return p ? p->lit.value() : 0.0; }
+    std::string PulsarLab::readout(const std::string &n) const
+    {
+        const Prm *p = prm(n);
+        if (!p) return std::string();
+        if (p->bound) return bindingText(p->spec.formula);
+        if (!p->spec.choices.empty()) return choiceName(n);
+        return formatValue(p->spec, p->spec.value);
+    }
+    double PulsarLab::shownPos(const std::string &n) const { const Prm *p = prm(n); return p ? p->shown.value() : 0.0; }
+    int PulsarLab::macroCount() const { return std::clamp((int)std::lround(value("macro.count", 4.0)), 4, 20); }
+
+    std::vector<PulsarLab::Term> PulsarLab::terms(const std::string &param) const
+    {
+        std::vector<Term> out;
+        for (int k = 1; k <= kSlots; ++k)
+        {
+            const std::string m = "mod" + std::to_string(k);
+            if (choice(m + ".source") <= 0 || choiceName(m + ".dest") != param) continue;
+            out.push_back(Term{k, choiceName(m + ".source"), value(m + ".amount")});
+        }
+        return out;
+    }
+    int PulsarLab::routeCount(const std::string &param) const { return (int)terms(param).size(); }
+    bool PulsarLab::routable(const std::string &param) const
+    {
+        const Prm *d = prm("mod1.dest");
+        return d && std::find(d->spec.choices.begin(), d->spec.choices.end(), param) != d->spec.choices.end();
+    }
+    void PulsarLab::route(const std::string &param, const std::string &source)
+    {
+        if (!routable(param)) return;
+        for (const auto &t : terms(param))
+            if (t.source == source) return; // it moves it already
+        for (int k = 1; k <= kSlots; ++k)
+        {
+            const std::string m = "mod" + std::to_string(k);
+            if (choice(m + ".source") > 0 && choice(m + ".dest") > 0) continue;
+            send(m + ".source=" + quoted(source) + " " + m + ".dest=" + param + " " + m + ".amount=" + (source.rfind("lfo", 0) == 0 ? "0.2" : "0.4"));
+            mSel = param;
+            return;
+        }
+    }
+    std::string PulsarLab::equation(const std::string &param) const
+    {
+        std::string o;
+        char b[32];
+        for (const auto &t : terms(param))
+        {
+            o += o.empty() ? (t.amount < 0 ? "-" : "") : (t.amount < 0 ? " - " : " + ");
+            std::snprintf(b, sizeof b, "%.2f", std::fabs(t.amount));
+            o += token(t.source) + "*" + b;
+        }
+        return o;
+    }
+    bool PulsarLab::setEquation(const std::string &param, const std::string &typed)
+    {
+        // a sum of sources, each scaled: [+|-] [n *] source [* n] … — the three parameters of a route, written as text
+        mEqError.clear();
+        const Prm *src = prm("mod1.source");
+        if (!src || !routable(param)) { mEqError = tr(N_("this control cannot be modulated")); return false; }
+        std::string s;
+        for (char c : typed)
+            if (!std::isspace((unsigned char)c)) s.push_back((char)std::tolower((unsigned char)c));
+        std::vector<std::pair<std::string, double>> want;
+        size_t i = 0;
+        auto number = [&](double &v) {
+            size_t n = 0;
+            try { v = std::stod(s.substr(i), &n); } catch (...) { return false; }
+            i += n;
+            return n > 0;
+        };
+        while (i < s.size())
+        {
+            double sign = 1.0, coef = 1.0;
+            if (s[i] == '+') ++i;
+            else if (s[i] == '-') { sign = -1.0; ++i; }
+            if (i < s.size() && (std::isdigit((unsigned char)s[i]) || s[i] == '.'))
+            {
+                if (!number(coef) || i >= s.size() || s[i] != '*') { mEqError = fillIn(tr(N_("not understood: {1}")), typed); return false; }
+                ++i;
+            }
+            size_t j = i;
+            while (j < s.size() && std::isalnum((unsigned char)s[j])) ++j;
+            const std::string tok = s.substr(i, j - i);
+            std::string source;
+            for (size_t k = 1; k < src->spec.choices.size(); ++k)
+                if (token(src->spec.choices[k]) == tok) source = src->spec.choices[k];
+            if (source.empty()) { mEqError = fillIn(tr(N_("not understood: {1}")), tok.empty() ? typed : tok); return false; }
+            i = j;
+            if (i < s.size() && s[i] == '*')
+            {
+                ++i;
+                double c2 = 1.0;
+                if (!number(c2)) { mEqError = fillIn(tr(N_("not understood: {1}")), typed); return false; }
+                coef *= c2;
+            }
+            want.emplace_back(source, std::clamp(sign * coef, -1.0, 1.0));
+        }
+        // the slots it has are written over first, then free ones; what is left of its own is cleared — ONE line
+        std::vector<int> slots;
+        for (const auto &t : terms(param)) slots.push_back(t.slot);
+        for (int k = 1; k <= kSlots && slots.size() < want.size(); ++k)
+        {
+            const std::string m = "mod" + std::to_string(k);
+            if ((choice(m + ".source") <= 0 || choice(m + ".dest") <= 0) && std::find(slots.begin(), slots.end(), k) == slots.end()) slots.push_back(k);
+        }
+        if (slots.size() < want.size()) { mEqError = tr(N_("no free route: all 32 are in use")); return false; }
+        std::string out;
+        for (size_t k = 0; k < slots.size(); ++k)
+        {
+            const std::string m = "mod" + std::to_string(slots[k]);
+            if (!out.empty()) out += " ";
+            if (k < want.size()) out += m + ".source=" + quoted(want[k].first) + " " + m + ".dest=" + param + " " + m + ".amount=" + storeText(std::round(want[k].second * 100.0) / 100.0, false);
+            else out += m + ".source=none " + m + ".dest=none " + m + ".amount=0";
+        }
+        if (!out.empty()) send(out);
+        return true;
+    }
+
+    std::vector<std::string> PulsarLab::rack() const
+    {
+        // in it: put there, or switched on (a song from before the rack) — in the order of the slots' places
+        std::vector<std::string> in;
+        for (const auto &s : kRack)
+            if (choice(std::string(s.prefix) + ".rack") > 0 || choice(std::string(s.prefix) + ".on") > 0) in.push_back(s.prefix);
+        std::stable_sort(in.begin(), in.end(), [this](const std::string &a, const std::string &b) {
+            const double pa = value(a + ".place"), pb = value(b + ".place");
+            if (pa != pb) return pa < pb;
+            const Prm *qa = prm(a + ".place"), *qb = prm(b + ".place");
+            return (qa ? qa->spec.def : 0.0) < (qb ? qb->spec.def : 0.0);
+        });
+        return in;
+    }
+
+    std::vector<std::string> PulsarLab::voiceParams() const
+    {
+        // everything the page does not show, so nothing of the instrument is out of reach (the VOICE sheet)
+        static const char *groups[] = {"voice", "vibrato", "penv", "lfo", "fenv"};
+        static const char *extra[] = {"filter.env", "filter.keytrack", "filter.velocity", "osc1.posenv", "osc2.posenv", "velocity"};
+        std::vector<std::string> out;
+        for (const auto &n : mOrder)
+        {
+            bool take = false;
+            for (const char *g : groups) take |= prefixOf(n) == g;
+            for (const char *e : extra) take |= n == e;
+            if (take) out.push_back(n);
+        }
+        return out;
+    }
+
+    // ── where things are ────────────────────────────────────────────────────────────────────
+
+    void PulsarLab::layout()
+    {
+        mHits.clear();
+        add(Hit::Presets, Rect{268.0, 7.0, 210.0, 26.0});
+        add(Hit::Voice, Rect{1082.0, 7.0, 54.0, 26.0});
+        add(Hit::Help, Rect{1142.0, 7.0, 26.0, 26.0});
+        if (mHelpOn) return; // the tutorial is over everything: only its own key answers
+        if (mVoiceOn)
+        {
+            const auto vp = voiceParams();
+            const int cols = 9;
+            for (size_t k = 0; k < vp.size(); ++k)
+            {
+                const Rect c{kVoiceSheet.x + 12.0 + (double)(k % cols) * 62.0, kVoiceSheet.y + 40.0 + (double)(k / cols) * 72.0, 62.0, 64.0};
+                const Prm *p = prm(vp[k]);
+                if (p && !p->spec.choices.empty())
+                {
+                    add(Hit::Step, Rect{c.x, c.y, c.w * 0.5, c.h}, vp[k], -1);
+                    add(Hit::Step, Rect{c.x + c.w * 0.5, c.y, c.w * 0.5, c.h}, vp[k], 1);
+                }
+                else add(Hit::Dial, c, vp[k]);
+            }
+            return;
+        }
+        // 01 sources
+        for (int o = 0; o < 2; ++o)
+        {
+            const std::string osc = o == 0 ? "osc1" : "osc2";
+            const double y0 = 70.0 + o * 191.0;
+            add(Hit::Step, Rect{12.0, y0 + 157.0, 22.0, 22.0}, osc + ".wave", -1);
+            add(Hit::Name, Rect{34.0, y0 + 157.0, 106.0, 22.0}, osc + ".wave");
+            add(Hit::Step, Rect{140.0, y0 + 157.0, 22.0, 22.0}, osc + ".wave", 1);
+            static const char *names[] = {"octave", "semi", "fine", "position", "width", "unison", "detune", "blend", "spread", "level"};
+            for (int k = 0; k < 10; ++k)
+                add(Hit::Dial, Rect{172.0 + (k % 5) * 48.8, y0 + 26.0 + (k / 5) * 84.0, 48.8, 60.0}, osc + "." + names[k]);
+        }
+        add(Hit::Step, Rect{436.0, 92.0, 20.0, 22.0}, "sub.wave", -1);
+        add(Hit::Name, Rect{456.0, 92.0, 36.0, 22.0}, "sub.wave");
+        add(Hit::Step, Rect{492.0, 92.0, 20.0, 22.0}, "sub.wave", 1);
+        add(Hit::Choice, Rect{436.0, 134.0, 38.0, 18.0}, "sub.octave", 0);
+        add(Hit::Choice, Rect{474.0, 134.0, 38.0, 18.0}, "sub.octave", 1);
+        add(Hit::Dial, Rect{436.0, 162.0, 76.0, 60.0}, "sub.level");
+        add(Hit::Dial, Rect{436.0, 384.0, 76.0, 60.0}, "sub.noise");
+        // 02 filter, 03 amp
+        add(Hit::Slider, kCutoff, "filter.cutoff");
+        for (int k = 0; k < 5; ++k) add(Hit::Choice, Rect{kPlot.x + k * kPlot.w / 5.0, 184.0, kPlot.w / 5.0, 22.0}, "filter.mode", k);
+        add(Hit::Dial, Rect{708.0, 208.0, 60.0, 60.0}, "filter.res");
+        add(Hit::Dial, Rect{768.0, 208.0, 60.0, 60.0}, "filter.drive");
+        {
+            static const char *names[] = {"amp.attack", "amp.decay", "amp.sustain", "amp.release", "volume"};
+            for (int k = 0; k < 5; ++k) add(Hit::Dial, Rect{532.0 + k * 59.2, 364.0, 59.2, 60.0}, names[k]);
+        }
+        // 04 modulation
+        add(Hit::Chip, Rect{1066.0, 49.0, 46.0, 18.0}, "vel");
+        add(Hit::Chip, Rect{1116.0, 49.0, 52.0, 18.0}, "pitch");
+        for (int k = 0; k < 3; ++k)
+        {
+            add(Hit::EnvTab, Rect{852.0 + k * 66.0, 72.0, 66.0, 22.0}, "env " + std::to_string(k + 1), k);
+            add(Hit::LfoTab, Rect{852.0 + k * 66.0, 216.0, 66.0, 22.0}, "lfo " + std::to_string(k + 1), k);
+        }
+        {
+            const std::string e = "env" + std::to_string(mEnvTab + 1), l = "lfo" + std::to_string(mLfoTab + 1);
+            static const char *names[] = {"attack", "decay", "sustain", "release"};
+            for (int k = 0; k < 4; ++k) add(Hit::Dial, Rect{852.0 + k * 79.0, 146.0, 79.0, 60.0}, e + "." + names[k]);
+            add(Hit::LfoScreen, kLfoScreen, l);
+            if (choice(l + ".sync") == 0) add(Hit::Dial, Rect{1094.0, 240.0, 74.0, 60.0}, l + ".rate");
+            add(Hit::Sync, kSync, l + ".sync");
+        }
+        {
+            const int n = macroCount(), rows = n + (n < 20 ? 1 : 0), shown = (int)(kMacroList.h / kMacroRowH);
+            mMacroScroll = std::clamp(mMacroScroll, 0, std::max(0, rows - shown));
+            for (int k = 0; k < shown && k + mMacroScroll < rows; ++k)
+            {
+                const int m = k + mMacroScroll;
+                const Rect r{kMacroList.x, kMacroList.y + k * kMacroRowH, kMacroList.w, kMacroRowH};
+                if (m >= n) { add(Hit::AddMacro, r); continue; }
+                add(Hit::Chip, Rect{r.x + 4.0, r.y + 3.0, 26.0, 15.0}, "macro " + std::to_string(m + 1));
+                add(Hit::MacroBar, Rect{r.x + 96.0, r.y + 4.0, 176.0, 13.0}, "macro." + std::to_string(m + 1), m + 1);
+            }
+        }
+        // 05 effects
+        {
+            const auto in = rack();
+            if (!mFxSel.empty() && std::find(in.begin(), in.end(), mFxSel) == in.end()) mFxSel = in.empty() ? std::string() : in.front();
+            if (mFxSel.empty() && !in.empty()) mFxSel = in.front();
+            const int rows = (int)in.size() + (in.size() < 13 ? 1 : 0), shown = (int)(kRackList.h / kRowH);
+            mRackScroll = std::clamp(mRackScroll, 0, std::max(0, rows - shown));
+            for (int k = 0; k < shown && k + mRackScroll < rows; ++k)
+            {
+                const int m = k + mRackScroll;
+                const Rect r{kRackList.x, kRackList.y + k * kRowH, kRackList.w, kRowH};
+                if (m >= (int)in.size()) { add(Hit::AddEffect, r); continue; }
+                add(Hit::RackSwitch, Rect{r.x + 200.0, r.y + 5.0, 22.0, 12.0}, in[(size_t)m]);
+                add(Hit::RackRemove, Rect{r.x + 228.0, r.y + 2.0, 16.0, 18.0}, in[(size_t)m]);
+                add(Hit::RackRow, r, in[(size_t)m], m);
+            }
+            if (!mFxSel.empty())
+            {
+                int k = 0;
+                for (const auto &n : mOrder)
+                {
+                    const std::string sfx = suffixOf(n);
+                    if (prefixOf(n) != mFxSel || sfx == "on" || sfx == "place" || sfx == "rack") continue;
+                    const Rect c{kRackW + 12.0 + (k % 4) * 69.0, 566.0, 69.0, 60.0};
+                    const Prm *p = prm(n);
+                    if (p && !p->spec.choices.empty())
+                    {
+                        add(Hit::Step, Rect{c.x, c.y, c.w * 0.5, c.h}, n, -1);
+                        add(Hit::Step, Rect{c.x + c.w * 0.5, c.y, c.w * 0.5, c.h}, n, 1);
+                    }
+                    else add(Hit::Dial, c, n);
+                    ++k;
+                }
+            }
+        }
+        // 06 control
+        {
+            const auto ts = terms(mSel);
+            for (size_t k = 0; k < ts.size() && k < 6; ++k)
+            {
+                const double y = 504.0 + (double)k * 20.0;
+                add(Hit::TermBar, Rect{640.0, y + 3.0, 96.0, 13.0}, "mod" + std::to_string(ts[k].slot) + ".amount", ts[k].slot);
+                add(Hit::TermRemove, Rect{776.0, y, 14.0, 20.0}, std::string(), ts[k].slot);
+            }
+            add(Hit::Equation, kEq);
+        }
+    }
+
+    const PulsarLab::Hit *PulsarLab::hitAt(const Point &p, bool sourcesOnly) const
+    {
+        for (const auto &h : mHits)
+        {
+            if (sourcesOnly && h.kind != Hit::Dial && h.kind != Hit::Slider) continue;
+            if (h.r.contains(p)) return &h;
+        }
+        return nullptr;
+    }
+    const PulsarLab::Hit *PulsarLab::find(Hit::Kind k, const std::string &a, int i) const
+    {
+        for (const auto &h : mHits)
+            if (h.kind == k && h.a == a && (i == 0 || h.i == i)) return &h;
+        return nullptr;
+    }
+    Rect PulsarLab::controlRect(const std::string &param) const
+    {
+        if (const Hit *h = find(Hit::Dial, param)) return h->r;
+        if (const Hit *h = find(Hit::Slider, param)) return h->r;
+        // a choice: its picker, or its row of keys (their union)
+        Rect u;
+        for (const auto &h : mHits)
+            if ((h.kind == Hit::Name || h.kind == Hit::Choice || h.kind == Hit::Step) && h.a == param)
+            {
+                if (u.w <= 0.0) u = h.r;
+                else
+                {
+                    const double x0 = std::min(u.x, h.r.x), y0 = std::min(u.y, h.r.y), x1 = std::max(u.right(), h.r.right()), y1 = std::max(u.bottom(), h.r.bottom());
+                    u = Rect{x0, y0, x1 - x0, y1 - y0};
+                }
+            }
+        return u;
+    }
+    Rect PulsarLab::sourceRect(const std::string &s) const
+    {
+        for (const auto &h : mHits)
+            if ((h.kind == Hit::Chip || h.kind == Hit::EnvTab || h.kind == Hit::LfoTab) && h.a == s) return h.r;
+        return Rect{};
+    }
+    Rect PulsarLab::equationRect() const { return kEq; }
+    Rect PulsarLab::addMacroRect() const { for (const auto &h : mHits) if (h.kind == Hit::AddMacro) return h.r; return Rect{}; }
+    Rect PulsarLab::macroBarRect(int k) const { const Hit *h = find(Hit::MacroBar, "macro." + std::to_string(k)); return h ? h->r : Rect{}; }
+    Rect PulsarLab::rackRowRect(const std::string &s) const { const Hit *h = find(Hit::RackRow, s); return h ? h->r : Rect{}; }
+    Rect PulsarLab::rackSwitchRect(const std::string &s) const { const Hit *h = find(Hit::RackSwitch, s); return h ? h->r : Rect{}; }
+    Rect PulsarLab::rackRemoveRect(const std::string &s) const { const Hit *h = find(Hit::RackRemove, s); return h ? h->r : Rect{}; }
+    Rect PulsarLab::addEffectRect() const { for (const auto &h : mHits) if (h.kind == Hit::AddEffect) return h.r; return Rect{}; }
+    Rect PulsarLab::helpRect() const { return Rect{1142.0, 7.0, 26.0, 26.0}; }
+    Rect PulsarLab::voiceRect() const { return Rect{1082.0, 7.0, 54.0, 26.0}; }
+    Rect PulsarLab::envTabRect(int k) const { return Rect{852.0 + k * 66.0, 72.0, 66.0, 22.0}; }
+    Rect PulsarLab::lfoTabRect(int k) const { return Rect{852.0 + k * 66.0, 216.0, 66.0, 22.0}; }
+    Rect PulsarLab::lfoScreenRect() const { return kLfoScreen; }
+    Rect PulsarLab::syncRect() const { return kSync; }
+    Rect PulsarLab::choiceRect(const std::string &param, int k) const
+    {
+        for (const auto &h : mHits)
+            if (h.kind == Hit::Choice && h.a == param && h.i == k) return h.r;
+        return Rect{};
+    }
+    Rect PulsarLab::stepRect(const std::string &param, int dir) const
+    {
+        for (const auto &h : mHits)
+            if (h.kind == Hit::Step && h.a == param && h.i == dir) return h.r;
+        return Rect{};
+    }
+
+    void PulsarLab::advance(double nowMs)
+    {
+        mNow = nowMs;
+        for (auto &kv : mP)
+        {
+            Prm &p = kv.second;
+            if (!p.placed) { p.shown.set(p.pos); p.posLast = p.pos; p.placed = true; }
+            if (kv.first != mDrag && p.pos != p.posLast)
+            {
+                p.shown.animateTo(p.pos, motion::kCatchUpMs, Easing::EaseOutCubic, nowMs); // a value it does not control
+                p.posLast = p.pos;
+            }
+            p.shown.update(nowMs);
+            const bool on = kv.first == mLastChanged;
+            if (on != p.litLast)
+            {
+                p.lit.animateTo(on ? 1.0 : 0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, nowMs); // R-WIN-2: the last change, lit
+                p.litLast = on;
+            }
+            p.lit.update(nowMs);
+        }
+        mHelp.update(nowMs);
+        mVoice.update(nowMs);
+        mDropLight.update(nowMs);
+    }
+
+    std::vector<Point> PulsarLab::lfoPoints(int k) const
+    {
+        const std::string l = "lfo" + std::to_string(k + 1);
+        const int n = std::clamp((int)std::lround(value(l + ".points", 4.0)), 2, 8);
+        std::vector<Point> out;
+        for (int q = 1; q <= n; ++q) out.push_back(Point{value(l + ".p" + std::to_string(q) + "x"), value(l + ".p" + std::to_string(q) + "y")});
+        return out;
+    }
+
+    // ── the hand ────────────────────────────────────────────────────────────────────────────
+
+    void PulsarLab::openMenu(const std::string &param, Point world)
+    {
+        if (!mHost.menu) return;
+        std::vector<cosmo_v2::ContextMenu::Item> items;
+        const Prm *src = prm("mod1.source");
+        if (routable(param) && src)
+        {
+            const int macros = macroCount();
+            for (size_t k = 1; k < src->spec.choices.size(); ++k)
+            {
+                const std::string s = src->spec.choices[k];
+                if (s == "mod wheel") continue;
+                if (s.rfind("macro ", 0) == 0 && std::atoi(s.c_str() + 6) > macros) continue;
+                cosmo_v2::ContextMenu::Item it;
+                it.label = fillIn(tr(N_("Modulate by {1}")), s);
+                it.action = [this, param, s] { route(param, s); layout(); };
+                for (const auto &t : terms(param)) it.enabled = it.enabled && t.source != s;
+                items.push_back(std::move(it));
+                if (s == "lfo 3" || s == "env 3" || s == "macro " + std::to_string(macros)) items.push_back(cosmo_v2::ContextMenu::Item::sep());
+            }
+            items.push_back(cosmo_v2::ContextMenu::Item::sep());
+            cosmo_v2::ContextMenu::Item clear;
+            clear.label = tr(N_("Clear modulation"));
+            clear.enabled = routeCount(param) > 0;
+            clear.action = [this, param] { setEquation(param, ""); };
+            items.push_back(std::move(clear));
+        }
+        const Prm *p = prm(param);
+        if (p)
+        {
+            cosmo_v2::ContextMenu::Item reset;
+            reset.label = tr(N_("Reset to default"));
+            const std::string line = param + "=" + (p->spec.choices.empty() ? storeText(p->spec.def, p->spec.integer) : quoted(p->spec.choices[(size_t)std::clamp((int)p->spec.def, 0, (int)p->spec.choices.size() - 1)]));
+            reset.action = [this, line] { send(line); };
+            items.push_back(std::move(reset));
+        }
+        if (mHost.more)
+        {
+            auto extra = mHost.more(param, world);
+            if (!extra.empty() && !items.empty()) items.push_back(cosmo_v2::ContextMenu::Item::sep());
+            for (auto &it : extra) items.push_back(std::move(it));
+        }
+        mHost.menu(std::move(items), world);
+    }
+
+    bool PulsarLab::handleGesture(const Gesture &g, const Point &local)
+    {
+        auto setPos = [&](const std::string &name, double pos) {
+            Prm *p = prm(name);
+            if (!p) return;
+            const double v = fromUnit(p->spec, std::clamp(pos, 0.0, 1.0)), turn = toUnit(p->spec, v);
+            p->shown.set(turn); // the control is the pointer's (direct manipulation)
+            p->pos = p->posLast = turn;
+            const std::string textv = storeText(v, p->spec.integer);
+            if (textv != mSent) { mSent = textv; send(name + "=" + textv); }
+        };
+        auto setChoice = [&](const std::string &name, int k) {
+            const Prm *p = prm(name);
+            if (!p || p->spec.choices.empty()) return;
+            k = std::clamp(k, 0, (int)p->spec.choices.size() - 1);
+            if (k != choice(name)) send(name + "=" + quoted(p->spec.choices[(size_t)k]));
+        };
+        auto barPos = [&](const Rect &r) { return std::clamp((local.x - r.x) / std::max(1.0, r.w), 0.0, 1.0); };
+        auto dragHeld = [&]() {
+            if (mDragKind == Hit::Dial) setPos(mDrag, mPressPos + (mPressY - local.y) / kTurnPx * (g.shift ? 0.2 : 1.0));
+            else if (mDragKind == Hit::Slider || mDragKind == Hit::MacroBar) setPos(mDrag, barPos(mDragRect));
+            else if (mDragKind == Hit::TermBar)
+            {
+                const std::string v = storeText(std::round((barPos(mDragRect) * 2.0 - 1.0) * 100.0) / 100.0, false);
+                if (v != mSent) { mSent = v; send(mDrag + "=" + v); }
+            }
+            else if (mDragKind == Hit::Sync)
+            {
+                const Prm *p = prm(mDrag);
+                if (p) setChoice(mDrag, (int)std::lround(barPos(mDragRect) * ((int)p->spec.choices.size() - 1)));
+            }
+        };
+        const std::string lfo = "lfo" + std::to_string(mLfoTab + 1);
+        auto lfoXY = [&](double &x, double &y) {
+            x = std::clamp((local.x - kLfoScreen.x - 8.0) / (kLfoScreen.w - 16.0), 0.0, 1.0);
+            y = std::clamp(-(local.y - kLfoScreen.y - kLfoScreen.h * 0.5) / (kLfoScreen.h * 0.5 - 9.0), -1.0, 1.0);
+        };
+        auto sendCurve = [&](const std::vector<Point> &pts) {
+            std::string out = lfo + ".shape=custom " + lfo + ".points=" + std::to_string(pts.size());
+            for (size_t k = 0; k < pts.size(); ++k)
+                out += " " + lfo + ".p" + std::to_string(k + 1) + "x=" + storeText(pts[k].x, false) + " " + lfo + ".p" + std::to_string(k + 1) + "y=" + storeText(pts[k].y, false);
+            send(out);
+        };
+        auto nearestPoint = [&](const std::vector<Point> &pts) {
+            int best = -1;
+            double bd = 10.0;
+            for (size_t k = 0; k < pts.size(); ++k)
+            {
+                const double px = kLfoScreen.x + 8.0 + pts[k].x * (kLfoScreen.w - 16.0), py = kLfoScreen.y + kLfoScreen.h * 0.5 - pts[k].y * (kLfoScreen.h * 0.5 - 9.0);
+                const double d = std::hypot(px - local.x, py - local.y);
+                if (d < bd) { bd = d; best = (int)k; }
+            }
+            return best;
+        };
+
+        switch (g.type)
+        {
+        case Gesture::Type::Down:
+        {
+            mDrag.clear(); mSrcPress.clear(); mSrcDrag.clear(); mSrcTarget.clear(); mRowDrag.clear(); mRowTarget.clear();
+            mPoint = -1;
+            mSent.clear();
+            if (g.button != PointerButton::Left) return true; // the other buttons hold nothing: a right-click is its menu
+            const Hit *h = hitAt(local);
+            if (!h) return true;
+            switch (h->kind)
+            {
+            case Hit::Dial:
+                mSel = h->a;
+                if (!(prm(h->a) && prm(h->a)->bound)) { mDrag = h->a; mDragKind = Hit::Dial; mPressY = local.y; } // bound: its menu clears it
+                mPressPos = prm(h->a) ? prm(h->a)->pos : 0.0;
+                layout();
+                break;
+            case Hit::Slider: case Hit::MacroBar: case Hit::TermBar: case Hit::Sync:
+                if (h->kind == Hit::Slider) mSel = h->a;
+                if (prm(h->a) && prm(h->a)->bound) { layout(); break; }
+                mDrag = h->a; mDragKind = h->kind; mDragRect = h->r;
+                dragHeld();
+                if (h->kind == Hit::Slider) layout();
+                break;
+            case Hit::LfoScreen:
+                if (choiceName(lfo + ".shape") != "custom") sendCurve(lfoPoints(mLfoTab)); // drawn by hand from here on
+                else mPoint = nearestPoint(lfoPoints(mLfoTab));
+                break;
+            case Hit::EnvTab: case Hit::LfoTab: case Hit::Chip:
+                mSrcPress = h->a; mSrcAt = local;
+                break;
+            case Hit::RackRow:
+                mRowDrag = h->a; mSrcAt = local;
+                break;
+            default: break;
+            }
+            return true;
+        }
+        case Gesture::Type::DragStart:
+        case Gesture::Type::Drag:
+        {
+            if (!mSrcPress.empty())
+            {
+                if (mSrcDrag.empty() && std::hypot(local.x - mSrcAt.x, local.y - mSrcAt.y) > 4.0)
+                {
+                    mSrcDrag = mSrcPress;
+                    mDropLight.animateTo(1.0, motion::kCrossFadeMs, Easing::EaseOutCubic, mNow);
+                }
+                if (!mSrcDrag.empty())
+                {
+                    mSrcAt = local;
+                    const Hit *h = hitAt(local, true);
+                    mSrcTarget = h && routable(h->a) ? h->a : std::string();
+                }
+                return true;
+            }
+            if (!mRowDrag.empty())
+            {
+                if (std::fabs(local.y - mSrcAt.y) > 4.0)
+                {
+                    mRowTarget.clear();
+                    for (const auto &h : mHits)
+                        if (h.kind == Hit::RackRow && h.r.contains(Point{h.r.x + 4.0, local.y})) mRowTarget = h.a;
+                }
+                return true;
+            }
+            if (mPoint >= 0)
+            {
+                auto pts = lfoPoints(mLfoTab);
+                if (mPoint < (int)pts.size())
+                {
+                    double x = 0, y = 0;
+                    lfoXY(x, y);
+                    pts[(size_t)mPoint].y = std::round(y * 50.0) / 50.0;
+                    if (mPoint > 0 && mPoint < (int)pts.size() - 1)
+                        pts[(size_t)mPoint].x = std::clamp(std::round(x * 100.0) / 100.0, pts[(size_t)mPoint - 1].x + 0.02, pts[(size_t)mPoint + 1].x - 0.02);
+                    const std::string pre = lfo + ".p" + std::to_string(mPoint + 1);
+                    const std::string out = pre + "x=" + storeText(pts[(size_t)mPoint].x, false) + " " + pre + "y=" + storeText(pts[(size_t)mPoint].y, false);
+                    if (out != mSent) { mSent = out; send(out); }
+                }
+                return true;
+            }
+            if (!mDrag.empty()) dragHeld();
+            return true;
+        }
+        case Gesture::Type::Up:
+        case Gesture::Type::Drop:
+        {
+            if (!mSrcDrag.empty())
+            {
+                if (!mSrcTarget.empty()) route(mSrcTarget, mSrcDrag); // let go over a control: that source moves it
+                mDropLight.animateTo(0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, mNow);
+            }
+            if (!mRowDrag.empty() && !mRowTarget.empty() && mRowTarget != mRowDrag)
+            {
+                // the rack reordered: every slot's place written as the order now is — ONE line, only what moved
+                std::vector<std::string> all;
+                for (const auto &s : kRack) all.push_back(s.prefix);
+                std::stable_sort(all.begin(), all.end(), [this](const std::string &a, const std::string &b) {
+                    const double pa = value(a + ".place"), pb = value(b + ".place");
+                    if (pa != pb) return pa < pb;
+                    return prm(a + ".place")->spec.def < prm(b + ".place")->spec.def;
+                });
+                const bool down = std::find(all.begin(), all.end(), mRowDrag) < std::find(all.begin(), all.end(), mRowTarget);
+                all.erase(std::find(all.begin(), all.end(), mRowDrag));
+                auto at = std::find(all.begin(), all.end(), mRowTarget);
+                all.insert(down ? at + 1 : at, mRowDrag);
+                std::string out;
+                for (size_t k = 0; k < all.size(); ++k)
+                    if ((int)std::lround(value(all[k] + ".place")) != (int)k + 1) out += (out.empty() ? "" : " ") + all[k] + ".place=" + std::to_string(k + 1);
+                if (!out.empty()) send(out);
+            }
+            mDrag.clear(); mSrcPress.clear(); mSrcDrag.clear(); mSrcTarget.clear(); mRowDrag.clear(); mRowTarget.clear();
+            mPoint = -1;
+            return true;
+        }
+        case Gesture::Type::Click:
+        {
+            const Hit *h = hitAt(local);
+            if (!h) return true;
+            switch (h->kind)
+            {
+            case Hit::Step: setChoice(h->a, choice(h->a) + h->i); break;
+            case Hit::Choice: setChoice(h->a, h->i); break;
+            case Hit::Name:
+                if (mHost.menu)
+                    if (const Prm *p = prm(h->a))
+                    {
+                        std::vector<cosmo_v2::ContextMenu::Item> items;
+                        const std::string name = h->a;
+                        for (size_t k = 0; k < p->spec.choices.size(); ++k)
+                        {
+                            if (name != "sub.wave" && k == 4) items.push_back(cosmo_v2::ContextMenu::Item::sep()); // shapes, a rule, tables
+                            cosmo_v2::ContextMenu::Item it;
+                            const std::string c = p->spec.choices[k];
+                            it.label = c;
+                            if ((int)k == choice(name)) it.shortcut = "\xC2\xB7";
+                            it.action = [this, name, c] { send(name + "=" + quoted(c)); };
+                            items.push_back(std::move(it));
+                        }
+                        mHost.menu(std::move(items), g.pos);
+                    }
+                break;
+            case Hit::EnvTab: mEnvTab = h->i; layout(); break;
+            case Hit::LfoTab: mLfoTab = h->i; layout(); break;
+            case Hit::AddMacro: send("macro.count=" + std::to_string(std::min(20, macroCount() + 1))); break;
+            case Hit::RackRow: mFxSel = h->a; layout(); break;
+            case Hit::RackSwitch: send(h->a + ".on=" + (choice(h->a + ".on") > 0 ? "off" : "on") + " " + h->a + ".rack=on"); break;
+            case Hit::RackRemove: send(h->a + ".on=off " + h->a + ".rack=off"); break;
+            case Hit::AddEffect:
+                if (mHost.menu)
+                {
+                    std::vector<cosmo_v2::ContextMenu::Item> items;
+                    const auto in = rack();
+                    for (const auto &s : kRack)
+                    {
+                        const std::string p = s.prefix;
+                        if (std::find(in.begin(), in.end(), p) != in.end()) continue;
+                        // added at the END of the rack: after the last one in it
+                        double last = 0.0;
+                        for (const auto &q : in) last = std::max(last, value(q + ".place"));
+                        const int place = std::min(13, (int)std::lround(last) + (in.empty() ? 0 : 1));
+                        cosmo_v2::ContextMenu::Item it;
+                        it.label = s.title;
+                        it.action = [this, p, place] {
+                            send(p + ".rack=on " + p + ".on=on" + (place >= 1 ? " " + p + ".place=" + std::to_string(place) : std::string()));
+                            mFxSel = p;
+                        };
+                        items.push_back(std::move(it));
+                    }
+                    mHost.menu(std::move(items), g.pos);
+                }
+                break;
+            case Hit::TermRemove:
+            {
+                const std::string m = "mod" + std::to_string(h->i);
+                send(m + ".source=none " + m + ".dest=none " + m + ".amount=0");
+                break;
+            }
+            case Hit::Equation:
+                if (mHost.ask && routable(mSel))
+                {
+                    const std::string param = mSel;
+                    mHost.ask(equation(param), g.pos, [this, param](const std::string &typed) { setEquation(param, typed); });
+                }
+                break;
+            case Hit::Help:
+                mHelpOn = !mHelpOn; mVoiceOn = false;
+                mHelp.animateTo(mHelpOn ? 1.0 : 0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, mNow);
+                mVoice.animateTo(0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, mNow);
+                layout();
+                break;
+            case Hit::Voice:
+                mVoiceOn = !mVoiceOn; mHelpOn = false;
+                mVoice.animateTo(mVoiceOn ? 1.0 : 0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, mNow);
+                mHelp.animateTo(0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, mNow);
+                layout();
+                break;
+            case Hit::Presets: if (mHost.presets) mHost.presets(g.pos); break;
+            default: break;
+            }
+            return true;
+        }
+        case Gesture::Type::DoubleClick:
+        {
+            const Hit *h = hitAt(local);
+            if (!h) return true;
+            if (h->kind == Hit::Dial || h->kind == Hit::Slider)
+            {
+                if (const Prm *p = prm(h->a)) send(h->a + "=" + storeText(p->spec.def, p->spec.integer)); // its default
+            }
+            else if (h->kind == Hit::LfoScreen && choiceName(lfo + ".shape") == "custom")
+            {
+                auto pts = lfoPoints(mLfoTab);
+                const int k = nearestPoint(pts);
+                if (k > 0 && k < (int)pts.size() - 1) pts.erase(pts.begin() + k); // a point double-clicked: gone
+                else if (k < 0 && pts.size() < 8)
+                {
+                    Point np;
+                    lfoXY(np.x, np.y);
+                    np.x = std::round(np.x * 100.0) / 100.0;
+                    np.y = std::round(np.y * 50.0) / 50.0;
+                    pts.push_back(np);
+                    std::stable_sort(pts.begin(), pts.end(), [](const Point &a, const Point &b) { return a.x < b.x; });
+                }
+                else return true;
+                sendCurve(pts);
+            }
+            return true;
+        }
+        case Gesture::Type::RightClick:
+        {
+            const Hit *h = hitAt(local);
+            if (h && (h->kind == Hit::Dial || h->kind == Hit::Slider || h->kind == Hit::Name || h->kind == Hit::Choice || h->kind == Hit::Step))
+            {
+                const std::string param = h->a; // (layout rebuilds the hits)
+                if (h->kind == Hit::Dial || h->kind == Hit::Slider) { mSel = param; layout(); }
+                openMenu(param, g.pos);
+            }
+            return true;
+        }
+        case Gesture::Type::Scroll:
+        {
+            const int step = g.delta.y > 0 ? -1 : g.delta.y < 0 ? 1 : 0;
+            if (kMacroList.contains(local)) { mMacroScroll += step; layout(); }
+            else if (kRackList.contains(local)) { mRackScroll += step; layout(); }
+            return true;
+        }
+        default: return true;
+        }
+    }
+
+    // ── drawing ─────────────────────────────────────────────────────────────────────────────
+
+    void PulsarLab::paintDial(IRenderTarget &t, const Hit &h) const
+    {
+        const Prm *p = prm(h.a);
+        if (!p) return;
+        const Rect &c = h.r;
+        const double cx = c.x + c.w * 0.5, cy = c.y + 20.0, pos = p->shown.value();
+        const std::string sfx = suffixOf(h.a);
+        const bool level = sfx == "level" || h.a == "sub.noise" || h.a == "volume";
+        const Color ink = level ? cLevel() : cText();
+        if (p->lit.value() > 0.001) fill(t, Rect{c.x + 1.0, c.y, c.w - 2.0, c.h}, A(cText(), 0.06 * p->lit.value()));
+        if (h.a == mSel) stroke(t, Rect{c.x + 1.0, c.y, c.w - 2.0, c.h}, A(cText(), 0.55));
+        if (!mSrcDrag.empty() && routable(h.a)) stroke(t, Rect{c.x + 1.0, c.y, c.w - 2.0, c.h}, A(sourceColor(mSrcDrag), (h.a == mSrcTarget ? 1.0 : 0.35) * mDropLight.value()));
+        arc(t, cx, cy, 12.0, 0.0, 1.0, cLine2(), 2.0);
+        arc(t, cx, cy, 12.0, 0.0, std::max(pos, 0.004), ink, level ? 2.6 : 2.0);
+        const double ang = 0.75 * kPi + 1.5 * kPi * pos;
+        line(t, cx, cy, cx + 7.5 * std::cos(ang), cy + 7.5 * std::sin(ang), ink, 1.5);
+        int ring = 0;
+        for (const auto &tm : terms(h.a))
+        {
+            // each source: from the value to where it can take it, in its colour
+            double lo = 0, hi = 1;
+            sourceRange(tm.source, lo, hi);
+            arc(t, cx, cy, 16.0 + ring * 2.6, std::clamp(pos + tm.amount * lo, 0.0, 1.0), std::clamp(pos + tm.amount * hi, 0.0, 1.0), sourceColor(tm.source), 1.8);
+            if (++ring >= 3) break;
+        }
+        textC(t, shortName(h.a), cx, c.y + 47.0, 9.5, font::sans(), cMuted());
+        // a bound control says what decides it (R-MIX-16), in the accent; its dial is where that puts it now
+        if (p->bound) textC(t, textfit::ellipsize(t, bindingText(p->spec.formula, 9), c.w - 2.0, 9.0, font::mono()), cx, c.y + 58.0, 9.0, font::mono(), palette::primary());
+        else textC(t, formatValue(p->spec, fromUnit(p->spec, pos)), cx, c.y + 58.0, 9.0, font::mono(), cText());
+    }
+
+    void PulsarLab::paintOsc(IRenderTarget &t, const std::string &osc, const Rect &r) const
+    {
+        screen(t, r);
+        const Prm *w = prm(osc + ".wave");
+        if (!w) return;
+        const int k = choice(osc + ".wave");
+        const std::string name = choiceName(osc + ".wave");
+        const Rect in{r.x + 5.0, r.y + 5.0, r.w - 10.0, r.h - 10.0};
+        if (k < 4)
+        {
+            std::vector<Point> pts;
+            for (int q = 0; q <= 120; ++q) pts.push_back(Point{in.x + in.w * q / 120.0, in.y + in.h * 0.5 - waveAt(name, q / 120.0) * in.h * 0.38});
+            line(t, in.x, in.y + in.h * 0.5, in.right(), in.y + in.h * 0.5, cLine());
+            poly(t, pts, cText(), 1.5);
+            return;
+        }
+        // a table: its frames one behind another, the frame at the LIVE position lit
+        const solaris::TableModel *own = nullptr;
+        for (const auto &tb : mTables)
+            if (tb.name == osc && tb.frames > 0 && tb.mesh) own = &tb;
+        const bool user = name == "user" && own;
+        const Wavetable &built = Wavetable::builtIn(name == "user" ? 0 : k - 4);
+        const int frames = user ? own->meshFrames : built.frames(), points = 72;
+        auto at = [&](int f, int q) -> double {
+            if (user) return (double)(*own->mesh)[(size_t)f * own->meshPoints + (size_t)q * own->meshPoints / points];
+            int n = 0;
+            const float *lv = built.level(f, 0, n);
+            return lv && n > 0 ? (double)lv[(size_t)q * n / points] : 0.0;
+        };
+        const int show = std::min(frames, 18);
+        const double dx = in.w * 0.22, dy = in.h * 0.42, wd = in.w - dx - 2.0, amp = in.h * 0.16, x0 = in.x + 1.0, y0 = in.bottom() - 2.0 - amp;
+        const double pos = std::clamp(shownPos(osc + ".position"), 0.0, 1.0), lit = pos * (frames - 1);
+        auto ridge = [&](const std::vector<double> &y, double depth, bool on) {
+            const double ox = x0 + dx * depth, oy = y0 - dy * depth;
+            t.setFill(cWell());
+            t.beginPath();
+            t.moveTo(ox, oy + amp + 2.0);
+            for (int q = 0; q < points; ++q) t.lineTo(ox + wd * q / (points - 1), oy - y[(size_t)q] * amp);
+            t.lineTo(ox + wd, oy + amp + 2.0);
+            t.closePath();
+            t.fillPath();
+            std::vector<Point> pts;
+            for (int q = 0; q < points; ++q) pts.push_back(Point{ox + wd * q / (points - 1), oy - y[(size_t)q] * amp});
+            poly(t, pts, on ? cText() : A(cDim(), 0.95 - 0.4 * depth), on ? 1.8 : 1.0);
+        };
+        std::vector<double> y((size_t)points), ly((size_t)points);
+        const int a = std::min(frames - 1, (int)std::floor(lit)), b = std::min(frames - 1, a + 1);
+        for (int q = 0; q < points; ++q) ly[(size_t)q] = (1.0 - (lit - a)) * at(a, q) + (lit - a) * at(b, q);
+        const double litDepth = frames > 1 ? lit / (frames - 1) : 0.0;
+        bool done = false;
+        for (int s = show - 1; s >= 0; --s)
+        {
+            const double depth = show > 1 ? (double)s / (show - 1) : 0.0;
+            if (!done && depth < litDepth) { ridge(ly, litDepth, true); done = true; }
+            const int f = frames > 1 ? (int)std::lround(depth * (frames - 1)) : 0;
+            for (int q = 0; q < points; ++q) y[(size_t)q] = at(f, q);
+            ridge(y, depth, false);
+        }
+        if (!done) ridge(ly, litDepth, true);
+        textR(t, std::to_string(user ? own->frames : frames), in.right(), in.y + 8.0, 8.5, font::mono(), cDim());
+        if (user && !own->label.empty()) text(t, textfit::ellipsize(t, own->label, in.w - 30.0, 8.5, font::mono()), in.x, in.y + 8.0, 8.5, font::mono(), cMuted());
+    }
+
+    void PulsarLab::paintFilter(IRenderTarget &t, const Rect &r) const
+    {
+        screen(t, r);
+        const std::string mode = choiceName("filter.mode");
+        const double fc = live("filter.cutoff", 1000.0), res = live("filter.res", 0.0);
+        auto xOf = [&](double hz) { return r.x + r.w * std::log(hz / 20.0) / std::log(1000.0); };
+        std::vector<Point> pts;
+        for (int q = 0; q <= 148; ++q)
+        {
+            const double hz = 20.0 * std::pow(1000.0, q / 148.0);
+            const double db = mode == "off" ? 0.0 : std::clamp(AnalogFace::responseDb(mode, hz / fc, res) * (mode == "lowpass 24" ? 2.0 : 1.0), -42.0, 24.0);
+            pts.push_back(Point{r.x + r.w * q / 148.0, r.y + r.h * (0.34 - db / 66.0 * 0.66)});
+        }
+        t.save();
+        t.clipRect(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0);
+        t.setFill(A(cText(), 0.07));
+        t.beginPath();
+        t.moveTo(r.x, r.bottom());
+        for (const auto &p : pts) t.lineTo(p.x, p.y);
+        t.lineTo(r.right(), r.bottom());
+        t.closePath();
+        t.fillPath();
+        poly(t, pts, cText(), 1.5);
+        line(t, xOf(fc), r.y, xOf(fc), r.bottom(), A(cText(), 0.4));
+        t.restore();
+    }
+
+    void PulsarLab::paintEnv(IRenderTarget &t, const std::string &e, const Rect &r, const Color &c) const
+    {
+        screen(t, r);
+        // each stage's width grows with the root of its time: a short attack is still seen beside a long release
+        auto w = [&](const char *s) { return 0.04 + 0.2 * std::sqrt(std::clamp(live(e + "." + s, 0.0), 0.0, 10000.0) / 10000.0); };
+        const double a = w("attack"), d = w("decay"), rl = w("release"), sus = std::clamp(live(e + ".sustain", 0.0), 0.0, 1.0);
+        const double hold = std::max(0.1, 0.94 - a - d - rl - 0.28) + 0.28 - 0.1, total = a + d + hold + rl;
+        const double X = r.x + 6.0, W = r.w - 12.0, B = r.bottom() - 5.0, Hh = r.h - 11.0;
+        std::vector<Point> pts = {{X, B}, {X + W * a / total, B - Hh}, {X + W * (a + d) / total, B - Hh * sus}, {X + W * (a + d + hold) / total, B - Hh * sus}, {X + W, B}};
+        poly(t, pts, c, 1.5);
+    }
+
+    void PulsarLab::paintLfo(IRenderTarget &t, const Rect &r) const
+    {
+        screen(t, r);
+        const std::string l = "lfo" + std::to_string(mLfoTab + 1), shape = choiceName(l + ".shape");
+        auto X = [&](double x) { return r.x + 8.0 + x * (r.w - 16.0); };
+        auto Y = [&](double y) { return r.y + r.h * 0.5 - y * (r.h * 0.5 - 9.0); };
+        for (int q = 1; q < 4; ++q) line(t, X(q / 4.0), r.y + 1.0, X(q / 4.0), r.bottom() - 1.0, cLine());
+        line(t, r.x + 1.0, Y(0.0), r.right() - 1.0, Y(0.0), cLine());
+        const auto pts = lfoPoints(mLfoTab);
+        double xs[8], ys[8];
+        for (size_t k = 0; k < pts.size() && k < 8; ++k) { xs[k] = pts[k].x; ys[k] = pts[k].y; }
+        auto at = [&](double x) -> double {
+            if (shape == "custom") return monotoneCurve(xs, ys, (int)pts.size(), x);
+            if (shape == "triangle") return 1.0 - 4.0 * std::fabs(x - 0.5);
+            if (shape == "saw down") return 1.0 - 2.0 * x;
+            if (shape == "saw up") return 2.0 * x - 1.0;
+            if (shape == "square") return x < 0.5 ? 1.0 : -1.0;
+            if (shape == "random") return std::sin(40.0 * std::floor(x * 8.0) + 1.3);
+            return std::sin(2.0 * kPi * x);
+        };
+        std::vector<Point> curve;
+        for (int q = 0; q <= 160; ++q) curve.push_back(Point{X(q / 160.0), Y(at(q / 160.0))});
+        t.setFill(A(cLfo(), 0.10));
+        t.beginPath();
+        t.moveTo(X(0.0), Y(0.0));
+        for (const auto &p : curve) t.lineTo(p.x, p.y);
+        t.lineTo(X(1.0), Y(0.0));
+        t.closePath();
+        t.fillPath();
+        poly(t, curve, cLfo(), 1.6);
+        if (shape == "custom")
+            for (const auto &p : pts)
+            {
+                const Rect hd{X(p.x) - 3.5, Y(p.y) - 3.5, 7.0, 7.0};
+                fill(t, hd, cWell());
+                stroke(t, hd, cLfo(), 1.5);
+            }
+        else textR(t, tr(N_("click to draw")), r.right() - 6.0, r.y + 11.0, 8.5, font::sans(), cDim());
+    }
+
+    void PulsarLab::paintFx(IRenderTarget &t, const std::string &s, const Rect &r, bool mini) const
+    {
+        if (!mini) screen(t, r);
+        const double pad = mini ? 1.0 : 6.0, X = r.x + pad, W = r.w - 2.0 * pad, cy = r.y + r.h * 0.5, Hh = r.h * 0.5 - (mini ? 2.0 : 8.0);
+        const Color ink = mini ? cMuted() : cText();
+        auto pos = [&](const char *p) { const Prm *q = prm(s + "." + p); return q ? q->shown.value() : 0.5; };
+        auto curve = [&](const std::function<double(double)> &f, int n = 120, const Color *c = nullptr, double w = 1.4) {
+            std::vector<Point> pts;
+            for (int q = 0; q <= n; ++q) pts.push_back(Point{X + W * q / n, cy - std::clamp(f((double)q / n), -1.0, 1.0) * Hh});
+            poly(t, pts, c ? *c : ink, mini ? 1.0 : w);
+        };
+        if (!mini) line(t, r.x + 1.0, cy, r.right() - 1.0, cy, cLine());
+        const Color faint = cLine2();
+        if (s == "dist") { if (!mini) curve([](double x) { return x * 2.0 - 1.0; }, 2, &faint, 1.0); curve([&](double x) { return std::tanh((x * 2.0 - 1.0) * (1.0 + pos("drive") * 9.0)) * 0.9; }); }
+        else if (s == "crush") { const double st = 2.0 + pos("bits") * 10.0; curve([&](double x) { return std::round(std::sin(4.0 * kPi * x) * st) / st * 0.85; }, 200); }
+        else if (s == "vowel") { const double v = pos("vowel"); curve([&](double x) { return -0.7 + 1.5 * std::exp(-std::pow((x - (0.2 + v * 0.2)) * 14.0, 2.0)) + 1.1 * std::exp(-std::pow((x - (0.5 + v * 0.3)) * 14.0, 2.0)); }, 160); }
+        else if (s == "fxfilter") { const double c = pos("cutoff"); curve([&](double x) { return std::max(-1.0, -std::max(0.0, (x - c) * 9.0) * 0.4 + pos("res") * 0.8 * std::exp(-std::pow((x - c) * 9.0, 2.0) * 6.0)); }, 160); }
+        else if (s == "comp") { const double th = pos("threshold") * 1.6 - 0.8, ra = 1.0 + pos("ratio") * 7.0; if (!mini) curve([](double x) { return x * 2.0 - 1.0; }, 2, &faint, 1.0); curve([&](double x) { const double v = x * 2.0 - 1.0; return v < th ? v : th + (v - th) / ra; }); }
+        else if (s == "pump") { const double dp = pos("depth"); curve([&](double x) { const double p = std::fmod(x * 4.0, 1.0); return (1.0 - dp * std::exp(-p * 5.0)) * 1.6 - 0.8; }, 240); }
+        else if (s == "phaser" || s == "flanger") { const double n = s == "phaser" ? 4.0 : 9.0; curve([&](double x) { return std::fabs(std::cos(kPi * x * n + pos("rate") * 3.0)) * 1.5 * (0.4 + pos("depth") * 0.6) - 0.7; }, 240); }
+        else if (s == "chorus") { for (int v = mini ? 0 : 2; v >= 0; --v) { const Color c = v ? cDim() : ink; curve([&](double x) { return std::sin(2.0 * kPi * (x * 3.0 + v * pos("depth") * 0.18)) * 0.7; }, 160, &c); } }
+        else if (s == "delay")
+        {
+            const double fb = 0.25 + pos("feedback") * 0.7;
+            for (int n = 0; n < 9; ++n)
+            {
+                const double h = std::pow(fb, n) * 2.0 * Hh, x = X + 4.0 + n * (W - 8.0) / 9.0 * (0.5 + pos("time"));
+                if (x < X + W - 2.0) fill(t, Rect{x, r.bottom() - (mini ? 2.0 : 8.0) - h, mini ? 1.5 : 3.0, h}, ink);
+            }
+        }
+        else if (s == "reverb")
+        {
+            const double dc = 1.0 + (1.0 - pos("decay")) * 6.0;
+            const int n = mini ? 22 : 100;
+            for (int q = 0; q < n; ++q)
+            {
+                const double x = (double)q / n, wob = std::sin(q * 12.9898) * 43758.5453, h = std::exp(-x * dc) * 2.0 * Hh * (0.5 + 0.5 * std::fabs(wob - std::floor(wob)));
+                fill(t, Rect{X + x * W, cy - h * 0.5, mini ? 1.0 : 1.5, std::max(1.0, h)}, A(ink, 0.8));
+            }
+        }
+        else if (s == "tone") curve([&](double x) { return (x < 0.3 ? (pos("low") - 0.5) * 1.4 * (1.0 - x / 0.3) : 0.0) + (x > 0.7 ? (pos("high") - 0.5) * 1.4 * ((x - 0.7) / 0.3) : 0.0); }, 160);
+        else if (s == "width")
+        {
+            const double w = pos("width"), rx = Hh * (0.25 + w * 1.5), ry = Hh * 0.9;
+            std::vector<Point> pts;
+            for (int q = 0; q <= 48; ++q) pts.push_back(Point{r.x + r.w * 0.5 + std::min(rx, W * 0.5) * std::cos(2.0 * kPi * q / 48.0), cy + ry * std::sin(2.0 * kPi * q / 48.0)});
+            poly(t, pts, ink, mini ? 1.0 : 1.4);
+        }
+    }
+
+    void PulsarLab::paintControl(IRenderTarget &t) const
+    {
+        const double x0 = kRackW + kFxW;
+        major(t, "06", tr(N_("CONTROL")), x0, kBody);
+        const Prm *p = prm(mSel);
+        if (!p) return;
+        textR(t, mSel + "  \xC2\xB7  " + formatValue(p->spec, fromUnit(p->spec, p->shown.value())), kW - 12.0, kBody + 20.0, 10.0, font::mono(), cText());
+        const auto ts = terms(mSel);
+        minor(t, tr(N_("MODULATED BY")), x0 + 12.0, 498.0, 790.0, std::to_string(ts.size()));
+        if (ts.empty())
+        {
+            const std::string why = routable(mSel) ? tr(N_("Nothing yet. Right-click the control, or drag a source onto it.")) : tr(N_("This control is not one a source can move."));
+            text(t, textfit::ellipsize(t, why, 226.0, 9.5, font::sans()), x0 + 12.0, 518.0, 9.5, font::sans(), cMuted());
+        }
+        for (size_t k = 0; k < ts.size() && k < 6; ++k)
+        {
+            const double y = 504.0 + (double)k * 20.0;
+            const Color c = sourceColor(ts[k].source);
+            fill(t, Rect{x0 + 12.0, y + 6.0, 7.0, 7.0}, c);
+            text(t, token(ts[k].source), x0 + 26.0, y + 13.5, 10.0, font::mono(), cText());
+            const Rect bar{640.0, y + 3.0, 96.0, 13.0};
+            fill(t, bar, cWell());
+            stroke(t, bar, cLine());
+            const double mid = bar.x + bar.w * 0.5, w = bar.w * 0.5 * std::fabs(ts[k].amount);
+            fill(t, Rect{ts[k].amount >= 0 ? mid : mid - w, bar.y + 1.0, std::max(1.0, w), bar.h - 2.0}, c);
+            char b[16];
+            std::snprintf(b, sizeof b, "%+.2f", ts[k].amount);
+            textR(t, b, 772.0, y + 13.5, 9.0, font::mono(), cText());
+            text(t, "\xC3\x97", 779.0, y + 14.0, 11.0, font::sans(), cMuted());
+        }
+        line(t, 796.0, 486.0, 796.0, kH, cLine());
+        minor(t, tr(N_("EQUATION")), 802.0, 498.0, 972.0);
+        fill(t, kEq, cWell());
+        stroke(t, kEq, mEqError.empty() ? cLine2() : cLevel());
+        {
+            // the equation, wrapped at its plus and minus signs
+            const std::string eq = equation(mSel);
+            std::vector<std::string> lines(1);
+            size_t from = 0;
+            for (size_t i = 0; i <= eq.size(); ++i)
+                if (i == eq.size() || (i > 0 && (eq[i] == '+' || eq[i] == '-') && eq[i - 1] == ' '))
+                {
+                    const std::string piece = eq.substr(from, i - from);
+                    if (textW(t, lines.back() + piece, 10.0, font::mono()) > kEq.w - 14.0 && !lines.back().empty()) lines.push_back(std::string());
+                    lines.back() += piece;
+                    from = i;
+                }
+            for (size_t k = 0; k < lines.size() && k < 4; ++k) text(t, lines[k], kEq.x + 7.0, kEq.y + 15.0 + (double)k * 13.0, 10.0, font::mono(), cText());
+            if (eq.empty()) text(t, "env1*0.5 + lfo1*0.2", kEq.x + 7.0, kEq.y + 15.0, 10.0, font::mono(), cDim());
+        }
+        text(t, textfit::ellipsize(t, mEqError.empty() ? tr(N_("Added to the value. Click to edit.")) : mEqError, kEq.w, 9.0, font::sans()), kEq.x, kEq.bottom() + 13.0, 9.0, font::sans(), mEqError.empty() ? cMuted() : cLevel());
+        text(t, "env1\xE2\x80\xA6" "3  lfo1\xE2\x80\xA6" "3  macro1\xE2\x80\xA6" + std::to_string(macroCount()) + "  vel  pitch", kEq.x, kEq.bottom() + 26.0, 8.5, font::mono(), cDim());
+        line(t, 978.0, 486.0, 978.0, kH, cLine());
+        // the range: each source's reach in its colour, the total underneath
+        const double pos = p->shown.value();
+        double tlo = 0.0, thi = 0.0;
+        auto X = [&](double v) { return kRange.x + std::clamp(v, 0.0, 1.0) * kRange.w; };
+        const Rect box{kRange.x, kRange.y, kRange.w, kRange.h - 16.0};
+        fill(t, box, cWell());
+        stroke(t, box, cLine());
+        for (size_t k = 0; k < ts.size() && k < 6; ++k)
+        {
+            double lo = 0, hi = 1;
+            sourceRange(ts[k].source, lo, hi);
+            const double a = pos + ts[k].amount * lo, b = pos + ts[k].amount * hi;
+            tlo += std::min(ts[k].amount * lo, ts[k].amount * hi);
+            thi += std::max(ts[k].amount * lo, ts[k].amount * hi);
+            fill(t, Rect{X(std::min(a, b)), box.y + 8.0 + (double)k * 12.0, std::max(1.0, X(std::max(a, b)) - X(std::min(a, b))), 6.0}, sourceColor(ts[k].source));
+        }
+        fill(t, Rect{X(pos + tlo), box.bottom() + 5.0, std::max(1.0, X(pos + thi) - X(pos + tlo)), 4.0}, cText());
+        line(t, X(pos), box.y, X(pos), box.bottom() + 12.0, cText(), 1.5);
+        minor(t, tr(N_("RANGE")), 984.0, 498.0, kW - 12.0,
+              formatValue(p->spec, fromUnit(p->spec, std::clamp(pos + tlo, 0.0, 1.0))) + " \xE2\x80\xA6 " + formatValue(p->spec, fromUnit(p->spec, std::clamp(pos + thi, 0.0, 1.0))));
+    }
+
+    void PulsarLab::paintHelp(IRenderTarget &t) const
+    {
+        const double a = mHelp.value();
+        if (a <= 0.001) return;
+        t.pushLayer(a);
+        fill(t, Rect{0.0, kTop, kW, kH - kTop}, A(cBg(), 0.95));
+        text(t, tr(N_("HOW TO USE PULSAR")), 28.0, kTop + 34.0, 13.0, font::sansSemiBold(), cText(), 2.4);
+        text(t, tr(N_("click ? again to close")), 250.0, kTop + 34.0, 11.0, font::sans(), cMuted());
+        static const char *title[] = {N_("Read it left to right"), N_("Turn a control"), N_("Modulate anything"), N_("Read the rings"), N_("Use 06 Control"), N_("Macros, velocity and pitch")};
+        static const char *body[] = {
+            N_("01 Sources make the sound, 02 Filter shapes it, 03 Amp sets its level over time, 04 Modulation moves things, 05 Effects come last, 06 Control shows what moves the control you clicked."),
+            N_("Drag a dial up or down. Hold Shift for fine steps. Double-click to reset. The cutoff is a slider under the filter plot: drag it sideways."),
+            N_("Right-click a control and pick a source, or drag a source onto it: an ENV or LFO tab, the number of a macro, vel or pitch. Amber is an envelope, cyan an LFO, violet a macro, green the keys."),
+            N_("Each source draws an outer arc on the dial: from the value to where that source can push it. More arcs, more sources."),
+            N_("Click a control to select it. 06 Control lists its sources and amounts, and the same thing as an equation you can type, with its range drawn."),
+            N_("Add up to 20 macros. vel and pitch are the note you play: drop them on a control so harder or higher notes change it.")};
+        for (int k = 0; k < 6; ++k)
+        {
+            const Rect c{28.0 + (k % 3) * 378.0, kTop + 54.0 + (k / 3) * 150.0, 364.0, 136.0};
+            fill(t, c, cPanel());
+            stroke(t, c, cLine2());
+            text(t, std::to_string(k + 1), c.x + 14.0, c.y + 22.0, 10.0, font::mono(), cMuted());
+            text(t, tr(title[k]), c.x + 14.0, c.y + 42.0, 12.5, font::sansSemiBold(), cText());
+            // the body, wrapped by words
+            std::string words = tr(body[k]), lineText;
+            double y = c.y + 62.0;
+            size_t i = 0;
+            while (i <= words.size())
+            {
+                const size_t sp = words.find(' ', i);
+                const std::string w = words.substr(i, sp == std::string::npos ? std::string::npos : sp - i);
+                if (!lineText.empty() && textW(t, lineText + " " + w, 11.0, font::sans()) > c.w - 28.0)
+                {
+                    text(t, lineText, c.x + 14.0, y, 11.0, font::sans(), cMuted());
+                    y += 15.0;
+                    lineText = w;
+                }
+                else lineText += (lineText.empty() ? "" : " ") + w;
+                if (sp == std::string::npos) break;
+                i = sp + 1;
+            }
+            text(t, lineText, c.x + 14.0, y, 11.0, font::sans(), cMuted());
+        }
+        t.popLayer();
+    }
+
+    void PulsarLab::paintVoice(IRenderTarget &t) const
+    {
+        const double a = mVoice.value();
+        if (a <= 0.001) return;
+        t.pushLayer(a);
+        fill(t, Rect{0.0, kTop, kW, kH - kTop}, A(cBg(), 0.72));
+        fill(t, kVoiceSheet, cPanel());
+        stroke(t, kVoiceSheet, cText());
+        major(t, "00", tr(N_("VOICE")), kVoiceSheet.x, kVoiceSheet.y);
+        textR(t, tr(N_("how the keys play, and what the page leaves out")), kVoiceSheet.right() - 12.0, kVoiceSheet.y + 20.0, 9.5, font::sans(), cMuted());
+        if (mVoiceOn)
+        {
+            std::string lastChoice;
+            for (const auto &h : mHits)
+            {
+                if (h.kind == Hit::Dial && kVoiceSheet.contains(Point{h.r.x + 1.0, h.r.y + 1.0}))
+                {
+                    paintDial(t, h);
+                    textC(t, prefixOf(h.a).empty() ? tr(N_("out")) : prefixOf(h.a), h.r.x + h.r.w * 0.5, h.r.y + 69.0, 8.0, font::mono(), cDim());
+                }
+                else if (h.kind == Hit::Step && h.i == -1 && h.a != lastChoice && kVoiceSheet.contains(Point{h.r.x + 1.0, h.r.y + 1.0}))
+                {
+                    lastChoice = h.a;
+                    const Rect c{h.r.x, h.r.y, h.r.w * 2.0, h.r.h};
+                    const Rect box{c.x + 4.0, c.y + 8.0, c.w - 8.0, 24.0};
+                    stroke(t, box, cLine2());
+                    textC(t, textfit::ellipsize(t, shortChoice(choiceName(h.a)), box.w - 6.0, 9.5, font::mono()), c.x + c.w * 0.5, box.y + 16.0, 9.5, font::mono(), cText());
+                    textC(t, shortName(h.a), c.x + c.w * 0.5, c.y + 47.0, 9.5, font::sans(), cMuted());
+                    textC(t, prefixOf(h.a), c.x + c.w * 0.5, c.y + 69.0, 8.0, font::mono(), cDim());
+                }
+            }
+        }
+        t.popLayer();
+    }
+
+    void PulsarLab::onPaint(IRenderTarget &t) const
+    {
+        fill(t, Rect{0.0, 0.0, kW, kH}, cBg());
+        fill(t, Rect{0.0, kBody, kW, kH - kBody}, cPanel());
+        // the top bar
+        text(t, "PULSAR", 16.0, 25.5, 14.0, font::sansSemiBold(), cText(), 4.6);
+        text(t, tr(N_("WAVETABLE SYNTHESIZER")), 118.0, 25.0, 9.0, font::sans(), cMuted(), 1.2);
+        {
+            const Rect pr{268.0, 7.0, 210.0, 26.0}, vr = voiceRect(), hr = helpRect();
+            stroke(t, pr, cLine());
+            textC(t, tr(N_("presets")), pr.x + pr.w * 0.5, pr.y + 17.0, 10.5, font::mono(), cText());
+            stroke(t, vr, mVoiceOn ? cText() : cLine());
+            textC(t, tr(N_("voice")), vr.x + vr.w * 0.5, vr.y + 17.0, 10.0, font::mono(), mVoiceOn ? cText() : cMuted());
+            stroke(t, hr, mHelpOn ? cText() : cLine());
+            textC(t, "?", hr.x + hr.w * 0.5, hr.y + 18.0, 12.0, font::sansSemiBold(), mHelpOn ? cText() : cMuted());
+        }
+        line(t, 0.0, kTop + 0.5, kW, kTop + 0.5, cLine());
+        line(t, kColB + 0.5, kTop, kColB + 0.5, kBody, cLine());
+        line(t, kColC + 0.5, kTop, kColC + 0.5, kBody, cLine());
+        line(t, 0.0, kBody + 0.5, kW, kBody + 0.5, cLine());
+        line(t, kRackW + 0.5, kBody, kRackW + 0.5, kH, cLine());
+        line(t, kRackW + kFxW + 0.5, kBody, kRackW + kFxW + 0.5, kH, cLine());
+
+        // 01 sources
+        major(t, "01", tr(N_("SOURCES")), 0.0, kTop);
+        for (int o = 0; o < 2; ++o)
+        {
+            const std::string osc = o == 0 ? "osc1" : "osc2";
+            const double y0 = 70.0 + o * 191.0;
+            if (o == 1) line(t, 0.0, y0 - 2.5, kSubX, y0 - 2.5, cLine());
+            minor(t, tr(o == 0 ? N_("OSCILLATOR 1") : N_("OSCILLATOR 2")), 12.0, y0 + 13.0, kSubX - 12.0, choice(osc + ".wave") >= 4 ? tr(N_("wavetable")) : tr(N_("shape")));
+            paintOsc(t, osc, Rect{12.0, y0 + 24.0, 150.0, 128.0});
+            const Rect pk{12.0, y0 + 157.0, 150.0, 22.0};
+            stroke(t, pk, cLine());
+            tri(t, pk.x + 11.0, pk.y + 11.0, -1, cMuted());
+            tri(t, pk.right() - 11.0, pk.y + 11.0, 1, cMuted());
+            textC(t, shortChoice(choiceName(osc + ".wave")), pk.x + pk.w * 0.5, pk.y + 15.0, 10.5, font::mono(), cText());
+        }
+        line(t, kSubX + 0.5, 70.0, kSubX + 0.5, kBody, cLine());
+        minor(t, tr(N_("SUB")), kSubX + 8.0, 83.0, kColB - 8.0);
+        {
+            const Rect pk{436.0, 92.0, 76.0, 22.0};
+            stroke(t, pk, cLine());
+            tri(t, pk.x + 10.0, pk.y + 11.0, -1, cMuted());
+            tri(t, pk.right() - 10.0, pk.y + 11.0, 1, cMuted());
+            textC(t, shortChoice(choiceName("sub.wave")), pk.x + pk.w * 0.5, pk.y + 15.0, 10.0, font::mono(), cText());
+            text(t, tr(N_("octave")), 436.0, 129.0, 9.0, font::mono(), cMuted());
+            minor(t, tr(N_("NOISE")), kSubX + 8.0, 376.0, kColB - 8.0);
+        }
+        // 02 filter, 03 amp
+        major(t, "02", tr(N_("FILTER")), kColB, kTop);
+        paintFilter(t, kPlot);
+        {
+            const Prm *p = prm("filter.cutoff");
+            const double pos = p ? p->shown.value() : 0.5;
+            fill(t, kCutoff, cPanel());
+            stroke(t, kCutoff, mSel == "filter.cutoff" ? A(cText(), 0.6) : cLine());
+            if (!mSrcDrag.empty()) stroke(t, kCutoff, A(sourceColor(mSrcDrag), (mSrcTarget == "filter.cutoff" ? 1.0 : 0.35) * mDropLight.value()));
+            int row = 0;
+            for (const auto &tm : terms("filter.cutoff"))
+            {
+                double lo = 0, hi = 1;
+                sourceRange(tm.source, lo, hi);
+                const double a = std::clamp(pos + tm.amount * lo, 0.0, 1.0), b = std::clamp(pos + tm.amount * hi, 0.0, 1.0);
+                fill(t, Rect{kCutoff.x + std::min(a, b) * kCutoff.w, kCutoff.bottom() - 4.0 - row * 4.0, std::max(1.0, std::fabs(b - a) * kCutoff.w), 3.0}, sourceColor(tm.source));
+                if (++row >= 3) break;
+            }
+            fill(t, Rect{kCutoff.x + pos * kCutoff.w - 3.5, kCutoff.y - 1.0, 7.0, kCutoff.h + 2.0}, cText());
+            static const std::pair<double, const char *> ticks[] = {{20.0, "20"}, {100.0, "100"}, {1000.0, "1k"}, {10000.0, "10k"}, {20000.0, "20k"}};
+            for (const auto &tk : ticks)
+            {
+                const double x = kCutoff.x + kCutoff.w * std::log(tk.first / 20.0) / std::log(1000.0), w = textW(t, tk.second, 8.0, font::mono());
+                text(t, tk.second, tk.first <= 20.0 ? x : tk.first >= 20000.0 ? x - w : x - w * 0.5, 177.0, 8.0, font::mono(), cDim());
+            }
+            if (const Prm *m = prm("filter.mode"))
+                for (int k = 0; k < (int)m->spec.choices.size() && k < 5; ++k)
+                {
+                    const Rect kr{kPlot.x + k * kPlot.w / 5.0, 184.0, kPlot.w / 5.0, 22.0};
+                    const bool on = k == choice("filter.mode");
+                    if (on) fill(t, kr, cText());
+                    stroke(t, Rect{kr.x, kr.y, kr.w + 1.0, kr.h}, cLine());
+                    textC(t, shortChoice(m->spec.choices[(size_t)k]), kr.x + kr.w * 0.5, kr.y + 15.0, 10.0, font::mono(), on ? cBg() : cMuted());
+                }
+            text(t, shortName("filter.cutoff"), kPlot.x, 226.0, 9.0, font::mono(), cMuted());
+            if (p && p->bound) text(t, bindingText(p->spec.formula), kPlot.x, 247.0, 15.0, font::mono(), palette::primary());
+            else if (p) text(t, formatValue(p->spec, fromUnit(p->spec, pos)), kPlot.x, 247.0, 15.0, font::mono(), cText());
+            if (p && p->lit.value() > 0.001) fill(t, kCutoff, A(cText(), 0.10 * p->lit.value()));
+        }
+        major(t, "03", tr(N_("AMP")), kColB, 272.0);
+        paintEnv(t, "amp", Rect{532.0, 302.0, 296.0, 54.0}, cText());
+        // 04 modulation
+        major(t, "04", tr(N_("MODULATION")), kColC, kTop);
+        for (const auto &h : mHits)
+        {
+            if (h.kind == Hit::Chip)
+            {
+                const bool macro = h.a.rfind("macro", 0) == 0;
+                fill(t, h.r, cPanel());
+                stroke(t, h.r, h.a == mSrcDrag ? sourceColor(h.a) : cLine2());
+                fill(t, Rect{h.r.x + 5.0, h.r.y + (h.r.h - 7.0) * 0.5, 7.0, 7.0}, sourceColor(h.a));
+                text(t, macro ? h.a.substr(6) : h.a, h.r.x + 16.0, h.r.y + h.r.h * 0.5 + 3.5, 9.5, font::mono(), cText());
+            }
+            else if (h.kind == Hit::EnvTab || h.kind == Hit::LfoTab)
+            {
+                const bool on = h.i == (h.kind == Hit::EnvTab ? mEnvTab : mLfoTab);
+                stroke(t, Rect{h.r.x, h.r.y, h.r.w + 1.0, h.r.h}, h.a == mSrcDrag ? sourceColor(h.a) : cLine());
+                if (on) line(t, h.r.x, h.r.bottom() - 0.5, h.r.right(), h.r.bottom() - 0.5, cText());
+                fill(t, Rect{h.r.x + 8.0, h.r.y + 7.5, 7.0, 7.0}, sourceColor(h.a));
+                std::string up = h.a;
+                for (auto &ch : up) ch = (char)std::toupper((unsigned char)ch);
+                text(t, up, h.r.x + 21.0, h.r.y + 15.0, 9.5, font::sansMedium(), on ? cText() : cMuted(), 0.8);
+            }
+        }
+        paintEnv(t, "env" + std::to_string(mEnvTab + 1), Rect{852.0, 98.0, 316.0, 42.0}, cEnv());
+        line(t, kColC, 211.5, kW, 211.5, cLine());
+        paintLfo(t, kLfoScreen);
+        {
+            const std::string l = "lfo" + std::to_string(mLfoTab + 1);
+            const Prm *s = prm(l + ".sync");
+            const int k = choice(l + ".sync"), n = s ? (int)s->spec.choices.size() : 1;
+            if (k > 0)
+            {
+                textC(t, shortChoice(choiceName(l + ".sync")), 1131.0, 268.0, 15.0, font::mono(), cLfo());
+                textC(t, tr(N_("beat")), 1131.0, 287.0, 9.5, font::sans(), cMuted());
+            }
+            text(t, tr(N_("sync")), kSync.x, kSync.y - 5.0, 9.0, font::mono(), cMuted());
+            textR(t, k > 0 ? shortChoice(choiceName(l + ".sync")) : tr(N_("free")), kSync.right(), kSync.y - 5.0, 9.0, font::mono(), cText());
+            fill(t, kSync, cWell());
+            stroke(t, kSync, cLine());
+            fill(t, Rect{kSync.x + 1.0, kSync.y + 1.0, std::max(2.0, (kSync.w - 2.0) * k / std::max(1, n - 1)), kSync.h - 2.0}, cLfo());
+        }
+        line(t, kColC, 339.5, kW, 339.5, cLine());
+        minor(t, tr(N_("MACROS")), 852.0, 355.0, kW - 12.0, fillIn(tr(N_("{1} of 20")), std::to_string(macroCount())));
+        stroke(t, kMacroList, cLine());
+        for (const auto &h : mHits)
+        {
+            if (h.kind == Hit::MacroBar)
+            {
+                const Prm *p = prm(h.a);
+                const double y = h.r.y - 4.0;
+                line(t, kMacroList.x, y + kMacroRowH - 0.5, kMacroList.right(), y + kMacroRowH - 0.5, cLine());
+                text(t, "macro " + std::to_string(h.i), kMacroList.x + 36.0, y + 14.0, 10.0, font::sans(), cText());
+                fill(t, h.r, cWell());
+                stroke(t, h.r, cLine());
+                if (p)
+                {
+                    fill(t, Rect{h.r.x + 1.0, h.r.y + 1.0, (h.r.w - 2.0) * p->shown.value(), h.r.h - 2.0}, cMacro());
+                    textR(t, formatValue(p->spec, fromUnit(p->spec, p->shown.value())), kMacroList.right() - 6.0, y + 14.0, 9.0, font::mono(), cText());
+                }
+            }
+            else if (h.kind == Hit::AddMacro) textC(t, tr(N_("+ Add macro")), h.r.x + h.r.w * 0.5, h.r.y + 14.0, 10.0, font::sans(), cMuted());
+        }
+        // 05 effects
+        const auto in = rack();
+        major(t, "05", tr(N_("EFFECTS")), 0.0, kBody);
+        textR(t, fillIn(tr(N_("{1} of 13")), std::to_string(in.size())), kRackW - 12.0, kBody + 20.0, 10.0, font::sans(), cMuted());
+        line(t, 0.0, kRackList.y - 0.5, kRackW, kRackList.y - 0.5, cLine());
+        for (const auto &h : mHits)
+        {
+            if (h.kind == Hit::RackRow)
+            {
+                const Rect &r = h.r;
+                const bool on = choice(h.a + ".on") > 0;
+                if (h.a == mFxSel) { fill(t, r, cWell()); fill(t, Rect{r.x, r.y, 2.0, r.h}, cText()); }
+                if (h.a == mRowTarget && !mRowDrag.empty() && mRowDrag != h.a) line(t, r.x, r.y + 0.5, r.right(), r.y + 0.5, cLevel(), 2.0);
+                line(t, r.x, r.bottom() - 0.5, r.right(), r.bottom() - 0.5, cLine());
+                text(t, "::", r.x + 8.0, r.y + 14.5, 10.0, font::mono(), cDim());
+                text(t, std::to_string(h.i + 1), r.x + 24.0, r.y + 14.5, 9.0, font::mono(), cMuted());
+                text(t, slotTitle(h.a), r.x + 42.0, r.y + 15.0, 11.0, font::sans(), on ? cText() : cMuted());
+                paintFx(t, h.a, Rect{r.x + 140.0, r.y + 3.0, 50.0, 16.0}, true);
+                const Rect sw{r.x + 200.0, r.y + 5.0, 22.0, 12.0};
+                stroke(t, sw, cLine2());
+                fill(t, Rect{on ? sw.right() - 10.0 : sw.x + 2.0, sw.y + 2.0, 8.0, sw.h - 4.0}, on ? cText() : cDim());
+                text(t, "\xC3\x97", r.x + 232.0, r.y + 15.5, 12.0, font::sans(), cMuted());
+            }
+            else if (h.kind == Hit::AddEffect) textC(t, tr(N_("+ Add effect")), h.r.x + h.r.w * 0.5, h.r.y + 15.0, 10.0, font::sans(), cMuted());
+        }
+        if (!mFxSel.empty())
+        {
+            const auto at = std::find(in.begin(), in.end(), mFxSel);
+            const bool on = choice(mFxSel + ".on") > 0;
+            std::string title = slotTitle(mFxSel);
+            for (auto &ch : title) ch = (char)std::toupper((unsigned char)ch);
+            major(t, ("05." + std::to_string((int)(at - in.begin()) + 1)).c_str(), title, kRackW, kBody);
+            textR(t, on ? tr(N_("on")) : tr(N_("bypassed")), kRackW + kFxW - 12.0, kBody + 20.0, 10.0, font::sans(), cMuted());
+            paintFx(t, mFxSel, Rect{kRackW + 12.0, 484.0, kFxW - 24.0, 74.0}, false);
+            std::string lastChoice;
+            for (const auto &h : mHits)
+                if (h.kind == Hit::Step && h.i == -1 && prefixOf(h.a) == mFxSel && h.a != lastChoice)
+                {
+                    lastChoice = h.a;
+                    const Rect c{h.r.x, h.r.y, h.r.w * 2.0, h.r.h};
+                    const Rect box{c.x + 4.0, c.y + 8.0, c.w - 8.0, 24.0};
+                    stroke(t, box, cLine2());
+                    textC(t, textfit::ellipsize(t, shortChoice(choiceName(h.a)), box.w - 6.0, 9.5, font::mono()), c.x + c.w * 0.5, box.y + 16.0, 9.5, font::mono(), cText());
+                    textC(t, shortName(h.a), c.x + c.w * 0.5, c.y + 47.0, 9.5, font::sans(), cMuted());
+                }
+        }
+        else
+        {
+            major(t, "05.\xE2\x80\x93", tr(N_("NO EFFECT")), kRackW, kBody);
+            text(t, tr(N_("Add one from the list.")), kRackW + 12.0, 506.0, 10.0, font::sans(), cMuted());
+        }
+        // the sub's octave keys
+        if (const Prm *so = prm("sub.octave"))
+            for (int k = 0; k < 2 && k < (int)so->spec.choices.size(); ++k)
+            {
+                const Rect kr{436.0 + k * 38.0, 134.0, 38.0, 18.0};
+                const bool on = k == choice("sub.octave");
+                if (on) fill(t, kr, cText());
+                stroke(t, Rect{kr.x, kr.y, kr.w + (k == 0 ? 1.0 : 0.0), kr.h}, cLine());
+                textC(t, so->spec.choices[(size_t)k], kr.x + kr.w * 0.5, kr.y + 13.0, 9.5, font::mono(), on ? cBg() : cMuted());
+            }
+        // every dial on the page (the VOICE sheet draws its own, over this)
+        if (!mVoiceOn)
+            for (const auto &h : mHits)
+                if (h.kind == Hit::Dial) paintDial(t, h);
+        paintControl(t);
+        // a source in the hand
+        if (!mSrcDrag.empty())
+        {
+            const std::string label = token(mSrcDrag);
+            const Rect chip{mSrcAt.x + 8.0, mSrcAt.y - 20.0, textW(t, label, 10.0, font::mono()) + 22.0, 18.0};
+            fill(t, chip, cPanel());
+            stroke(t, chip, sourceColor(mSrcDrag));
+            fill(t, Rect{chip.x + 5.0, chip.y + 5.5, 7.0, 7.0}, sourceColor(mSrcDrag));
+            text(t, label, chip.x + 16.0, chip.y + 13.0, 10.0, font::mono(), cText());
+        }
+        paintVoice(t);
+        paintHelp(t);
+    }
+}
+}

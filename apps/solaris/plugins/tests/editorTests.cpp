@@ -305,7 +305,7 @@ namespace
         auto *f = p.face();
         const auto &t = r.controller.type();
         using Face = arstro::solaris_ui::AnalogFace;
-        assert(f && f->hardware() && f->brand == "Pulsar" && p.rowCount() == (int)t.params.size());
+        assert(f && f->hardware() && f->brand == "Pulsar" && p.rowCount() == (int)t.params.size() - 115 /* the lab's additions (macros 5…20, routes 9…32, the rack's places) are not this face's */);
         assert(f->sectionCount() == 39); // (40 while Pulsar had its wavetable layer) // the voice's eleven, the layer, three LFOs, three envelopes, the macros, eight matrix slots, the rack's thirteen
         assert(f->pageCount() == 4 && f->pageTitle(0) == "Main" && f->pageTitle(3) == "FX" && f->page() == 0);
         assert(f->neon() && f->designWidth == InstrumentEditor::kMachineWidth);

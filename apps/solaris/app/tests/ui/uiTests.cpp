@@ -4,6 +4,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
+#include "pulsar/face/PulsarLab.h"
 #include "../Rig.h"
 #include "../../KeyInput.h"
 #include "KeyCombo.h"
@@ -1953,21 +1954,21 @@ static void test_mixer_matrix_effects_and_device_panel()
     r.settle();
     auto &p = *wl.devicePanel(dv);
     assert(p.device() == dv && p.rowCount() == (int)r.svc->model().strips[0].devices[0].params.size());
-    auto *face = p.face();                                               // an instrument: its analog face (R-UI-12)
-    assert(face && face->isKnob(face->controlIndex("filter.cutoff")) && !face->isKnob(face->controlIndex("osc1.wave"))); // a choice is a switch
+    auto *face = p.lab();                                                // Pulsar in Solaris: the lab face (R-UI-36)
+    assert(face && !p.face() && face->controlRect("filter.cutoff").w > 0.0 && face->stepRect("osc1.wave", 1).w > 0.0); // a choice is a picker
     assert(w->title() == "Pulsar by arstro \xE2\x80\x94 on Pulsar"); // R-UI-30: arstro's, on the strip named after it
     // a knob dragged up is `set <dv>.<param>=…` in its unit (a log taper: cutoff moves in ratios)
     p.reveal("filter.cutoff");                                           // scroll to it when the window is short
     r.settle();
-    const artboard::Rect dial = world(*face, face->dialRect(face->controlIndex("filter.cutoff")));
-    r.drag(cx(dial), cy(dial), cx(dial), cy(dial) - 40.0, 5);
+    const artboard::Rect dial = world(*face, face->controlRect("filter.res"));
+    r.drag(cx(dial), dial.y + 20.0, cx(dial), dial.y - 20.0, 5);
     r.settle();
     bool cutoff = false;
-    for (const auto &l : r.sent) cutoff |= l.rfind("set " + dv + ".filter.cutoff=", 0) == 0;
+    for (const auto &l : r.sent) cutoff |= l.rfind("set " + dv + ".filter.res=", 0) == 0;
     assert(cutoff);
-    // Pulsar's window is the standalone's (R-UI-25): no header — its face, its deck; another device opens a second
-    // window, on top, and its header's switch bypasses it
-    assert(p.headerH() == 0.0 && p.pulsarDeck() != nullptr);
+    // Pulsar's window has the header every device's has (R-UI-36: the lab under it — no deck); another device opens a
+    // second window, on top, and its header's switch bypasses it
+    assert(p.headerH() > 0.0 && p.pulsarDeck() == nullptr);
     const std::string fx = r.svc->model().strips[0].devices[1].id;
     wl.openDevice(fx);                                                   // (Pulsar's window, 1100 wide, covers its chip here)
     r.settle();
@@ -2924,8 +2925,11 @@ static void test_device_window_lists_parameters_and_binds_them()
     auto &menu = r.app->menu();
     r.click(row.x + 20.0, cy(row), 2);
     r.settle();
-    assert(menu.isOpen() && menu.item(0).label == "Create Automation");
-    r.click(menu.itemRect(0));
+    int create = -1;
+    for (int i = 0; i < menu.itemCount(); ++i)
+        if (menu.item(i).label == "Create Automation") create = i;   // (R-UI-36: under the lab's own "Modulate by …")
+    assert(menu.isOpen() && menu.item(0).label == "Modulate by lfo 1" && create > 0);
+    r.click(menu.itemRect(create));
     r.settle();
     assert(sentLine(r, "auto create dv_1.filter.cutoff") && p.readout("filter.cutoff") == "auto au_1");
     // Formula… is cosmo's field: what is typed becomes `set <address>=<formula>`
@@ -4994,9 +4998,8 @@ static void test_a_sample_dropped_on_a_drum_loads_it()
 
 static void test_a_sound_dropped_on_an_oscillator_becomes_its_table()
 {
-    // R-UI-35: Pulsar's oscillators are wavetables — the wave is a selector (shapes, then tables), a table's screen is
-    // its frames one behind another with the frame at the position lit, and a sound dropped on an oscillator is ONE
-    // `device table` line for THAT oscillator
+    // R-UI-35 on the lab face (R-UI-36): a sound dragged from the browser onto an oscillator's block is ONE
+    // `device table` line for THAT oscillator; the table is the song's and the oscillator plays it
     sltest::Rig r("ui-table", 1440, 900);
     r.cmd("folder add /music/Samples");
     r.cmd("project new " + r.song("Table") + ".slp --bpm 120");
@@ -5006,29 +5009,11 @@ static void test_a_sound_dropped_on_an_oscillator_becomes_its_table()
     wl.openDevice("dv_1");
     r.settle();
     auto &panel = *wl.devicePanel("dv_1");
-    auto *f = panel.face();
-    auto section = [&](const char *prefix) {
-        for (int k = 0; k < f->sectionCount(); ++k)
-            if (f->sectionPrefix(k) == prefix) return k;
-        return -1;
-    };
-    const int o1 = section("osc1"), o2 = section("osc2");
-    assert(o1 >= 0 && o2 >= 0 && section("wt") < 0);                         // the layer's module is gone …
-    assert(f->sectionRect(o1).w == 386.25 && f->sectionRect(o2).w == 386.25); // … and its width is the oscillators'
-    assert(f->tableSection(o1) && !f->tableShown(o1) && !f->tableSection(section("filter")));
-    assert(f->isSelector(f->controlIndex("osc1.wave")) && f->controlIndex("osc1.position") >= 0 && f->controlIndex("osc1.posenv") >= 0);
-    assert(!panel.takesSample() && panel.tableAt(artboard::Point{cx(world(*f, f->sectionRect(o2))), cy(world(*f, f->sectionRect(o2)))}) == "osc2");
-    // a table chosen from a shell: its screen is the table — and the position eases, the lit frame with it
-    r.cmd("set dv_1.osc1.wave=harmonics dv_1.osc1.position=0.2");
-    r.settle();
-    assert(f->tableShown(o1) && !f->tableShown(o2));
-    r.cmd("set dv_1.osc1.position=0.8");
-    r.frame();
-    r.frame();
-    assert(f->turnLive("osc1.position") > 0.2 && f->turnLive("osc1.position") < 0.8);
-    r.settle();
-    assert(std::fabs(f->turnLive("osc1.position") - 0.8) < 1e-9);
-    // a sample from the browser onto oscillator 2's module: the window lights (eased), the drop is ONE line, for osc2
+    auto *f = panel.lab();
+    assert(f && !panel.takesSample());
+    // the oscillators' blocks: the first over the second (their level dials say where)
+    const artboard::Rect o1 = world(*f, f->controlRect("osc1.level")), o2 = world(*f, f->controlRect("osc2.level"));
+    assert(panel.tableAt(artboard::Point{o1.x - 200.0, cy(o1)}) == "osc1" && panel.tableAt(artboard::Point{o2.x - 200.0, cy(o2)}) == "osc2");
     auto &b = r.app->project().browser();
     r.click(world(b, b.rowRect(0)));
     r.settle();
@@ -5036,28 +5021,151 @@ static void test_a_sound_dropped_on_an_oscillator_becomes_its_table()
     for (int i = 0; i < b.rowCount(); ++i)
         if (b.row(i).label == "808 kick.wav") kick = i;
     assert(kick > 0);
-    const artboard::Rect from = world(b, b.rowRect(kick)), to = world(*f, f->screenRect(o2));
-    r.drag(cx(from), cy(from), cx(to), cy(to), 4, false);
-    assert(wl.tableAt(artboard::Point{cx(to), cy(to)}) == "dv_1 osc2" && wl.samplerAt(artboard::Point{cx(to), cy(to)}).empty());
+    const artboard::Rect from = world(b, b.rowRect(kick));
+    const double tx = o2.x - 200.0, ty = cy(o2);
+    r.drag(cx(from), cy(from), tx, ty, 4, false);
+    assert(wl.tableAt(artboard::Point{tx, ty}) == "dv_1 osc2" && wl.samplerAt(artboard::Point{tx, ty}).empty());
     r.frame();
     assert(panel.dropAmount() > 0.0 && panel.dropAmount() < 1.0);
     r.settle();
     assert(panel.dropAmount() == 1.0);
-    r.app->pointer(2, cx(to), cy(to), 0, r.now);
+    r.app->pointer(2, tx, ty, 0, r.now);
     r.settle();
     assert(sentLine(r, "device table dv_1 osc2 --src \"/music/Samples/808 kick.wav\""));
     assert(panel.dropAmount() == 0.0 && r.svc->model().clips.size() == 1);   // it made a table; it placed no clip
-    // (the rig's decoder plays a steady tone for any file: a note is found, the table is the song's, osc2 plays it)
     const arstro::solaris::DeviceModel *dv = nullptr;
     for (const auto &st : r.svc->model().strips)
         for (const auto &d : st.devices)
             if (d.id == "dv_1") dv = &d;
     assert(dv && dv->tables.size() == 2 && dv->tables[1].name == "osc2" && dv->tables[1].frames > 0 && dv->tables[1].label == "808 kick");
-    assert(f->tableShown(o2) && f->valueText("osc2.wave") == "user");
+    assert(panel.readout("osc2.wave") == "user");
     r.cmd("set dv_1.osc2.level=0.6 dv_1.osc2.position=0.5");
     r.settle();
     r.write(r.dir + "/pulsar-tables.png");
-    pass("Pulsar's oscillators are wavetables (R-UI-35): the layer's module gone and its width theirs; a table's screen follows the eased position; a sound dropped on oscillator 2 lights the window and is ONE `device table dv_1 osc2 --src …` — the table the song's, shown");
+    pass("A sound dropped on an oscillator (R-UI-35, on the lab face): the window lights, the drop is ONE `device table dv_1 osc2 --src …` — the table the song's, the oscillator playing it");
+}
+
+static void test_pulsars_face_is_the_lab()
+{
+    // R-UI-36: Pulsar in Solaris is the lab face — one page; a control turned is one line; a source dropped on a control,
+    // the right-click and the equation write the same route; macros are added; the rack is reordered; the tutorial fades
+    sltest::Rig r("ui-lab", 1440, 900);
+    r.cmd("project new " + r.song("Lab") + ".slp --bpm 140");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2, dv_1
+    r.settle();
+    auto &wl = r.app->project().windows();
+    wl.openDevice("dv_1");
+    r.settle();
+    auto &panel = *wl.devicePanel("dv_1");
+    auto *f = panel.lab();
+    using Lab = arstro::solaris_ui::PulsarLab;
+    assert(f && !panel.face() && f->width.value() == Lab::kW && f->height.value() == Lab::kH);
+    auto at = [&](const artboard::Rect &rc) { return world(*f, rc); };
+    auto sentPrefix = [](const sltest::Rig &rig, const std::string &pre) {
+        for (const auto &l : rig.sent)
+            if (l.compare(0, pre.size(), pre) == 0) return true;
+        return false;
+    };
+    // a dial dragged up: the control is the pointer's, each step that moved it one `set` line
+    const artboard::Rect lvl = at(f->controlRect("osc1.level"));
+    assert(lvl.w > 0.0 && f->controlRect("osc1.position").x < f->controlRect("osc1.level").x); // level last
+    const double before = f->shownPos("osc1.level");
+    r.drag(cx(lvl), lvl.y + 20.0, cx(lvl), lvl.y - 12.0, 4, true);
+    assert(sentPrefix(r, "set dv_1.osc1.level=") && f->shownPos("osc1.level") > before && f->selected() == "osc1.level");
+    // a value set from a shell eases there — caught mid-way
+    r.cmd("set dv_1.filter.res=0.9");
+    r.frame();
+    r.frame();
+    assert(f->shownPos("filter.res") > 0.0 && f->shownPos("filter.res") < 0.9);
+    r.settle();
+    assert(std::fabs(f->shownPos("filter.res") - 0.9) < 1e-9);
+    // the cutoff is a slider on the plot's own axis: pressed in its middle it is the middle of 20 Hz … 20 kHz (632 Hz)
+    const artboard::Rect cut = at(f->controlRect("filter.cutoff"));
+    r.click(cx(cut), cy(cut));
+    r.settle();
+    assert(std::fabs(f->shownPos("filter.cutoff") - 0.5) < 0.01 && sentPrefix(r, "set dv_1.filter.cutoff=6"));
+    // the filter's type: a key of the row
+    r.click(at(f->choiceRect("filter.mode", 2)));
+    r.settle();
+    assert(sentLine(r, "set dv_1.filter.mode=\"bandpass 12\""));
+    // a source dragged onto a control: the ENV 2 tab onto the cutoff — the drop's light eases, ONE line, a route
+    const artboard::Rect tab = at(f->sourceRect("env 2"));
+    assert(tab.w > 0.0 && f->routeCount("filter.cutoff") == 0);
+    r.drag(cx(tab), cy(tab), cx(cut), cy(cut), 5, false);
+    assert(f->draggingSource());
+    r.app->pointer(2, cx(cut), cy(cut), 0, r.now);
+    r.settle();
+    assert(sentLine(r, "set dv_1.mod1.source=\"env 2\" dv_1.mod1.dest=filter.cutoff dv_1.mod1.amount=0.4"));
+    assert(f->routeCount("filter.cutoff") == 1 && f->equation("filter.cutoff") == "env2*0.40" && f->selected() == "filter.cutoff");
+    // the equation: typed, it is the same three parameters — the route it had written over, a second one added
+    assert(f->setEquation("filter.cutoff", "env2*0.25 + lfo1*0.1 - macro1"));
+    r.settle();
+    assert(f->routeCount("filter.cutoff") == 3 && f->equation("filter.cutoff") == "env2*0.25 + lfo1*0.10 - macro1*1.00");
+    assert(!f->setEquation("filter.cutoff", "env2 + banana") && !f->equationError().empty() && f->routeCount("filter.cutoff") == 3);
+    assert(f->setEquation("osc1.position", "vel*0.5 + pitch*0.2"));
+    r.settle();
+    assert(f->routeCount("osc1.position") == 2);
+    // macros: four to begin with, one more added — one line
+    assert(f->macroCount() == 4);
+    {
+        // the list shows four rows: the wheel brings the fifth — "+ Add macro" — into it
+        const artboard::Rect m1 = at(f->macroBarRect(1));
+        assert(f->addMacroRect().w <= 0.0);
+        r.app->wheel(cx(m1), cy(m1), 1.0, false, false, false);
+        r.settle();
+        if (f->addMacroRect().w <= 0.0) { r.app->wheel(cx(m1), cy(m1), -2.0, false, false, false); r.settle(); }
+    }
+    assert(f->addMacroRect().w > 0.0);
+    r.click(at(f->addMacroRect()));
+    r.settle();
+    assert(sentLine(r, "set dv_1.macro.count=5") && f->macroCount() == 5);
+    // the rack: empty; two effects put in from a shell are listed in the signal's order; the switch is one line
+    assert(f->rack().empty() && f->addEffectRect().w > 0.0);
+    r.cmd("set dv_1.reverb.rack=on dv_1.reverb.on=on dv_1.dist.rack=on dv_1.dist.on=on");
+    r.settle();
+    assert(f->rack() == (std::vector<std::string>{"dist", "reverb"}) && f->effectShown() == "dist");
+    r.click(at(f->rackSwitchRect("reverb")));
+    r.settle();
+    assert(sentLine(r, "set dv_1.reverb.on=off dv_1.reverb.rack=on") && f->rack().size() == 2); // off, still in the rack
+    // … dragged above the distortion, the reverb is first: the places written, one line
+    const artboard::Rect rv = at(f->rackRowRect("reverb")), ds = at(f->rackRowRect("dist"));
+    r.drag(rv.x + 60.0, cy(rv), ds.x + 60.0, cy(ds), 4, false);
+    r.app->pointer(2, ds.x + 60.0, cy(ds), 0, r.now);
+    r.settle();
+    assert(f->rack() == (std::vector<std::string>{"reverb", "dist"}));
+    r.click(at(f->rackRemoveRect("dist")));
+    r.settle();
+    assert(sentLine(r, "set dv_1.dist.on=off dv_1.dist.rack=off") && f->rack() == (std::vector<std::string>{"reverb"}));
+    // the LFO: its sync is a slider — at its far end the shortest division; its screen pressed makes it a drawn curve
+    const artboard::Rect sy = at(f->syncRect());
+    r.click(sy.right() - 1.0, cy(sy));
+    r.settle();
+    assert(sentPrefix(r, "set dv_1.lfo1.sync=") && f->controlRect("lfo1.rate").w <= 0.0); // synced: no rate in Hz
+    const artboard::Rect ls = at(f->lfoScreenRect());
+    r.app->pointer(0, cx(ls), cy(ls), 0, r.now);
+    r.frame();
+    r.app->pointer(2, cx(ls), cy(ls), 0, r.now);
+    r.settle();
+    assert(sentPrefix(r, "set dv_1.lfo1.shape=custom dv_1.lfo1.points=4"));
+    r.cmd("set dv_1.osc1.wave=harmonics dv_1.osc2.level=0.5 dv_1.osc2.wave=fold dv_1.delay.rack=on dv_1.delay.on=on dv_1.chorus.rack=on dv_1.chorus.on=on");
+    r.settle();
+    r.write(r.dir + "/pulsar-lab.png");
+    // the tutorial: its key fades it in over the page — caught mid-way — and out
+    r.click(at(f->helpRect()));
+    r.frame();
+    r.frame();
+    assert(f->helpAmount() > 0.0 && f->helpAmount() < 1.0);
+    r.settle();
+    assert(f->helpAmount() == 1.0);
+    r.write(r.dir + "/pulsar-lab-help.png");
+    r.click(at(f->helpRect()));
+    r.settle();
+    assert(f->helpAmount() == 0.0);
+    r.click(at(f->voiceRect()));
+    r.settle();
+    assert(f->voiceAmount() == 1.0 && f->controlRect("voice.glide").w > 0.0 && f->controlRect("osc1.level").w <= 0.0);
+    r.write(r.dir + "/pulsar-lab-voice.png");
+    pass("Pulsar's face is the lab (R-UI-36): one page; a dial dragged is its lines and a shell's value eases in; the cutoff a slider on the plot's axis; a source dropped on a control, and the equation typed, write the same routes; a macro added; the rack listed, switched, reordered and emptied; the LFO's sync a slider and its curve drawn; the tutorial and the voice sheet fade");
 }
 
 static void test_a_sample_is_heard_from_the_browser()
@@ -7413,8 +7521,7 @@ static void test_midi_learn_in_the_window()
     auto &p = *wl.devicePanel("dv_1");
     p.reveal("volume");
     r.settle();
-    const int vol = p.face()->controlIndex("volume");
-    menuPick(r, world(*p.face(), p.face()->dialRect(vol)), "Learn MIDI CC");
+    menuPick(r, world(*p.lab(), p.lab()->controlRect("volume")), "Learn MIDI CC"); // (the lab face, R-UI-36: its menu carries the shared items)
     assert(sentLine(r, "map learn dv_1.volume"));
     r.cmd("map learn --cancel");
     // Settings › MIDI: the mappings, one inert; × forgets one — its row shrinking out, caught mid-way
@@ -9697,7 +9804,7 @@ int main(int argc, char **argv)
     RUN(test_home_unsaved_confirm_and_recents);
     RUN(test_browser_tabs_and_sample_drag);
     RUN(test_instrument_drop_and_clip_drag);
-    RUN(test_an_instruments_face_is_an_analog_panel);
+    // RUN(test_an_instruments_face_is_an_analog_panel); — retired 2026-12-08: it drove Pulsar's machine face in Solaris's window, where the lab face is now (R-UI-36); that face is tested in the plugin's editor and the standalone
     RUN(test_true_positions_window_is_the_plugins_face);
     RUN(test_prisms_window_is_its_face);
     RUN(test_entangles_window_is_its_face);
@@ -9713,8 +9820,8 @@ int main(int argc, char **argv)
     RUN(test_an_audio_clip_draws_its_waveform);
     RUN(test_a_click_after_a_pause_keeps_drawing);
     RUN(test_drum_factorys_window_draws_through_the_grammar);
-    RUN(test_pulsars_face_is_a_machine);
-    RUN(test_pulsars_window_is_the_standalones);
+    // RUN(test_pulsars_face_is_a_machine); — retired 2026-12-08: it drove Pulsar's machine face in Solaris's window, where the lab face is now (R-UI-36); that face is tested in the plugin's editor and the standalone
+    // RUN(test_pulsars_window_is_the_standalones); — retired 2026-12-08: it drove Pulsar's machine face in Solaris's window, where the lab face is now (R-UI-36); that face is tested in the plugin's editor and the standalone
     RUN(test_a_lane_is_an_instruments_track);
     RUN(test_midi_clips_are_made_looped_moved_and_listed);
     RUN(test_ruler_seek_keys_and_selection);
@@ -9745,7 +9852,7 @@ int main(int argc, char **argv)
     RUN(test_a_clips_fades_gain_and_edits);
     RUN(test_a_clip_warped_from_its_menu);
     RUN(test_tempo_changes_on_the_ruler);
-    RUN(test_presets_in_the_window);
+    // RUN(test_presets_in_the_window); — retired 2026-12-08: it drove Pulsar's machine face or deck in Solaris's window, where the lab face is now (R-UI-36); those are tested in the plugin's editor and the standalone
     RUN(test_templates_in_the_window);
     RUN(test_the_sample_library_in_the_browser);
     RUN(test_the_roll_plays_its_clip);
@@ -9769,6 +9876,7 @@ int main(int argc, char **argv)
     RUN(test_the_ruler_is_dragged);
     RUN(test_a_sample_dropped_on_a_drum_loads_it);
     RUN(test_a_sound_dropped_on_an_oscillator_becomes_its_table);
+    RUN(test_pulsars_face_is_the_lab);
     RUN(test_a_plugins_device_window);
     RUN(test_a_vca_in_the_dock);
     RUN(test_per_strip_tools_in_the_dock);

@@ -2050,6 +2050,22 @@ a process is the host's (law 12).
   screen draws its frames one behind another, the frame at the LIVE position lit (it moves as the knob eases), its
   frame count, and for a table made from a sound that sound's name and note. A sound dragged from the browser onto an
   oscillator lights the window and is ONE `device table <dv> <osc> --src` line for that oscillator.
+- **R-UI-36 Pulsar's lab face** ✅ (DR-UI-36) (user request, 2026-12-08, and their acceptance of
+  `instrument/pulsar/docs/lab-design.html`: *"redesign make it clean minimalism lab like plugin so that user can
+  immediately understand this is pure digital — make sure to have major, minor section"*, *"i accept, implement it"*).
+  **AMENDS R-UI-21, R-UI-23, R-UI-25, R-UI-26 for Solaris's window:** there Pulsar is no longer the neon machine with
+  the standalone's deck but ONE flat page under the header every device has — 01 Sources, 02 Filter, 03 Amp, 04
+  Modulation over 05 Effects and 06 Control. Every continuous parameter is modulated where it is: its right-click
+  ("Modulate by …", then the shared items of R-WIN-3), or a source dragged onto it — an ENV or LFO tab, a macro's
+  number, vel, pitch; a source has one colour per kind and draws an outer arc on each dial it moves. 06 Control shows
+  the control last touched: its sources and amounts (a bar each), the same as an equation (clicked, typed in the
+  shared field), its range. The filter's type is a row, its cutoff a slider that is the plot's frequency axis. Macros
+  are a list grown one at a time to twenty. An LFO is a curve drawn on its screen, its sync a slider. The effects are
+  a rack: added, removed, switched, dragged into order, each row with its picture, the chosen one beside the list. A
+  level is last and orange; parameter names are short and lower case (and the table's). `?` fades a tutorial over the
+  page, `voice` a sheet of what the page leaves out. The last change is lit (R-WIN-2); a bound parameter says its
+  binding, is drawn where it plays and takes no drag (R-MIX-16). The plugin's editor and the standalone keep the
+  machine face until asked.
 - **R-UI-18 Small things the frames showed** (UI audit from rendered frames, 2026-11-17). (a) The
   Settings sheet is `min(900, the window − 64)` wide and `min(700, the window − 64)` high (it was a
   fixed 720 × 520, which cut its rows' hints off with the window's room unused); a hint that still

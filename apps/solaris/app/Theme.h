@@ -159,6 +159,27 @@ namespace solaris_ui
         inline artboard::Color glass(double alpha) { return artboard::Color{1.0, 1.0, 1.0, alpha}; }
     }
 
+    // Pulsar's lab face (R-UI-36) — the user asked for "clean minimalism lab like plugin so that user can immediately
+    // understand this is pure digital": graphite, hairlines, and ONE hue per kind of thing, a domain adaptation and not
+    // decoration — a player reads what moves a control by its colour (envelopes amber, LFOs cyan, macros violet, the
+    // note's velocity and pitch green) and how loud a thing is by orange. Nothing outside that face uses them.
+    namespace lab
+    {
+        inline artboard::Color bg() { return artboard::Color::hex(0x0E0F11); }
+        inline artboard::Color panel() { return artboard::Color::hex(0x141518); }     // the band under the page
+        inline artboard::Color well() { return artboard::Color::hex(0x0A0B0C); }      // a screen, a bar's track
+        inline artboard::Color line() { return artboard::Color::hex(0x26282D); }      // a hairline
+        inline artboard::Color line2() { return artboard::Color::hex(0x34373D); }     // a dial's track, a key's edge
+        inline artboard::Color text() { return artboard::Color::hex(0xE6E7EA); }      // a value, a trace
+        inline artboard::Color muted() { return artboard::Color::hex(0x8A8D96); }     // a name
+        inline artboard::Color dim() { return artboard::Color::hex(0x5A5D66); }
+        inline artboard::Color level() { return artboard::Color::hex(0xF0711F); }     // how loud: a level, the volume
+        inline artboard::Color env() { return artboard::Color::hex(0xE8A33A); }
+        inline artboard::Color lfo() { return artboard::Color::hex(0x3EC6D8); }
+        inline artboard::Color macro() { return artboard::Color::hex(0x9B7BFF); }
+        inline artboard::Color key() { return artboard::Color::hex(0x62CC7C); }       // what the note brings
+    }
+
     // True Position's face (R-UI-28) — the colours of the user's own plugin (kpnn0100/TruePosition, colorTheme.cpp), kept so
     // the port looks like what they made: a domain adaptation, not decoration — three room axes to tell apart at a glance
     // (x teal, y magenta, z orange; the reverb's decay red), over a near-black chassis. Nothing outside that face uses them.
