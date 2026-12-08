@@ -67,6 +67,8 @@ helpers it borrows.
 | Browser › a tab | nothing — the list is the model's (`settings.folders`, `deviceTypes`, the song's clips) |
 | Browser › a sample folder, a sub-folder, the row back up | `browse "<path>"` |
 | Browser › Samples with no folders, a click | `devices list`, then the settings sheet |
+| Browser › a sample dragged onto a Pulsar oscillator (its window) | `device table <dv> <osc1\|osc2> --src "<file>"` — the oscillator under the pointer, the first when over the rest of the window (R-UI-35) |
+| Pulsar › an oscillator's wave: a step, or its name → the list | `set <dv>.<osc>.wave=<choice>` (shapes, then tables; R-UI-35) |
 | Browser › a sample dragged onto the lanes | `clip add --src "<file>" --at <beat> --lane <ln\|new>` — `<beat>` on the lanes' snap step; below the last lane: `--lane new`, a new one (said explicitly since R-SVC-8: with no `--lane` a clip joins its strip's lane — a used sample would have landed on its old row) |
 | Browser › an instrument dragged onto the lanes | `clip add --instrument <type> --at <beat> --length 4 --lane <ln\|new>` — ONE line (R-BROWSE-3); onto another instrument's track: `--lane new` (R-LANE-3), as for a sample |
 | Browser › a double-click | the same, at the playhead |

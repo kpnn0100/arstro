@@ -133,6 +133,11 @@ state, then the values the song sets. A bundle this machine does not have leaves
 `#aeffect id=dv_5 type=vst3 plugin=9FEB6596B6B044A4A46AC1C4145CD7D7 name="Arstro Basic Synth" kind=instrument
 bundle=/home/me/.vst3/ArstroBasicSynth.vst3 p0=0.6 state=YXJzdHJv…`.
 
+A device that holds wavetables (R-INST-18: Pulsar's `osc1`, `osc2`) keeps each IN the song, on its line, after
+everything else: `table.<name>="<cycles>"` — single cycles of 2048 points, one after another, 16-bit mono in base64 —
+with `table.<name>.name="<the sound it was made from>"` and `table.<name>.hz=<the note found>` (absent: it was a table
+already). No file is named and none is needed.
+
 ## 7. Lanes — `#alane`
 
 ```

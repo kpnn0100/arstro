@@ -74,7 +74,24 @@ namespace pulsar
         for (const auto &p : mType->params) v.push_back(p.clamp(p.def));
         std::string found, type;
         bool header = false;
-        std::istringstream in(text);
+        // REQ-device-17: a preset written before Pulsar's parameters changed (its wavetable layer) is rewritten first
+        std::string migrated;
+        if (mType->migrate)
+        {
+            std::vector<std::pair<std::string, std::string>> fields;
+            std::istringstream first(text);
+            std::string l;
+            while (std::getline(first, l))
+            {
+                const std::string tl = trim(l);
+                const auto eq = tl.find('=');
+                if (tl.empty() || tl[0] == ';' || tl[0] == '#' || eq == std::string::npos) continue;
+                fields.push_back({trim(tl.substr(0, eq)), trim(tl.substr(eq + 1))});
+            }
+            if (!mType->migrate(fields).empty())
+                for (const auto &f : fields) migrated += f.first + " = " + f.second + "\n";
+        }
+        std::istringstream in(migrated.empty() ? text : migrated);
         std::string line;
         int n = 0;
         while (std::getline(in, line))
@@ -85,6 +102,7 @@ namespace pulsar
             const auto eq = line.find('=');
             if (eq == std::string::npos) { err = "line " + std::to_string(n) + ": `" + line + "` is not `<name> = <value>`"; return false; }
             const std::string key = trim(line.substr(0, eq)), val = trim(line.substr(eq + 1));
+            if (key.rfind("table.", 0) == 0) continue; // a wavetable of its own (REQ-pulsar-15): Solaris's and the plugin's to hold — here `user` plays the basic table
             if (key == "arstro-preset") { header = true; continue; }
             if (key == "type") { type = val; continue; }
             if (key == "name") { found = val; continue; }

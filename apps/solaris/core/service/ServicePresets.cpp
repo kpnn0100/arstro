@@ -127,6 +127,7 @@ namespace solaris
             // R-PRESET-4: the default — every value back to the registry's, its own sound again; never a file
             node->params.clear();
             node->sample.clear();
+            node->tables.clear();
             changed("device.preset", dv);
             return true;
         }
@@ -150,9 +151,24 @@ namespace solaris
         // every value back to the registry's default, then the preset's — each checked as `set` checks it
         node->params.clear();
         node->sample.clear();
+        node->tables.clear();
+        if (const DeviceType *t = DeviceRegistry::find(type); t && t->migrate) t->migrate(values); // REQ-device-17: a preset written before
         std::string stored;
         for (const auto &kv : values)
-            if (!setAddress(dv + "." + kv.first, kv.second, stored, err)) { err = "preset `" + name + "`: " + err; return false; }
+            if (kv.first.rfind("table.", 0) == 0)
+            {
+                // R-INST-18: the preset's own wavetable — table.<name>, table.<name>.name, table.<name>.hz
+                std::string tname = kv.first.substr(6), field;
+                if (const auto dot = tname.find('.'); dot != std::string::npos) { field = tname.substr(dot + 1); tname = tname.substr(0, dot); }
+                TableNode *tb = nullptr;
+                for (auto &e : node->tables)
+                    if (e.name == tname) tb = &e;
+                if (!tb) { node->tables.push_back(TableNode{tname, "", 0.0, nullptr}); tb = &node->tables.back(); }
+                if (field.empty()) tb->data = std::make_shared<const std::string>(kv.second);
+                else if (field == "name") tb->label = kv.second;
+                else if (field == "hz") tb->hz = std::atof(kv.second.c_str());
+            }
+            else if (!setAddress(dv + "." + kv.first, kv.second, stored, err)) { err = "preset `" + name + "`: " + err; return false; }
         changed("device.preset", dv);
         return true;
     }
@@ -210,6 +226,13 @@ namespace solaris
         f << "arstro-preset = 1\ntype = " << node->type << "\nname = " << name << "\n";
         for (const auto &kv : node->params) f << kv.first << " = " << kv.second << "\n";
         if (!node->sample.empty()) f << "sample = " << resolvePath(node->sample) << "\n";
+        for (const auto &tb : node->tables) // R-INST-18: its wavetables go with it — the cycles, never a path
+            if (tb.data && !tb.data->empty())
+            {
+                if (!tb.label.empty()) f << "table." << tb.name << ".name = " << tb.label << "\n";
+                if (tb.hz > 0) f << "table." << tb.name << ".hz = " << tb.hz << "\n";
+                f << "table." << tb.name << " = " << *tb.data << "\n";
+            }
         if (!f) { err = "cannot write " + path; return false; }
         f.close();
         scanPresets();

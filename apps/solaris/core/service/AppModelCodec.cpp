@@ -68,6 +68,14 @@ namespace solaris
             {"strips[].devices[].takesSample", "bool", "it plays a recorded sound (a sampler, R-EDM-8)"},
             {"strips[].devices[].takesDefinition", "bool", "R-INST-9: … its sample an instrument's definition — an .sfz naming its sounds (a multi-sample)"},
             {"strips[].devices[].sample", "string", "that sound, as stored (relative to the song); \"\" = none"},
+            {"strips[].devices[].tables", "object[]", "R-INST-18: the wavetables it holds, one per name its type has (Pulsar: osc1, osc2); empty for most"},
+            {"strips[].devices[].tables[].name", "string", "the table's name — `device table <dv> <name> --src <file>` gives it one"},
+            {"strips[].devices[].tables[].label", "string", "the sound it was made from (to show); \"\" = none given"},
+            {"strips[].devices[].tables[].hz", "number", "the note found in that sound; 0 = it was a table already"},
+            {"strips[].devices[].tables[].frames", "int", "its cycles (2048 points each); 0 = none given — `user` plays the basic table"},
+            {"strips[].devices[].tables[].meshFrames", "int", "the table thinned to draw: this many frames …"},
+            {"strips[].devices[].tables[].meshPoints", "int", "… of this many points"},
+            {"strips[].devices[].tables[].mesh", "number[]", "… −1 … 1, frame after frame"},
             {"strips[].devices[].known", "bool", "false when this build's registry lacks the type (kept, not played)"},
             {"strips[].devices[].lastChanged", "string", "the parameter last written, by anyone (R-WIN-2)"},
             {"strips[].devices[].plugin", "string", "R-VST-6: type vst3 — another maker's plugin, its class id (its name is `label`); \"\" = a registry device"},
@@ -517,6 +525,19 @@ namespace solaris
                               .set("plugin", d.plugin).set("offline", d.offline).set("why", d.why).set("editor", d.editor)
                               .set("groups", groupsOf(d.groups))
                               .set("params", params);
+                if (!d.tables.empty()) // R-INST-18
+                {
+                    Json ts = Json::array();
+                    for (const auto &tb : d.tables)
+                    {
+                        Json mesh = Json::array();
+                        if (tb.mesh)
+                            for (float v : *tb.mesh) mesh.push(Json::number((double)(long)((double)v * 1000.0 + (v < 0 ? -0.5 : 0.5)) / 1000.0));
+                        ts.push(Json::object().set("name", tb.name).set("label", tb.label).set("hz", tb.hz).set("frames", tb.frames)
+                                    .set("meshFrames", tb.meshFrames).set("meshPoints", tb.meshPoints).set("mesh", mesh));
+                    }
+                    dj.set("tables", ts);
+                }
                 if (!d.readings.empty()) // R-FX-17: what it measures — the value a measurement, not the song's state
                 {
                     Json rs = Json::array();

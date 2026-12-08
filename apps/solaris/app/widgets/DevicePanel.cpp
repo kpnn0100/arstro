@@ -710,6 +710,21 @@ namespace solaris_ui
     }
 
     Rect DevicePanel::removeRect() const { return Rect{width.value() - space::padX() - 55.25, 8.125, 55.25, 19.5}; }
+    std::string DevicePanel::tableAt(Point world) const
+    {
+        const solaris::DeviceModel *d = model();
+        if (!d || d->tables.empty()) return std::string();
+        if (mFace)
+        {
+            const Point local = mFace->toLocal(world);
+            for (int si = 0; si < mFace->sectionCount(); ++si)
+                if (mFace->tableSection(si) && mFace->sectionRect(si).contains(local))
+                    for (const auto &tb : d->tables)
+                        if (tb.name == mFace->sectionPrefix(si)) return tb.name;
+        }
+        return d->tables.front().name;
+    }
+
     bool DevicePanel::takesSample() const
     {
         const solaris::DeviceModel *d = model();

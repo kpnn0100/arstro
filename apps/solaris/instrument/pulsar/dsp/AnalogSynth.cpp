@@ -123,6 +123,8 @@ namespace arstro
         double hpA[2] = {0, 0}, hpX[2][2] = {{0}}, hpY[2][2] = {{0}}; // (A9) per oscillator, per channel
         double subPhase = 0, subInc = 0;
         double width[2] = {0.5, 0.5};
+        double pos[2] = {0, 0}, posStep[2] = {0, 0}; // (A24) a table's position, ramped across a grid cell
+        bool posSet[2] = {false, false};
         Noise noise;
         double drift[2] = {0, 0}, driftTo[2] = {0, 0}, offset[2] = {0, 0}; // (A21)
         uint32_t seed = 1;
@@ -226,6 +228,8 @@ namespace arstro
         mParams = p;
         buildTable(p.osc1, mTable[0]);
         buildTable(p.osc2, mTable[1]);
+        mRead[0] = tableOf(0);
+        mRead[1] = tableOf(1);
         const double r2 = 2.0 * fsNow(), rc = fsNow() / kControl;
         const double up = std::log(kOvershoot / (kOvershoot - 1.0)), down = std::log(1000.0);
         mAttackC = coef(p.ampEnv.attack, r2, up);
@@ -237,6 +241,42 @@ namespace arstro
         mPitchC = coef(p.pitchDecay, rc, down);
         mGain = std::pow(10.0, p.volumeDb / 20.0);
         if (mGainNow < 0 || activeVoices() == 0) mGainNow = mGain; // nothing sounding: nothing to ease
+    }
+
+    // (A24) the table an oscillator reads: a built-in by its wave, or its own — the basic one until it is given
+    const Wavetable *AnalogSynth::tableOf(int o) const
+    {
+        const int w = (int)(o == 0 ? mParams.osc1 : mParams.osc2).wave;
+        if (w < (int)TableBasic) return nullptr;
+        if (w >= (int)TableUser) return mUser[o & 1] ? mUser[o & 1].get() : &Wavetable::builtIn(0);
+        return &Wavetable::builtIn(w - (int)TableBasic);
+    }
+
+    void AnalogSynth::setTable(int o, const float *points, int frames)
+    {
+        if (o < 0 || o > 1) return;
+        const int n = Wavetable::kFrameSize;
+        frames = std::min(frames, (int)Wavetable::kMaxFrames);
+        if (!points || frames <= 0)
+        {
+            mUser[o].reset();
+            mUserPoints[o].clear();
+        }
+        else
+        {
+            std::vector<std::vector<float>> cycles;
+            for (int f = 0; f < frames; ++f) cycles.emplace_back(points + (size_t)f * n, points + (size_t)(f + 1) * n);
+            mUser[o] = std::make_unique<Wavetable>(cycles);
+            mUserPoints[o].assign(points, points + (size_t)frames * n);
+        }
+        mRead[o] = tableOf(o);
+    }
+
+    bool AnalogSynth::tableData(int o, std::vector<float> &points) const
+    {
+        if (o < 0 || o > 1 || mUserPoints[o].empty()) return false;
+        points = mUserPoints[o];
+        return true;
     }
 
     void AnalogSynth::setTransport(long long sample, double samplesPerBeat, double beatOffset)
@@ -283,6 +323,7 @@ namespace arstro
         v.penv = mParams.pitchEnv;
         v.lfoPhase = 0.0;
         v.lfoAge = 0.0;
+        v.posSet[0] = v.posSet[1] = false; // a note starts AT its position, never easing to it
         control(v);
         v.gStep = 0.0;
     }
@@ -434,9 +475,16 @@ namespace arstro
             v.hpA[o] = mTable[o].n > 1 ? std::exp(-2.0 * kPi * std::min(f, 0.2 * fs) / (2.0 * fs)) : -1.0; // (A9)
             v.width[o] = std::clamp((double)osc[o]->width + mParams.lfoWidth * v.lfo, 0.05, 0.95);
         }
+        // (A12) the filter envelope — it also pulls a table's position (A24)
+        const double env = v.fenv.tick(mFAttackC, mFDecayC, mFReleaseC, mParams.filterEnv.sustain);
+        for (int o = 0; o < 2; ++o)
+        {
+            const double to = std::clamp((double)osc[o]->position + (double)osc[o]->posEnv * env, 0.0, 1.0);
+            if (!v.posSet[o]) { v.pos[o] = to; v.posStep[o] = 0.0; v.posSet[o] = true; }
+            else v.posStep[o] = (to - v.pos[o]) / (2.0 * kControl);
+        }
         v.subInc = std::min(0.24, midiHz(p + 12.0 * (mParams.osc1.octave + mParams.subOctave)) / (2.0 * fs));
         // (A12) the cutoff → (A10) g, ramped to across the cell
-        const double env = v.fenv.tick(mFAttackC, mFDecayC, mFReleaseC, mParams.filterEnv.sustain);
         const double g = std::tan(kPi * cutoffFor(v.note, v.velocity, (Sample)env, (Sample)v.lfo) / (2.0 * fs));
         v.gStep = (g - v.g) / (2.0 * kControl);
         if (v.g <= 0.0) { v.g = g; v.gStep = 0.0; }
@@ -461,11 +509,15 @@ namespace arstro
             {
                 if (osc[o]->level <= 0) continue;
                 const OscTable &t = mTable[o];
+                const Wavetable *tab = mRead[o];
+                if (tab) v.pos[o] += v.posStep[o];
                 double l = 0.0, r = 0.0;
                 for (int u = 0; u < t.n; ++u)
                 {
                     double ph = v.phase[o][u];
-                    const double y = wave(osc[o]->wave, ph, v.inc[o][u], v.width[o]) * t.gain[u];
+                    // (A24) a table: read at the phase, the position and this voice's step — nothing above Nyquist (W2)
+                    const double y = (tab ? (double)tab->read((Sample)ph, (Sample)v.pos[o], (Sample)v.inc[o][u])
+                                          : wave(osc[o]->wave, ph, v.inc[o][u], v.width[o])) * t.gain[u];
                     ph += v.inc[o][u];
                     v.phase[o][u] = ph >= 1.0 ? ph - 1.0 : ph;
                     l += y * t.panL[u];

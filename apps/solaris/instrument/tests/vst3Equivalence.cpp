@@ -169,7 +169,7 @@ namespace
                 if (p.at >= pos && p.at < pos + n)
                 {
                     int32 qi = 0, pi = 0;
-                    if (IParamValueQueue *q = changes.addParameterData((ParamID)p.index, qi)) q->addPoint(p.at - pos, p.norm, pi);
+                    if (IParamValueQueue *q = changes.addParameterData((ParamID)t.paramId(p.index), qi)) q->addPoint(p.at - pos, p.norm, pi);
                 }
             for (const auto &e : sc.notes)
                 if (e.at >= pos && e.at < pos + n)

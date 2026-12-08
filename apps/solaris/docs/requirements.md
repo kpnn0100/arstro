@@ -4777,6 +4777,28 @@ strip added are not. Mutant seen red: the notes-only path switched off.
 in place of `--data` and sets `root` to `Kick::root()` (or `--root`). Test: serviceTests
 `test_a_drum_is_asked_for_by_name`. Used by the sound-design skill's `scripts/festival.py`.
 
+### DR-INST-18 A device's wavetable is the song's (R-INST-18, 2026-12-08)
+
+Model: `Project.h` `TableNode` / `DeviceNode::tables`, `.slp` keys `table.<name>`, `.name`, `.hz` (`Project.cpp` `apply`,
+written after `state`: the long ones last); the text is shared, so an undo step copies no table. `Compile.cpp` decodes a
+text once (a cache keyed by it, holding nothing alive) into `MixGraph` `DeviceInstance::tables`; `Engine.cpp` hands each
+to `Device::setTable` at build. `Command.cpp` `K::DeviceTable`; `SolarisService.cpp` `deviceTable`, `tableFromFile`
+(the song-rate decode, or — a table file — the decode at 44.1/48/88.2/96 kHz that gives whole frames),
+`migrateDevices` (in `songOf` and `project recover`), `adoptTableSamples` (a `sample=` left on a device that holds
+tables); `ServicePresets.cpp` writes and reads `table.*` and migrates a preset's values; `ServiceModel.cpp` /
+`AppModel.h` `TableModel` (thinned to 32 × 128). Test: serviceTests
+`test_a_sound_becomes_a_devices_wavetable_kept_in_the_song`. Measured from a shell: a 110 Hz note → `osc1: 109 frames,
+note A2 (110.0 Hz)`; the song reopened with the file gone renders the same bytes; position 0 → 0.9 takes the energy
+above 1 kHz from 10.2 % to 0.2 %.
+
+### DR-UI-35 Pulsar's oscillators are wavetables (R-UI-35, 2026-12-08)
+
+`FaceLayouts.h` (osc1, osc2 386.25 wide, six columns; no `wt`); `AnalogFace` `tableSection` / `tableShown` /
+`kShapes`, `paintScreen`'s table branch (built-ins from `Wavetable::builtIn`, a device's own from the model's mesh),
+the selector's name → `onMenu` list; `DevicePanel::tableAt`, `WindowLayer::tableAt`, `ProjectScreen`'s drag and drop.
+Tests: uiTests `test_a_sound_dropped_on_an_oscillator_becomes_its_table` (the position caught mid-ease, the drop's
+light mid-tween), `test_an_instruments_face_is_an_analog_panel` (the selector's step); frames looked at.
+
 ### DR-MIX-21 The dock's cards fit its height (R-MIX-21, 2026-12-03)
 
 `MixerDock.cpp` `geoOf(x, w, by, bh, hit)`: `kRackBand` 154, `kFullBody` 332; `rackH = clamp(bh − 178, 0, 154)`, every

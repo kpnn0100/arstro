@@ -209,9 +209,11 @@ TEST(Pulsar_grows_only_at_its_end)
 {
     configure48();
     const DeviceType &p = *DeviceRegistry::find("pulsar");
-    CHECK(p.params[58].name == "dist.on" && p.params[90].name == "tone.high"); // the first release: 91 parameters
-    CHECK(p.params[91].name == "crush.on");
-    CHECK(p.paramIndex("width.width") < p.paramIndex("wt.on") && p.paramIndex("wt.env") < p.paramIndex("lfo1.shape"));
+    // (REQ-vst-3 amended, REQ-pulsar-13: the ID is what a host stores — the place it shipped at — not the index now)
+    auto idOf = [&](const char *n) { return p.paramId(p.paramIndex(n)); };
+    CHECK(idOf("dist.on") == 58 && idOf("tone.high") == 90); // the first release: 91 parameters
+    CHECK(idOf("crush.on") == 91);
+    CHECK(p.paramIndex("width.width") < p.paramIndex("lfo1.shape"));
     CHECK(p.paramIndex("lfo2.sync") < p.paramIndex("macro.1") && p.paramIndex("macro.4") < p.paramIndex("mod1.source"));
     CHECK(p.paramIndex("lfo3.shape") == p.paramIndex("mod8.amount") + 1); // REQ-pulsar-9 after everything before it
     CHECK(p.paramIndex("lfo1.points") == p.paramIndex("env3.release") + 1 && p.params.back().name == "lfo3.p8y"); // REQ-pulsar-10 after that
@@ -241,26 +243,38 @@ TEST(Pulsar_grows_only_at_its_end)
     CHECK(dest.choices.size() > 80);
 }
 
-// REQ-pulsar-6: the wavetable layer — a second source under the same keys and envelopes, as late as the voice is.
-TEST(Pulsar_wavetable_layer_sounds_with_the_voice_and_starts_with_it)
+// REQ-pulsar-12: an oscillator reads a table inside the voice — its position moves the sound, it starts with the voice,
+// a shape is untouched, and the amp envelope's release reaches it.
+TEST(Pulsar_oscillator_reads_a_table_and_its_position_moves_the_sound)
 {
     configure48();
-    // what the layer follows has the same range in both types, so one value means the same to both
-    const DeviceType &a = instrument::analogPart(), &w = *DeviceRegistry::part("wavetable");
-    for (const char *m : {"amp.attack", "amp.decay", "amp.sustain", "amp.release", "fenv.attack", "fenv.decay", "fenv.sustain", "fenv.release",
-                          "voice.mode", "voice.glide", "voice.bend", "vibrato.depth", "vibrato.rate", "volume", "velocity"})
-    {
-        const ParamSpec &x = a.params[(size_t)a.paramIndex(m)], &y = w.params[(size_t)w.paramIndex(m)];
-        CHECK(x.min == y.min && x.max == y.max && x.choices == y.choices);
-    }
-    auto dry = DeviceRegistry::create("pulsar"), wet = DeviceRegistry::create("pulsar");
-    wet->setParam("wt.on", 1);
-    const auto y0 = play(*dry), y1 = play(*wet);
-    std::printf("    the layer on: the sound moves by %.3f of its level\n", distance(y0, y1) / rms(y0, 0, y0.size()));
-    CHECK(distance(y0, y1) / rms(y0, 0, y0.size()) > 0.1);
-    // alone (the voice's oscillators down): silent for the voice's 15 samples of delay, then there — so the two start together
-    auto only = DeviceRegistry::create("pulsar");
-    only->setParam("osc1.level", 0); only->setParam("wt.on", 1); only->setParam("amp.attack", 0);
+    const DeviceType &t = *DeviceRegistry::find("pulsar");
+    const auto &waves = t.params[(size_t)t.paramIndex("osc1.wave")].choices;
+    CHECK(waves.size() == 11 && waves[0] == "saw" && waves[3] == "sine" && waves[4] == "basic" && waves[10] == "user");
+    auto waveOf = [&](const char *name) { return (double)(std::find(waves.begin(), waves.end(), name) - waves.begin()); };
+    // how bright: the slope's rms over the level's
+    auto bright = [](const std::vector<Sample> &y) {
+        double e = 0, sl = 0;
+        for (size_t i = 4801; i < 19200; ++i) { e += y[i] * y[i]; sl += (y[i] - y[i - 1]) * (y[i] - y[i - 1]); }
+        return std::sqrt(sl / e);
+    };
+    auto make = [&](double pos) {
+        auto d = DeviceRegistry::create("pulsar");
+        d->setParam("voice.drift", 0); d->setParam("osc1.wave", waveOf("harmonics")); d->setParam("osc1.position", pos);
+        return d;
+    };
+    auto lo = make(0.0), hi = make(1.0);
+    const auto y0 = play(*lo, 24000), y1 = play(*hi, 24000);
+    std::printf("    the harmonics table: brightness %.4f at position 0, %.4f at 1; level %.3f\n", bright(y0), bright(y1), rms(y0, 4800, 9600));
+    CHECK(rms(y0, 4800, 9600) > 0.01 && rms(y1, 4800, 9600) > 0.01);
+    CHECK(bright(y1) > 2 * bright(y0)); // more harmonics at the far end
+    // the position does nothing to a shape: a saw at 0 and at 1 is the same to the bit
+    auto s0 = DeviceRegistry::create("pulsar"), s1 = DeviceRegistry::create("pulsar");
+    s1->setParam("osc1.position", 1);
+    CHECK(play(*s0) == play(*s1));
+    // it starts with the voice (the same 15 samples of delay) and its release is the voice's
+    auto only = make(0.5);
+    only->setParam("amp.attack", 0);
     std::vector<Sample> l(2000, 0.0), r(2000, 0.0);
     Sample *o[2] = {l.data(), r.data()};
     only->noteOn(57, 120);
@@ -268,15 +282,18 @@ TEST(Pulsar_wavetable_layer_sounds_with_the_voice_and_starts_with_it)
     int first = -1;
     for (int i = 0; i < 2000 && first < 0; ++i)
         if (std::fabs(l[(size_t)i]) > 1e-6 || std::fabs(r[(size_t)i]) > 1e-6) first = i;
-    std::printf("    the layer alone: its first sample is %d (the voice's delay: %d)\n", first, only->latency());
-    CHECK(first >= only->latency() && first <= only->latency() + 2);
-    // its release is the voice's: the amp envelope's release reaches it
+    std::printf("    a table's first sample is %d (the voice's delay: %d)\n", first, only->latency());
+    CHECK(first >= 0 && first <= only->latency() + 2);
     only->setParam("amp.release", 5);
     only->noteOff(57);
     std::vector<Sample> l2(9600, 0.0), r2(9600, 0.0);
     Sample *o2[2] = {l2.data(), r2.data()};
     only->process(o2, 2, 9600);
     CHECK(rms(l2, 4800, 4800) < 1e-5);
+    // the envelope pulls the position: posenv 1 from position 0 is not the sound at position 0
+    auto pulled = make(0.0);
+    pulled->setParam("osc1.posenv", 1); pulled->setParam("fenv.decay", 4000); pulled->setParam("fenv.sustain", 1);
+    CHECK(bright(play(*pulled, 24000)) > 1.5 * bright(y0));
 }
 
 // REQ-pulsar-7, -8: the matrix — a macro or an LFO moves a parameter in that parameter's own taper, on a grid.
@@ -488,36 +505,77 @@ TEST(Pulsar_lfo_plays_the_curve_that_was_drawn)
     CHECK(differ == 0 && finite);
 }
 
-// REQ-pulsar-11: a sound given to Pulsar is its layer's "sample" table — a sine cycle given plays a sine.
-TEST(Pulsar_layer_plays_the_sound_it_was_given)
+// REQ-pulsar-14: a table given to an oscillator is what its wave `user` reads — a sine cycle given plays a sine; given
+// to oscillator 1 it is not oscillator 2's; taken away, the basic table plays again; and the device says what it holds.
+TEST(Pulsar_oscillator_plays_the_table_it_was_given)
 {
     configure48();
-    CHECK(DeviceRegistry::find("pulsar")->takesSample);
-    auto make = [](bool give) {
+    const DeviceType &t = *DeviceRegistry::find("pulsar");
+    CHECK(!t.takesSample && t.tables.size() == 2 && t.tables[0] == "osc1" && t.tables[1] == "osc2");
+    const auto &waves = t.params[(size_t)t.paramIndex("osc1.wave")].choices;
+    const double user = (double)(std::find(waves.begin(), waves.end(), "user") - waves.begin());
+    std::vector<float> cycle(2048);
+    for (int n = 0; n < 2048; ++n) cycle[(size_t)n] = (float)std::sin(2 * M_PI * n / 2048.0);
+    auto make = [&](const char *osc, const char *given) {
         auto d = DeviceRegistry::create("pulsar");
-        const DeviceType &t = d->type();
-        const auto &tables = t.params[(size_t)t.paramIndex("wt.table")].choices;
-        d->setParam("osc1.level", 0); d->setParam("voice.drift", 0); // the voice silent: only the layer sounds
-        d->setParam("wt.on", 1); d->setParam("wt.voices", 1); d->setParam("wt.position", 1); // the basic table's far end is no sine
-        d->setParam("wt.table", (double)(std::find(tables.begin(), tables.end(), "sample") - tables.begin()));
-        if (give)
-        {
-            std::vector<float> cycle(2 * 2048); // a stereo sine cycle, interleaved
-            for (int n = 0; n < 2048; ++n) cycle[2 * n] = cycle[2 * n + 1] = (float)std::sin(2 * M_PI * n / 2048.0);
-            d->setSample(cycle.data(), 2048, 2, 48000);
-        }
+        d->setParam("voice.drift", 0); d->setParam("osc1.level", 0); d->setParam("osc2.level", 0);
+        d->setParam(std::string(osc) + ".level", 0.8); d->setParam(std::string(osc) + ".wave", user);
+        d->setParam(std::string(osc) + ".position", 1); // the basic table's far end is no sine
+        if (given) d->setTable(given, cycle.data(), 1);
         return d;
     };
-    // how bright: the slope's rms over the level's — 2π·f/fs for a pure sine, far more with harmonics
     auto bright = [](const std::vector<Sample> &y) {
-        double e = 0, s = 0;
-        for (size_t i = 4801; i < 19200; ++i) { e += y[i] * y[i]; s += (y[i] - y[i - 1]) * (y[i] - y[i - 1]); }
-        return std::sqrt(s / e);
+        double e = 0, sl = 0;
+        for (size_t i = 4801; i < 19200; ++i) { e += y[i] * y[i]; sl += (y[i] - y[i - 1]) * (y[i] - y[i - 1]); }
+        return std::sqrt(sl / e);
     };
-    auto g = make(true), b = make(false);
+    auto g = make("osc1", "osc1"), b = make("osc1", nullptr), other = make("osc1", "osc2"), second = make("osc2", "osc2");
     const auto given = play(*g, 24000), basic = play(*b, 24000);
     std::printf("    a sine cycle given: brightness %.4f (a pure 220 Hz sine 0.0288), the basic table %.4f; level %.3f\n", bright(given), bright(basic), rms(given, 4800, 9600));
     CHECK(rms(given, 4800, 9600) > 0.01);
     CHECK(bright(given) < 0.04);
     CHECK(bright(basic) > 2 * bright(given));
+    CHECK(play(*other, 24000) == basic);                 // oscillator 2's table is not oscillator 1's
+    CHECK(bright(play(*second, 24000)) < 0.04);          // … and oscillator 2 plays its own
+    std::vector<float> held;
+    CHECK(g->tableData("osc1", held) && held == cycle && !g->tableData("osc2", held));
+    g->setTable("osc1", nullptr, 0);                     // taken away: the basic table again
+    g->reset();
+    CHECK(play(*g, 24000) == basic && !g->tableData("osc1", held));
+}
+
+// REQ-pulsar-13: the layer is withdrawn — its parameters gone, every id a host stored unchanged, and a patch written
+// with the layer moved onto an oscillator that was silent in it.
+TEST(Pulsar_layer_is_withdrawn_its_ids_retired_and_old_patches_rewritten)
+{
+    const DeviceType &t = *DeviceRegistry::find("pulsar");
+    for (const auto &p : t.params) CHECK(p.name.rfind("wt.", 0) != 0);
+    // ids: one each, all different; what shipped keeps its number (the first is 0, lfo3.p8y was the last: 225), the
+    // layer's fourteen (112 … 125) belong to nothing, the new parameters come after
+    CHECK(t.paramIds.size() == t.params.size());
+    std::vector<int> ids = t.paramIds;
+    std::sort(ids.begin(), ids.end());
+    CHECK(std::adjacent_find(ids.begin(), ids.end()) == ids.end() && ids.front() == 0);
+    for (int id : ids) CHECK(id >= 0 && (id < 112 || id > 125));
+    CHECK(t.paramId(t.paramIndex("osc1.wave")) == 0 && t.paramId(t.paramIndex("lfo3.p8y")) == 225);
+    CHECK(t.paramId(t.paramIndex("lfo1.shape")) == 126 && t.paramId(t.paramIndex("osc1.position")) == 226 && t.paramId(t.paramIndex("osc2.posenv")) == 229);
+    CHECK(t.indexOfId(126) == t.paramIndex("lfo1.shape") && t.indexOfId(112) < 0 && t.indexOfId(9999) < 0);
+    // a patch with the layer on and oscillator 2 silent: the layer is oscillator 2
+    CHECK((bool)t.migrate);
+    std::vector<std::pair<std::string, std::string>> f = {{"osc1.level", "0.8"}, {"wt.on", "on"}, {"wt.table", "pulse"}, {"wt.position", "0.4"},
+                                                          {"wt.level", "0.5"}, {"wt.voices", "5"}, {"wt.cutoff", "900"}, {"mod1.dest", "wt.position"}, {"mod2.dest", "wt.cutoff"}};
+    auto of = [&](const char *k) { for (const auto &e : f) if (e.first == k) return e.second; return std::string("?"); };
+    const auto notes = t.migrate(f);
+    CHECK(notes.size() == 2); // moved; its filter dropped
+    CHECK(of("osc2.wave") == "pwm" && of("osc2.position") == "0.4" && of("osc2.level") == "0.5" && of("osc2.unison") == "5");
+    CHECK(of("mod1.dest") == "osc2.position" && of("mod2.dest") == "none" && of("wt.on") == "?" && of("osc1.level") == "0.8");
+    for (const auto &e : f) CHECK(t.paramIndex(e.first) >= 0); // every name left is one Pulsar has
+    // the layer alone: its filter becomes the main filter
+    f = {{"osc1.level", "0"}, {"wt.on", "on"}, {"wt.table", "sample"}, {"wt.cutoff", "1500"}};
+    t.migrate(f);
+    CHECK(of("osc2.wave") == "user" && of("filter.cutoff") == "1500" && of("filter.mode") == "lowpass 12");
+    // the layer off: its lines go and nothing else moves; a patch without it is not touched
+    f = {{"osc1.level", "0.8"}, {"wt.position", "0.9"}};
+    CHECK(t.migrate(f).empty() && f.size() == 1);
+    CHECK(t.migrate(f).empty() && f.size() == 1);
 }

@@ -26,7 +26,6 @@ namespace pulsar
         struct GroupDef { const char *prefix, *tab, *name; };
         const GroupDef kGroups[] = {
             {"osc1", "OSC", "OSC 1"}, {"osc2", "OSC", "OSC 2"}, {"sub", "OSC", "SUB & NOISE"},
-            {"wt", "WAVE", "WAVETABLE"},
             {"filter", "FILTER", "FILTER"}, {"fenv", "FILTER", "FILTER ENVELOPE"},
             {"amp", "ENV", "AMP"}, {"penv", "ENV", "PITCH"}, {"env1", "ENV", "ENV 1"}, {"env2", "ENV", "ENV 2"}, {"env3", "ENV", "ENV 3"},
             {"lfo", "LFO", "LFO"}, {"vibrato", "LFO", "VIBRATO"}, {"lfo1", "LFO", "LFO 1"}, {"lfo2", "LFO", "LFO 2"}, {"lfo3", "LFO", "LFO 3"},
@@ -37,7 +36,7 @@ namespace pulsar
             {"phaser", "FX", "PHASER"}, {"flanger", "FX", "FLANGE"}, {"width", "FX", "WIDTH"},
             {"voice", "VOICE", "VOICE"}, {"", "VOICE", "OUTPUT"},
         };
-        const char *kTabOrder[] = {"OSC", "WAVE", "FILTER", "ENV", "LFO", "MATRIX", "FX", "VOICE"};
+        const char *kTabOrder[] = {"OSC", "FILTER", "ENV", "LFO", "MATRIX", "FX", "VOICE"};
 
         std::string upper(std::string s)
         {

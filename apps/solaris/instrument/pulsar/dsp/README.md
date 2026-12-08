@@ -87,6 +87,14 @@ MODULATION AND VOICE (REQ-analog-5) — control(), lfoValue()
       decimator's history, is all zeros out of (A4) — Σ h_j · 0 — so the filter is not run; only the volume's ease (A5)
       steps, a sample at a time, so a render chopped any way is still the same samples. An idle Pulsar on a song's
       track costs its effects' tails and nothing more.
+(A24) an oscillator may read a TABLE (REQ-pulsar-12): wave ≥ `TableBasic` replaces (A2)–(A3)'s shape by the library's
+      Wavetable::read(phase, position, dt) (W2)–(W4) — per unison voice, dt that voice's own step at the 2× rate, so
+      nothing is read above Nyquist; everything after it is unchanged ((A6)–(A9) the unison and its high-pass, the
+      ladder, the envelopes). The position is p = clamp(position + posEnv · e_f, 0, 1), e_f the filter envelope's
+      value at the grid point (A12), reached by a straight line across the cell (as g is, A10) — a moved position
+      never steps; a note starts AT its position. `TableUser` reads the oscillator's own table (`setTable`: cycles of
+      2048 points, band-limited once by (W1)), the basic table until one is given. A shape ignores both parameters,
+      to the bit.
 ```
 
 | parameter (registry `analog`) | symbol | range | default |

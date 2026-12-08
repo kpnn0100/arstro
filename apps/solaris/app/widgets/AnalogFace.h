@@ -143,6 +143,12 @@ namespace solaris_ui
         //    of its x and y a step; a double-click on the curve adds a point, on a handle removes it (one line: the
         //    count and every point that moved); a double-click on a screen of another shape makes it custom.
         artboard::Rect screenRect(int section) const;            // a module's screen (empty: none, or hidden)
+        // ── R-UI-35: an oscillator that reads tables (it has a wave and a position). Its wave's choices are the
+        //    shapes, then the tables; with a table chosen its screen draws the table's frames one behind another, the
+        //    frame at the position lit. Its wave's name clicked lists every choice.
+        static constexpr int kShapes = 4;                        // saw, pulse, triangle, sine — the choices before the tables
+        bool tableSection(int section) const;
+        bool tableShown(int section) const;                      // … and a table is what it plays now
         bool customCurve(int section) const;                     // an LFO whose shape is "custom"
         int curvePoints(int section) const;
         artboard::Point curvePoint(int section, int k) const;    // its k-th point: x 0 … 1, y −1 … 1
@@ -257,6 +263,7 @@ namespace solaris_ui
         std::vector<Control> mControls;
         std::vector<Section> mSections;
         std::string mLastChanged;
+        std::vector<solaris::TableModel> mTables;                // R-UI-35: the device's own tables, as the model has them
         double mContentH = 0.0, mWidth = 0.0, mNowMs = 0.0;
         int mPress = -1, mDrag = -1;
         double mPressY = 0.0, mPressTurn = 0.0;

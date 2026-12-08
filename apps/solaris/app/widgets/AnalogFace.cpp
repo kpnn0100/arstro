@@ -1,3 +1,4 @@
+#include "generator/Wavetable.h"
 #include <complex>
 #include "AnalogFace.h"
 #include "DevicePanel.h"
@@ -453,9 +454,25 @@ namespace solaris_ui
         return -1;
     }
 
+    bool AnalogFace::tableSection(int si) const
+    {
+        // an oscillator that reads tables: it has a wave and a position (REQ-pulsar-12)
+        if (si < 0 || si >= sectionCount()) return false;
+        const std::string &p = mSections[(size_t)si].prefix;
+        return find(p, "wave", si) >= 0 && find(p, "position", si) >= 0;
+    }
+
+    bool AnalogFace::tableShown(int si) const
+    {
+        if (!tableSection(si)) return false;
+        const Control &w = mControls[(size_t)find(mSections[(size_t)si].prefix, "wave", si)];
+        return !w.knob && w.choice >= kShapes;
+    }
+
     void AnalogFace::bind(const solaris::DeviceModel &d, const std::vector<solaris::BindingModel> &bindings)
     {
         mLastChanged = d.lastChanged;
+        mTables = d.tables;
         for (int i = 0; i < controlCount(); ++i)
         {
             Control &c = mControls[(size_t)i];
@@ -1019,8 +1036,32 @@ namespace solaris_ui
             {
                 // a selector's step: the choice before or after, one line
                 const int n = (int)c.spec.choices.size();
+                const bool onStep = stepRect(i, -1).contains(local) || stepRect(i, 1).contains(local);
                 const int k = stepRect(i, -1).contains(local) ? c.choice - 1 : stepRect(i, 1).contains(local) ? c.choice + 1 : c.choice;
                 if (k >= 0 && k < n && k != c.choice && !c.bound) send(c, c.spec.choices[(size_t)k]);
+                else if (!onStep && !c.bound && mOwner.onMenu && mOwner.onCommand)
+                {
+                    // its NAME clicked: every choice as a list, the one chosen marked — an oscillator's shapes, a rule,
+                    // then its tables (R-UI-35). A choice is the same one `set` line a step sends.
+                    std::vector<cosmo_v2::ContextMenu::Item> items;
+                    const bool osc = tableSection(c.section);
+                    const std::string address = mOwner.device() + "." + c.spec.name;
+                    DevicePanel *owner = &mOwner;
+                    for (int q = 0; q < n; ++q)
+                    {
+                        if (osc && q == kShapes) items.push_back(cosmo_v2::ContextMenu::Item::sep());
+                        cosmo_v2::ContextMenu::Item it;
+                        const std::string name = c.spec.choices[(size_t)q];
+                        it.label = name;
+                        if (osc && name == "user")
+                            for (const auto &tb : mTables)
+                                if (tb.name == mSections[(size_t)c.section].prefix && tb.frames > 0 && !tb.label.empty()) it.label = "user \xC2\xB7 " + tb.label;
+                        if (q == c.choice) it.shortcut = "\xC2\xB7";
+                        it.action = [owner, address, name] { if (owner->onCommand) owner->onCommand("set " + address + "=" + name); };
+                        items.push_back(std::move(it));
+                    }
+                    mOwner.onMenu(std::move(items), g.pos);
+                }
                 return true;
             }
             for (int k = 0; k < (int)c.spec.choices.size(); ++k)
@@ -1224,7 +1265,103 @@ namespace solaris_ui
             for (size_t k = 1; k < pts.size(); ++k) t.lineTo(pts[k].x, pts[k].y);
             t.strokePath();
         };
-        if (s.screen == Screen::Wave)
+        if (s.screen == Screen::Wave && tableShown(si))
+        {
+            // R-UI-35: a table — its frames one behind another (the far ones up and to the right), the frame at the
+            // position lit; the position is the LIVE one, so the lit frame moves as the knob eases
+            const int wi = find(s.prefix, "wave", si);
+            const Control &w = mControls[(size_t)wi];
+            const std::string chosen = w.spec.choices[(size_t)w.choice];
+            const solaris::TableModel *own = nullptr;
+            for (const auto &tb : mTables)
+                if (tb.name == s.prefix && tb.frames > 0 && tb.mesh) own = &tb;
+            const bool user = chosen == "user" && own;
+            const arstro::Wavetable &built = arstro::Wavetable::builtIn(chosen == "user" ? 0 : w.choice - kShapes);
+            const int frames = user ? own->meshFrames : built.frames(), points = 96;
+            int builtN = 0;
+            auto at = [&](int f, int k) -> double {
+                if (user) return (double)(*own->mesh)[(size_t)f * own->meshPoints + (size_t)k * own->meshPoints / points];
+                const float *lv = built.level(f, 0, builtN);
+                return lv && builtN > 0 ? (double)lv[(size_t)k * builtN / points] : 0.0;
+            };
+            const int show = std::min(frames, 28);
+            const double dx = in.w * 0.24, dy = in.h * 0.44, wdt = in.w - dx - 4.0, amp = in.h * 0.17, x0 = in.x + 2.0, y0 = in.bottom() - 2.0 - amp;
+            const double pos = std::clamp(value("position", 0.0), 0.0, 1.0), lit = pos * (frames - 1);
+            const Color glass = neon() ? neon::display() : surface::screenBg();
+            auto ridge = [&](const std::vector<double> &y, double depth, bool on) {
+                const double ox = x0 + dx * depth, oy = y0 - dy * depth;
+                t.setFill(glass); // what is behind this frame is hidden by it
+                t.beginPath();
+                t.moveTo(ox, oy + amp + 3.0);
+                for (int k = 0; k < points; ++k) t.lineTo(ox + wdt * k / (points - 1), oy - y[(size_t)k] * amp);
+                t.lineTo(ox + wdt, oy + amp + 3.0);
+                t.closePath();
+                t.fillPath();
+                t.setStroke(on ? (neon() ? neon::magenta() : palette::primary()) : trace(0.75 - 0.5 * depth), on ? 2.0 : 1.0);
+                t.beginPath();
+                for (int k = 0; k < points; ++k)
+                {
+                    const double px = ox + wdt * k / (points - 1), py = oy - y[(size_t)k] * amp;
+                    if (k == 0) t.moveTo(px, py);
+                    else t.lineTo(px, py);
+                }
+                t.strokePath();
+            };
+            std::vector<double> y((size_t)points), ly((size_t)points);
+            {
+                const int a = std::min(frames - 1, (int)std::floor(lit)), b = std::min(frames - 1, a + 1);
+                const double f = lit - a;
+                for (int k = 0; k < points; ++k) ly[(size_t)k] = (1.0 - f) * at(a, k) + f * at(b, k);
+            }
+            const double litDepth = frames > 1 ? lit / (frames - 1) : 0.0;
+            bool done = false;
+            for (int q = show - 1; q >= 0; --q)
+            {
+                const double depth = show > 1 ? (double)q / (show - 1) : 0.0;
+                if (!done && depth < litDepth) { ridge(ly, litDepth, true); done = true; }
+                const int f = frames > 1 ? (int)std::lround(depth * (frames - 1)) : 0;
+                for (int k = 0; k < points; ++k) y[(size_t)k] = at(f, k);
+                ridge(y, depth, false);
+            }
+            if (!done) ridge(ly, litDepth, true);
+            {
+                // … and the lit frame once more over everything, faint: the frames in front never hide where it is
+                const double ox = x0 + dx * litDepth, oy = y0 - dy * litDepth;
+                Color c = neon() ? neon::magenta() : palette::primary();
+                c.a = 0.45;
+                t.setStroke(c, 1.5);
+                t.beginPath();
+                for (int k = 0; k < points; ++k)
+                {
+                    const double px = ox + wdt * k / (points - 1), py = oy - ly[(size_t)k] * amp;
+                    if (k == 0) t.moveTo(px, py);
+                    else t.lineTo(px, py);
+                }
+                t.strokePath();
+            }
+            // what it is: the sound it was made from and the note found; its frames
+            std::string name;
+            if (user)
+            {
+                name = own->label;
+                if (own->hz > 0)
+                {
+                    static const char *notes[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+                    const int m = (int)std::lround(69.0 + 12.0 * std::log2(own->hz / 440.0));
+                    name += (name.empty() ? "" : " \xC2\xB7 ") + std::string(notes[((m % 12) + 12) % 12]) + std::to_string(m / 12 - 1);
+                }
+            }
+            const std::string count = std::to_string(user ? own->frames : frames);
+            const double cw = t.measureText(count, 9.0, font::mono());
+            t.setFill(neon() ? neon::muted() : palette::mutedForeground());
+            t.drawText(count, in.right() - cw - 2.0, in.y + 9.0, 9.0, font::mono());
+            if (!name.empty())
+            {
+                t.setFill(trace());
+                t.drawText(textfit::ellipsize(t, name, in.w - cw - 14.0, 9.0, font::mono()), in.x + 2.0, in.y + 9.0, 9.0, font::mono());
+            }
+        }
+        else if (s.screen == Screen::Wave)
         {
             // the oscillator: its wave (the switch's light morphs between shapes), its level, its pitch, its voices
             const int wi = find(s.prefix, "wave", si);

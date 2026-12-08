@@ -1,9 +1,12 @@
+#include "util/SampleText.h"
+#include "generator/Wavetable.h"
 #include "Compile.h"
 #include "Bindings.h"
 #include "Format.h"
 #include "MixLaws.h"
 #include "PluginDevice.h"
 #include "device/Device.h"
+#include <memory>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -246,6 +249,32 @@ namespace solaris
                     continue;
                 }
                 out.params.emplace_back(kv.first, v);
+            }
+            // R-INST-18: the wavetables the song holds for it — decoded once a text (the cache holds no table alive)
+            for (const auto &tb : d.tables)
+            {
+                if (!tb.data || tb.data->empty()) continue;
+                if (std::find(t->tables.begin(), t->tables.end(), tb.name) == t->tables.end())
+                {
+                    warnings.push_back("device " + d.id + " (" + d.type + ") holds no table `" + tb.name + "` — ignored");
+                    continue;
+                }
+                static std::map<const std::string *, std::pair<std::weak_ptr<const std::string>, std::weak_ptr<const std::vector<float>>>> cache;
+                std::shared_ptr<const std::vector<float>> points;
+                if (auto it = cache.find(tb.data.get()); it != cache.end() && it->second.first.lock() == tb.data) points = it->second.second.lock();
+                if (!points)
+                {
+                    auto made = std::make_shared<std::vector<float>>();
+                    if (!decodePcm16(*tb.data, *made) || made->empty() || made->size() % Wavetable::kFrameSize != 0)
+                    {
+                        warnings.push_back("device " + d.id + ": its table `" + tb.name + "` cannot be read — the basic table plays");
+                        continue;
+                    }
+                    for (auto it = cache.begin(); it != cache.end();) it = it->second.first.expired() ? cache.erase(it) : std::next(it);
+                    points = made;
+                    cache[tb.data.get()] = {tb.data, points};
+                }
+                out.tables.emplace_back(tb.name, points);
             }
             // R-EDM-8: a sampler's sound, decoded by the host; one that cannot be read plays nothing, said
             if (!d.sample.empty())

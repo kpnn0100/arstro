@@ -2,6 +2,8 @@
 // matrix (R-MIX-9). Everything here is COMPUTED from the project, never stored in it: "fed by",
 // audibility under solos, resolved clip lengths, linked counts — a second front end reading the
 // model gets the same answers without re-deriving them (arstro.rule §1).
+#include "util/SampleText.h"
+#include "generator/Wavetable.h"
 #include "Bindings.h"
 #include "Compile.h"
 #include "Format.h"
@@ -14,6 +16,7 @@
 #include "Strings.h"
 #include "Versions.h"
 #include "device/Device.h"
+#include <memory>
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -41,6 +44,49 @@ namespace solaris
             m.known = t != nullptr;
             m.takesSample = t && t->takesSample;
             m.takesDefinition = t && t->takesDefinition; // R-INST-9
+            if (t)
+                for (const auto &name : t->tables)
+                {
+                    // R-INST-18: each table its type has — thinned once a text for a front end to draw
+                    TableModel tm;
+                    tm.name = name;
+                    for (const auto &tb : d.tables)
+                    {
+                        if (tb.name != name || !tb.data || tb.data->empty()) continue;
+                        struct Thin { std::weak_ptr<const std::string> of; std::shared_ptr<const std::vector<float>> mesh; int frames = 0, mf = 0, mp = 0; };
+                        static std::map<const std::string *, Thin> cache;
+                        auto it = cache.find(tb.data.get());
+                        if (it == cache.end() || it->second.of.lock() != tb.data)
+                        {
+                            for (auto c = cache.begin(); c != cache.end();) c = c->second.of.expired() ? cache.erase(c) : std::next(c);
+                            Thin th;
+                            th.of = tb.data;
+                            std::vector<float> points;
+                            if (decodePcm16(*tb.data, points) && !points.empty() && points.size() % Wavetable::kFrameSize == 0)
+                            {
+                                const int n = Wavetable::kFrameSize;
+                                th.frames = (int)(points.size() / n);
+                                th.mf = std::min(th.frames, 32);
+                                th.mp = 128;
+                                auto mesh = std::make_shared<std::vector<float>>((size_t)th.mf * th.mp);
+                                for (int f = 0; f < th.mf; ++f)
+                                {
+                                    const int src = th.mf > 1 ? (int)std::lround((double)f * (th.frames - 1) / (th.mf - 1)) : 0;
+                                    for (int k = 0; k < th.mp; ++k) (*mesh)[(size_t)f * th.mp + k] = points[(size_t)src * n + (size_t)k * n / th.mp];
+                                }
+                                th.mesh = mesh;
+                            }
+                            it = cache.insert_or_assign(tb.data.get(), th).first;
+                        }
+                        tm.label = tb.label;
+                        tm.hz = tb.hz;
+                        tm.frames = it->second.frames;
+                        tm.meshFrames = it->second.mf;
+                        tm.meshPoints = it->second.mp;
+                        tm.mesh = it->second.mesh;
+                    }
+                    m.tables.push_back(std::move(tm));
+                }
             if (!t)
             {
                 m.label = d.type;
@@ -67,6 +113,7 @@ namespace solaris
             full.id = m.id;
             full.bypass = m.bypass;
             full.sample = m.sample;
+            full.tables = std::move(m.tables); // R-INST-18
             full.known = true;
             return full;
         }

@@ -99,7 +99,7 @@ R- lines named here, in `apps/solaris/REQUIREMENTS.md`.
   them. Pulsar keeps no copy: the file is the song's (`sample=`), given again at every build. Without a sound the
   `sample` table is the basic one. The plugin build has no file to give, so there it is the basic table.
 
-## The oscillators are wavetables — SPECIFIED 2026-12-08, not built (the face's design is the user's to pick first)
+## The oscillators are wavetables — BUILT 2026-12-08 (the user picked face option B: one picker)
 
 Source: user request, 2026-12-08: *"remove wavetable, each osc is now a wavetable — osc selected will now like serum,
 there will be basic shape and advanced shape with wavetable so that pos will contribute as a param — user can drag
@@ -119,9 +119,16 @@ another computer"*. Options for the face: `docs/wavetable-options.html`.
   order stay (a plugin's parameter id is its index, REQ-vst-3) but they are no longer offered, drawn, documented or
   stored. What the withdrawal must not break: a song or preset written before it still opens — its `wt.*` lines are
   moved onto an oscillator that is silent in that patch (oscillator 2 first: table, position, posenv, tuning, level,
-  unison, spread), the layer's own filter (`wt.cutoff`, `wt.res`, `wt.env`) is dropped and the open SAYS so, naming
-  the device; where both oscillators sound, the layer replaces oscillator 2 and the open says that too. The 29
-  factory presets that used the layer are rewritten by hand to the new oscillators, not migrated.
+  unison), the layer's own filter (`wt.cutoff`, `wt.res`, `wt.env`) is dropped and the open SAYS so, naming
+  the device; where both oscillators sound, the layer replaces oscillator 2 and the open says that too.
+  **As built:** the ids are frozen in `vst3/ParamIds.inc` (`DeviceType::paramIds`; 112 … 125 retired, the four new
+  parameters 226 … 229); the rewrite is `DeviceType::migrate` (`migratePulsar`), run by Solaris at every open and
+  preset load and by the standalone's preset reader. Where the main filter is already set as the layer's was (one
+  filter translated into both — the Sugary Side patches) nothing is said; where the layer was the ONLY source and the
+  main filter open, the layer's filter becomes the main filter; a matrix route to `wt.position/posenv/fine/level/
+  detune` follows the oscillator, any other becomes `none`. A file the layer played (`sample=`, REQ-pulsar-11) becomes
+  that oscillator's table, in the song. The 29 factory presets were converted BY THE SAME RULE (a port of it), not
+  by ear: 13 of them used both oscillators and lost their second to the layer — unjudged, like the rest.
 - `REQ-pulsar-14` — **A sound given to an oscillator becomes its table.** One command (and one drop on the
   oscillator's screen): `device table <dv> <osc1|osc2> --src <file>` decodes the file, finds its note, cuts it into
   single cycles and makes them the oscillator's `user` table, selecting it. A file that already IS a table (its length
@@ -140,5 +147,13 @@ another computer"*. Options for the face: `docs/wavetable-options.html`.
   module leaves the Main page and the two oscillators take its width. The model publishes each table's mesh (thinned),
   name, frames and note, so a second front end draws the same.
 
-Open decisions (the user's): which face option; whether the layer's own filter is missed (a third source with its own
-filter is not offered any more); whether a table should also be exportable as a `.wav` (Serum's format).
+Tests: `tests/pulsarTests.cpp` `Pulsar_oscillator_reads_a_table_and_its_position_moves_the_sound`,
+`Pulsar_oscillator_plays_the_table_it_was_given`, `Pulsar_layer_is_withdrawn_its_ids_retired_and_old_patches_rewritten`;
+the library's `Wavetable_cycles_of_a_recorded_note`; Solaris `test_a_sound_becomes_a_devices_wavetable_kept_in_the_song`
+(service) and `test_a_sound_dropped_on_an_oscillator_becomes_its_table` (UI).
+
+Open: the plugin's editor has no way to be GIVEN a sound yet (its state carries a table and plays it; the face there
+draws the basic table for `user`); the standalone app plays the basic table for `user` (it skips a preset's
+`table.*`); the wave list is one column with a rule between shapes and tables, not two columns; Width is not dimmed
+for a wave that has none, nor Pos for a shape; a table is not exportable as a `.wav`; whether the layer's own filter
+is missed (a third source with its own filter is not offered any more).

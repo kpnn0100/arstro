@@ -50,6 +50,8 @@ namespace engine
         std::vector<std::pair<std::string, double>> params; // registry names, engineering units
         bool bypass = false;
         std::shared_ptr<const Pcm> sample;                  // R-EDM-8: a sampler's sound, decoded at the song's rate
+        /** R-INST-18: the wavetables it holds, by name — cycles of Wavetable::kFrameSize points, one after another. */
+        std::vector<std::pair<std::string, std::shared_ptr<const std::vector<float>>>> tables;
         std::string definition;                             // R-INST-9: an instrument's definition (SFZ text) …
         std::vector<std::pair<std::string, std::shared_ptr<const Pcm>>> named; // … and the sounds it names, by name
         /** R-VST-6: a device the caller makes (another maker's plugin, played elsewhere) instead of the registry's

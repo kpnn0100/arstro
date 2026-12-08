@@ -143,6 +143,8 @@ namespace solaris_ui
         void layout();
         /** The sampler whose window is topmost at a world point ("" = none): where a dragged sample lands (R-EDM-8). */
         std::string samplerAt(artboard::Point world) const;
+        /** R-UI-35: … or the device and wavetable a sound dropped there would become — "dv_3 osc1"; "" when none. */
+        std::string tableAt(artboard::Point world) const;
         /** While a sample is dragged: light the sampler window under it ("" = none), eased. */
         void setSampleHint(const std::string &dv);
         /** A right-click at a window point, offered first: true when a window's content took it. */

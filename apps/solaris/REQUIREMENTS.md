@@ -144,6 +144,16 @@ OSC."*
   song as a drawn sound is (R-INST-15), tuned to its own root unless `--root` says another — ONE edit. A name is matched
   whatever its case; a near miss is offered; a device that is not a Drum Factory, `--recipe` with `--data` or with
   `--rate` are refused.
+- **R-INST-18 A device's wavetable is the song's** ✅ (DR-INST-18) (user request, 2026-12-08: *"user can drag and drop a
+  sample to the wave table and it decode the sample into 3d map of wave (auto detect the note of the sample …), must
+  be save as a wavetable not path so that i can be move to another computer"*). A device whose type holds wavetables
+  (`DeviceType::tables` — Pulsar's `osc1`, `osc2`, REQ-pulsar-12…15) is given one by ONE command, `device table <dv>
+  <table> --src <file>`: a file that already is a table (whole 2048-point frames at its own rate — Serum's) as it is,
+  any other sound cut at the note found in it (REQ-wavetable-4), a sound with no clear note refused; `--clear` takes
+  it away. The cycles are kept IN the song (`table.<name>=` on the device's line, with the sound's name and the note
+  found), in a preset saved from it and in the plugin's state — never a path; the model publishes each table thinned
+  to draw. A song or preset written before a type changed its parameters is rewritten by that type at open
+  (`DeviceType::migrate`, REQ-device-17), each change SAID (`migrated:` lines, Info events) and the song unsaved.
 - **R-INST-15 Drum Factory — a drum drawn by hand, played in tune** ✅ (DR-INST-15) (user request, 2026-12-02: *"make
   the plugin for me name Drum Factory by arstro … add pulsar and drum factory to solaris"*). The DSP library's
   `drumfactory` (REQ-drumfactory-1…6) is an instrument here with no engine code of its own (R-DSP-2): `clip add
@@ -2031,6 +2041,15 @@ a process is the host's (law 12).
   when it loops), scaled by its gain, under its gain line and fades. The peaks are the service's (`filePeaks`: the decoded
   file the engine already holds, 200 a second, kept per file) through a host hook; a clip whose peaks are not there yet
   draws without them and they fade in as they arrive (a few files a frame, so a song's opening never stalls).
+- **R-UI-35 Pulsar's oscillators are wavetables** ✅ (DR-UI-35) (user request, 2026-12-08: *"remove wavetable, each osc
+  is now a wavetable — osc selected will now like serum, there will be basic shape and advanced shape with wavetable so
+  that pos will contribute as a param"*; of three layouts in `instrument/pulsar/docs/wavetable-options.html` the user
+  picked **B**, one picker: *"option B is good"*). The Wavetable module leaves the Main page and the two oscillators
+  take its width (386.25 each, six knobs a row: Pos and Env Pos among them). An oscillator's wave is a SELECTOR — a
+  step either side, its name clicked a list of every choice, the shapes, a rule, the tables. With a table chosen the
+  screen draws its frames one behind another, the frame at the LIVE position lit (it moves as the knob eases), its
+  frame count, and for a table made from a sound that sound's name and note. A sound dragged from the browser onto an
+  oscillator lights the window and is ONE `device table <dv> <osc> --src` line for that oscillator.
 - **R-UI-18 Small things the frames showed** (UI audit from rendered frames, 2026-11-17). (a) The
   Settings sheet is `min(900, the window − 64)` wide and `min(700, the window − 64)` high (it was a
   fixed 720 × 520, which cut its rows' hints off with the window's room unused); a hint that still

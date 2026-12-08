@@ -29,9 +29,9 @@ namespace solaris_ui
         main.modules = {
             // the sources, left to right as the signal is built, then the filter they pass through
             {{"sub"}, 32.5, top, 124.0, row1, 2},
-            {{"osc1"}, 163.0, top, 252.0, row1, 5},
-            {{"osc2"}, 421.5, top, 252.0, row1, 5},
-            {{"wt"}, 680.0, top, 262.0, row1, 4},
+            // (R-UI-35: each oscillator is a wavetable — the layer's module is gone and its width is theirs)
+            {{"osc1"}, 163.0, top, 386.25, row1, 6},
+            {{"osc2"}, 555.75, top, 386.25, row1, 6},
             {{"filter"}, 948.5, top, 189.0, row1, 3},
             // what shapes and moves them: the amp's own envelope; the three envelopes and three LFOs that are dragged
             // onto a knob, a tab each; the macros; how the keys behave

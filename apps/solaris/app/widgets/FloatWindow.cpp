@@ -545,6 +545,21 @@ namespace solaris_ui
         return std::string();
     }
 
+    std::string WindowLayer::tableAt(Point world) const
+    {
+        const auto &kids = children();
+        for (auto it = kids.rbegin(); it != kids.rend(); ++it)
+        {
+            auto *w = static_cast<FloatWindow *>(it->get());
+            if (!w->isOpen() || !w->localBounds().contains(w->toLocal(world))) continue;
+            if (w->key().rfind("dev:", 0) != 0) return std::string();
+            const auto &panel = static_cast<const DevicePanel &>(w->content());
+            const std::string table = panel.tableAt(world);
+            return table.empty() ? std::string() : panel.device() + " " + table;
+        }
+        return std::string();
+    }
+
     void WindowLayer::setSampleHint(const std::string &dv)
     {
         for (auto &kv : mWindows)

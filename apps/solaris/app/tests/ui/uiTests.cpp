@@ -1153,7 +1153,7 @@ static void test_pulsars_face_is_a_machine()
     r.settle();
     auto &p = *wl.devicePanel("dv_1");
     auto *f = p.face();
-    assert(f && f->hardware() && f->brand == "Pulsar" && f->sectionCount() == 40 && f->pageCount() == 4);
+    assert(f && f->hardware() && f->brand == "Pulsar" && f->sectionCount() == 39 && f->pageCount() == 4);
     assert(wl.window("dev:dv_1")->width.value() >= 1100.0);                  // a machine's width
     assert(f->sectionRect(0).x == Face::kPad + Face::kCheekW && f->sectionRect(0).y + f->scroll == Face::kPad + Face::kBrandH);
     // a knob is the pointer's while held, and each step that moved it one line
@@ -1246,12 +1246,17 @@ static void test_an_instruments_face_is_an_analog_panel()
     assert(f->turnLive("filter.res") > res0 && f->turnLive("filter.res") < 0.9);
     r.settle();
     assert(std::fabs(f->turnLive("filter.res") - 0.9) < 1e-9 && f->litAmount("filter.res") == 1.0);
-    // a key: that choice — one line; the light slides there
+    // the wave's selector (R-UI-35: shapes, then tables — too many for keys): a step is the next choice — one line; the
+    // light slides there
     const int wi = f->controlIndex("osc1.wave");
-    r.click(world(*f, f->keyRect(wi, 2)));                                      // triangle (saw · pulse · triangle · sine)
+    assert(f->isSelector(wi));
+    r.click(world(*f, f->stepRect(wi, 1)));                                     // pulse (saw · pulse · triangle · sine · the tables)
+    r.settle();
+    assert(sentLine(r, "set dv_1.osc1.wave=pulse"));
+    r.click(world(*f, f->stepRect(wi, 1)));                                     // triangle
     r.frame();
     r.frame();
-    assert(sentLine(r, "set dv_1.osc1.wave=triangle") && f->lightLive("osc1.wave") > 0.0 && f->lightLive("osc1.wave") < 2.0);
+    assert(sentLine(r, "set dv_1.osc1.wave=triangle") && f->lightLive("osc1.wave") > 1.0 && f->lightLive("osc1.wave") < 2.0);
     r.settle();
     assert(f->lightLive("osc1.wave") == 2.0 && f->valueText("osc1.wave") == "triangle");
     // a knob double-clicked: its default — scrolled into view first, as a hand would
@@ -4985,6 +4990,74 @@ static void test_a_sample_dropped_on_a_drum_loads_it()
     assert(panel.dropAmount() == 0.0);
     assert(r.svc->model().clips.empty()); // it loaded the drum; it did not place a clip
     pass("Drum Factory: a sample dragged onto its window lights it (eased) and is ONE `set <dv>.sample=` (R-EDM-8, R-INST-15)");
+}
+
+static void test_a_sound_dropped_on_an_oscillator_becomes_its_table()
+{
+    // R-UI-35: Pulsar's oscillators are wavetables — the wave is a selector (shapes, then tables), a table's screen is
+    // its frames one behind another with the frame at the position lit, and a sound dropped on an oscillator is ONE
+    // `device table` line for THAT oscillator
+    sltest::Rig r("ui-table", 1440, 900);
+    r.cmd("folder add /music/Samples");
+    r.cmd("project new " + r.song("Table") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");                // ch_2, dv_1
+    r.settle();
+    auto &wl = r.app->project().windows();
+    wl.openDevice("dv_1");
+    r.settle();
+    auto &panel = *wl.devicePanel("dv_1");
+    auto *f = panel.face();
+    auto section = [&](const char *prefix) {
+        for (int k = 0; k < f->sectionCount(); ++k)
+            if (f->sectionPrefix(k) == prefix) return k;
+        return -1;
+    };
+    const int o1 = section("osc1"), o2 = section("osc2");
+    assert(o1 >= 0 && o2 >= 0 && section("wt") < 0);                         // the layer's module is gone …
+    assert(f->sectionRect(o1).w == 386.25 && f->sectionRect(o2).w == 386.25); // … and its width is the oscillators'
+    assert(f->tableSection(o1) && !f->tableShown(o1) && !f->tableSection(section("filter")));
+    assert(f->isSelector(f->controlIndex("osc1.wave")) && f->controlIndex("osc1.position") >= 0 && f->controlIndex("osc1.posenv") >= 0);
+    assert(!panel.takesSample() && panel.tableAt(artboard::Point{cx(world(*f, f->sectionRect(o2))), cy(world(*f, f->sectionRect(o2)))}) == "osc2");
+    // a table chosen from a shell: its screen is the table — and the position eases, the lit frame with it
+    r.cmd("set dv_1.osc1.wave=harmonics dv_1.osc1.position=0.2");
+    r.settle();
+    assert(f->tableShown(o1) && !f->tableShown(o2));
+    r.cmd("set dv_1.osc1.position=0.8");
+    r.frame();
+    r.frame();
+    assert(f->turnLive("osc1.position") > 0.2 && f->turnLive("osc1.position") < 0.8);
+    r.settle();
+    assert(std::fabs(f->turnLive("osc1.position") - 0.8) < 1e-9);
+    // a sample from the browser onto oscillator 2's module: the window lights (eased), the drop is ONE line, for osc2
+    auto &b = r.app->project().browser();
+    r.click(world(b, b.rowRect(0)));
+    r.settle();
+    int kick = -1;
+    for (int i = 0; i < b.rowCount(); ++i)
+        if (b.row(i).label == "808 kick.wav") kick = i;
+    assert(kick > 0);
+    const artboard::Rect from = world(b, b.rowRect(kick)), to = world(*f, f->screenRect(o2));
+    r.drag(cx(from), cy(from), cx(to), cy(to), 4, false);
+    assert(wl.tableAt(artboard::Point{cx(to), cy(to)}) == "dv_1 osc2" && wl.samplerAt(artboard::Point{cx(to), cy(to)}).empty());
+    r.frame();
+    assert(panel.dropAmount() > 0.0 && panel.dropAmount() < 1.0);
+    r.settle();
+    assert(panel.dropAmount() == 1.0);
+    r.app->pointer(2, cx(to), cy(to), 0, r.now);
+    r.settle();
+    assert(sentLine(r, "device table dv_1 osc2 --src \"/music/Samples/808 kick.wav\""));
+    assert(panel.dropAmount() == 0.0 && r.svc->model().clips.size() == 1);   // it made a table; it placed no clip
+    // (the rig's decoder plays a steady tone for any file: a note is found, the table is the song's, osc2 plays it)
+    const arstro::solaris::DeviceModel *dv = nullptr;
+    for (const auto &st : r.svc->model().strips)
+        for (const auto &d : st.devices)
+            if (d.id == "dv_1") dv = &d;
+    assert(dv && dv->tables.size() == 2 && dv->tables[1].name == "osc2" && dv->tables[1].frames > 0 && dv->tables[1].label == "808 kick");
+    assert(f->tableShown(o2) && f->valueText("osc2.wave") == "user");
+    r.cmd("set dv_1.osc2.level=0.6 dv_1.osc2.position=0.5");
+    r.settle();
+    r.write(r.dir + "/pulsar-tables.png");
+    pass("Pulsar's oscillators are wavetables (R-UI-35): the layer's module gone and its width theirs; a table's screen follows the eased position; a sound dropped on oscillator 2 lights the window and is ONE `device table dv_1 osc2 --src …` — the table the song's, shown");
 }
 
 static void test_a_sample_is_heard_from_the_browser()
@@ -9695,6 +9768,7 @@ int main(int argc, char **argv)
     RUN(test_the_loop_region_on_the_ruler);
     RUN(test_the_ruler_is_dragged);
     RUN(test_a_sample_dropped_on_a_drum_loads_it);
+    RUN(test_a_sound_dropped_on_an_oscillator_becomes_its_table);
     RUN(test_a_plugins_device_window);
     RUN(test_a_vca_in_the_dock);
     RUN(test_per_strip_tools_in_the_dock);

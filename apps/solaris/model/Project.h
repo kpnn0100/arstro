@@ -19,6 +19,7 @@
  *  which are seconds into its file.
  */
 #pragma once
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -94,6 +95,16 @@ namespace solaris
         Remarks remarks;
     };
 
+    /** R-INST-18: a wavetable a device holds (Pulsar's `osc1`, `osc2`) — IN the song, never a path: its cycles as text
+     *  (16-bit mono base64, `Wavetable::kFrameSize` points a cycle; shared, so a copy of the song copies no megabyte),
+     *  the name of the sound it was made from (to show) and the note found in it (Hz; 0: it was a table already). */
+    struct TableNode
+    {
+        std::string name, label;
+        double hz = 0.0;
+        std::shared_ptr<const std::string> data;
+    };
+
     /** One device in a rack: its registry type and its parameters as text, in file order. */
     struct DeviceNode
     {
@@ -102,6 +113,7 @@ namespace solaris
         Fields params;
         Remarks remarks;
         std::string sample;   // R-EDM-8: a sampler's sound — a path, stored as a clip's src is (relative to the song)
+        std::vector<TableNode> tables; // R-INST-18
         // R-VST-6: type `vst3` — another maker's plugin: its class (UID), its bundle, what it is called and whether it is
         // an instrument (so a song still says so where the bundle is missing), and its state as the plugin gave it (base64)
         std::string plugin, bundle, pluginName, pluginKind, state;

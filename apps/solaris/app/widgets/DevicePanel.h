@@ -95,7 +95,10 @@ namespace solaris_ui
         double offlineAmount() const { return mOffline.value(); }  // LIVE
         bool takesSample() const;                              // a sampler: it plays a recorded sound (R-EDM-8)
         std::string sampleText() const;                        // what its header says of that sound
-        void setDropHint(bool on) { mDropWant = on; }          // a sample hovering over it: outlined, eased
+/** R-UI-35: the wavetable of this device a sound dropped at `world` would become ("osc1"); "" when it holds none.
+         *  Over an oscillator's module it is that oscillator's; anywhere else on the panel, its first. */
+        std::string tableAt(artboard::Point world) const;
+                void setDropHint(bool on) { mDropWant = on; }          // a sample hovering over it: outlined, eased
         double dropAmount() const { return mDrop.value(); }    // LIVE
         void reveal(const std::string &param);
         /** A right-click at a window point: true when it lands on a parameter row (its menu opened).

@@ -347,6 +347,19 @@ namespace solaris
             else if (k == "type") n.type = v;
             else if (k == "bypass") n.bypass = r.boolean(k, v, false);
             else if (k == "sample") n.sample = v;
+            else if (k.rfind("table.", 0) == 0) // R-INST-18: table.<name>=<cycles>, table.<name>.name=, table.<name>.hz=
+            {
+                std::string name = k.substr(6), field;
+                if (const auto dot = name.find('.'); dot != std::string::npos) { field = name.substr(dot + 1); name = name.substr(0, dot); }
+                TableNode *t = nullptr;
+                for (auto &e : n.tables)
+                    if (e.name == name) t = &e;
+                if (!t) { n.tables.push_back(TableNode{name, "", 0.0, nullptr}); t = &n.tables.back(); }
+                if (field.empty()) t->data = std::make_shared<const std::string>(v);
+                else if (field == "name") t->label = v;
+                else if (field == "hz") t->hz = r.num(k, v, 0.0);
+                else n.params.emplace_back(k, v);
+            }
             else if (n.type == "vst3" && k == "plugin") n.plugin = v; // R-VST-6
             else if (n.type == "vst3" && k == "bundle") n.bundle = v;
             else if (n.type == "vst3" && k == "name") n.pluginName = v;
@@ -1051,6 +1064,13 @@ namespace solaris
                 l.strIf("plugin", d.plugin).strIf("name", d.pluginName).strIf("kind", d.pluginKind).strIf("bundle", d.bundle);
                 for (const auto &kv : d.params) l.str(kv.first, kv.second);
                 l.strIf("state", d.state); // last: the long one
+                for (const auto &t : d.tables) // R-INST-18: after everything short
+                    if (t.data && !t.data->empty())
+                    {
+                        l.strIf("table." + t.name + ".name", t.label);
+                        if (t.hz > 0) l.kv("table." + t.name + ".hz", canonicalNumber(t.hz));
+                        l.str("table." + t.name, *t.data);
+                    }
                 emit(out, "  ", l, d.remarks);
             }
         }

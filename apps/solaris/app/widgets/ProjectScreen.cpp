@@ -113,8 +113,10 @@ namespace solaris_ui
             int row = -1;
             // over a sampler's window, a sample loads into it (R-EDM-8): the window lights, the lanes do not
             const std::string sampler = it.kind == "audio" ? mWindows->samplerAt(world) : std::string();
-            mWindows->setSampleHint(sampler);
-            const bool over = sampler.empty() && overLanes(world, beat, row);
+            // … and over a window whose device holds wavetables, it becomes that oscillator's table (R-UI-35)
+            const std::string table = it.kind == "audio" && sampler.empty() ? mWindows->tableAt(world) : std::string();
+            mWindows->setSampleHint(!sampler.empty() ? sampler : table.substr(0, table.find(' ')));
+            const bool over = sampler.empty() && table.empty() && overLanes(world, beat, row);
             const bool newLane = row >= mTimeline->rowCount();
             mTimeline->setDropHint(over && it.kind != "effect" && !((it.kind == "preset" || it.kind == "plugin") && it.role != "instrument"), beat, row, it.label + (newLane ? "  \xC2\xB7  " + say("new lane") : std::string())); // words: shown where drawn
             mGhostWanted = true;
@@ -129,6 +131,10 @@ namespace solaris_ui
             int row = -1;
             const std::string sampler = it.kind == "audio" ? mWindows->samplerAt(world) : std::string();
             if (!sampler.empty()) { if (onCommand) onCommand("set " + sampler + ".sample=" + q(it.value)); } // ONE line
+            else if (const std::string table = it.kind == "audio" ? mWindows->tableAt(world) : std::string(); !table.empty())
+            {
+                if (onCommand) onCommand("device table " + table + " --src " + q(it.value)); // ONE line (R-UI-35)
+            }
             else if (overLanes(world, beat, row)) place(it, beat, row);
         };
         mBrowser->onActivate = [this](const Browser::Item &it) { place(it, std::floor(mPosition * 4.0) / 4.0, mTimeline->rowCount()); };

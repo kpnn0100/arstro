@@ -17,6 +17,15 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-08 (Pulsar's oscillators are wavetables).** `[x]` REQ-pulsar-12…16, R-INST-18, R-UI-35 (user request; face
+option B picked on localhost): the wavetable layer is withdrawn — each oscillator plays a shape or a table (`basic` …
+`fold`, `user`) at `position`; `device table <dv> <osc> --src <file>` makes a sound the oscillator's table (its note
+found, or a table file as it is) and the song keeps the cycles; old songs and presets are migrated at open, said; the
+plugin's parameter ids are frozen in a file so the layer's leave without moving the rest. `[!]` UNVERIFIED: by ear
+(the user's); the plugin in a host; the live window on a display. Open: a way to give the PLUGIN's editor a sound;
+the standalone plays the basic table for `user`. NEXT: the user's test — `sugaryside-pro-tables.slp` is their song
+migrated (1–3 dB louder in the mids: the tables now play through the oscillators' unison).
+
 **2026-12-07 (Pulsar plays a wavetable file).** `[x]` REQ-pulsar-11 (user request, for the Sugary Side remake: Serum's
 patches by Pulsar with Serum's own tables): Pulsar takes a sample (`--sample` / `<dv>.sample`) and its layer's `wt.table`
 = `sample` plays it, cut into 2048-point cycles — a Serum table's frames. Measured through solaris-cc with Serum's

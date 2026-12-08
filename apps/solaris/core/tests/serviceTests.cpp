@@ -7483,7 +7483,7 @@ static void test_reading_a_song_back()
     assert(!r.svc.model().dirty && r.svc.model().undoDepth == undo);
     assert(r.no("set dv_1.filter.cutoff=10") == "dv_1.filter.cutoff must be between 20.0 and 20000.0 Hz, got 10");
     assert(r.no("set dv_1.osc1.octave=1.5") == "dv_1.osc1.octave takes whole numbers, got 1.5");
-    assert(contains(r.no("set dv_1.osc1.wave=7"), "one of: saw, pulse, triangle, sine"));
+    assert(contains(r.no("set dv_1.osc1.wave=11"), "one of: saw, pulse, triangle, sine, basic"));
     r.ok("set dv_1.osc1.wave=2");                                             // a choice by its index still reads
     assert(r.ok("get dv_1.osc1.wave") == "triangle\n");
     Run home;
@@ -7537,6 +7537,115 @@ static void test_latency_is_compensated_and_a_render_starts_on_the_beat()
     for (size_t i = 0; late && i < 40000; ++i) late = live[2 * (i + lag)] == port[0][i] && live[2 * (i + lag) + 1] == port[1][i];
     assert(late);
     pass("latency compensated (R-MIX-17): Pulsar's 15 samples — an audio strip delayed to meet it (the mix their sum, to float rounding); the render and each stem start on beat 0; live is the render, 15 frames later");
+}
+
+static void test_a_sound_becomes_a_devices_wavetable_kept_in_the_song()
+{
+    // R-INST-18 (REQ-pulsar-13…15): `device table` — a sound's note found and cut into cycles, a table file taken as it
+    // is, the cycles IN the song (no file after), one edit; a song from before Pulsar's oscillators were tables migrated
+    Run r;
+    const std::string song = freshSong("table"), d = scratch() + "/table";
+    auto slurp = [](const std::string &path) {
+        std::ifstream f(path);
+        return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    };
+    r.ok("project new " + song + " --bpm 120");
+    r.ok("clip add --instrument pulsar --at 0 --length 4");
+    r.ok("note add pt_1 --pitch 57 --at 0 --length 2");
+    auto device = [](const SolarisService &svc, const std::string &id) -> const DeviceModel * {
+        for (const auto &st : svc.model().strips)
+            for (const auto &dv : st.devices)
+                if (dv.id == id) return &dv;
+        return nullptr;
+    };
+    assert(device(r.svc, "dv_1")->tables.size() == 2 && device(r.svc, "dv_1")->tables[0].name == "osc1" && device(r.svc, "dv_1")->tables[0].frames == 0);
+    // refused, each saying why — and nothing moved
+    const int undo = r.svc.model().undoDepth;
+    assert(contains(r.no("device table dv_1 osc3 --src tone.wav"), "its tables: osc1, osc2"));
+    assert(contains(r.no("device table dv_1 osc1"), "--src <file> or --clear"));
+    assert(contains(r.no("device table dv_1 osc1 --src missing.wav"), "cannot read"));
+    std::vector<float> noise(24000);
+    uint32_t seed = 12345u;
+    for (auto &x : noise) { seed = seed * 1664525u + 1013904223u; x = (float)((seed >> 8) / 8388608.0 - 1.0) * 0.5f; }
+    r.fake.written[d + "-noise.wav"] = {noise};
+    assert(contains(r.no("device table dv_1 osc1 --src " + d + "-noise.wav"), "no clear note"));
+    assert(r.svc.model().undoDepth == undo && device(r.svc, "dv_1")->tables[0].frames == 0);
+    // a note (the fake decoder's half second of a 1 kHz sine): found, cut at it, the wave is `user` — ONE edit
+    const std::string said = r.ok("device table dv_1 osc1 --src tone.wav");
+    std::printf("    %s", said.c_str());
+    assert(contains(said, "osc1: 256 frames, note B5 (1000.0 Hz)"));
+    assert(r.svc.model().undoDepth == undo + 1 && r.ok("get dv_1.osc1.wave") == "user\n");
+    {
+        const auto &tb = device(r.svc, "dv_1")->tables[0];
+        assert(tb.frames == 256 && tb.label == "tone" && std::fabs(tb.hz - 1000.0) < 0.5 && tb.meshFrames == 32 && tb.meshPoints == 128);
+        assert(tb.mesh && tb.mesh->size() == 32u * 128u && device(r.svc, "dv_1")->tables[1].frames == 0);
+        double peak = 0;
+        for (float v : *tb.mesh) peak = std::max(peak, (double)std::fabs(v));
+        assert(peak > 0.9 && peak <= 1.0); // scaled to a peak of 1
+    }
+    // a file that IS a table (three 2048-point frames): taken as it is
+    std::vector<float> serum(3 * 2048);
+    for (int k = 0; k < 3; ++k)
+        for (int n = 0; n < 2048; ++n) serum[(size_t)k * 2048 + n] = (float)(0.8 * std::sin(2 * M_PI * (k + 1) * n / 2048.0));
+    r.fake.written[d + "-serum.wav"] = {serum};
+    assert(contains(r.ok("device table dv_1 osc2 --src " + d + "-serum.wav"), "osc2: 3 frames, a table already"));
+    r.ok("set dv_1.osc2.level=0.6 dv_1.osc2.position=1");
+    // it is the song's: saved as text, and a service that never saw the files plays the same
+    r.ok("project save");
+    r.ok("render --out " + d + "-a.wav");
+    const std::string text = slurp(song);
+    assert(contains(text, "table.osc1.name=tone") && contains(text, "table.osc1.hz=") && contains(text, " table.osc2=") && !contains(text, "sample=") && !contains(text, "serum.wav"));
+    {
+        Run q;
+        q.ok("project open " + song);
+        assert(device(q.svc, "dv_1")->tables[0].frames == 256 && device(q.svc, "dv_1")->tables[1].frames == 3 && !q.svc.model().dirty);
+        q.ok("render --out " + d + "-b.wav");
+        assert(q.fake.written[d + "-b.wav"] == r.fake.written[d + "-a.wav"]); // (its fake has no serum file: a re-read would be a sine)
+    }
+    // the table is what is heard: taken away, the render differs; undo brings it back
+    r.ok("device table dv_1 osc1 --clear");
+    assert(device(r.svc, "dv_1")->tables[0].frames == 0);
+    r.ok("render --out " + d + "-c.wav");
+    assert(r.fake.written[d + "-c.wav"] != r.fake.written[d + "-a.wav"]);
+    r.ok("undo");
+    assert(device(r.svc, "dv_1")->tables[0].frames == 256);
+    // a preset carries it: saved, loaded onto another Pulsar
+    r.ok("preset save dv_1 \"Table Test\" --replace");
+    r.ok("clip add --instrument pulsar --at 0 --length 4");
+    r.ok("preset load dv_2 \"Table Test\"");
+    assert(device(r.svc, "dv_2")->tables[0].frames == 256 && device(r.svc, "dv_2")->tables[1].frames == 3 && r.ok("get dv_2.osc1.wave") == "user\n");
+    // a device that holds no table says so
+    r.ok("clip add --instrument drumfactory --at 0 --length 4");
+    assert(contains(r.no("device table dv_3 osc1 --src tone.wav"), "holds no wavetable"));
+    // REQ-pulsar-13: a song written while Pulsar had a wavetable layer — the layer is an oscillator, its file its table
+    {
+        Run o;
+        const std::string old = freshSong("table-old");
+        o.ok("project new " + old + " --bpm 120");
+        o.ok("clip add --instrument pulsar --at 0 --length 4");
+        o.ok("project save");
+        std::string t = slurp(old);
+        const auto at = t.find("type=pulsar");
+        assert(at != std::string::npos);
+        t.insert(at + 11, " sample=" + d + "-serum.wav osc1.level=0.0 wt.on=on wt.table=sample wt.position=0.4 wt.cutoff=900.0 mod1.source=\"lfo 1\" mod1.dest=wt.position");
+        std::ofstream(old) << t;
+        Run m;
+        m.fake.written[d + "-serum.wav"] = {serum};
+        const std::string opened = m.ok("project open " + old);
+        std::printf("%s", opened.c_str());
+        assert(contains(opened, "migrated: dv_1 (Pulsar): the wavetable layer is now oscillator 2"));
+        assert(contains(opened, "the layer was the only source: its filter (cutoff 900.0 Hz) is now the main filter"));
+        assert(contains(opened, "is now its table, kept in the song (osc2: 3 frames, a table already)"));
+        assert(m.svc.model().dirty); // rewritten: the user's to save
+        assert(m.ok("get dv_1.osc2.wave") == "user\n" && m.ok("get dv_1.osc2.position") == "0.4\n" && m.ok("get dv_1.filter.cutoff") == "900.0\n");
+        assert(m.ok("get dv_1.mod1.dest") == "osc2.position\n" && device(m.svc, "dv_1")->tables[1].frames == 3 && device(m.svc, "dv_1")->sample.empty());
+        m.ok("project save");
+        const std::string after = slurp(old);
+        assert(!contains(after, "wt.") && !contains(after, "sample=") && contains(after, " table.osc2="));
+        Run again;
+        assert(!contains(again.ok("project open " + old), "migrated:") && !again.svc.model().dirty); // once
+    }
+    std::puts("[PASS] a sound becomes a device's wavetable (R-INST-18): its note found and cut into cycles, a table file as it is, a sound with no note refused; kept IN the song and a preset — the same render with the files gone; one edit, undone; a song from before Pulsar's oscillators were tables migrated at open, said, once");
 }
 
 static void test_delivery_formats()
@@ -7798,6 +7907,7 @@ int main()
     test_a_song_from_before_tracks_adopts_them();
     test_latency_is_compensated_and_a_render_starts_on_the_beat();
     test_delivery_formats();
+    test_a_sound_becomes_a_devices_wavetable_kept_in_the_song();
     test_forward_is_processing_order_and_moves_renumber();
     test_lanes_are_reordered();
     std::printf("\n%d passed, 0 failed\n", passed);

@@ -19,6 +19,7 @@
 #pragma once
 #include "instrument/Instrument.h"
 #include "generator/Noise.h"
+#include "generator/Wavetable.h"
 #include <array>
 #include <memory>
 #include <vector>
@@ -28,7 +29,9 @@ namespace arstro
     class AnalogSynth : public Instrument
     {
     public:
-        enum Wave { Saw = 0, Pulse, Triangle, Sine };
+        /** The four analog shapes, then (REQ-pulsar-12) the tables: the library's six built-ins and the oscillator's own. */
+        enum Wave { Saw = 0, Pulse, Triangle, Sine, TableBasic, TablePwm, TableHarmonics, TableFormant, TableSync, TableFold, TableUser };
+        static constexpr int kTables = 7;
         enum FilterMode { LowPass24 = 0, LowPass12, BandPass12, HighPass12, Off }; // Off: the mix goes straight to the amp
         enum Mode { Poly = 0, Mono, Legato };
         enum LfoShape { LfoSine = 0, LfoTriangle, LfoSaw, LfoSquare, LfoRandom };
@@ -46,6 +49,8 @@ namespace arstro
             Sample detune = 0.3;   // 0 … 1 — the JP-8000's knob (A7)
             Sample blend = 0.5;    // 0 … 1 — centre against sides (A8)
             Sample spread = 0.7;   // 0 … 1 — the sides left and right
+            Sample position = 0.0; // 0 … 1 — where in a table (A24); nothing for a shape
+            Sample posEnv = 0.0;   // −1 … 1 — how far the filter envelope pulls the position
         };
         struct Env
         {
@@ -54,7 +59,7 @@ namespace arstro
         struct Params
         {
             Osc osc1{};
-            Osc osc2{Saw, 0, 0.0, 0.0, 0.0, 0.5, 1, 0.3, 0.5, 0.7};
+            Osc osc2{Saw, 0, 0.0, 0.0, 0.0, 0.5, 1, 0.3, 0.5, 0.7, 0.0, 0.0};
             Phase phase = Free;                // unison voices start at random phases, or all at zero
             Sample subLevel = 0.0;             // 0 … 1
             int subOctave = -1;                // −1 or −2, under oscillator 1
@@ -105,6 +110,13 @@ namespace arstro
         /** Where the song is: the absolute sample the next render starts at, and the tempo — for an LFO locked to the
          *  beat (as Device::Transport). Without it the song is taken to start at `reset`, at 120 bpm. */
         void setTransport(long long sample, double samplesPerBeat, double beatOffset);
+        /** REQ-pulsar-14: oscillator `osc`'s (0, 1) own table — `frames` cycles of Wavetable::kFrameSize points, copied
+         *  and built here (it allocates: never while `render` runs); 0 frames takes it away, and `TableUser` then reads
+         *  the basic table. … and its cycles as given (false: none). */
+        void setTable(int osc, const float *points, int frames);
+        bool tableData(int osc, std::vector<float> &points) const;
+        /** The table oscillator `osc` reads at its wave now; null for a shape. For a host that draws it. */
+        const Wavetable *tableOf(int osc) const;
 
         void noteOn(int note, int velocity) override;
         void noteOff(int note) override;
@@ -143,6 +155,9 @@ namespace arstro
         std::vector<std::unique_ptr<Voice>> mVoices;
         Params mParams;
         OscTable mTable[2];
+        std::unique_ptr<Wavetable> mUser[2];       // REQ-pulsar-14: each oscillator's own table …
+        std::vector<float> mUserPoints[2];         // … and its cycles as given, for a host that saves them
+        const Wavetable *mRead[2] = {nullptr, nullptr}; // what each oscillator reads at its wave (null: a shape)
         std::array<double, kTaps> mHalf{};         // the half-band's taps
         std::array<std::array<double, kTaps>, 2> mHist{}; // its history, a ring per channel
         int mHistAt = 0;

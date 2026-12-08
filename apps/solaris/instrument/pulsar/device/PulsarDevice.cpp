@@ -14,6 +14,8 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
@@ -37,7 +39,7 @@ namespace arstro
                     const std::string o = k == 0 ? "osc1" : "osc2";
                     const AnalogSynth::Osc &od = k == 0 ? d.osc1 : d.osc2;
                     auto osc = [k](P &p) -> AnalogSynth::Osc & { return k == 0 ? p.osc1 : p.osc2; };
-                    v.push_back({choice(o + ".wave", "Wave", {"saw", "pulse", "triangle", "sine"}, od.wave), [osc](P &p, double x) { osc(p).wave = (AnalogSynth::Wave)(int)x; }});
+                    v.push_back({choice(o + ".wave", "Wave", {"saw", "pulse", "triangle", "sine", "basic", "pwm", "harmonics", "formant", "sync", "fold", "user"}, od.wave), [osc](P &p, double x) { osc(p).wave = (AnalogSynth::Wave)(int)x; }});
                     v.push_back({num(o + ".octave", "Octave", "oct", -3, 3, od.octave, false, true), [osc](P &p, double x) { osc(p).octave = (int)x; }});
                     v.push_back({num(o + ".semi", "Semitone", "st", -12, 12, od.semi, false, true), [osc](P &p, double x) { osc(p).semi = x; }});
                     v.push_back({num(o + ".fine", "Fine", "ct", -100, 100, od.fine), [osc](P &p, double x) { osc(p).fine = x; }});
@@ -47,6 +49,9 @@ namespace arstro
                     v.push_back({num(o + ".detune", "Detune", "", 0, 1, od.detune), [osc](P &p, double x) { osc(p).detune = x; }});
                     v.push_back({num(o + ".blend", "Blend", "", 0, 1, od.blend), [osc](P &p, double x) { osc(p).blend = x; }});
                     v.push_back({num(o + ".spread", "Spread", "", 0, 1, od.spread), [osc](P &p, double x) { osc(p).spread = x; }});
+                    // REQ-pulsar-12: where in a table, and how far the filter envelope pulls it
+                    v.push_back({num(o + ".position", "Position", "", 0, 1, od.position), [osc](P &p, double x) { osc(p).position = x; }});
+                    v.push_back({num(o + ".posenv", "Env to Position", "", -1, 1, od.posEnv), [osc](P &p, double x) { osc(p).posEnv = x; }});
                 }
                 v.push_back({num("sub.level", "Sub", "", 0, 1, d.subLevel), [](P &p, double x) { p.subLevel = x; }});
                 v.push_back({choice("sub.octave", "Sub Octave", {"-1", "-2"}, -d.subOctave - 1), [](P &p, double x) { p.subOctave = -(int)x - 1; }});
@@ -105,6 +110,14 @@ namespace arstro
             void reset() override { mSynth.reset(); }
             int activeVoices() const override { return mSynth.activeVoices(); }
             int latency() const override { return AnalogSynth::kLatency; } // the half-band's delay (A5)
+            void setTable(const std::string &name, const float *points, int frames) override
+            {
+                if (name == "osc1" || name == "osc2") mSynth.setTable(name == "osc1" ? 0 : 1, points, frames);
+            }
+            bool tableData(const std::string &name, std::vector<float> &points) const override
+            {
+                return (name == "osc1" || name == "osc2") && mSynth.tableData(name == "osc1" ? 0 : 1, points);
+            }
 
         protected:
             void apply(int i, double v) override
@@ -118,6 +131,90 @@ namespace arstro
             AnalogSynth::Params mP;
         };
 
+    }
+
+    namespace
+    {
+        /** REQ-pulsar-13: a patch stored while Pulsar had a wavetable layer (`wt.*`) — the layer is moved onto an
+         *  oscillator that is silent in it (the second first), its own filter dropped; each line says what was done. */
+        std::vector<std::string> migratePulsar(std::vector<std::pair<std::string, std::string>> &f)
+        {
+            std::vector<std::string> notes;
+            auto get = [&f](const std::string &k, const std::string &def) {
+                for (const auto &e : f)
+                    if (e.first == k) return e.second;
+                return def;
+            };
+            auto set = [&f](const std::string &k, const std::string &v) {
+                for (auto &e : f)
+                    if (e.first == k) { e.second = v; return; }
+                f.push_back({k, v});
+            };
+            std::string moved; // the oscillator the layer became ("" while it was off)
+            bool any = false;
+            for (const auto &e : f) any = any || e.first.rfind("wt.", 0) == 0;
+            if (!any) return notes;
+            if (get("wt.on", "off") == "on")
+            {
+                const bool free2 = std::atof(get("osc2.level", "0").c_str()) <= 0.0, free1 = std::atof(get("osc1.level", "0.8").c_str()) <= 0.0;
+                const std::string o = free2 || !free1 ? "osc2" : "osc1";
+                moved = o;
+                const std::string table = get("wt.table", "basic");
+                set(o + ".wave", table == "pulse" ? "pwm" : table == "sample" ? "user" : table);
+                set(o + ".position", get("wt.position", "0.3"));
+                set(o + ".posenv", get("wt.posenv", "0"));
+                set(o + ".octave", get("wt.octave", "0"));
+                set(o + ".semi", get("wt.semi", "0"));
+                set(o + ".fine", get("wt.fine", "0"));
+                set(o + ".level", get("wt.level", "0.7"));
+                const int voices = std::clamp((int)std::lround(std::atof(get("wt.voices", "3").c_str())), 1, (int)AnalogSynth::kUnison);
+                set(o + ".unison", std::to_string(voices));
+                // the layer's detune was the widest voice's cents; the oscillator's knob is the JP law (A7): 0.11 f at 1
+                const double want = std::atof(get("wt.detune", "12").c_str()) / (1200.0 * std::log2(1.11));
+                double lo = 0.0, hi = 1.0;
+                for (int i = 0; i < 40; ++i)
+                {
+                    const double mid = 0.5 * (lo + hi);
+                    (AnalogSynth::detuneCurve(mid) < want ? lo : hi) = mid;
+                }
+                char num[32];
+                std::snprintf(num, sizeof num, "%.3f", 0.5 * (lo + hi));
+                set(o + ".detune", num);
+                set(o + ".blend", "0.5");
+                notes.push_back("the wavetable layer is now " + std::string(o == "osc2" ? "oscillator 2" : "oscillator 1") +
+                                (free2 || free1 ? "" : " (it replaced the oscillator that was there: both were in use)"));
+                const double cutoff = std::atof(get("wt.cutoff", "20000").c_str());
+                const bool filtered = cutoff < 19999.0 || std::atof(get("wt.env", "0").c_str()) != 0.0 || std::atof(get("wt.res", "0").c_str()) != 0.0;
+                const bool alone = free1 && free2 && std::atof(get("sub.level", "0").c_str()) <= 0.0 && std::atof(get("sub.noise", "0").c_str()) <= 0.0;
+                // (a main filter already set as the layer's was — one filter translated into both — is left as it is)
+                const bool mainOpen = get("filter.mode", "lowpass 24") == "off" || std::atof(get("filter.cutoff", "20000").c_str()) >= 19999.0;
+                const bool same = std::fabs(std::atof(get("filter.cutoff", "20000").c_str()) - cutoff) < 0.5 && get("filter.mode", "lowpass 24") != "off";
+                if (filtered && same) {}
+                else if (filtered && alone && mainOpen)
+                {
+                    // the layer was all that sounded: the main filter shaped nothing heard, so it takes the layer's filter
+                    set("filter.mode", "lowpass 12");
+                    set("filter.cutoff", get("wt.cutoff", "20000"));
+                    set("filter.res", get("wt.res", "0"));
+                    set("filter.env", get("wt.env", "0"));
+                    set("filter.keytrack", "0");
+                    set("filter.drive", "0");
+                    notes.push_back("the layer was the only source: its filter (cutoff " + get("wt.cutoff", "20000") + " Hz) is now the main filter");
+                }
+                else if (filtered)
+                    notes.push_back("the layer's own filter (cutoff " + get("wt.cutoff", "20000") + " Hz) is dropped: a table passes the main filter");
+            }
+            // what the matrix moved of the layer, it moves of that oscillator (or nothing, where there is no such thing)
+            for (auto &e : f)
+                if (e.second.rfind("wt.", 0) == 0 && e.first.size() > 5 && e.first.compare(e.first.size() - 5, 5, ".dest") == 0)
+                {
+                    const std::string what = e.second.substr(3);
+                    const bool carried = !moved.empty() && (what == "position" || what == "posenv" || what == "fine" || what == "level" || what == "detune");
+                    e.second = carried ? moved + "." + what : "none";
+                }
+            f.erase(std::remove_if(f.begin(), f.end(), [](const std::pair<std::string, std::string> &e) { return e.first.rfind("wt.", 0) == 0; }), f.end());
+            return notes;
+        }
     }
 
     namespace instrument
@@ -135,6 +232,7 @@ namespace arstro
                 analog.groupLabels = {{"osc1", "Oscillator 1"}, {"osc2", "Oscillator 2"}, {"sub", "Sub & Noise"}, {"filter", "Filter"},
                                       {"fenv", "Filter Envelope"}, {"amp", "Amp Envelope"}, {"penv", "Pitch Envelope"}, {"lfo", "LFO"},
                                       {"voice", "Voice"}, {"vibrato", "Vibrato"}, {"", "Output"}};
+                analog.tables = {"osc1", "osc2"};
                 analog.create = [](const DeviceType &self) -> std::unique_ptr<Device> { return std::make_unique<AnalogDevice>(self); };
                 return analog;
             }();
@@ -194,28 +292,6 @@ namespace arstro
             return slots;
         }
 
-        /** REQ-pulsar-6: the wavetable layer's controls — Pulsar's name, its label, the wavetable device's parameter. */
-        struct PulsarLayerParam { const char *suffix, *label, *target; double def; };
-        const std::vector<PulsarLayerParam> &pulsarLayer()
-        {
-            const double same = std::nan("");
-            static const std::vector<PulsarLayerParam> v = {
-                {"table", "Table", "osc1.table", same}, {"position", "Position", "osc1.position", 0.3}, {"posenv", "Env to Position", "osc1.posenv", same},
-                {"octave", "Octave", "osc1.octave", same}, {"semi", "Semitone", "osc1.semi", same}, {"fine", "Fine", "osc1.fine", same},
-                {"level", "Level", "osc1.level", 0.7}, {"voices", "Unison", "osc1.voices", same}, {"detune", "Detune", "osc1.detune", same},
-                {"spread", "Spread", "osc1.width", same}, {"cutoff", "Cutoff", "filter.cutoff", 20000.0}, {"res", "Resonance", "filter.res", 0.0},
-                {"env", "Envelope", "filter.env", 0.0},
-            };
-            return v;
-        }
-        /** … and the voice's parameters the layer follows, so the two are one instrument: the envelopes, the keys'
-         *  behaviour, the level. (Same names in both types; the test holds their ranges equal.) */
-        const std::vector<const char *> &pulsarMirrors()
-        {
-            static const std::vector<const char *> v = {"amp.attack", "amp.decay", "amp.sustain", "amp.release", "fenv.attack", "fenv.decay", "fenv.sustain",
-                                                        "fenv.release", "voice.mode", "voice.glide", "voice.bend", "vibrato.depth", "vibrato.rate", "volume", "velocity"};
-            return v;
-        }
         constexpr int kPulsarLfos = 2, kPulsarMacros = 4, kPulsarMods = 8, kPulsarEnvs = 3, kPulsarPoints = 8;
         /** The matrix's sources, in an order that only grows (a host stores the index): the first eight, then
          *  (REQ-pulsar-9) a third LFO and three envelopes. */
@@ -254,16 +330,6 @@ namespace arstro
                     if (!std::isnan(sp.def)) spec.def = sp.def;
                     out.push_back(spec);
                 }
-            }
-            const DeviceType &wt = partType("wavetable");
-            out.push_back(choice("wt.on", "On", {"off", "on"}, 0));
-            for (const auto &lp : pulsarLayer())
-            {
-                ParamSpec spec = wt.params[(size_t)wt.paramIndex(lp.target)];
-                spec.name = std::string("wt.") + lp.suffix;
-                spec.label = lp.label;
-                if (!std::isnan(lp.def)) spec.def = lp.def;
-                out.push_back(spec);
             }
             ParamSpec sync;
             for (const auto &p : out)
@@ -327,7 +393,7 @@ namespace arstro
             static constexpr int kMod = 64;         // samples between the matrix's updates, counted from `reset` (P7)
 
             explicit PulsarDevice(const DeviceType &t)
-                : Device(t), mVoice(createPart("analog")), mLayer(createPart("wavetable"))
+                : Device(t), mVoice(createPart("analog"))
             {
                 const size_t n = t.params.size();
                 mRoutes.assign(n, Route{});
@@ -335,15 +401,12 @@ namespace arstro
                 mModLast.assign(n, 0.0);
                 mTouched.assign(n, 0);
                 mWas.assign(n, 0);
-                const DeviceType &lt = mLayer->type();
-                // the voice's parameters, by index — and the layer's of the same name, where it follows the voice
+                // the voice's parameters, by index
                 const int voiceParams = mVoice->paramCount();
                 for (int i = 0; i < voiceParams; ++i)
                 {
                     mRoutes[(size_t)i].kind = Route::Voice;
                     mRoutes[(size_t)i].a = i;
-                    for (const char *m : pulsarMirrors())
-                        if (t.params[(size_t)i].name == m) mRoutes[(size_t)i].b = lt.paramIndex(m);
                 }
                 int at = voiceParams;
                 for (const auto &slot : pulsarSlots())
@@ -365,17 +428,6 @@ namespace arstro
                 }
                 for (int k = 0; k < (int)mFx.size(); ++k) mOrder.push_back(k);
                 std::sort(mOrder.begin(), mOrder.end(), [this](int a, int b) { return mFx[(size_t)a].chain < mFx[(size_t)b].chain; });
-                mRoutes[(size_t)at++].kind = Route::LayerSwitch;
-                for (const auto &lp : pulsarLayer())
-                {
-                    mRoutes[(size_t)at].kind = Route::Layer;
-                    mRoutes[(size_t)at++].a = lt.paramIndex(lp.target);
-                }
-                // the layer is the voice's second source, not a second instrument: only its first oscillator, no noise, its
-                // filter not following the keys (the panel's Cutoff is what is heard)
-                mLayer->setParam("osc2.level", 0.0);
-                mLayer->setParam("noise", 0.0);
-                mLayer->setParam("filter.keytrack", 0.0);
                 mLfoAt = at;
                 at += 3 * kPulsarLfos;
                 mMacroAt = at;
@@ -387,7 +439,6 @@ namespace arstro
                 // a destination's choice → the parameter of that name ("none" → −1)
                 for (const auto &name : t.params[(size_t)(mModAt + 1)].choices) mDest.push_back(t.paramIndex(name));
                 for (auto &b : mScratch) b.assign(kChunk, 0.0);
-                for (auto &b : mLayerBus) b.assign(kChunk, 0.0);
                 mRate = (double)AudioConfig::instance().sampleRate();
                 applyAll();
             }
@@ -395,8 +446,8 @@ namespace arstro
             void process(Sample *const *io, int channels, int frames) override
             {
                 const int ch = std::min(channels, (int)kChannels);
-                Sample *bus[kChannels], *lbus[kChannels];
-                for (int c = 0; c < ch; ++c) { bus[c] = mScratch[(size_t)c].data(); lbus[c] = mLayerBus[(size_t)c].data(); }
+                Sample *bus[kChannels];
+                for (int c = 0; c < ch; ++c) bus[c] = mScratch[(size_t)c].data();
                 for (int done = 0; done < frames;)
                 {
                     // a piece never crosses the matrix's grid, so a modulated value changes on the same sample however a
@@ -413,26 +464,6 @@ namespace arstro
                         for (auto &fx : mFx) fx.device->setTransport(t);
                     }
                     mVoice->process(bus, ch, n);
-                    if (mLayerOn || mLayerTail > 0)
-                    {
-                        // the layer, as late as the voice is (its half-band's delay), so the two start together (P5)
-                        for (int c = 0; c < ch; ++c) std::fill(lbus[c], lbus[c] + n, 0.0);
-                        if (mLayerOn) mLayer->process(lbus, ch, n);
-                        for (int c = 0; c < ch; ++c)
-                        {
-                            auto &line = mDelay[(size_t)c];
-                            int w = mDelayAt;
-                            for (int i = 0; i < n; ++i)
-                            {
-                                const Sample y = line[(size_t)w];
-                                line[(size_t)w] = lbus[c][i];
-                                bus[c][i] += y;
-                                w = (w + 1) % AnalogSynth::kLatency;
-                            }
-                        }
-                        mDelayAt = (mDelayAt + n) % AnalogSynth::kLatency;
-                        if (!mLayerOn) mLayerTail = std::max(0, mLayerTail - n); // switched off: the line empties, then rests
-                    }
                     for (int k : mOrder)
                         if (mFx[(size_t)k].on) mFx[(size_t)k].device->process(bus, ch, n);
                     for (int c = 0; c < ch; ++c)
@@ -451,14 +482,12 @@ namespace arstro
                 // from the values the matrix is about to replace
                 if (mClock % kMod == 0) tick(0);
                 mVoice->noteOn(n, v);
-                if (mLayerOn) mLayer->noteOn(n, v);
             }
             void noteOff(int n) override
             {
                 if (n >= 0 && n < 128 && mKey[(size_t)n]) { mKey[(size_t)n] = 0; --mHeld; }
                 if (mHeld == 0) releaseEnvs(); // … and the last key up lets them go
                 mVoice->noteOff(n);
-                mLayer->noteOff(n);
             }
             void allNotesOff() override
             {
@@ -466,28 +495,24 @@ namespace arstro
                 mHeld = 0;
                 releaseEnvs();
                 mVoice->allNotesOff();
-                mLayer->allNotesOff();
             }
-            // REQ-pulsar-11: a sound given is the layer's — its "sample" table, cut into cycles of 2048 (a Serum table's frames)
-            void setSample(const float *x, long long frames, int channels, double rate) override { mLayer->setSample(x, frames, channels, rate); }
-            void pitchBend(double a) override { mVoice->pitchBend(a); mLayer->pitchBend(a); }
-            void modWheel(double a) override { mVoice->modWheel(a); mLayer->modWheel(a); mWheel = a; }
+            // REQ-pulsar-14: each oscillator's own table is the voice's
+            void setTable(const std::string &name, const float *points, int frames) override { mVoice->setTable(name, points, frames); }
+            bool tableData(const std::string &name, std::vector<float> &points) const override { return mVoice->tableData(name, points); }
+            void pitchBend(double a) override { mVoice->pitchBend(a); }
+            void modWheel(double a) override { mVoice->modWheel(a); mWheel = a; }
             void setTransport(const Transport &t) override { mTransport = t; mHasTransport = true; }
             void reset() override
             {
                 mVoice->reset();
-                mLayer->reset();
                 for (auto &fx : mFx) fx.device->reset();
-                for (auto &line : mDelay) line.fill(0.0);
-                mDelayAt = 0;
-                mLayerTail = 0;
                 mClock = 0;
                 mKey.fill(0);
                 mHeld = 0;
                 for (auto &e : mEnv) e = Env{};
                 mEnvClock = -1;
             }
-            int activeVoices() const override { return std::max(mVoice->activeVoices(), mLayerOn ? mLayer->activeVoices() : 0); }
+            int activeVoices() const override { return mVoice->activeVoices(); }
             int latency() const override { return mVoice->latency(); } // the rack adds none: no slot holds a latent effect
 
         protected:
@@ -507,7 +532,7 @@ namespace arstro
             };
             struct Route
             {
-                enum Kind { Local, Voice, Switch, Fx, LayerSwitch, Layer } kind = Local;
+                enum Kind { Local, Voice, Switch, Fx } kind = Local;
                 int a = 0, b = -1;         // Voice: its index, and the layer's of the same name; Switch / Fx: the slot; Layer: its index
                 std::vector<int> targets;  // Fx: the child's parameters
             };
@@ -519,7 +544,6 @@ namespace arstro
                 {
                 case Route::Voice:
                     mVoice->setParam(r.a, v);
-                    if (r.b >= 0) mLayer->setParam(r.b, v);
                     break;
                 case Route::Switch:
                 {
@@ -532,18 +556,6 @@ namespace arstro
                 case Route::Fx:
                     for (int target : r.targets) mFx[(size_t)r.a].device->setParam(target, v);
                     break;
-                case Route::LayerSwitch:
-                {
-                    const bool on = v >= 0.5;
-                    if (mLayerOn && !on)
-                    {
-                        mLayer->reset();
-                        mLayerTail = AnalogSynth::kLatency;
-                    }
-                    mLayerOn = on;
-                    break;
-                }
-                case Route::Layer: mLayer->setParam(r.a, v); break;
                 case Route::Local: break; // an LFO's, a macro's, the matrix's own: read at the grid
                 }
             }
@@ -666,7 +678,7 @@ namespace arstro
                 }
             }
 
-            std::unique_ptr<Device> mVoice, mLayer;
+            std::unique_ptr<Device> mVoice;
             std::vector<Fx> mFx;
             std::vector<int> mOrder;                 // the slots in the signal's order
             std::vector<Route> mRoutes;              // per Pulsar parameter
@@ -678,11 +690,8 @@ namespace arstro
             std::array<char, 128> mKey{};
             int mHeld = 0;
             long long mEnvClock = -1;
-            bool mLayerOn = false, mAnyWas = false;
-            int mLayerTail = 0;
-            std::array<std::vector<Sample>, kChannels> mScratch, mLayerBus;
-            std::array<std::array<Sample, AnalogSynth::kLatency>, kChannels> mDelay{};
-            int mDelayAt = 0;
+            bool mAnyWas = false;
+            std::array<std::vector<Sample>, kChannels> mScratch;
             long long mClock = 0;                    // samples since `reset`
             double mRate = 48000.0, mWheel = 0.0;
             Transport mTransport;
@@ -702,19 +711,33 @@ namespace arstro
                          "switch; two more LFOs, four macros and the mod wheel move any continuous parameter through an "
                          "eight-slot matrix.";
         pulsar.params = pulsarSpecs();
-        pulsar.takesSample = true; // REQ-pulsar-11: the wavetable layer's "sample" table
+        pulsar.tables = {"osc1", "osc2"}; // REQ-pulsar-14: each oscillator's own table (wave `user`)
+        {
+            // REQ-vst-3, REQ-pulsar-13: the ids a host stores — frozen in vst3/ParamIds.inc, the layer's retired with it
+            static const std::pair<const char *, int> ids[] = {
+#include "../vst3/ParamIds.inc"
+            };
+            for (const auto &prm : pulsar.params)
+            {
+                int id = -1;
+                for (const auto &e : ids)
+                    if (prm.name == e.first) id = e.second;
+                pulsar.paramIds.push_back(id); // −1: a parameter with no line — the test refuses it
+            }
+        }
+        pulsar.migrate = &migratePulsar;
         pulsar.groupLabels = {{"osc1", "Oscillator 1"}, {"osc2", "Oscillator 2"}, {"sub", "Sub & Noise"}, {"filter", "Filter"},
                               {"fenv", "Filter Envelope"}, {"amp", "Amp Envelope"}, {"penv", "Pitch Envelope"}, {"lfo", "LFO"},
                               {"voice", "Voice"}, {"vibrato", "Vibrato"}, {"", "Output"}};
         for (const auto &slot : pulsarSlots()) pulsar.groupLabels.push_back({slot.prefix, slot.title});
         for (auto &g : pulsar.groupLabels)
             if (g.first == "lfo") g.second = "Voice LFO"; // each voice's own, with its four fixed targets; the matrix's are LFO 1 … 3
-        pulsar.groupLabels.insert(pulsar.groupLabels.end(), {{"wt", "Wavetable"}, {"lfo1", "LFO 1"}, {"lfo2", "LFO 2"}, {"lfo3", "LFO 3"}, {"macro", "Macros"},
+        pulsar.groupLabels.insert(pulsar.groupLabels.end(), {{"lfo1", "LFO 1"}, {"lfo2", "LFO 2"}, {"lfo3", "LFO 3"}, {"macro", "Macros"},
                                                              {"env1", "Env 1"}, {"env2", "Env 2"}, {"env3", "Env 3"}});
         for (int k = 0; k < kPulsarMods; ++k) pulsar.groupLabels.push_back({"mod" + std::to_string(k + 1), "Mod " + std::to_string(k + 1)});
         // REQ-device-13: four pages — everything a sound is built from and moved by on the first; each voice's own
         // movers and the output; the matrix; the rack in the signal's order
-        for (const char *g : {"sub", "osc1", "osc2", "wt", "filter", "amp", "env1", "env2", "env3", "lfo1", "lfo2", "lfo3", "macro", "voice"})
+        for (const char *g : {"sub", "osc1", "osc2", "filter", "amp", "env1", "env2", "env3", "lfo1", "lfo2", "lfo3", "macro", "voice"})
             pulsar.groupPages.push_back({g, "Main"});
         for (const char *g : {"lfo", "fenv", "penv", "vibrato", ""}) pulsar.groupPages.push_back({g, "Voice"});
         for (int k = 0; k < kPulsarMods; ++k) pulsar.groupPages.push_back({"mod" + std::to_string(k + 1), "Matrix"});

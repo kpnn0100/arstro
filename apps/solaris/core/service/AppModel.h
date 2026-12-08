@@ -11,6 +11,7 @@
  */
 #pragma once
 #include "../../../cosmo/core/assist/Assistant.h" // cosmo's agent seam, compiled in place (R-AGENT)
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,17 @@ namespace solaris
         double value = 0;                       // as heard now, while playing; 0 stopped
     };
 
+    /** R-INST-18: a wavetable a device holds — every name its type has, `frames` 0 where none is given. `mesh` is the
+     *  table THINNED for a front end to draw (`meshFrames` × `meshPoints` values, −1 … 1, frame after frame). */
+    struct TableModel
+    {
+        std::string name, label;                // "osc1"; the sound it was made from (to show)
+        double hz = 0.0;                        // the note found in that sound; 0: it was a table already
+        int frames = 0;
+        int meshFrames = 0, meshPoints = 0;
+        std::shared_ptr<const std::vector<float>> mesh;
+    };
+
     struct DeviceModel
     {
         std::string id, type, label;
@@ -59,6 +71,7 @@ namespace solaris
         std::string why;                        //    an instrument is silent; and why (`device reload` starts it again)
         bool editor = false;                    // … its own editor window is open (`device editor`, N26)
         std::vector<ReadingModel> readings;     // R-FX-17: what it measures (a tuner's pitch); empty for most
+        std::vector<TableModel> tables;         // R-INST-18: the wavetables it holds (Pulsar's osc1, osc2); empty for most
     };
 
     struct AutoPointModel

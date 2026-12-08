@@ -520,6 +520,13 @@ namespace solaris
              "the device's sample — ONE edit, so undo gives the sound before. The song must have been saved once. "
              "`--recipe \"<name>\"` instead of --data: one of Drum Factory's own drums (`device recipes`), rendered at the "
              "song's rate and tuned to its own root (R-INST-17) — what its window's list does, for a shell.", "R-INST-15"},
+            {K::DeviceTable, "device table", "<dv> <table>", 2, 2, {"src=<file>", "clear"},
+             "Give a device that holds wavetables (Pulsar: `osc1`, `osc2`) a table made from a sound (R-INST-18): `--src` a "
+             "file — one that already is a table (a whole number of 2048-point frames, at most 256: Serum's) is taken as it "
+             "is; any other sound has its NOTE found, is cut at that note into single cycles and each made 2048 points (at "
+             "most 256, spread over the sound); a sound with no clear note is refused. The cycles are kept IN the song — no "
+             "file is needed after — and the oscillator's wave becomes `user`. ONE edit. `--clear` takes the table away. "
+             "Prints `<table>: <frames> frames` and the note found.", "R-INST-18"},
             {K::MapAdd, "map add", "<cc> <address>", 2, 2, {},
              "Bind a MIDI control — `<n>` (0–127, on any channel) or `<ch>/<n>` (on channel 1–16) — to a number a formula can "
              "drive (R-CTRL-1): moved, it sets it over its travel (a gain by the fader law, a device parameter by its taper). One "

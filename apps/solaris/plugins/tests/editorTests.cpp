@@ -175,21 +175,21 @@ namespace
         auto *f = p.face();
         const int cut = r.index("filter.cutoff");
         const auto &spec = r.controller.type().params[(size_t)cut];
-        r.controller.setParamNormalized((Vst::ParamID)cut, 0.5);                // Pulsar's opens fully: half way, so up has room
+        r.controller.setParamNormalized((Vst::ParamID)r.controller.type().paramId(cut), 0.5);                // Pulsar's opens fully: half way, so up has room
         r.settle();
         r.host.edits.clear();
         const artboard::Rect dial = f->dialRect(f->controlIndex("filter.cutoff"));
         const double x = f->x.value() + dial.x + dial.w * 0.5, y = f->y.value() + dial.y + dial.h * 0.5;
         r.dragV(x, y, y - 60.0, 6, false);                                      // up: turned up
         // held: begun ONCE, performed per step, not ended; the knob is the pointer's
-        auto e = r.host.of((Vst::ParamID)cut);
+        auto e = r.host.of((Vst::ParamID)r.controller.type().paramId(cut));
         assert(e.size() >= 3 && e.front().kind == 'b' && e.back().kind == 'p');
         int begins = 0;
         for (const auto &x2 : e) begins += x2.kind == 'b' ? 1 : 0;
         assert(begins == 1 && f->dragging() && f->turnLive("filter.cutoff") == f->turnTarget("filter.cutoff"));
         r.editor.pointer(2, x, y - 60.0, 0, r.now);
         r.frame();
-        e = r.host.of((Vst::ParamID)cut);
+        e = r.host.of((Vst::ParamID)r.controller.type().paramId(cut));
         assert(e.back().kind == 'e');
         // each step the host is told IS the shared mapping of the engineering value the face chose — to the last digit
         std::vector<double> chose;
@@ -206,7 +206,7 @@ namespace
                 last = x2.value;
             }
         assert(k == chose.size() && k >= 2);
-        assert(r.controller.getParamNormalized((Vst::ParamID)cut) == last); // the controller holds what the host was told
+        assert(r.controller.getParamNormalized((Vst::ParamID)r.controller.type().paramId(cut)) == last); // the controller holds what the host was told
         assert(r.editor.model().strips[0].devices[0].lastChanged == "filter.cutoff");
         // Shift is five times finer
         const double t0 = f->turnLive("filter.res");
@@ -216,12 +216,13 @@ namespace
         const double fine = f->turnLive("filter.res") - t0;
         assert(std::fabs(fine - 0.2 * 39.0 / arstro::solaris_ui::AnalogFace::kTurnPx) < 0.01);
         // a switch's key: that choice — begun, performed, ended at once
-        const int wave = r.index("osc1.wave");
-        const int wi = f->controlIndex("osc1.wave");
-        const artboard::Rect key = f->keyRect(wi, 2);                             // triangle (saw · pulse · triangle · sine)
+        // (the filter's mode: an oscillator's wave is a selector now — its shapes and its tables, R-UI-35)
+        const int wave = r.index("filter.mode");
+        const int wi = f->controlIndex("filter.mode");
+        const artboard::Rect key = f->keyRect(wi, 2);                             // bandpass (lp24 · lp12 · bp · hp · off)
         r.click(f->x.value() + key.x + key.w * 0.5, f->y.value() + key.y + key.h * 0.5);
         r.frame();
-        const auto w = r.host.of((Vst::ParamID)wave);
+        const auto w = r.host.of((Vst::ParamID)r.controller.type().paramId(wave));
         assert(w.size() == 3 && w[0].kind == 'b' && w[1].kind == 'p' && w[2].kind == 'e');
         assert(r.controller.plainValue(wave) == 2.0);
         pass("a knob dragged up is the host's edit — beginEdit once, performEdit per step with the shared mapping's value, endEdit on release; Shift five times finer; a switch's key is that choice, begun/performed/ended (R-VST-7, R-UI-12)");
@@ -237,14 +238,14 @@ namespace
         const auto &spec = r.controller.type().params[(size_t)cut];
         const double before = f->turnLive("filter.cutoff");
         // the host moves it (automation, a preset): the knob turns there, it does not jump
-        r.controller.setParamNormalized((Vst::ParamID)cut, arstro::normalizedFromValue(spec, spec.min)); // Pulsar's opens fully: closed
+        r.controller.setParamNormalized((Vst::ParamID)r.controller.type().paramId(cut), arstro::normalizedFromValue(spec, spec.min)); // Pulsar's opens fully: closed
         r.frame();
         r.frame();
         const double target = f->turnTarget("filter.cutoff");
         assert(target == 0.0 && f->turnLive("filter.cutoff") < before && f->turnLive("filter.cutoff") > target); // caught mid-turn
         // a choice changed by the host: the switch's light slides
         const int mode = r.index("filter.mode");
-        r.controller.setParamNormalized((Vst::ParamID)mode, arstro::normalizedFromValue(r.controller.type().params[(size_t)mode], 2.0));
+        r.controller.setParamNormalized((Vst::ParamID)r.controller.type().paramId(mode), arstro::normalizedFromValue(r.controller.type().params[(size_t)mode], 2.0));
         r.frame();
         r.frame();
         assert(f->lightLive("filter.mode") > 0.0 && f->lightLive("filter.mode") < 2.0);
@@ -305,7 +306,7 @@ namespace
         const auto &t = r.controller.type();
         using Face = arstro::solaris_ui::AnalogFace;
         assert(f && f->hardware() && f->brand == "Pulsar" && p.rowCount() == (int)t.params.size());
-        assert(f->sectionCount() == 40); // the voice's eleven, the layer, three LFOs, three envelopes, the macros, eight matrix slots, the rack's thirteen
+        assert(f->sectionCount() == 39); // (40 while Pulsar had its wavetable layer) // the voice's eleven, the layer, three LFOs, three envelopes, the macros, eight matrix slots, the rack's thirteen
         assert(f->pageCount() == 4 && f->pageTitle(0) == "Main" && f->pageTitle(3) == "FX" && f->page() == 0);
         assert(f->neon() && f->designWidth == InstrumentEditor::kMachineWidth);
         assert(r.editor.width() == InstrumentEditor::kMachineWidth && r.editor.height() <= InstrumentEditor::kMachineHeight);
@@ -319,7 +320,7 @@ namespace
             assert(f->sectionRect(k).x >= Face::kPad + Face::kCheekW - 0.5 && f->sectionRect(k).right() <= p.width.value() - Face::kPad - Face::kCheekW + 0.5);
             assert(f->sectionRect(k).y + f->scroll >= Face::kPad + Face::kBrandH - 0.5);
         }
-        assert(shown == 10); // Main: five sources and the filter's row, five movers' row — of each stack, the tab shown
+        assert(shown == 9); // Main: four sources and the filter's row, five movers' row — of each stack, the tab shown
         auto section = [&](const char *prefix) {
             for (int k = 0; k < f->sectionCount(); ++k)
                 if (f->sectionPrefix(k) == prefix) return k;
@@ -328,7 +329,7 @@ namespace
         // R-UI-22: the layout is DESIGNED — a wider window moves nothing but the whole face's origin
         {
             const artboard::Rect osc = f->sectionRect(section("osc1")), knob = f->dialRect(f->controlIndex("filter.cutoff"));
-            assert(osc.x == 163.0 && osc.w == 252.0 && f->originX() == 0.0);
+            assert(osc.x == 163.0 && osc.w == 386.25 && f->originX() == 0.0);
             r.resize(1400.0, 900.0);
             r.settle();
             assert(f->originX() == 115.0 && f->sectionRect(section("osc1")).x == osc.x + 115.0 && f->sectionRect(section("osc1")).w == osc.w);
@@ -453,7 +454,7 @@ namespace
             const double before = r.controller.plainValue(rate);
             const artboard::Rect step = f->stepRect(ci, 1);
             r.click(f->x.value() + step.x + step.w * 0.5, f->y.value() + step.y + step.h * 0.5);
-            assert(r.controller.plainValue(rate) == before + 1.0 && r.host.of((Vst::ParamID)rate).back().kind == 'e');
+            assert(r.controller.plainValue(rate) == before + 1.0 && r.host.of((Vst::ParamID)r.controller.type().paramId(rate)).back().kind == 'e');
             // … and dragged as a knob: down, a choice every 8 px
             const artboard::Rect box = f->dialRect(ci);
             r.dragV(f->x.value() + box.x + box.w * 0.5, f->y.value() + box.y + box.h * 0.5, f->y.value() + box.y + box.h * 0.5 + 17.0, 4);
@@ -468,7 +469,7 @@ namespace
         r.settle();
         const artboard::Rect key = f->keyRect(f->controlIndex("reverb.on"), 1);
         r.click(f->x.value() + key.x + key.w * 0.5, f->y.value() + key.y + key.h * 0.5);
-        auto e = r.host.of((Vst::ParamID)on);
+        auto e = r.host.of((Vst::ParamID)r.controller.type().paramId(on));
         assert(e.size() == 3 && e[0].kind == 'b' && e[1].kind == 'p' && e[2].kind == 'e' && e[1].value == 1.0);
         r.frame(); r.frame();
         const double mid = f->lightLive("reverb.on");
@@ -483,7 +484,7 @@ namespace
         const artboard::Rect dial = f->dialRect(f->controlIndex("filter.cutoff"));
         const double before = r.controller.plainValue(cut);
         r.dragV(f->x.value() + dial.x + dial.w * 0.5, f->y.value() + dial.y + dial.h * 0.5, f->y.value() + dial.y + dial.h * 0.5 + 50.0, 5);
-        assert(r.controller.plainValue(cut) < before && r.host.of((Vst::ParamID)cut).back().kind == 'e');
+        assert(r.controller.plainValue(cut) < before && r.host.of((Vst::ParamID)r.controller.type().paramId(cut)).back().kind == 'e');
         r.settle();
         r.write("plugin-editor-pulsar-rack");
         pass("Pulsar's editor: 40 modules on four pages, the first a DESIGNED layout a wider window does not move; Env 1…3 a stack with a tab each; LFO 1's badge dragged onto the cutoff takes a matrix slot (one edit of three values), its dot sets the amount and clears it; a tab fades its page in; the rack in the signal's order; a selector stepped and dragged (R-INST-14, R-UI-20, R-UI-21, R-UI-22)");

@@ -440,7 +440,7 @@ namespace
         assert(c.screen() == PulsarCompact::Edit && c.screenAmount() < 1.0);
         r.settle();
         assert(c.screenAmount() == 1.0);
-        assert(c.tabCount() == 8 && c.tabTitle(0) == "OSC" && c.tabTitle(6) == "FX" && c.tabTitle(7) == "VOICE"); // (no MORE: the table names every group)
+        assert(c.tabCount() == 7 && c.tabTitle(0) == "OSC" && c.tabTitle(5) == "FX" && c.tabTitle(6) == "VOICE"); // (no MORE: the table names every group)
         // every parameter of the registry is on exactly one page — but an LFO's curve points, which are drawn into
         const auto &type = r.engine.type();
         std::vector<int> seen(type.params.size(), 0);
@@ -482,15 +482,15 @@ namespace
             curve += isCurve;
             assert(seen[p] == (isCurve ? 0 : 1));
         }
-        assert(curve == 51 && pages == 40);
+        assert(curve == 51 && pages == 39); // (40 while Pulsar had its wavetable layer)
 
         // by hand: the FX tab, its Chorus, switched on, its mix turned
         c.showGroup(0, 0, false);
         r.settle();
-        r.click(c.tabRect(6));
+        r.click(c.tabRect(5));
         assert(c.tab() == 0 && c.pageAmount() > 0.0 && c.pageAmount() < 1.0); // the page leaving fades OUT first: still it, part gone
         r.settle();
-        assert(c.tab() == 6 && c.pageAmount() == 1.0);
+        assert(c.tab() == 5 && c.pageAmount() == 1.0);
         int chorus = -1;
         for (int g = 0; g < c.groupCount(); ++g)
             if (c.groupPrefix(g) == "chorus") chorus = g;
@@ -508,7 +508,7 @@ namespace
         r.settle();
         r.write("pulsar-compact-edit-fx");
         // a long choice — the matrix's eighty-eight destinations — is a display: a step either side, or dragged sideways
-        r.click(c.tabRect(5));
+        r.click(c.tabRect(4));
         r.settle();
         r.click(c.groupRect(1));
         r.settle();
@@ -524,13 +524,13 @@ namespace
         assert(r.engine.value("mod1.dest") == 6.0);
         r.release(cx(body) + 72.0, body.bottom() - 12.0);
         // the tab remembers its group
-        r.click(c.tabRect(6));
+        r.click(c.tabRect(5));
         r.settle();
-        assert(c.tab() == 6 && c.group() == chorus);
+        assert(c.tab() == 5 && c.group() == chorus);
         r.click(c.screenKey(0));
         r.settle();
         assert(c.screen() == PulsarCompact::Play);
-        pass("compact EDIT: eight tabs, forty groups; every parameter of the registry on exactly one page (an LFO's curve points apart), every control inside the screen, finger-sized, none over another; a switch, a knob, a long choice stepped and dragged, by hand (P-UI-10)");
+        pass("compact EDIT: seven tabs, thirty-nine groups; every parameter of the registry on exactly one page (an LFO's curve points apart), every control inside the screen, finger-sized, none over another; a switch, a knob, a long choice stepped and dragged, by hand (P-UI-10)");
     }
 
     void test_compact_presets_are_browsed_and_saved_with_no_keyboard()

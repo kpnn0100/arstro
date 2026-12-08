@@ -1,3 +1,4 @@
+#include "generator/Wavetable.h"
 #include "SolarisService.h"
 #include "util/SampleText.h"
 #include "Versions.h"
@@ -275,6 +276,9 @@ namespace solaris
             break;
         case K::DeviceDraw:
             ok = deviceDraw(c, err);
+            break;
+        case K::DeviceTable:
+            ok = deviceTable(c, err);
             break;
         case K::DeviceRecipes:
         {
@@ -671,8 +675,7 @@ namespace solaris
         DeviceNode *d = mProject.device(dv);
         if (!d) { err = "no device `" + dv + "`"; return false; }
         const DeviceType *t = DeviceRegistry::find(d->type);
-        // a wavetable's sample is cut into cycles (Pulsar's layer, REQ-pulsar-11) — a drawn one-shot is no table
-        if (!t || !t->takesSample || t->takesDefinition || t->paramIndex("wt.table") >= 0) { err = dv + " (" + d->type + ") plays no drawn sound — only a device like drumfactory does"; return false; }
+        if (!t || !t->takesSample || t->takesDefinition) { err = dv + " (" + d->type + ") plays no drawn sound — only a device like drumfactory does"; return false; }
         if (mPath.empty()) { err = "save the song first: a drawn sound is kept as a file beside it"; return false; }
         if (!mHost.writeWav) { err = "this build cannot write audio files"; return false; }
         std::vector<float> mono;
@@ -715,6 +718,125 @@ namespace solaris
         }
         mOutput = relativePath(path) + "\n"; // what it was kept as
         return true;
+    }
+
+    bool SolarisService::tableFromFile(DeviceNode &d, const std::string &table, const std::string &src, std::string &said, std::string &err)
+    {
+        const auto pcm = pcmFor(src);
+        if (!pcm || pcm->frames <= 0) { err = "cannot read " + src; return false; }
+        auto monoOf = [](const engine::Pcm &in) {
+            std::vector<float> mono((size_t)in.frames);
+            for (long long i = 0; i < in.frames; ++i)
+            {
+                double sum = 0.0;
+                for (int ch = 0; ch < in.channels; ++ch) sum += in.at(i, ch);
+                mono[(size_t)i] = (float)(sum / std::max(1, in.channels));
+            }
+            return mono;
+        };
+        std::vector<float> mono = monoOf(*pcm);
+        double rate = mPcmRate;
+        // a table FILE is a table at the rate it was written at: decoded at the song's it is resampled and its frames
+        // no longer 2048 points — so the usual rates are tried, and the one that gives whole frames is the file's own
+        if (mono.size() % Wavetable::kFrameSize != 0 && mHost.decodeAudio)
+            for (int r : {44100, 48000, 88200, 96000})
+            {
+                engine::Pcm own;
+                std::string ignored;
+                if (r == (int)mPcmRate || !mHost.decodeAudio(resolvePath(src), r, own, ignored) || own.frames <= 0) continue;
+                if (own.frames % Wavetable::kFrameSize == 0 && own.frames / Wavetable::kFrameSize <= Wavetable::kMaxFrames) { mono = monoOf(own); rate = r; break; }
+            }
+        double hz = 0.0;
+        std::string why;
+        const std::vector<float> points = Wavetable::cyclesFromSound(mono.data(), (long long)mono.size(), rate, hz, why);
+        if (points.empty()) { err = fs::path(src).filename().string() + ": " + why + " — a table needs a sound with a steady note"; return false; }
+        TableNode *t = nullptr;
+        for (auto &e : d.tables)
+            if (e.name == table) t = &e;
+        if (!t) { d.tables.push_back(TableNode{table, "", 0.0, nullptr}); t = &d.tables.back(); }
+        t->label = fs::path(src).stem().string();
+        t->hz = hz;
+        t->data = std::make_shared<const std::string>(encodePcm16(points));
+        const int frames = (int)(points.size() / Wavetable::kFrameSize);
+        said = table + ": " + std::to_string(frames) + (frames == 1 ? " frame" : " frames");
+        if (hz > 0)
+        {
+            static const char *names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+            const int m = (int)std::lround(69.0 + 12.0 * std::log2(hz / 440.0));
+            char text[64];
+            std::snprintf(text, sizeof text, ", note %s%d (%.1f Hz)", names[((m % 12) + 12) % 12], m / 12 - 1, hz);
+            said += text;
+        }
+        else said += ", a table already";
+        return true;
+    }
+
+    bool SolarisService::deviceTable(const Command &c, std::string &err)
+    {
+        // R-INST-18: a sound made a device's wavetable, kept in the song — one edit
+        const std::string dv = c.args[0], table = c.args[1];
+        DeviceNode *d = mProject.device(dv);
+        if (!d) { err = "no device `" + dv + "`"; return false; }
+        const DeviceType *t = DeviceRegistry::find(d->type);
+        if (!t || t->tables.empty()) { err = dv + " (" + d->type + ") holds no wavetable — a device like pulsar does"; return false; }
+        if (std::find(t->tables.begin(), t->tables.end(), table) == t->tables.end())
+        {
+            std::string have;
+            for (const auto &n : t->tables) have += (have.empty() ? "" : ", ") + n;
+            err = dv + " has no table `" + table + "` — its tables: " + have;
+            return false;
+        }
+        if (c.has("clear") == c.has("src")) { err = "give --src <file> or --clear"; return false; }
+        std::string stored;
+        if (c.has("clear"))
+        {
+            d->tables.erase(std::remove_if(d->tables.begin(), d->tables.end(), [&](const TableNode &e) { return e.name == table; }), d->tables.end());
+            mOutput = table + ": no table\n";
+        }
+        else
+        {
+            std::string said;
+            if (!tableFromFile(*d, table, c.flag("src"), said, err)) return false;
+            mOutput = said + "\n";
+            if (t->paramIndex(table + ".wave") >= 0)
+            {
+                if (!setAddress(dv + "." + table + ".wave", "user", stored, err)) return false;
+                mPending.push_back(Event(Event::Kind::ParamsChanged).with("address", dv + "." + table + ".wave").with("value", stored));
+            }
+        }
+        changed("device.table", dv);
+        return true;
+    }
+
+    void SolarisService::migrateDevices(Project &p, std::vector<std::string> &notes)
+    {
+        for (auto &r : p.racks)
+            for (auto &d : r.devices)
+                if (const DeviceType *t = DeviceRegistry::find(d.type); t && t->migrate)
+                    for (const auto &line : t->migrate(d.params)) notes.push_back(d.id + " (" + t->label + "): " + line);
+    }
+
+    void SolarisService::adoptTableSamples()
+    {
+        // a device that played a FILE as its table before its type held tables (Pulsar's layer): the file becomes the
+        // table of the oscillator its migration set to `user`, and is the song's from now on
+        for (auto &r : mProject.racks)
+            for (auto &d : r.devices)
+            {
+                const DeviceType *t = DeviceRegistry::find(d.type);
+                if (!t || t->takesSample || t->tables.empty() || d.sample.empty()) continue;
+                std::string table;
+                for (const auto &n : t->tables)
+                    for (const auto &kv : d.params)
+                        if (table.empty() && kv.first == n + ".wave" && kv.second == "user") table = n;
+                std::string said, err;
+                if (!table.empty() && tableFromFile(d, table, d.sample, said, err))
+                {
+                    mOpenNotes.push_back(d.id + " (" + t->label + "): " + d.sample + " is now its table, kept in the song (" + said + ")");
+                    d.sample.clear();
+                }
+                else if (!table.empty()) mOpenNotes.push_back(d.id + " (" + t->label + "): its table file could not be made a table — " + err);
+            }
     }
 
     bool SolarisService::deviceSpectrum(const std::string &dv, float *db, int points) const
@@ -866,6 +988,7 @@ namespace solaris
         ParseReport rep;
         if (!parseProject(raw, p, err, &rep)) return false;
         adoptTracks(p, rep.notes);
+            { const size_t before = rep.notes.size(); migrateDevices(p, rep.notes); for (size_t i = before; i < rep.notes.size(); ++i) mMigrated.push_back(rep.notes[i]); }
         if (gatherLaneGroups(p)) rep.notes.push_back("lane groups gathered: each group's lanes side by side (R-ARR-3)");
         if (notes) *notes = rep.notes;
         return true;
@@ -894,6 +1017,8 @@ namespace solaris
             mUnreadable = 0;
             mSyncSaid.clear();
             mSyncChecked = steadySeconds();
+            mOpenNotes.clear();
+            adoptTableSamples();
             refreshModel();
             mModel.dirty = false;
             touchRecent(path);
@@ -973,6 +1098,12 @@ namespace solaris
             ParseReport rep;
             rep.notes = notes;
             for (const auto &n : rep.notes) emit(Event(Event::Kind::Info).with("text", n));
+            for (const auto &n : mOpenNotes) emit(Event(Event::Kind::Info).with("text", n));
+            // REQ-device-17: a song its instruments rewrote is said to be, and is unsaved until the user saves it
+            for (const auto &n : mMigrated) mOutput += "migrated: " + n + "\n";
+            for (const auto &n : mOpenNotes) mOutput += "migrated: " + n + "\n";
+            if (!mMigrated.empty() || !mOpenNotes.empty()) mModel.dirty = true;
+            mMigrated.clear();
             double age = 0;
             if (recoveryOf(path, age))
             {
@@ -998,6 +1129,7 @@ namespace solaris
             ParseReport rep;
             if (!parseProject(ss.str(), p, err, &rep)) { err = from + ": " + err; return false; }
             adoptTracks(p, rep.notes);
+            { const size_t before = rep.notes.size(); migrateDevices(p, rep.notes); for (size_t i = before; i < rep.notes.size(); ++i) mMigrated.push_back(rep.notes[i]); }
             gatherLaneGroups(p);
             {
                 // R-COLLAB-1: the merge's base is the file the autosave was beside — what this window last read of it

@@ -297,6 +297,15 @@ namespace solaris
         void capturePluginStates();      // each playing plugin's state into its node (before the song is written)
         bool pluginReload(const Command &c, std::string &err);
         bool deviceDraw(const Command &c, std::string &err); // R-INST-15
+        bool deviceTable(const Command &c, std::string &err); // R-INST-18
+        /** R-INST-18: `src` decoded and cut into a table for `d` — false with `err` when it has no clear note. */
+        bool tableFromFile(DeviceNode &d, const std::string &table, const std::string &src, std::string &said, std::string &err);
+        /** REQ-device-17: every device whose type rewrote its parameters since the song was written, migrated; what was done. */
+        static void migrateDevices(Project &p, std::vector<std::string> &notes);
+        mutable std::vector<std::string> mMigrated; // what `migrateDevices` did to the song being opened
+        std::vector<std::string> mOpenNotes; // what `adoptTableSamples` did at the last open
+        /** … and a sample path left on a device that now holds tables instead (Pulsar's old layer), made its table. */
+        void adoptTableSamples();
         DeviceModel pluginFacts(const DeviceNode &d, DeviceModel m);
         bool pluginEditor(const Command &c, std::string &err);
         /** What the plugins said on their own (`pump`): their editors' edits become `set` lines — applied when no

@@ -1,3 +1,4 @@
+#include "generator/Wavetable.h"
 #include "Engine.h"
 #include "MixLaws.h"
 #include <algorithm>
@@ -100,6 +101,9 @@ namespace engine
             // R-EDM-8: a sampler's sound, handed in here — at build, never on the audio thread (it copies)
             if (d.sample && dev->type().takesSample)
                 dev->setSample(d.sample->samples.data(), d.sample->frames, d.sample->channels, AudioConfig::instance().sampleRate());
+            // R-INST-18: its wavetables — at build too (each is copied and band-limited there)
+            for (const auto &t : d.tables)
+                if (t.second) dev->setTable(t.first, t.second->data(), (int)(t.second->size() / Wavetable::kFrameSize));
             // R-INST-9: an instrument's definition and the sounds it names — here too, at build
             if (!d.definition.empty() && dev->type().takesDefinition)
             {
