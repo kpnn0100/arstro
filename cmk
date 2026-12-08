@@ -62,8 +62,37 @@ def configure(bdir, build_type, extra=()):
             cmd[1:1] = ["-G", "Ninja"]
         elif os.name == "nt":  # else CMake picks Visual Studio, not the MinGW kit
             cmd[1:1] = ["-G", "MinGW Makefiles"]
+        if os.name == "nt":  # Ninja alone still takes cl.exe when it is on PATH: name MinGW's compilers
+            for var, exe in (("CMAKE_CXX_COMPILER", "g++"), ("CMAKE_C_COMPILER", "gcc")):
+                found = shutil.which(exe)
+                if found:
+                    cmd.append(f"-D{var}={Path(found).as_posix()}")
     if sh(cmd) != 0:
         die("configure failed")
+
+
+def cache_value(bdir, key):
+    try:
+        for line in (bdir / "CMakeCache.txt").read_text(errors="replace").splitlines():
+            if line.startswith(key + ":"):
+                return line.split("=", 1)[1]
+    except OSError:
+        pass
+    return None
+
+
+def check_toolchain(bdir):
+    """Windows: the tree must be MinGW's. Another tool (VS Code's CMake Tools with a Visual
+    Studio kit, a Developer Prompt) configuring the same folder leaves cl.exe in the cache,
+    and every C++ header then goes missing."""
+    if os.name != "nt":
+        return
+    cxx = cache_value(bdir, "CMAKE_CXX_COMPILER")
+    if cxx and "cl.exe" in cxx.lower().replace("\\", "/").split("/")[-1:]:
+        die(f"{bdir} was configured with MSVC ({cxx}), not MSYS2 MinGW64.\n"
+            f"  Something else configured this folder (VS Code CMake Tools? pick its MinGW kit,\n"
+            f"  or give it its own cmake.buildDirectory). Then delete {bdir}\\CMakeCache.txt and\n"
+            f"  {bdir}\\CMakeFiles and run cmk again, or use another tree: ./cmk -B build-mingw ...")
 
 
 def reply_index(bdir):
@@ -248,6 +277,7 @@ def main():
     bdir = Path(a.build_dir or ("build-debug" if a.debug else "build"))
     if not bdir.is_absolute():
         bdir = ROOT / bdir
+    check_toolchain(bdir)
     a.fn(a, bdir)
 
 
