@@ -216,8 +216,10 @@ namespace
         r.settle();
         assert(r.app.browserAmount() == 1.0);
         // its folders: every category a preset names, in name order, each with its count; together, every preset
-        // P-PRESET-2: filed by what they are — Init, then Bass, Chords, FX, Keys, Lead, Pad, Pluck — at least twenty each
-        assert(r.app.categoryCount() == 8 && r.app.categoryName(0) == "Init" && r.app.categoryName(1) == "Bass" && r.app.categoryName(7) == "Pluck");
+        // P-PRESET-2: filed by what they are — Init, then Bass, Bell, Chords, Dubstep, FX, Keys, Lead, Pad, Pluck — at least
+        // twenty each (Bell and Dubstep: the wavetable presets of 2026-12-08)
+        assert(r.app.categoryCount() == 10 && r.app.categoryName(0) == "Init" && r.app.categoryName(1) == "Bass" && r.app.categoryName(2) == "Bell" &&
+               r.app.categoryName(4) == "Dubstep" && r.app.categoryName(9) == "Pluck");
         for (int k = 1; k < r.app.categoryCount(); ++k) assert(r.app.categorySize(k) >= 20);
         int sum = 0, dub = -1;
         for (int k = 0; k < r.app.categoryCount(); ++k)
@@ -609,6 +611,111 @@ namespace
         pass("compact presets: the steps, the browser (folders, a tap plays and it stays, a drag scrolls), Save over the user's own, a copy named \"<name> 2\" of a shipped preset or the default, Save As New counting on (P-UI-10, P-UI-8)");
     }
 
+    void test_the_compact_layout_is_the_labs_for_a_finger()
+    {
+        // P-UI-11 (Solaris R-UI-37; the user accepted docs/lab-compact.html, 2026-12-08): 800 x 480 — a rail of eight
+        // sections, controls a finger's size, a strip that is the control last touched with a fine step either way, and
+        // MOD: sources tapped on and off. No piano (a MIDI keyboard plays it), no right-click, no typing.
+        namespace fs = std::filesystem;
+        const std::string dir = (fs::temp_directory_path() / ("pulsar-lab-compact-" + std::to_string((long)::getpid()))).string();
+        fs::remove_all(dir);
+        Rig r(dir, true);
+        r.settle();
+        auto &f = r.app.lab();
+        assert(r.app.compact() && r.app.width() == 800.0 && r.app.height() == 480.0 && f.compact() && r.inked() > 0.2);
+        auto tap = [&](const artboard::Rect &k) { r.press(k.x + k.w * 0.5, k.y + k.h * 0.5); r.release(k.x + k.w * 0.5, k.y + k.h * 0.5); };
+        // sized for a finger: every key of the rail and the bar, every dial's cell
+        for (const char *id : {"osc1", "osc2", "sub", "filter", "amp", "mod", "macro", "fx"}) assert(f.sectionRect(id).w >= 44.0 && f.sectionRect(id).h >= 44.0 && f.sectionRect(id).bottom() <= 480.5);
+        for (const auto &k : {f.presetStepRect(-1), f.presetStepRect(1), f.saveRect(0), f.saveRect(1), f.voiceRect(), f.nudgeRect(-1), f.nudgeRect(1), f.modRect()}) assert(k.w >= 44.0 && k.h >= 34.0);
+        const auto lvl = f.controlRect("osc1.level");
+        assert(lvl.w >= 80.0 && lvl.h >= 120.0 && lvl.right() <= 800.5 && lvl.bottom() <= 404.5 && f.controlRect("osc1.position").w > 0.0);
+        // a dial dragged up moves the ENGINE, and the strip is that control
+        const double before = r.engine.value("osc1.level");
+        r.engine.set("osc1.level", 0.5);
+        r.settle();
+        r.press(lvl.x + lvl.w * 0.5, lvl.y + 60.0);
+        r.move(lvl.x + lvl.w * 0.5, lvl.y + 20.0);
+        r.release(lvl.x + lvl.w * 0.5, lvl.y + 20.0);
+        r.settle();
+        std::printf("    osc1.level: %.3f, dragged up 40 px: %.3f\n", 0.5, r.engine.value("osc1.level"));
+        assert(std::fabs(r.engine.value("osc1.level") - 0.75) < 1e-6 && f.selected() == "osc1.level" && before != 0.75);
+        // a fine step either way
+        tap(f.nudgeRect(1));
+        assert(std::fabs(r.engine.value("osc1.level") - 0.76) < 1e-6);
+        tap(f.nudgeRect(-1));
+        tap(f.nudgeRect(-1));
+        assert(std::fabs(r.engine.value("osc1.level") - 0.74) < 1e-6);
+        // a section: the filter — its cutoff a slider (its middle is 632 Hz), its type a key
+        tap(f.sectionRect("filter"));
+        assert(f.section() == "filter" && f.controlRect("osc1.level").w <= 0.0);
+        const auto cut = f.controlRect("filter.cutoff");
+        assert(cut.h >= 34.0 && cut.w > 400.0);
+        tap(cut);
+        r.settle();
+        assert(std::fabs(r.engine.value("filter.cutoff") - 632.46) < 5.0 && f.selected() == "filter.cutoff");
+        tap(f.choiceRect("filter.mode", 3));
+        assert(r.engine.value("filter.mode") == 3.0);
+        // MOD: the sheet fades in — caught mid-way — a source tapped moves the control, tapped again it lets go
+        tap(f.modRect());
+        r.frame();
+        r.frame();
+        assert(f.sheetOpen() && f.sheetAmount() > 0.0 && f.sheetAmount() < 1.0);
+        r.settle();
+        assert(f.sheetAmount() == 1.0 && f.toggleRect("env 1").h >= 34.0 && f.toggleRect("pitch").w > 0.0);
+        r.write("pulsar-lab-compact-mod");
+        tap(f.toggleRect("env 1"));
+        r.settle();
+        assert(f.routeCount("filter.cutoff") == 1 && f.equation("filter.cutoff") == "env1*0.40" && r.engine.value("mod1.amount") == 0.4);
+        tap(f.toggleRect("vel"));
+        r.settle();
+        assert(f.routeCount("filter.cutoff") == 2);
+        tap(f.toggleRect("env 1"));
+        r.settle();
+        assert(f.routeCount("filter.cutoff") == 1 && f.equation("filter.cutoff") == "vel*0.40");
+        tap(f.modRect());
+        r.settle();
+        assert(!f.sheetOpen() && f.sheetAmount() == 0.0);
+        // macros: a list of finger-high rows; one more added
+        tap(f.sectionRect("macro"));
+        assert(f.macroCount() == 4 && f.macroBarRect(1).h >= 34.0 && f.addMacroRect().h >= 44.0);
+        tap(f.addMacroRect());
+        r.settle();
+        assert(f.macroCount() == 5 && r.engine.value("macro.count") == 5.0);
+        // the rack: an effect added with no menu, then another; the second moved up by its key
+        tap(f.sectionRect("fx"));
+        assert(f.rack().empty());
+        tap(f.addEffectRect());
+        r.settle();
+        tap(f.addEffectRect());
+        r.settle();
+        assert(f.rack() == (std::vector<std::string>{"dist", "crush"}) && r.engine.value("dist.on") == 1.0);
+        assert(f.rackMoveRect("crush", -1).w >= 40.0 && f.rackSwitchRect("dist").w >= 44.0);
+        tap(f.rackMoveRect("crush", -1));
+        r.settle();
+        assert(f.rack() == (std::vector<std::string>{"crush", "dist"}));
+        tap(f.rackSwitchRect("dist"));
+        r.settle();
+        assert(r.engine.value("dist.on") == 0.0 && f.rack().size() == 2);
+        r.write("pulsar-lab-compact-fx");
+        // presets with no keyboard: a step is the next of the folder; Save on the default never writes over it — it
+        // makes a copy that names itself, and Save then writes over THAT
+        tap(f.presetStepRect(1));
+        r.settle();
+        assert(f.presetName() == "Init"); // the default's folder holds it alone: a step goes nowhere
+        tap(f.saveRect(0));
+        r.settle();
+        assert(f.presetName() == "My Sound 2" && fs::exists(fs::path(dir) / "My Sound 2.slpreset") && f.presetError().empty());
+        r.engine.set("filter.res", 0.33);
+        tap(f.saveRect(0));
+        r.settle();
+        assert(f.presetName() == "My Sound 2" && !fs::exists(fs::path(dir) / "My Sound 2 2.slpreset"));
+        tap(f.sectionRect("osc1"));
+        r.settle();
+        r.write("pulsar-lab-compact");
+        fs::remove_all(dir);
+        pass("the compact layout is the lab's for a finger (P-UI-11): eight sections on a rail; keys and cells finger-sized; a dial moves the engine and the strip steps it finely; the cutoff a slider; MOD taps sources on and off (the sheet caught mid-fade); a macro and effects added with no menu, the rack reordered by a key; presets stepped and saved with no keyboard, the default never written over");
+    }
+
     void test_the_gear_chooses_the_layout_and_the_preset_stays()
     {
         Rig r;
@@ -639,16 +746,10 @@ namespace
         // the computer's keys still play (a keyboard plugged into the small screen's machine)
         assert(r.app.key('a', true) && r.app.held(60));
         r.app.key('a', false);
-        // … and back, from the compact bar's gear
-        auto &c = r.app.compactView();
-        r.click(c.gearRect());
-        r.settle();
-        assert(c.sheet().open() && c.sheet().amount() == 1.0);
-        r.write("pulsar-compact-settings");
-        r.click(c.sheet().layoutKey(1)); // the layout it is in: the sheet shuts, nothing changes
-        assert(r.app.compact() && told.size() == 1);
-        r.click(c.gearRect());
-        r.click(c.sheet().layoutKey(0));
+        // … and back, from the compact bar's "full face" key (P-UI-11: the compact layout is the lab's)
+        auto &lab = r.app.lab();
+        assert(lab.compact() && lab.layoutRect().w >= 44.0 && lab.presetName() == name);
+        r.click(lab.layoutRect());
         assert(!r.app.compact() && r.app.width() == 1170.0 && r.app.height() < 700.0 && told == (std::vector<int>{1, 0}));
         r.resurface();
         r.settle();
@@ -658,13 +759,18 @@ namespace
         const auto key = r.app.keyRect(60);
         r.click(key);
         assert(!r.app.sheet().open() && !r.app.held(60));
-        // a compact screen of another size: the layout scales to it, centred
+        // a compact screen of another size: the layout scales to it — still drawn, a key still found where it is drawn
         r.app.setCompact(true);
         r.app.setSize(1024.0, 600.0);
         r.resurface();
         r.settle();
-        assert(std::fabs(c.scale() - 1.25) < 1e-9 && std::fabs(c.gearRect().right() - (12.0 + 788.0 * 1.25)) < 0.01 && c.tabRect(c.tabCount() - 1).bottom() <= 600.0);
-        r.write("pulsar-compact-1024");
+        assert(r.inked() > 0.3);
+        {
+            const auto k = lab.sectionRect("filter"); // in the design's 800 x 480: at 1.28 on this screen
+            r.press((k.x + k.w * 0.5) * 1.28, (k.y + k.h * 0.5) * 1.28 - 0.0 + (600.0 - 480.0 * 1.28) * 0.5);
+            r.release((k.x + k.w * 0.5) * 1.28, (k.y + k.h * 0.5) * 1.28 + (600.0 - 480.0 * 1.28) * 0.5);
+            assert(lab.section() == "filter");
+        }
         pass("the gear's sheet: Layout — Full / Compact, and the tempo; the app changes size, tells its host, arrives eased; the preset stays; the compact layout scales to a larger screen (P-UI-10)");
     }
 }
@@ -677,9 +783,10 @@ int main()
     test_the_preset_keys_step_through_the_presets();
     test_a_knob_of_the_face_moves_the_engine();
     test_init_save_and_save_as();
-    test_the_compact_layout_is_played_from_a_pad_and_eight_knobs_with_no_keys();
-    test_compact_edit_reaches_every_parameter_a_group_at_a_time();
-    test_compact_presets_are_browsed_and_saved_with_no_keyboard();
+    // test_the_compact_layout_is_played_from_a_pad_and_eight_knobs_with_no_keys(); — retired 2026-12-08 (P-UI-11): the neon compact layout it drove is replaced by the lab's
+    // test_compact_edit_reaches_every_parameter_a_group_at_a_time(); — retired 2026-12-08 (P-UI-11): the neon compact layout it drove is replaced by the lab's
+    // test_compact_presets_are_browsed_and_saved_with_no_keyboard(); — retired 2026-12-08 (P-UI-11): the neon compact layout it drove is replaced by the lab's
+    test_the_compact_layout_is_the_labs_for_a_finger();
     test_the_gear_chooses_the_layout_and_the_preset_stays();
     std::printf("\n%d passed, 0 failed\n", gPassed);
     return 0;

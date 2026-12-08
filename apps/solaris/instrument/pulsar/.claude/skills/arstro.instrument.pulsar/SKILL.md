@@ -61,6 +61,11 @@ R-UI-26, R-UI-30; Pulsar's own `apps/solaris/instrument/pulsar/app/REQUIREMENTS.
   user: an effect twice in the rack, functions in equations, macro names, the Paper tone, per-voice vel/pitch.
   A word drawn on the lab is the table's: add it to `lang/vi.strings` AND as `N_("…")` in the code (two UI tests check).
 
+- **2026-12-08: the compact layout is the lab's** (Solaris R-UI-37, `pulsar --layout compact`): `PulsarLab::setCompact`
+  — a rail of eight sections, a strip with − / + and a MOD sheet. The neon `PulsarCompact` is no longer drawn.
+- **2026-12-08: wavetable presets** — `app/tools/make_wavetable_presets.py` writes 46 (20 Bell `BL …`, 20 Dubstep
+  `DS …`, six more); 227 presets in nine folders. Measure a new one with `pulsar render --preset …` before shipping.
+
 ## Usual changes
 
 - **A sound / preset**: a `.slpreset` (or `tools/make_presets.py`) — judged by the user in the Sound Lab, never called

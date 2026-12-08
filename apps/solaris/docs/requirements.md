@@ -4799,6 +4799,20 @@ the selector's name → `onMenu` list; `DevicePanel::tableAt`, `WindowLayer::tab
 Tests: uiTests `test_a_sound_dropped_on_an_oscillator_becomes_its_table` (the position caught mid-ease, the drop's
 light mid-tween), `test_an_instruments_face_is_an_analog_panel` (the selector's step); frames looked at.
 
+### DR-UI-37 The lab's compact layout (R-UI-37, 2026-12-08)
+
+`PulsarLab::setCompact` / `layoutCompact` / `paintCompact` (the page's larger rects are members a layout sets:
+`mPlot`, `mCutoff`, `mLfoScreen`, `mSync`, `mMacroList`, `mRackList`, `mBrowserR`, `mVoiceSheet`); `paintDial` sizes
+its ring by its cell; hit kinds `Tab`, `Nudge`, `Sheet`, `Toggle`, `RackMove`, `Layout`; `moveInRack`; a list held
+scrolls (`mListDrag`); `renderInto` / `pointerIn` / `wheelIn` for a host with no scene. Standalone:
+`instrument/pulsar/app/PulsarApp` (`mLab`, `bindLab` — the engine's values as a model, made again when one moved; a
+`set` parsed onto the engine; the preset that plays the same in either layout). Tests: the standalone's `appTests.cpp`
+`test_the_compact_layout_is_the_labs_for_a_finger` (every key ≥ 44 px, a dial's cell ≥ 80 × 120; a 40 px drag moves
+the engine 0.5 → 0.75; the fine step; the cutoff's middle 632 Hz; the MOD sheet mid-fade and its taps; a macro and
+effects added, the rack moved by a key; presets with no keyboard), `test_the_gear_chooses_the_layout_and_the_preset_
+stays` (back by "full face"; a 1024 × 600 screen). The neon compact layout's three tests are retired with it
+(`PulsarCompact` is still in the tree for its `LayoutSheet`; it is not drawn).
+
 ### DR-INST-19 A parameter takes the player's name (R-INST-19, 2026-12-08)
 
 `Project.h` `DeviceNode::labels`, `.slp` keys `label.<param>` (`Project.cpp`); `Command.cpp` `K::DeviceLabel`,

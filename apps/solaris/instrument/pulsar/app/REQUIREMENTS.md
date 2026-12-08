@@ -119,3 +119,9 @@ filter and width were then asked for and built — DSP REQ-pulsar-5…8.) FM osc
 (polyphonic) modulation, an envelope or velocity as a matrix source, tempo-synced delay times, MPE, a preset browser with tags, saving a preset from the standalone window (Solaris's `preset save` writes
 the folder Pulsar reads), Windows and macOS hosts, VST3 factory programs inside the plugin (a host's own preset
 system stores its state).
+
+- **P-UI-11 The compact layout is the lab's** ✅ (user request, 2026-12-08: a compact design for a small touch screen,
+  accepted on `docs/lab-compact.html` — *"implement it"*). **AMENDS P-UI-10:** `--layout compact` draws the lab face's
+  compact layout (Solaris R-UI-37) in the neon compact layout's place — a rail of eight sections, finger-sized cells,
+  a strip with a fine step and a MOD sheet; "full face" in its bar goes back to the full window. The preset that
+  plays is the same in either layout. Still no piano on it (P-UI-10: a MIDI keyboard plays it).

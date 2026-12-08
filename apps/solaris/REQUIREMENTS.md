@@ -2093,6 +2093,16 @@ a process is the host's (law 12).
   the pointer's on every event, but the SONG is told a frame at most (33 ms): the newest value only, and where the
   hand lets go — the face's own time is never the service's (design rule R2); a control's routes are read once a
   bind, not once a frame.
+- **R-UI-37 The lab's compact layout, for a small touch screen** ✅ (DR-UI-37) (user request, 2026-12-08: *"also make
+  me a compact design for small touch screen"*, then of the page *"it need to be more clean, no unwanted space"*, then
+  *"implement it"* — `instrument/pulsar/docs/lab-compact.html`). The same face in a second layout, 800 × 480, scaled to
+  the screen it is given: a RAIL of eight sections in the signal's order (OSC 1, OSC 2, SUB, FILTER, AMP, MOD, MACRO,
+  FX) shows one at a time, each a grid of cells that fills its area (a dial's ring grows with its cell; a key 44 px, a
+  slider 32 – 36); a STRIP under it is 06 Control — the control last touched, − and + a fine step, and MOD, which
+  fades in a sheet of sources to tap on or off (each route's amount a bar on it). No right-click, no dragged source,
+  no typing: a rack row is moved by its ▲ ▼, an effect added is the next not in the rack, Save on the default or a
+  shipped preset makes a copy that names itself ("My Sound 2"). A list under a finger scrolls with it and settles on a
+  row. Pulsar's standalone app draws it for `--layout compact` (its P-UI-11, in the neon compact layout's place).
 - **R-UI-18 Small things the frames showed** (UI audit from rendered frames, 2026-11-17). (a) The
   Settings sheet is `min(900, the window − 64)` wide and `min(700, the window − 64)` high (it was a
   fixed 720 × 520, which cut its rows' hints off with the window's room unused); a hint that still

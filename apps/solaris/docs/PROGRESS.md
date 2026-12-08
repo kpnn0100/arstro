@@ -17,6 +17,12 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-08 (the lab's compact layout; wavetable presets).** `[x]` R-UI-37 (the user accepted the page and asked
+for it built): `pulsar --layout compact` is the lab face at 800 × 480 — a rail of sections, finger-sized cells, a strip
+with a fine step and a MOD sheet of sources to tap. `[x]` 46 presets made of wavetables (user request: "especially
+bell and dubstep bass"): 20 in a new folder Bell, 20 in Dubstep, six more; every one rendered and its level measured;
+none judged by ear. `[!]` UNVERIFIED: on a real touch panel; by ear. NEXT: the user's test.
+
 **2026-12-08 (the lab: sheets over the page, macro names, eased lists, a light drag).** `[x]` R-UI-36b, R-INST-19
 (user request): the page stays drawn under the browser and the voice sheet; `device label` and a macro's name typed;
 the lists' rows eased; a held control told to the song a frame at most. A COMPACT design for a small touch screen is

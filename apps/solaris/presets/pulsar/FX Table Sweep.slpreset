@@ -1,0 +1,27 @@
+arstro-preset = 1
+type = pulsar
+name = FX Table Sweep
+category = FX
+; a riser that is a table being walked: hold a note and LFO 1 climbs it over four bars
+osc1.wave = fold
+osc1.position = 0.0
+osc1.unison = 5
+osc1.detune = 0.3
+osc1.level = 0.8
+filter.mode = highpass 12
+filter.cutoff = 200
+amp.attack = 1500
+amp.sustain = 1
+amp.release = 400
+lfo1.shape = saw up
+lfo1.sync = 4 bars
+mod1.source = lfo 1
+mod1.dest = osc1.position
+mod1.amount = 1.0
+mod2.source = lfo 1
+mod2.dest = filter.cutoff
+mod2.amount = 0.4
+reverb.on = on
+reverb.mix = 0.35
+width.on = on
+volume = -13

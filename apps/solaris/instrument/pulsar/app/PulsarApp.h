@@ -13,6 +13,7 @@
 #include "InstrumentEditor.h"
 #include "PulsarCompact.h"
 #include "pulsar/face/PulsarDeck.h"
+#include "pulsar/face/PulsarLab.h"
 #include <array>
 #include <functional>
 #include <memory>
@@ -61,6 +62,8 @@ namespace pulsar
         void setCompact(bool compact);
         std::function<void(bool compact)> onLayout;
         PulsarCompact &compactView() { return *mCompactView; }
+        /** P-UI-11: the compact layout IS the lab face's compact one (Solaris R-UI-37) — drawn and driven directly. */
+        solaris_ui::PulsarLab &lab() { return *mLab; }
         artboard::Rect gearRect() const;                 // the full window's gear
         LayoutSheet &sheet() { return mCompact ? mCompactView->sheet() : mSheet; }
         double layoutAmount() const { return mLayoutFade.value(); }   // LIVE: a layout arriving
@@ -117,6 +120,9 @@ namespace pulsar
         std::unique_ptr<solaris_ui::InstrumentEditor> mEditor;
         std::unique_ptr<solaris_ui::PulsarDeck> mDeck;
         std::unique_ptr<PulsarCompact> mCompactView;
+        std::unique_ptr<solaris_ui::PulsarLab> mLab;
+        std::vector<double> mLabValues; // what the lab was last bound to
+        void bindLab();
         LayoutSheet mSheet;
         bool mCompact = false;
         double mFullW = 1170.0, mFullH = 780.0;

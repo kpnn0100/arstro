@@ -1,0 +1,26 @@
+arstro-preset = 1
+type = pulsar
+name = PL Table Pluck
+category = Pluck
+; a pluck whose colour is the table's: struck bright, the envelope walks it back
+osc1.wave = sync
+osc1.position = 0.1
+osc1.posenv = 0.6
+osc1.level = 0.8
+osc1.unison = 3
+osc1.detune = 0.12
+filter.mode = lowpass 24
+filter.cutoff = 1400
+filter.env = 3.2
+fenv.attack = 0
+fenv.decay = 220
+fenv.sustain = 0
+amp.attack = 0
+amp.decay = 380
+amp.sustain = 0
+amp.release = 300
+delay.on = on
+delay.mix = 0.2
+reverb.on = on
+reverb.mix = 0.2
+volume = -10

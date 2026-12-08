@@ -776,3 +776,11 @@
 "save as" = "lưu thành";
 "Init is the default: save under another name" = "Init là mẫu gốc: hãy lưu với tên khác";
 "a factory preset has that name: save under another" = "đã có mẫu mặc định mang tên đó: hãy lưu với tên khác";
+"OSC 1" = "OSC 1";
+"OSC 2" = "OSC 2";
+"MOD" = "MOD";
+"MACRO" = "MACRO";
+"FX" = "FX";
+"full face" = "bản đầy đủ";
+"nothing moves it yet: tap MOD" = "chưa có gì điều khiển nó: chạm MOD";
+"WHAT MOVES {1}: TAP A SOURCE ON OR OFF" = "CÁI GÌ ĐIỀU KHIỂN {1}: CHẠM MỘT NGUỒN ĐỂ BẬT HOẶC TẮT";

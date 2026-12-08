@@ -4163,13 +4163,13 @@ static void test_the_shipped_presets_load()
     std::map<std::string, int> filed;
     for (const auto &x : r.svc.model().presets)
         if (x.type == "pulsar" && x.name != "Init") ++filed[x.category];
-    for (const char *c : {"Bass", "Lead", "Pad", "Pluck", "Keys", "Chords", "FX"})
+    for (const char *c : {"Bass", "Lead", "Pad", "Pluck", "Keys", "Chords", "FX", "Bell", "Dubstep"}) // (Bell, Dubstep: the wavetable presets, 2026-12-08)
     {
         if (filed[c] < 20) std::printf("    %s: %d\n", c, filed[c]);
         assert(filed[c] >= 20);
     }
-    assert(filed.size() == 7);
-    pass("the shipped presets (R-PRESET-1): every one loads onto a device of its type; Pulsar's in seven feature folders, twenty or more each");
+    assert(filed.size() == 9);
+    pass("the shipped presets (R-PRESET-1): every one loads onto a device of its type; Pulsar's in nine feature folders, twenty or more each");
 }
 
 static void test_templates_start_songs()

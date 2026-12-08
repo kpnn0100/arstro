@@ -1,6 +1,7 @@
 #include "PulsarApp.h"
 #include "Theme.h"
 #include "widgets/AnalogFace.h"
+#include "RegistryModel.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -109,12 +110,57 @@ namespace pulsar
         mFullH = h;
         mCompactView = std::make_unique<PulsarCompact>(engine, *mDeck);
         mCompactView->onLayout = [this](bool c) { setCompact(c); };
+        {
+            // P-UI-11: the compact layout — the lab face's, on this engine: a `set` is the engine's, a preset the host's
+            solaris_ui::PulsarLabHost h;
+            h.set = [this](const std::string &assignments) {
+                std::string word;
+                bool quote = false;
+                auto apply = [&] {
+                    const auto eq = word.find('=');
+                    if (eq != std::string::npos)
+                    {
+                        std::string value = word.substr(eq + 1);
+                        if (value.size() >= 2 && value.front() == '"' && value.back() == '"') value = value.substr(1, value.size() - 2);
+                        const int i = mEngine.type().paramIndex(word.substr(0, eq));
+                        double v = 0.0;
+                        if (i >= 0 && paramFromText(mEngine.type().params[(size_t)i], value, v)) mEngine.set(i, v);
+                    }
+                    word.clear();
+                };
+                for (char ch : assignments)
+                {
+                    if (ch == '"') quote = !quote;
+                    if (ch == ' ' && !quote) apply();
+                    else word.push_back(ch);
+                }
+                apply();
+            };
+            mLab = std::make_unique<solaris_ui::PulsarLab>(std::move(h));
+            mLab->setCompact(true);
+            mLab->setPresets(mHost.get());
+            mLab->onFullLayout = [this] { setCompact(false); };
+            bindLab();
+        }
         mCompact = compact;
         preferredSize(w, h);
         setSize(w, h);
     }
 
     PulsarApp::~PulsarApp() = default;
+
+    void PulsarApp::bindLab()
+    {
+        // the lab draws from a model: the engine's values as one — made again only when a value moved
+        const DeviceType &t = mEngine.type();
+        std::vector<double> v((size_t)t.params.size());
+        for (int i = 0; i < (int)v.size(); ++i) v[(size_t)i] = mEngine.value(i);
+        if (v == mLabValues) return;
+        mLabValues = v;
+        solaris::DeviceModel m = solaris::deviceModelOf(t, v);
+        m.id = "pulsar";
+        mLab->bind(m);
+    }
 
     void PulsarApp::preferredSize(double &w, double &h)
     {
@@ -128,6 +174,11 @@ namespace pulsar
         mSheet.setOpen(false);
         mCompactView->sheet().setOpen(false);
         if (compact == mCompact) return;
+        // one instrument, two layouts: the preset that plays is the same in either
+        if (compact) mLab->setPresetName(mDeck->presetName());
+        else if (mLab->presetName() != mDeck->presetName())
+            for (int i = 0; i < (int)mDeck->presetList().size(); ++i)
+                if (mDeck->presetList()[(size_t)i].name == mLab->presetName()) { mDeck->reloadPresets(); mDeck->loadPreset(i); break; }
         mCompact = compact;
         double w = 0, h = 0;
         preferredSize(w, h);
@@ -171,7 +222,12 @@ namespace pulsar
     void PulsarApp::pointer(int kind, double x, double y, int button, double timeMs, bool shift, bool ctrl)
     {
         mNowMs = timeMs;
-        if (mCompact) { mCompactView->pointer(kind, x, y, button, timeMs); return; }
+        if (mCompact)
+        {
+            mLab->pointerIn(kind, x, y, button, mW, mH, timeMs);
+            bindLab();
+            return;
+        }
         place();
         if (kind == 0 && button == 0)
         {
@@ -197,7 +253,7 @@ namespace pulsar
 
     void PulsarApp::wheel(double x, double y, double notches, double timeMs)
     {
-        if (mCompact) { mCompactView->wheel(x, y, notches); return; }
+        if (mCompact) { mLab->wheelIn(x, y, notches, mW, mH); return; }
         if (mDeck->wheel(x, y, notches)) return;
         if (y < editorH()) mEditor->wheel(x, y, notches, timeMs);
     }
@@ -216,7 +272,11 @@ namespace pulsar
             t.fillPath();
             t.pushLayer(a);
         }
-        if (mCompact) mCompactView->render(t, nowMs);
+        if (mCompact)
+        {
+            bindLab();
+            mLab->renderInto(t, mW, mH, nowMs);
+        }
         else
         {
             place();

@@ -1,0 +1,27 @@
+arstro-preset = 1
+type = pulsar
+name = LD Vocal Lead
+category = Lead
+; a lead that sings a vowel: the formant table, the mod wheel's vibrato, MACRO 1 the vowel
+osc1.wave = formant
+osc1.position = 0.3
+osc1.level = 0.8
+osc2.wave = saw
+osc2.level = 0.3
+osc2.unison = 3
+voice.mode = legato
+voice.glide = 60
+filter.mode = lowpass 12
+filter.cutoff = 5200
+amp.attack = 8
+amp.sustain = 0.9
+amp.release = 220
+mod1.source = macro 1
+mod1.dest = osc1.position
+mod1.amount = 0.6
+vibrato.depth = 0.4
+delay.on = on
+delay.mix = 0.18
+reverb.on = on
+reverb.mix = 0.22
+volume = -11

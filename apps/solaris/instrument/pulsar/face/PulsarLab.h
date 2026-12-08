@@ -52,6 +52,31 @@ namespace solaris_ui
         static constexpr double kTurnPx = 160.0;            // a drag this far is the whole turn; Shift is five times finer
 
         explicit PulsarLab(PulsarLabHost host);
+        // ── R-UI-37: the COMPACT layout — the same instrument for a small touch screen (800 × 480): one SECTION at a
+        //    time from a rail in the signal's order, controls a finger's size, and a strip under them that is 06 Control:
+        //    the control last touched, a fine step either way, and MOD — a sheet of sources to tap on or off, each with
+        //    its amount. No right-click, no dragged source, no typing: the same routes, written by taps. Set once.
+        static constexpr double kCompactW = 800.0, kCompactH = 480.0;
+        void setCompact(bool compact);
+        bool compact() const { return mCompact; }
+        double designW() const { return mCompact ? kCompactW : kW; }
+        double designH() const { return mCompact ? kCompactH : kH; }
+        std::string section() const { return mTab; }                  // osc1 · osc2 · sub · filter · amp · mod · macro · fx
+        void showSection(const std::string &id);
+        artboard::Rect sectionRect(const std::string &id) const;      // its key on the rail
+        artboard::Rect nudgeRect(int dir) const;
+        artboard::Rect modRect() const;                               // the strip's MOD key
+        bool sheetOpen() const { return mSheetOn; }
+        double sheetAmount() const { return mSheet.value(); }          // LIVE
+        artboard::Rect toggleRect(const std::string &source) const;   // a source's chip on the sheet
+        artboard::Rect rackMoveRect(const std::string &slot, int dir) const;
+        artboard::Rect layoutRect() const;                            // back to the full face (a host that has one)
+        std::function<void()> onFullLayout;
+        /** A host with no scene of its own (the standalone app) draws and drives the face directly: the whole face
+         *  scaled into `w` × `h`, a pointer by kind (0 press · 1 move · 2 release) in that host's coordinates. */
+        void renderInto(artboard::IRenderTarget &t, double w, double h, double nowMs);
+        void pointerIn(int kind, double x, double y, int button, double w, double h, double timeMs);
+        void wheelIn(double x, double y, double notches, double w, double h);
         /** Where its presets come from and go (Solaris's: `preset load` / `preset save`); none: the bar says so. */
         void setPresets(PulsarHost *presets) { mPresetHost = presets; reloadPresets(); }
         void reloadPresets();
@@ -60,6 +85,8 @@ namespace solaris_ui
         //    the order the browser lists it, and stops at its ends. Save writes over the user's own; the default and a
         //    shipped preset are never written over — Save is Save As for them, and Save As refuses their names.
         std::string presetName() const { return mPresetName; }
+        /** What plays was chosen elsewhere (a host's other layout): shown, and found in the list by its name. */
+        void setPresetName(const std::string &name) { mPreset = -1; mPresetName = name; mPresetError.clear(); reloadPresets(); }
         std::string presetError() const { return mPresetError; }
         artboard::Rect presetStepRect(int dir) const;
         artboard::Rect presetNameRect() const;
@@ -136,7 +163,8 @@ namespace solaris_ui
         struct Hit
         {
             enum Kind { Dial, Slider, Step, Name, Choice, EnvTab, LfoTab, Chip, MacroBar, AddMacro, LfoScreen, Sync, RackRow, RackSwitch, RackRemove,
-                        AddEffect, TermBar, TermRemove, Equation, Help, Voice, Presets, PresetStep, Save, SaveAs, Folder, PresetRow, MacroName } kind;
+                        AddEffect, TermBar, TermRemove, Equation, Help, Voice, Presets, PresetStep, Save, SaveAs, Folder, PresetRow, MacroName,
+                        Tab, Nudge, Sheet, Toggle, RackMove, Layout } kind;
             artboard::Rect r;
             artboard::Rect clip{};   // a row of a list that scrolls: drawn and taken only inside this (empty: everywhere)
             std::string a;      // a parameter, a source, a slot
@@ -154,6 +182,9 @@ namespace solaris_ui
         bool routable(const std::string &param) const;
         void route(const std::string &param, const std::string &source);         // the first free slot, one line
         void layout();
+        void layoutCompact();
+        void paintCompact(artboard::IRenderTarget &t) const;
+        void moveInRack(const std::string &slot, const std::string &before, bool after);
         void add(Hit::Kind k, const artboard::Rect &r, const std::string &a = std::string(), int i = 0, const artboard::Rect &clip = artboard::Rect{})
         {
             Hit h{k, r, {}, a, i};
@@ -182,6 +213,11 @@ namespace solaris_ui
         void paintVoice(artboard::IRenderTarget &t) const;
         std::vector<artboard::Point> lfoPoints(int k) const;
 
+        // where the page's larger things are — the LAYOUT's (the lab's page, or the compact one's section)
+        artboard::Rect mPlot{532.0, 72.0, 296.0, 78.0}, mCutoff{532.0, 150.0, 296.0, 16.0}, mLfoScreen{852.0, 242.0, 234.0, 92.0}, mSync{1094.0, 320.0, 74.0, 14.0};
+        artboard::Rect mMacroList{852.0, 362.0, 316.0, 84.0}, mRackList{0.0, 482.0, 250.0, 154.0}, mBrowserR{268.0, 37.0, 430.0, 312.0}, mVoiceSheet{300.0, 46.0, 580.0, 262.0};
+        artboard::Rect mPrev{268.0, 7.0, 24.0, 26.0}, mName{292.0, 7.0, 176.0, 26.0}, mNext{468.0, 7.0, 24.0, 26.0}, mSaveR{500.0, 7.0, 48.0, 26.0}, mSaveAsR{552.0, 7.0, 64.0, 26.0};
+        double mMacroRowH = 21.0, mRackRowH = 22.0, mFolderW = 150.0, mBrowseRow = 22.0;
         PulsarLabHost mHost;
         PulsarHost *mPresetHost = nullptr;
         std::vector<PulsarPreset> mPresets;
@@ -202,6 +238,17 @@ namespace solaris_ui
         std::map<std::string, std::vector<Term>> mRoutes; // the routes by what they move — read once a bind, not a frame
         std::map<std::string, std::string> mLabels;   // R-INST-19: the player's names (a macro's)
         Scroll mMacroS, mRackS, mPresetS;
+        bool mCompact = false, mSheetOn = false;
+        std::string mTab = "osc1";
+        artboard::AnimatedProperty mSheet{0.0};
+        artboard::Rect mSheetR{};
+        Scroll *mListDrag = nullptr;                  // a list held by a finger: it scrolls with it
+        double mListDragY = 0.0, mListDragAt = 0.0, mListRowH = 1.0;
+        bool mListMoved = false;
+        // the direct driver's state (renderInto / pointerIn)
+        bool mDown = false, mMoved = false;
+        artboard::Point mDownAt{};
+        double mLastClickMs = -1e9;
         std::string mPending;                         // a drag's newest line, not sent yet
         double mSentAt = -1e9;
         std::string mSel = "filter.cutoff", mFxSel, mEqError, mLastChanged;
