@@ -7648,6 +7648,49 @@ static void test_a_sound_becomes_a_devices_wavetable_kept_in_the_song()
     std::puts("[PASS] a sound becomes a device's wavetable (R-INST-18): its note found and cut into cycles, a table file as it is, a sound with no note refused; kept IN the song and a preset — the same render with the files gone; one edit, undone; a song from before Pulsar's oscillators were tables migrated at open, said, once");
 }
 
+static void test_a_parameter_takes_the_players_name()
+{
+    // R-INST-19: `device label` — a name of the player's own for a parameter (a Pulsar macro), the device's: in the
+    // song, the model and a preset; refused for no such parameter or too long; no name takes it away; one undo step
+    Run r;
+    const std::string song = freshSong("label");
+    r.ok("project new " + song + " --bpm 120");
+    r.ok("clip add --instrument pulsar --at 0 --length 4");
+    auto labels = [](const SolarisService &svc) {
+        for (const auto &st : svc.model().strips)
+            for (const auto &dv : st.devices)
+                if (dv.id == "dv_1") return dv.labels;
+        return std::vector<std::pair<std::string, std::string>>();
+    };
+    assert(labels(r.svc).empty());
+    const int undo = r.svc.model().undoDepth;
+    assert(contains(r.no("device label dv_1 macro.99 X"), "has no parameter `macro.99`"));
+    assert(contains(r.no("device label dv_1 macro.1 \"a name that is far too long to fit\""), "at most 24 characters"));
+    assert(contains(r.no("device label dv_9 macro.1 X"), "no device"));
+    r.ok("device label dv_1 macro.1 \"Big Brightness\"");
+    r.ok("device label dv_1 macro.2 Motion");
+    assert(r.svc.model().undoDepth == undo + 2 && labels(r.svc).size() == 2 && labels(r.svc)[0].first == "macro.1" && labels(r.svc)[0].second == "Big Brightness");
+    r.ok("device label dv_1 macro.1 Bright");                       // named again: the one name
+    assert(labels(r.svc).size() == 2);
+    r.ok("project save");
+    {
+        Run q;
+        q.ok("project open " + song);
+        const auto l = labels(q.svc);
+        assert(l.size() == 2 && ((l[0].first == "macro.1" && l[0].second == "Bright") || (l[1].first == "macro.1" && l[1].second == "Bright")));
+    }
+    r.ok("preset save dv_1 \"Label Test\" --replace");
+    r.ok("device label dv_1 macro.2");                              // no name: taken away
+    assert(labels(r.svc).size() == 1 && r.ok("get dv_1.macro.2") == "0.0\n"); // the parameter itself is as it was
+    r.ok("undo");
+    assert(labels(r.svc).size() == 2);
+    r.ok("preset load dv_1 Init");
+    assert(labels(r.svc).empty());
+    r.ok("preset load dv_1 \"Label Test\"");
+    assert(labels(r.svc).size() == 2);
+    std::puts("[PASS] a parameter takes the player's name (R-INST-19): `device label` — kept in the song, the model and a preset; no such parameter and a name too long refused; no name takes it away; undone");
+}
+
 static void test_delivery_formats()
 {
     // R-EXPORT-1: the format by the extension (or --format), the song rendered AT --rate, integer depths dithered onto
@@ -7907,6 +7950,7 @@ int main()
     test_a_song_from_before_tracks_adopts_them();
     test_latency_is_compensated_and_a_render_starts_on_the_beat();
     test_delivery_formats();
+    test_a_parameter_takes_the_players_name();
     test_a_sound_becomes_a_devices_wavetable_kept_in_the_song();
     test_forward_is_processing_order_and_moves_renumber();
     test_lanes_are_reordered();

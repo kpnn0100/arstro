@@ -5116,15 +5116,49 @@ static void test_pulsars_face_is_the_lab()
     {
         // the list shows four rows: the wheel brings the fifth — "+ Add macro" — into it
         const artboard::Rect m1 = at(f->macroBarRect(1));
-        assert(f->addMacroRect().w <= 0.0);
+        assert(f->addMacroRect().w <= 0.0 && f->macroScroll() == 0.0);
         r.app->wheel(cx(m1), cy(m1), 1.0, false, false, false);
+        r.frame();
+        r.frame();
+        if (f->macroScroll() == 0.0) { r.app->wheel(cx(m1), cy(m1), -2.0, false, false, false); r.frame(); r.frame(); }
+        assert(f->macroScroll() > 0.0 && f->macroScroll() < 1.0);   // R-UI-36b: the rows EASE a row on — caught mid-way
         r.settle();
-        if (f->addMacroRect().w <= 0.0) { r.app->wheel(cx(m1), cy(m1), -2.0, false, false, false); r.settle(); }
+        assert(f->macroScroll() == 1.0);
     }
     assert(f->addMacroRect().w > 0.0);
     r.click(at(f->addMacroRect()));
     r.settle();
     assert(sentLine(r, "set dv_1.macro.count=5") && f->macroCount() == 5);
+    // R-INST-19: a macro's name tapped is typed — ONE `device label` line, the name the song's
+    assert(f->macroName(2) == "macro 2" && f->macroNameRect(2).w > 0.0);
+    r.click(at(f->macroNameRect(2)));
+    r.settle();
+    assert(r.app->menu().isRenaming());
+    {
+        artboard::KeyEvent typed;
+        typed.type = artboard::KeyEvent::Type::Text;
+        typed.text = "Brightness";
+        r.app->key(typed);
+        r.key(13);
+        r.settle();
+    }
+    assert(sentLine(r, "device label dv_1 macro.2 \"Brightness\"") && f->macroName(2) == "Brightness");
+    // R-UI-36b: a held control is the pointer's at once, and the SONG hears of it a frame at most — many moves between
+    // two frames are one line (the newest), and letting go sends where it was let go
+    {
+        const artboard::Rect bl = at(f->controlRect("osc2.blend"));
+        r.app->pointer(0, cx(bl), bl.y + 20.0, 0, r.now);
+        r.frame();
+        r.frame();
+        r.frame();
+        const size_t before = r.sent.size();
+        for (int k = 1; k <= 12; ++k) r.app->pointer(1, cx(bl), bl.y + 20.0 - 2.0 * k, 0, r.now); // twelve moves, no frame between
+        const double shown = f->shownPos("osc2.blend");
+        assert(r.sent.size() <= before + 1 && std::fabs(shown - (0.5 + 24.0 / Lab::kTurnPx)) < 1e-9); // the dial is at the pointer NOW
+        r.app->pointer(2, cx(bl), bl.y - 4.0, 0, r.now);
+        r.settle();
+        assert(r.sent.size() <= before + 2 && r.sent.back().rfind("set dv_1.osc2.blend=0.65", 0) == 0);
+    }
     // the rack: empty; two effects put in from a shell are listed in the signal's order; the switch is one line
     assert(f->rack().empty() && f->addEffectRect().w > 0.0);
     r.cmd("set dv_1.reverb.rack=on dv_1.reverb.on=on dv_1.dist.rack=on dv_1.dist.on=on");
@@ -5169,7 +5203,7 @@ static void test_pulsars_face_is_the_lab()
     assert(f->helpAmount() == 0.0);
     r.click(at(f->voiceRect()));
     r.settle();
-    assert(f->voiceAmount() == 1.0 && f->controlRect("voice.glide").w > 0.0 && f->controlRect("osc1.level").w <= 0.0);
+    assert(f->voiceAmount() == 1.0 && f->controlRect("voice.glide").w > 0.0 && f->controlRect("osc1.level").w > 0.0); // the page stays under the sheet
     r.write(r.dir + "/pulsar-lab-voice.png");
     r.click(at(f->voiceRect()));
     r.settle();
@@ -5190,7 +5224,13 @@ static void test_pulsars_face_is_the_lab()
     assert(std::is_sorted(in.begin(), in.end()));                     // by name: the order a step walks
     r.click(at(f->folderRect(folder)));
     r.settle();
-    assert(f->folder() == folder && f->presetRowRect(in[0]).w > 0.0 && f->controlRect("osc1.level").w <= 0.0); // nothing under it answers
+    assert(f->folder() == folder && f->presetRowRect(in[0]).w > 0.0);
+    // the page stays under the browser — its controls drawn where they were — and nothing under it answers
+    assert(f->controlRect("osc1.level").w > 0.0 && f->selected() != "sub.noise");
+    {
+        const artboard::Rect under = at(f->controlRect("sub.noise")); // (beside the browser, on the page)
+        assert(under.w > 0.0);
+    }
     r.click(at(f->presetRowRect(in[0])));
     r.settle();
     assert(sentLine(r, "preset load dv_1 \"" + in[0] + "\"") && f->presetName() == in[0] && !f->browserOpen() && f->browserAmount() == 0.0);

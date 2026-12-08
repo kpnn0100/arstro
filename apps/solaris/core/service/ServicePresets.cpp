@@ -128,6 +128,7 @@ namespace solaris
             node->params.clear();
             node->sample.clear();
             node->tables.clear();
+            node->labels.clear();
             changed("device.preset", dv);
             return true;
         }
@@ -152,10 +153,12 @@ namespace solaris
         node->params.clear();
         node->sample.clear();
         node->tables.clear();
+        node->labels.clear();
         if (const DeviceType *t = DeviceRegistry::find(type); t && t->migrate) t->migrate(values); // REQ-device-17: a preset written before
         std::string stored;
         for (const auto &kv : values)
-            if (kv.first.rfind("table.", 0) == 0)
+            if (kv.first.rfind("label.", 0) == 0 && kv.first.size() > 6) node->labels.emplace_back(kv.first.substr(6), kv.second); // R-INST-19
+            else if (kv.first.rfind("table.", 0) == 0)
             {
                 // R-INST-18: the preset's own wavetable — table.<name>, table.<name>.name, table.<name>.hz
                 std::string tname = kv.first.substr(6), field;
@@ -226,6 +229,7 @@ namespace solaris
         f << "arstro-preset = 1\ntype = " << node->type << "\nname = " << name << "\n";
         for (const auto &kv : node->params) f << kv.first << " = " << kv.second << "\n";
         if (!node->sample.empty()) f << "sample = " << resolvePath(node->sample) << "\n";
+        for (const auto &kv : node->labels) f << "label." << kv.first << " = " << kv.second << "\n"; // R-INST-19: its names go with it
         for (const auto &tb : node->tables) // R-INST-18: its wavetables go with it — the cycles, never a path
             if (tb.data && !tb.data->empty())
             {

@@ -280,6 +280,23 @@ namespace solaris
         case K::DeviceTable:
             ok = deviceTable(c, err);
             break;
+        case K::DeviceLabel:
+        {
+            // R-INST-19: the player's name for a parameter — the device's, in the song
+            DeviceNode *d = mProject.device(c.args[0]);
+            const DeviceType *t = d ? DeviceRegistry::find(d->type) : nullptr;
+            if (!d) { err = "no device `" + c.args[0] + "`"; ok = false; break; }
+            if (!t || t->paramIndex(c.args[1]) < 0) { err = c.args[0] + " (" + d->type + ") has no parameter `" + c.args[1] + "`"; ok = false; break; }
+            std::string name = c.args.size() > 2 ? c.args[2] : std::string();
+            const auto a = name.find_first_not_of(' '), b = name.find_last_not_of(' ');
+            name = a == std::string::npos ? std::string() : name.substr(a, b - a + 1);
+            if (name.size() > 24) { err = "a name is at most 24 characters, got " + std::to_string(name.size()); ok = false; break; }
+            d->labels.erase(std::remove_if(d->labels.begin(), d->labels.end(), [&](const std::pair<std::string, std::string> &e) { return e.first == c.args[1]; }), d->labels.end());
+            if (!name.empty()) d->labels.emplace_back(c.args[1], name);
+            changed("device.label", c.args[0]);
+            ok = true;
+            break;
+        }
         case K::DeviceRecipes:
         {
             // R-INST-17: the drums a shell may ask for by name

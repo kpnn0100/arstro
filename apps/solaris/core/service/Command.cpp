@@ -527,6 +527,10 @@ namespace solaris
              "most 256, spread over the sound); a sound with no clear note is refused. The cycles are kept IN the song — no "
              "file is needed after — and the oscillator's wave becomes `user`. ONE edit. `--clear` takes the table away. "
              "Prints `<table>: <frames> frames` and the note found.", "R-INST-18"},
+            {K::DeviceLabel, "device label", "<dv> <param> [<name>]", 2, 3, {},
+             "Give one of a device's parameters a name of the player's own (R-INST-19) — a Pulsar macro called \"Brightness\": "
+             "kept with the device in the song and in a preset saved from it, shown where a face shows that parameter. At "
+             "most 24 characters; no name takes it away. The parameter itself, its address and its value do not change.", "R-INST-19"},
             {K::MapAdd, "map add", "<cc> <address>", 2, 2, {},
              "Bind a MIDI control — `<n>` (0–127, on any channel) or `<ch>/<n>` (on channel 1–16) — to a number a formula can "
              "drive (R-CTRL-1): moved, it sets it over its travel (a gain by the fader law, a device parameter by its taper). One "

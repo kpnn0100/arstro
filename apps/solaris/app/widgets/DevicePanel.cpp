@@ -308,6 +308,9 @@ namespace solaris_ui
                 return std::vector<cosmo_v2::ContextMenu::Item>();
             };
             h.presets = [this](Point world) { openPresets(world); };
+            h.label = [this](const std::string &param, const std::string &name) {
+                if (onCommand) onCommand("device label " + mDevice + " " + param + (name.empty() ? std::string() : " \"" + name + "\"")); // R-INST-19: ONE line
+            };
             mLab = std::make_shared<PulsarLab>(std::move(h));
             mPulsarHost = std::make_shared<SolarisPulsarHost>(*this); // its presets: `preset load` / `preset save` (R-PRESET-1, -4)
             mLab->setPresets(mPulsarHost.get());
@@ -427,8 +430,7 @@ namespace solaris_ui
         if (mFace) mFace->bind(*d, m.bindings);
         if (mLab)
         {
-            mLab->bind(*d, m.bindings);
-            mLab->reloadPresets(); // the model's list, as it stands (a save, a folder read again)
+            mLab->bind(*d, m.bindings); // (its presets it reads when they are asked for: the browser, a step, a save)
         }
         mBody->lastChanged = d->lastChanged;
         for (auto &r : mBody->rows)

@@ -4799,6 +4799,13 @@ the selector's name → `onMenu` list; `DevicePanel::tableAt`, `WindowLayer::tab
 Tests: uiTests `test_a_sound_dropped_on_an_oscillator_becomes_its_table` (the position caught mid-ease, the drop's
 light mid-tween), `test_an_instruments_face_is_an_analog_panel` (the selector's step); frames looked at.
 
+### DR-INST-19 A parameter takes the player's name (R-INST-19, 2026-12-08)
+
+`Project.h` `DeviceNode::labels`, `.slp` keys `label.<param>` (`Project.cpp`); `Command.cpp` `K::DeviceLabel`,
+`SolarisService.cpp` `dispatch` (no such parameter, more than 24 characters: refused); `AppModel.h`
+`DeviceModel::labels`, `AppModelCodec.cpp`; `ServicePresets.cpp` (saved, loaded, cleared by Init). Test: serviceTests
+`test_a_parameter_takes_the_players_name`.
+
 ### DR-UI-36 Pulsar's lab face (R-UI-36, 2026-12-08)
 
 `instrument/pulsar/face/PulsarLab.{h,cpp}` — a Segment behind `PulsarLabHost` (set / menu / ask / more / presets), built
@@ -4825,6 +4832,14 @@ answer). `DevicePanel::layout` scales the face by min(1, W / 1180, bodyH / 640);
 window to the layer each frame. Test: `test_pulsars_face_is_the_lab` — the browser mid-fade, a row's line, a step
 forward and back and none past the folder's first, Save on a shipped preset asking a name, the refusals, Save As then
 Save (`--replace`), and in a 1000 × 620 app the face at 0.823, 971 × 527, whole inside, a control still found.
+
+**R-UI-36b (2026-12-08).** `PulsarLab::layout` lists the PAGE's hits always (`mHits`, the top bar's first) and a
+sheet's into `mOver`; `hitAt` gives a sheet's while one is open. `Scroll` (`to`, eased `at`) for the three lists, rows
+placed by `at` and clipped (`Hit::clip`). `queue` / `flush` / `kSendMs`: a drag's line sent from `advance`, the newest
+only, flushed on release and before any other line. `mRoutes` built in `bind`. `Hit::MacroName` → the host's `label`.
+Test: `test_pulsars_face_is_the_lab` — the macro list mid-scroll, a name typed (`device label dv_1 macro.2
+"Brightness"`), twelve pointer moves between two frames: at most one line while the dial is at the pointer, then the
+value let go at; the page's controls still placed under the browser and the voice sheet.
 
 ### DR-MIX-21 The dock's cards fit its height (R-MIX-21, 2026-12-03)
 

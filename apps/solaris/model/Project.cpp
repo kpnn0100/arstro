@@ -347,6 +347,7 @@ namespace solaris
             else if (k == "type") n.type = v;
             else if (k == "bypass") n.bypass = r.boolean(k, v, false);
             else if (k == "sample") n.sample = v;
+            else if (k.rfind("label.", 0) == 0 && k.size() > 6) n.labels.emplace_back(k.substr(6), v); // R-INST-19
             else if (k.rfind("table.", 0) == 0) // R-INST-18: table.<name>=<cycles>, table.<name>.name=, table.<name>.hz=
             {
                 std::string name = k.substr(6), field;
@@ -1063,6 +1064,7 @@ namespace solaris
                 l.strIf("sample", d.sample);
                 l.strIf("plugin", d.plugin).strIf("name", d.pluginName).strIf("kind", d.pluginKind).strIf("bundle", d.bundle);
                 for (const auto &kv : d.params) l.str(kv.first, kv.second);
+                for (const auto &kv : d.labels) l.str("label." + kv.first, kv.second); // R-INST-19
                 l.strIf("state", d.state); // last: the long one
                 for (const auto &t : d.tables) // R-INST-18: after everything short
                     if (t.data && !t.data->empty())

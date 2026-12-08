@@ -1516,6 +1516,14 @@
       "requirement": "R-INST-18"
     },
     {
+      "verb": "device label",
+      "usage": "device label <dv> <param> [<name>]",
+      "args": "<dv> <param> [<name>]",
+      "flags": [],
+      "summary": "Give one of a device's parameters a name of the player's own (R-INST-19) — a Pulsar macro called \"Brightness\": kept with the device in the song and in a preset saved from it, shown where a face shows that parameter. At most 24 characters; no name takes it away. The parameter itself, its address and its value do not change.",
+      "requirement": "R-INST-19"
+    },
+    {
       "verb": "map add",
       "usage": "map add <cc> <address>",
       "args": "<cc> <address>",
@@ -2363,6 +2371,24 @@
       "path": "strips[].devices[].sample",
       "type": "string",
       "summary": "that sound, as stored (relative to the song); \"\" = none",
+      "stable": true
+    },
+    {
+      "path": "strips[].devices[].labels",
+      "type": "object[]",
+      "summary": "R-INST-19: the player's own names for its parameters (`device label`); absent when it has none",
+      "stable": true
+    },
+    {
+      "path": "strips[].devices[].labels[].param",
+      "type": "string",
+      "summary": "the parameter (\"macro.1\")",
+      "stable": true
+    },
+    {
+      "path": "strips[].devices[].labels[].name",
+      "type": "string",
+      "summary": "its name (\"Brightness\")",
       "stable": true
     },
     {

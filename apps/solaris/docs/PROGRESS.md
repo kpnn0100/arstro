@@ -17,6 +17,11 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-08 (the lab: sheets over the page, macro names, eased lists, a light drag).** `[x]` R-UI-36b, R-INST-19
+(user request): the page stays drawn under the browser and the voice sheet; `device label` and a macro's name typed;
+the lists' rows eased; a held control told to the song a frame at most. A COMPACT design for a small touch screen is
+on localhost for the user to accept (`instrument/pulsar/docs/lab-compact.html`) — not built. NEXT: the user's word.
+
 **2026-12-08 (the lab's presets; a window it fits).** `[x]` R-UI-36a (user request after seeing the lab): the bar's
 previous · name · next · save · save as; the name's browser of folders; a step within the folder in its listed order;
 the default and shipped presets never written over; the face scaled down into a window kept inside the app. NEXT:

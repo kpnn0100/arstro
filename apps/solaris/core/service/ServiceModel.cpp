@@ -44,6 +44,7 @@ namespace solaris
             m.known = t != nullptr;
             m.takesSample = t && t->takesSample;
             m.takesDefinition = t && t->takesDefinition; // R-INST-9
+            m.labels = d.labels;                         // R-INST-19
             if (t)
                 for (const auto &name : t->tables)
                 {
@@ -114,6 +115,7 @@ namespace solaris
             full.bypass = m.bypass;
             full.sample = m.sample;
             full.tables = std::move(m.tables); // R-INST-18
+            full.labels = std::move(m.labels); // R-INST-19
             full.known = true;
             return full;
         }

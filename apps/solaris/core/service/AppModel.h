@@ -71,6 +71,7 @@ namespace solaris
         std::string why;                        //    an instrument is silent; and why (`device reload` starts it again)
         bool editor = false;                    // … its own editor window is open (`device editor`, N26)
         std::vector<ReadingModel> readings;     // R-FX-17: what it measures (a tuner's pitch); empty for most
+        std::vector<std::pair<std::string, std::string>> labels; // R-INST-19: a parameter → the player's own name for it
         std::vector<TableModel> tables;         // R-INST-18: the wavetables it holds (Pulsar's osc1, osc2); empty for most
     };
 

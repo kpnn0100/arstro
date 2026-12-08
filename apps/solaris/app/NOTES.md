@@ -71,6 +71,7 @@ helpers it borrows.
 | Pulsar › a source dropped on a control · its right-click › Modulate by … | `set <dv>.modK.source="<source>" <dv>.modK.dest=<param> <dv>.modK.amount=0.4` (an LFO 0.2) — the first free route |
 | Pulsar › 06 Control › a source's bar · its × · the equation (clicked, typed) | `set <dv>.modK.amount=…` · `set <dv>.modK.source=none …dest=none …amount=0` · every route of that control in ONE `set` line |
 | Pulsar › + Add macro · + Add effect › a name · a rack row's switch · its × · a row dragged | `set <dv>.macro.count=N` · `set <dv>.<slot>.rack=on <dv>.<slot>.on=on <dv>.<slot>.place=N` · `set <dv>.<slot>.on=…` · `…on=off …rack=off` · `set <dv>.<slot>.place=…` for each slot that moved |
+| Pulsar › a macro's name tapped, typed | `device label <dv> macro.N "<name>"` (R-INST-19; no name takes it away) |
 | Pulsar › an LFO's screen (pressed, a point dragged, double-click) · its sync slider | `set <dv>.lfoN.shape=custom …points=… …pKx= …pKy=` · `set <dv>.lfoN.sync=<choice>` |
 | Browser › a sample dragged onto a Pulsar oscillator (its window) | `device table <dv> <osc1\|osc2> --src "<file>"` — the oscillator under the pointer, the first when over the rest of the window (R-UI-35) |
 | Pulsar › an oscillator's wave: a step, or its name → the list | `set <dv>.<osc>.wave=<choice>` (shapes, then tables; R-UI-35) |

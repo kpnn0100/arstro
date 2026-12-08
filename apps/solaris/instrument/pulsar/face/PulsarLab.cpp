@@ -239,6 +239,8 @@ namespace solaris_ui
     {
         mTables = d.tables;
         mLastChanged = d.lastChanged;
+        mLabels.clear();
+        for (const auto &kv : d.labels) mLabels[kv.first] = kv.second;
         if (mOrder.size() != d.params.size())
         {
             mOrder.clear();
@@ -254,6 +256,14 @@ namespace solaris_ui
                 for (const auto &b : bindings) // a bound value: what it evaluates to now (R-MIX-16)
                     if (b.address == d.id + "." + p.name) v = b.live;
             q.pos = p.choices.empty() ? toUnit(p, v) : 0.0;
+        }
+        // the routes, by what they move (the page asks for a control's every frame: read once here)
+        mRoutes.clear();
+        for (int k = 1; k <= kSlots; ++k)
+        {
+            const std::string m = "mod" + std::to_string(k);
+            if (choice(m + ".source") <= 0 || choice(m + ".dest") <= 0) continue;
+            mRoutes[choiceName(m + ".dest")].push_back(Term{k, choiceName(m + ".source"), value(m + ".amount")});
         }
         if (mFxSel.empty() || std::find_if(std::begin(kRack), std::end(kRack), [&](const Slot &s) { return mFxSel == s.prefix; }) == std::end(kRack))
         {
@@ -288,14 +298,33 @@ namespace solaris_ui
 
     std::vector<PulsarLab::Term> PulsarLab::terms(const std::string &param) const
     {
-        std::vector<Term> out;
-        for (int k = 1; k <= kSlots; ++k)
-        {
-            const std::string m = "mod" + std::to_string(k);
-            if (choice(m + ".source") <= 0 || choiceName(m + ".dest") != param) continue;
-            out.push_back(Term{k, choiceName(m + ".source"), value(m + ".amount")});
-        }
-        return out;
+        const auto it = mRoutes.find(param);
+        return it == mRoutes.end() ? std::vector<Term>() : it->second;
+    }
+    void PulsarLab::queue(const std::string &assignments)
+    {
+        // R-UI-36b: the hand moves the CONTROL every event; the song hears of it a frame at most — the newest value only
+        mPending = assignments;
+        if (mNow - mSentAt >= kSendMs) flush();
+    }
+    void PulsarLab::flush()
+    {
+        if (mPending.empty()) return;
+        const std::string line = std::move(mPending);
+        mPending.clear();
+        mSentAt = mNow;
+        if (mHost.set) mHost.set(line);
+    }
+    void PulsarLab::wheel(Scroll &sc, int step)
+    {
+        sc.to += step;
+        layout(); // (it holds `to` inside the list)
+        sc.at.animateTo((double)sc.to, motion::kCatchUpMs, Easing::EaseOutCubic, mNow);
+    }
+    std::string PulsarLab::macroName(int k) const
+    {
+        const auto it = mLabels.find("macro." + std::to_string(k));
+        return it != mLabels.end() && !it->second.empty() ? it->second : "macro " + std::to_string(k);
     }
     int PulsarLab::routeCount(const std::string &param) const { return (int)terms(param).size(); }
     bool PulsarLab::routable(const std::string &param) const
@@ -547,13 +576,13 @@ namespace solaris_ui
     Rect PulsarLab::saveRect(int which) const { return which == 0 ? kSave : kSaveAs; }
     Rect PulsarLab::folderRect(int k) const
     {
-        for (const auto &h : mHits)
+        for (const auto &h : mOver)
             if (h.kind == Hit::Folder && h.i == k) return h.r;
         return Rect{};
     }
     Rect PulsarLab::presetRowRect(const std::string &name) const
     {
-        for (const auto &h : mHits)
+        for (const auto &h : mOver)
             if (h.kind == Hit::PresetRow && h.a == name) return h.r;
         return Rect{};
     }
@@ -563,6 +592,8 @@ namespace solaris_ui
     void PulsarLab::layout()
     {
         mHits.clear();
+        mOver.clear();
+        mInto = &mHits;
         add(Hit::PresetStep, kPrev, std::string(), -1);
         add(Hit::Presets, kName);
         add(Hit::PresetStep, kNext, std::string(), 1);
@@ -570,35 +601,7 @@ namespace solaris_ui
         add(Hit::SaveAs, kSaveAs);
         add(Hit::Voice, Rect{1082.0, 7.0, 54.0, 26.0});
         add(Hit::Help, Rect{1142.0, 7.0, 26.0, 26.0});
-        if (mHelpOn) return; // the tutorial is over everything: only its own key answers
-        if (mBrowserOn)
-        {
-            // the browser is over the page: its folders, the presets of the one chosen — and nothing under it answers
-            for (int k = 0; k < (int)mCats.size() && k < 13; ++k) add(Hit::Folder, Rect{kBrowser.x, kBrowser.y + 6.0 + k * kBrowseRow, kFolderW, kBrowseRow}, mCats[(size_t)k], k);
-            const auto in = inFolder(mCat);
-            const int shown = (int)((kBrowser.h - 12.0) / kBrowseRow);
-            mPresetScroll = std::clamp(mPresetScroll, 0, std::max(0, (int)in.size() - shown));
-            for (int k = 0; k < shown && k + mPresetScroll < (int)in.size(); ++k)
-                add(Hit::PresetRow, Rect{kBrowser.x + kFolderW, kBrowser.y + 6.0 + k * kBrowseRow, kBrowser.w - kFolderW, kBrowseRow}, mPresets[(size_t)in[(size_t)(k + mPresetScroll)]].name, in[(size_t)(k + mPresetScroll)]);
-            return;
-        }
-        if (mVoiceOn)
-        {
-            const auto vp = voiceParams();
-            const int cols = 9;
-            for (size_t k = 0; k < vp.size(); ++k)
-            {
-                const Rect c{kVoiceSheet.x + 12.0 + (double)(k % cols) * 62.0, kVoiceSheet.y + 40.0 + (double)(k / cols) * 72.0, 62.0, 64.0};
-                const Prm *p = prm(vp[k]);
-                if (p && !p->spec.choices.empty())
-                {
-                    add(Hit::Step, Rect{c.x, c.y, c.w * 0.5, c.h}, vp[k], -1);
-                    add(Hit::Step, Rect{c.x + c.w * 0.5, c.y, c.w * 0.5, c.h}, vp[k], 1);
-                }
-                else add(Hit::Dial, c, vp[k]);
-            }
-            return;
-        }
+        mBar = mHits.size();
         // 01 sources
         for (int o = 0; o < 2; ++o)
         {
@@ -645,14 +648,15 @@ namespace solaris_ui
         }
         {
             const int n = macroCount(), rows = n + (n < 20 ? 1 : 0), shown = (int)(kMacroList.h / kMacroRowH);
-            mMacroScroll = std::clamp(mMacroScroll, 0, std::max(0, rows - shown));
-            for (int k = 0; k < shown && k + mMacroScroll < rows; ++k)
+            mMacroS.to = std::clamp(mMacroS.to, 0, std::max(0, rows - shown));
+            for (int m = 0; m < rows; ++m)
             {
-                const int m = k + mMacroScroll;
-                const Rect r{kMacroList.x, kMacroList.y + k * kMacroRowH, kMacroList.w, kMacroRowH};
-                if (m >= n) { add(Hit::AddMacro, r); continue; }
-                add(Hit::Chip, Rect{r.x + 4.0, r.y + 3.0, 26.0, 15.0}, "macro " + std::to_string(m + 1));
-                add(Hit::MacroBar, Rect{r.x + 96.0, r.y + 4.0, 176.0, 13.0}, "macro." + std::to_string(m + 1), m + 1);
+                const Rect r{kMacroList.x, kMacroList.y + ((double)m - mMacroS.at.value()) * kMacroRowH, kMacroList.w, kMacroRowH};
+                if (r.bottom() <= kMacroList.y || r.y >= kMacroList.bottom()) continue;
+                if (m >= n) { add(Hit::AddMacro, r, std::string(), 0, kMacroList); continue; }
+                add(Hit::Chip, Rect{r.x + 4.0, r.y + 3.0, 26.0, 15.0}, "macro " + std::to_string(m + 1), 0, kMacroList);
+                add(Hit::MacroName, Rect{r.x + 34.0, r.y + 1.0, 58.0, kMacroRowH - 2.0}, "macro." + std::to_string(m + 1), m + 1, kMacroList);
+                add(Hit::MacroBar, Rect{r.x + 96.0, r.y + 4.0, 176.0, 13.0}, "macro." + std::to_string(m + 1), m + 1, kMacroList);
             }
         }
         // 05 effects
@@ -661,15 +665,15 @@ namespace solaris_ui
             if (!mFxSel.empty() && std::find(in.begin(), in.end(), mFxSel) == in.end()) mFxSel = in.empty() ? std::string() : in.front();
             if (mFxSel.empty() && !in.empty()) mFxSel = in.front();
             const int rows = (int)in.size() + (in.size() < 13 ? 1 : 0), shown = (int)(kRackList.h / kRowH);
-            mRackScroll = std::clamp(mRackScroll, 0, std::max(0, rows - shown));
-            for (int k = 0; k < shown && k + mRackScroll < rows; ++k)
+            mRackS.to = std::clamp(mRackS.to, 0, std::max(0, rows - shown));
+            for (int m = 0; m < rows; ++m)
             {
-                const int m = k + mRackScroll;
-                const Rect r{kRackList.x, kRackList.y + k * kRowH, kRackList.w, kRowH};
-                if (m >= (int)in.size()) { add(Hit::AddEffect, r); continue; }
-                add(Hit::RackSwitch, Rect{r.x + 200.0, r.y + 5.0, 22.0, 12.0}, in[(size_t)m]);
-                add(Hit::RackRemove, Rect{r.x + 228.0, r.y + 2.0, 16.0, 18.0}, in[(size_t)m]);
-                add(Hit::RackRow, r, in[(size_t)m], m);
+                const Rect r{kRackList.x, kRackList.y + ((double)m - mRackS.at.value()) * kRowH, kRackList.w, kRowH};
+                if (r.bottom() <= kRackList.y || r.y >= kRackList.bottom()) continue;
+                if (m >= (int)in.size()) { add(Hit::AddEffect, r, std::string(), 0, kRackList); continue; }
+                add(Hit::RackSwitch, Rect{r.x + 200.0, r.y + 5.0, 22.0, 12.0}, in[(size_t)m], 0, kRackList);
+                add(Hit::RackRemove, Rect{r.x + 228.0, r.y + 2.0, 16.0, 18.0}, in[(size_t)m], 0, kRackList);
+                add(Hit::RackRow, r, in[(size_t)m], m, kRackList);
             }
             if (!mFxSel.empty())
             {
@@ -701,21 +705,68 @@ namespace solaris_ui
             }
             add(Hit::Equation, kEq);
         }
+        if (mHelpOn) return; // the tutorial is over everything: only the bar answers
+        mInto = &mOver;
+        if (mBrowserOn)
+        {
+            // the browser is over the page: its folders, the presets of the one chosen — and nothing under it answers
+            for (int k = 0; k < (int)mCats.size() && k < 13; ++k) add(Hit::Folder, Rect{kBrowser.x, kBrowser.y + 6.0 + k * kBrowseRow, kFolderW, kBrowseRow}, mCats[(size_t)k], k);
+            const auto in = inFolder(mCat);
+            const Rect list{kBrowser.x + kFolderW, kBrowser.y + 6.0, kBrowser.w - kFolderW, kBrowser.h - 12.0};
+            const int shown = (int)(list.h / kBrowseRow);
+            mPresetS.to = std::clamp(mPresetS.to, 0, std::max(0, (int)in.size() - shown));
+            for (int k = 0; k < (int)in.size(); ++k)
+            {
+                const Rect r{list.x, list.y + ((double)k - mPresetS.at.value()) * kBrowseRow, list.w, kBrowseRow};
+                if (r.bottom() > list.y && r.y < list.bottom()) add(Hit::PresetRow, r, mPresets[(size_t)in[(size_t)k]].name, in[(size_t)k], list);
+            }
+            mInto = &mHits;
+            return;
+        }
+        if (mVoiceOn)
+        {
+            const auto vp = voiceParams();
+            const int cols = 9;
+            for (size_t k = 0; k < vp.size(); ++k)
+            {
+                const Rect c{kVoiceSheet.x + 12.0 + (double)(k % cols) * 62.0, kVoiceSheet.y + 40.0 + (double)(k / cols) * 72.0, 62.0, 64.0};
+                const Prm *p = prm(vp[k]);
+                if (p && !p->spec.choices.empty())
+                {
+                    add(Hit::Step, Rect{c.x, c.y, c.w * 0.5, c.h}, vp[k], -1);
+                    add(Hit::Step, Rect{c.x + c.w * 0.5, c.y, c.w * 0.5, c.h}, vp[k], 1);
+                }
+                else add(Hit::Dial, c, vp[k]);
+            }
+        }
+        mInto = &mHits;
     }
 
     const PulsarLab::Hit *PulsarLab::hitAt(const Point &p, bool sourcesOnly) const
     {
-        for (const auto &h : mHits)
+        auto takes = [&](const Hit &h) {
+            if (sourcesOnly && h.kind != Hit::Dial && h.kind != Hit::Slider) return false;
+            return h.r.contains(p) && (h.clip.w <= 0.0 || h.clip.contains(p));
+        };
+        for (size_t k = 0; k < mBar && k < mHits.size(); ++k)
+            if (takes(mHits[k])) return &mHits[k];
+        if (mHelpOn) return nullptr;
+        if (mBrowserOn || mVoiceOn)
         {
-            if (sourcesOnly && h.kind != Hit::Dial && h.kind != Hit::Slider) continue;
-            if (h.r.contains(p)) return &h;
+            // a sheet is over the page: what is on it answers, and nothing under it does
+            for (const auto &h : mOver)
+                if (takes(h)) return &h;
+            return nullptr;
         }
+        for (size_t k = mBar; k < mHits.size(); ++k)
+            if (takes(mHits[k])) return &mHits[k];
         return nullptr;
     }
     const PulsarLab::Hit *PulsarLab::find(Hit::Kind k, const std::string &a, int i) const
     {
-        for (const auto &h : mHits)
-            if (h.kind == k && h.a == a && (i == 0 || h.i == i)) return &h;
+        for (const auto *list : {&mOver, &mHits})
+            for (const auto &h : *list)
+                if (h.kind == k && h.a == a && (i == 0 || h.i == i)) return &h;
         return nullptr;
     }
     Rect PulsarLab::controlRect(const std::string &param) const
@@ -724,7 +775,8 @@ namespace solaris_ui
         if (const Hit *h = find(Hit::Slider, param)) return h->r;
         // a choice: its picker, or its row of keys (their union)
         Rect u;
-        for (const auto &h : mHits)
+        for (const auto *list : {&mOver, &mHits})
+        for (const auto &h : *list)
             if ((h.kind == Hit::Name || h.kind == Hit::Choice || h.kind == Hit::Step) && h.a == param)
             {
                 if (u.w <= 0.0) u = h.r;
@@ -744,6 +796,7 @@ namespace solaris_ui
     }
     Rect PulsarLab::equationRect() const { return kEq; }
     Rect PulsarLab::addMacroRect() const { for (const auto &h : mHits) if (h.kind == Hit::AddMacro) return h.r; return Rect{}; }
+    Rect PulsarLab::macroNameRect(int k) const { const Hit *h = find(Hit::MacroName, "macro." + std::to_string(k)); return h ? h->r : Rect{}; }
     Rect PulsarLab::macroBarRect(int k) const { const Hit *h = find(Hit::MacroBar, "macro." + std::to_string(k)); return h ? h->r : Rect{}; }
     Rect PulsarLab::rackRowRect(const std::string &s) const { const Hit *h = find(Hit::RackRow, s); return h ? h->r : Rect{}; }
     Rect PulsarLab::rackSwitchRect(const std::string &s) const { const Hit *h = find(Hit::RackSwitch, s); return h ? h->r : Rect{}; }
@@ -789,6 +842,14 @@ namespace solaris_ui
             }
             p.lit.update(nowMs);
         }
+        if (!mPending.empty() && nowMs - mSentAt >= kSendMs) flush(); // a held control's newest value, a frame at most
+        bool scrolling = false;
+        for (Scroll *sc : {&mMacroS, &mRackS, &mPresetS})
+        {
+            scrolling |= sc->at.isAnimating();
+            sc->at.update(nowMs);
+        }
+        if (scrolling) layout(); // the rows are where the eased scroll puts them
         mHelp.update(nowMs);
         mBrowser.update(nowMs);
         mVoice.update(nowMs);
@@ -821,6 +882,7 @@ namespace solaris_ui
                 if (s.rfind("macro ", 0) == 0 && std::atoi(s.c_str() + 6) > macros) continue;
                 cosmo_v2::ContextMenu::Item it;
                 it.label = fillIn(tr(N_("Modulate by {1}")), s);
+                if (s.rfind("macro ", 0) == 0 && macroName(std::atoi(s.c_str() + 6)) != s) it.label += "  \xC2\xB7  " + macroName(std::atoi(s.c_str() + 6));
                 it.action = [this, param, s] { route(param, s); layout(); };
                 for (const auto &t : terms(param)) it.enabled = it.enabled && t.source != s;
                 items.push_back(std::move(it));
@@ -860,7 +922,7 @@ namespace solaris_ui
             p->shown.set(turn); // the control is the pointer's (direct manipulation)
             p->pos = p->posLast = turn;
             const std::string textv = storeText(v, p->spec.integer);
-            if (textv != mSent) { mSent = textv; send(name + "=" + textv); }
+            if (textv != mSent) { mSent = textv; queue(name + "=" + textv); }
         };
         auto setChoice = [&](const std::string &name, int k) {
             const Prm *p = prm(name);
@@ -875,7 +937,7 @@ namespace solaris_ui
             else if (mDragKind == Hit::TermBar)
             {
                 const std::string v = storeText(std::round((barPos(mDragRect) * 2.0 - 1.0) * 100.0) / 100.0, false);
-                if (v != mSent) { mSent = v; send(mDrag + "=" + v); }
+                if (v != mSent) { mSent = v; queue(mDrag + "=" + v); }
             }
             else if (mDragKind == Hit::Sync)
             {
@@ -985,7 +1047,7 @@ namespace solaris_ui
                         pts[(size_t)mPoint].x = std::clamp(std::round(x * 100.0) / 100.0, pts[(size_t)mPoint - 1].x + 0.02, pts[(size_t)mPoint + 1].x - 0.02);
                     const std::string pre = lfo + ".p" + std::to_string(mPoint + 1);
                     const std::string out = pre + "x=" + storeText(pts[(size_t)mPoint].x, false) + " " + pre + "y=" + storeText(pts[(size_t)mPoint].y, false);
-                    if (out != mSent) { mSent = out; send(out); }
+                    if (out != mSent) { mSent = out; queue(out); }
                 }
                 return true;
             }
@@ -995,6 +1057,7 @@ namespace solaris_ui
         case Gesture::Type::Up:
         case Gesture::Type::Drop:
         {
+            flush(); // where the hand let go is what the song has
             if (!mSrcDrag.empty())
             {
                 if (!mSrcTarget.empty()) route(mSrcTarget, mSrcDrag); // let go over a control: that source moves it
@@ -1029,7 +1092,7 @@ namespace solaris_ui
             auto browse = [&](bool on) {
                 mBrowserOn = on;
                 mBrowser.animateTo(on ? 1.0 : 0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, mNow);
-                if (on) { reloadPresets(); mPresetScroll = 0; if (mPreset >= 0) for (int k = 0; k < (int)mCats.size(); ++k) if (mCats[(size_t)k] == mPresets[(size_t)mPreset].category) mCat = k; }
+                if (on) { reloadPresets(); { mPresetS.to = 0; mPresetS.at.set(0.0); } if (mPreset >= 0) for (int k = 0; k < (int)mCats.size(); ++k) if (mCats[(size_t)k] == mPresets[(size_t)mPreset].category) mCat = k; }
                 layout();
             };
             if (mBrowserOn && (!h || (h->kind != Hit::Folder && h->kind != Hit::PresetRow && h->kind != Hit::Presets && h->kind != Hit::PresetStep &&
@@ -1042,7 +1105,7 @@ namespace solaris_ui
             switch (h->kind)
             {
             case Hit::PresetStep: stepPreset(h->i); break;
-            case Hit::Folder: mCat = h->i; mPresetScroll = 0; layout(); break;
+            case Hit::Folder: mCat = h->i; { mPresetS.to = 0; mPresetS.at.set(0.0); } layout(); break;
             case Hit::PresetRow: if (loadPreset(h->i)) browse(false); break;
             case Hit::Save: savePreset(); break;
             case Hit::SaveAs:
@@ -1076,6 +1139,15 @@ namespace solaris_ui
             case Hit::EnvTab: mEnvTab = h->i; layout(); break;
             case Hit::LfoTab: mLfoTab = h->i; layout(); break;
             case Hit::AddMacro: send("macro.count=" + std::to_string(std::min(20, macroCount() + 1))); break;
+            case Hit::MacroName:
+                if (mHost.ask && mHost.label)
+                {
+                    // R-INST-19: its name, typed — the device's, kept in the song
+                    const std::string param = h->a;
+                    const auto it = mLabels.find(param);
+                    mHost.ask(it == mLabels.end() ? std::string() : it->second, g.pos, [this, param](const std::string &typed) { mHost.label(param, typed); });
+                }
+                break;
             case Hit::RackRow: mFxSel = h->a; layout(); break;
             case Hit::RackSwitch: send(h->a + ".on=" + (choice(h->a + ".on") > 0 ? "off" : "on") + " " + h->a + ".rack=on"); break;
             case Hit::RackRemove: send(h->a + ".on=off " + h->a + ".rack=off"); break;
@@ -1177,9 +1249,10 @@ namespace solaris_ui
         case Gesture::Type::Scroll:
         {
             const int step = g.delta.y > 0 ? -1 : g.delta.y < 0 ? 1 : 0;
-            if (mBrowserOn) { if (kBrowser.contains(local)) { mPresetScroll += step * 3; layout(); } }
-            else if (kMacroList.contains(local)) { mMacroScroll += step; layout(); }
-            else if (kRackList.contains(local)) { mRackScroll += step; layout(); }
+            if (mBrowserOn) { if (kBrowser.contains(local)) wheel(mPresetS, step * 3); }
+            else if (mVoiceOn || mHelpOn) {}
+            else if (kMacroList.contains(local)) wheel(mMacroS, step);
+            else if (kRackList.contains(local)) wheel(mRackS, step);
             return true;
         }
         default: return true;
@@ -1545,7 +1618,7 @@ namespace solaris_ui
         if (mVoiceOn)
         {
             std::string lastChoice;
-            for (const auto &h : mHits)
+            for (const auto &h : mOver)
             {
                 if (h.kind == Hit::Dial && kVoiceSheet.contains(Point{h.r.x + 1.0, h.r.y + 1.0}))
                 {
@@ -1672,10 +1745,13 @@ namespace solaris_ui
             if (h.kind == Hit::Chip)
             {
                 const bool macro = h.a.rfind("macro", 0) == 0;
+                const bool clipped = h.clip.w > 0.0;
+                if (clipped) { t.save(); t.clipRect(h.clip.x, h.clip.y, h.clip.w, h.clip.h); }
                 fill(t, h.r, cPanel());
                 stroke(t, h.r, h.a == mSrcDrag ? sourceColor(h.a) : cLine2());
                 fill(t, Rect{h.r.x + 5.0, h.r.y + (h.r.h - 7.0) * 0.5, 7.0, 7.0}, sourceColor(h.a));
                 text(t, macro ? h.a.substr(6) : h.a, h.r.x + 16.0, h.r.y + h.r.h * 0.5 + 3.5, 9.5, font::mono(), cText());
+                if (clipped) t.restore();
             }
             else if (h.kind == Hit::EnvTab || h.kind == Hit::LfoTab)
             {
@@ -1708,7 +1784,8 @@ namespace solaris_ui
         }
         line(t, kColC, 339.5, kW, 339.5, cLine());
         minor(t, tr(N_("MACROS")), 852.0, 355.0, kW - 12.0, fillIn(tr(N_("{1} of 20")), std::to_string(macroCount())));
-        stroke(t, kMacroList, cLine());
+        t.save();
+        t.clipRect(kMacroList.x, kMacroList.y, kMacroList.w, kMacroList.h);
         for (const auto &h : mHits)
         {
             if (h.kind == Hit::MacroBar)
@@ -1716,7 +1793,7 @@ namespace solaris_ui
                 const Prm *p = prm(h.a);
                 const double y = h.r.y - 4.0;
                 line(t, kMacroList.x, y + kMacroRowH - 0.5, kMacroList.right(), y + kMacroRowH - 0.5, cLine());
-                text(t, "macro " + std::to_string(h.i), kMacroList.x + 36.0, y + 14.0, 10.0, font::sans(), cText());
+                text(t, textfit::ellipsize(t, macroName(h.i), 56.0, 10.0, font::sans()), kMacroList.x + 36.0, y + 14.0, 10.0, font::sans(), cText());
                 fill(t, h.r, cWell());
                 stroke(t, h.r, cLine());
                 if (p)
@@ -1727,11 +1804,15 @@ namespace solaris_ui
             }
             else if (h.kind == Hit::AddMacro) textC(t, tr(N_("+ Add macro")), h.r.x + h.r.w * 0.5, h.r.y + 14.0, 10.0, font::sans(), cMuted());
         }
+        t.restore();
+        stroke(t, kMacroList, cLine());
         // 05 effects
         const auto in = rack();
         major(t, "05", tr(N_("EFFECTS")), 0.0, kBody);
         textR(t, fillIn(tr(N_("{1} of 13")), std::to_string(in.size())), kRackW - 12.0, kBody + 20.0, 10.0, font::sans(), cMuted());
         line(t, 0.0, kRackList.y - 0.5, kRackW, kRackList.y - 0.5, cLine());
+        t.save();
+        t.clipRect(kRackList.x, kRackList.y, kRackList.w, kRackList.h);
         for (const auto &h : mHits)
         {
             if (h.kind == Hit::RackRow)
@@ -1752,6 +1833,7 @@ namespace solaris_ui
             }
             else if (h.kind == Hit::AddEffect) textC(t, tr(N_("+ Add effect")), h.r.x + h.r.w * 0.5, h.r.y + 15.0, 10.0, font::sans(), cMuted());
         }
+        t.restore();
         if (!mFxSel.empty())
         {
             const auto at = std::find(in.begin(), in.end(), mFxSel);
@@ -1788,10 +1870,9 @@ namespace solaris_ui
                 stroke(t, Rect{kr.x, kr.y, kr.w + (k == 0 ? 1.0 : 0.0), kr.h}, cLine());
                 textC(t, so->spec.choices[(size_t)k], kr.x + kr.w * 0.5, kr.y + 13.0, 9.5, font::mono(), on ? cBg() : cMuted());
             }
-        // every dial on the page (the VOICE sheet draws its own, over this)
-        if (!mVoiceOn)
-            for (const auto &h : mHits)
-                if (h.kind == Hit::Dial) paintDial(t, h);
+        // every dial on the page (a sheet over the page draws its own, over this: the page stays as it is under it)
+        for (const auto &h : mHits)
+            if (h.kind == Hit::Dial) paintDial(t, h);
         paintControl(t);
         // a source in the hand
         if (!mSrcDrag.empty())
@@ -1818,7 +1899,7 @@ namespace solaris_ui
         line(t, kBrowser.x + kFolderW + 0.5, kBrowser.y, kBrowser.x + kFolderW + 0.5, kBrowser.bottom(), cLine());
         const std::string playing = mPreset >= 0 && mPreset < (int)mPresets.size() ? mPresets[(size_t)mPreset].name : std::string();
         if (mBrowserOn)
-            for (const auto &h : mHits)
+            for (const auto &h : mOver)
             {
                 if (h.kind == Hit::Folder)
                 {
@@ -1829,10 +1910,13 @@ namespace solaris_ui
                 }
                 else if (h.kind == Hit::PresetRow)
                 {
+                    t.save();
+                    t.clipRect(h.clip.x, h.clip.y, h.clip.w, h.clip.h);
                     const bool on = h.a == playing;
                     if (on) fill(t, Rect{h.r.x + 1.0, h.r.y, 2.0, h.r.h}, cLevel());
                     text(t, textfit::ellipsize(t, h.a, h.r.w - 70.0, 10.5, font::mono()), h.r.x + 12.0, h.r.y + 15.0, 10.5, font::mono(), on ? cText() : cMuted());
                     if (h.i >= 0 && h.i < (int)mPresets.size() && mPresets[(size_t)h.i].factory) textR(t, tr(N_("factory")), h.r.right() - 10.0, h.r.y + 15.0, 8.5, font::sans(), cDim());
+                    t.restore();
                 }
             }
         t.popLayer();

@@ -154,6 +154,11 @@ OSC."*
   found), in a preset saved from it and in the plugin's state — never a path; the model publishes each table thinned
   to draw. A song or preset written before a type changed its parameters is rewritten by that type at open
   (`DeviceType::migrate`, REQ-device-17), each change SAID (`migrated:` lines, Info events) and the song unsaved.
+- **R-INST-19 A parameter takes the player's name** ✅ (DR-INST-19) (user request, 2026-12-08, of Pulsar's macros:
+  *"should be able to ta[p] the name for macro"*). `device label <dv> <param> [<name>]` gives one of a device's
+  parameters a name of the player's own (at most 24 characters; none takes it away): the DEVICE's — kept in the song
+  (`label.<param>=` on its line), in a preset saved from it, published in the model — never the parameter's address
+  or value. A face shows it where it shows that parameter.
 - **R-INST-15 Drum Factory — a drum drawn by hand, played in tune** ✅ (DR-INST-15) (user request, 2026-12-02: *"make
   the plugin for me name Drum Factory by arstro … add pulsar and drum factory to solaris"*). The DSP library's
   `drumfactory` (REQ-drumfactory-1…6) is an instrument here with no engine code of its own (R-DSP-2): `clip add
@@ -2078,6 +2083,16 @@ a process is the host's (law 12).
   default's and a shipped preset's names, saying why in the bar. The window is the design's size where the app has
   room and smaller where it has not: the face is SCALED down into it (never up), the window kept whole inside the
   app — no control is ever outside it.
+- **R-UI-36b The lab under its sheets, its lists eased, a held control light** ✅ (DR-UI-36) (user request,
+  2026-12-08: *"when show preset folder, don't remove the control, right now when i open preset, all knob disappear —
+  should be able to ta the name for macro — when scroll do animation — it feel lag when slide, apply animation follow
+  arstro rule, seperate core for processing and for UI"*). The page is drawn whole under the preset browser and the
+  voice sheet (only its INPUT is the sheet's while one is open). A macro's name tapped is typed in the shared field —
+  ONE `device label` line (R-INST-19) — and shown in its row and in a control's "Modulate by" menu. A wheel over the
+  macros, the rack or the browser's presets EASES the rows (design rule §1), clipped to the list. A control held is
+  the pointer's on every event, but the SONG is told a frame at most (33 ms): the newest value only, and where the
+  hand lets go — the face's own time is never the service's (design rule R2); a control's routes are read once a
+  bind, not once a frame.
 - **R-UI-18 Small things the frames showed** (UI audit from rendered frames, 2026-11-17). (a) The
   Settings sheet is `min(900, the window − 64)` wide and `min(700, the window − 64)` high (it was a
   fixed 720 × 520, which cut its rows' hints off with the window's room unused); a hint that still

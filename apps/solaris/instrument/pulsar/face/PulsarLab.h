@@ -40,6 +40,8 @@ namespace solaris_ui
          *  under the face's. */
         std::function<std::vector<cosmo_v2::ContextMenu::Item>(const std::string &param, artboard::Point world)> more;
         std::function<void(artboard::Point world)> presets;
+        /** The player's own name for a parameter (a macro's) — "" takes it away (Solaris: `device label`). */
+        std::function<void(const std::string &param, const std::string &name)> label;
     };
 
     class PulsarLab : public artboard::Segment
@@ -92,6 +94,10 @@ namespace solaris_ui
         int macroCount() const;
         artboard::Rect addMacroRect() const;
         artboard::Rect macroBarRect(int k) const;                     // 1 … count
+        artboard::Rect macroNameRect(int k) const;                    // its name: tapped, it is typed (R-INST-19)
+        std::string macroName(int k) const;
+        double macroScroll() const { return mMacroS.at.value(); }     // LIVE: the list's rows scrolled, eased
+        static constexpr double kSendMs = 33.0;                       // a drag's lines are this far apart at least
         std::vector<std::string> rack() const;                        // the slots in the rack, in the signal's order
         artboard::Rect rackRowRect(const std::string &slot) const;
         artboard::Rect rackSwitchRect(const std::string &slot) const;
@@ -130,8 +136,9 @@ namespace solaris_ui
         struct Hit
         {
             enum Kind { Dial, Slider, Step, Name, Choice, EnvTab, LfoTab, Chip, MacroBar, AddMacro, LfoScreen, Sync, RackRow, RackSwitch, RackRemove,
-                        AddEffect, TermBar, TermRemove, Equation, Help, Voice, Presets, PresetStep, Save, SaveAs, Folder, PresetRow } kind;
+                        AddEffect, TermBar, TermRemove, Equation, Help, Voice, Presets, PresetStep, Save, SaveAs, Folder, PresetRow, MacroName } kind;
             artboard::Rect r;
+            artboard::Rect clip{};   // a row of a list that scrolls: drawn and taken only inside this (empty: everywhere)
             std::string a;      // a parameter, a source, a slot
             int i = 0;
         };
@@ -147,10 +154,20 @@ namespace solaris_ui
         bool routable(const std::string &param) const;
         void route(const std::string &param, const std::string &source);         // the first free slot, one line
         void layout();
-        void add(Hit::Kind k, const artboard::Rect &r, const std::string &a = std::string(), int i = 0) { mHits.push_back(Hit{k, r, a, i}); }
+        void add(Hit::Kind k, const artboard::Rect &r, const std::string &a = std::string(), int i = 0, const artboard::Rect &clip = artboard::Rect{})
+        {
+            Hit h{k, r, {}, a, i};
+            h.clip = clip;
+            mInto->push_back(std::move(h));
+        }
+        /** A list's scroll: where it is going (rows) and where it is DRAWN — a wheel eases the rows, never jumps them. */
+        struct Scroll { int to = 0; artboard::AnimatedProperty at{0.0}; };
+        void wheel(Scroll &s, int step);
+        void queue(const std::string &assignments);                              // a drag's line: the newest, sent a frame at most
+        void flush();
         const Hit *hitAt(const artboard::Point &p, bool sourcesOnly = false) const;
         const Hit *find(Hit::Kind k, const std::string &a, int i = 0) const;
-        void send(const std::string &assignments) const { if (mHost.set) mHost.set(assignments); }
+        void send(const std::string &assignments) { flush(); if (mHost.set) mHost.set(assignments); }
         void openMenu(const std::string &param, artboard::Point world);
         std::vector<std::string> voiceParams() const;                            // what the page does not show: the VOICE sheet's
         // painting
@@ -170,7 +187,7 @@ namespace solaris_ui
         std::vector<PulsarPreset> mPresets;
         std::vector<std::string> mCats;
         std::string mPresetName = "Init", mPresetError;
-        int mPreset = -1, mCat = 0, mPresetScroll = 0;
+        int mPreset = -1, mCat = 0;
         bool mBrowserOn = false;
         artboard::AnimatedProperty mBrowser{0.0};
         std::vector<int> inFolder(int k) const;
@@ -179,9 +196,16 @@ namespace solaris_ui
         std::map<std::string, Prm> mP;
         std::vector<std::string> mOrder;             // the parameters in the model's order
         std::vector<solaris::TableModel> mTables;
-        std::vector<Hit> mHits;
+        std::vector<Hit> mHits, mOver;                // the page's; and what is OVER it now (the browser, the voice sheet)
+        std::vector<Hit> *mInto = &mHits;
+        size_t mBar = 0;                              // the first hits are the top bar's: they answer under any sheet
+        std::map<std::string, std::vector<Term>> mRoutes; // the routes by what they move — read once a bind, not a frame
+        std::map<std::string, std::string> mLabels;   // R-INST-19: the player's names (a macro's)
+        Scroll mMacroS, mRackS, mPresetS;
+        std::string mPending;                         // a drag's newest line, not sent yet
+        double mSentAt = -1e9;
         std::string mSel = "filter.cutoff", mFxSel, mEqError, mLastChanged;
-        int mEnvTab = 0, mLfoTab = 0, mMacroScroll = 0, mRackScroll = 0;
+        int mEnvTab = 0, mLfoTab = 0;
         bool mHelpOn = false, mVoiceOn = false;
         artboard::AnimatedProperty mHelp{0.0}, mVoice{0.0}, mDropLight{0.0};
         double mNow = 0.0;

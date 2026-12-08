@@ -68,6 +68,9 @@ namespace solaris
             {"strips[].devices[].takesSample", "bool", "it plays a recorded sound (a sampler, R-EDM-8)"},
             {"strips[].devices[].takesDefinition", "bool", "R-INST-9: … its sample an instrument's definition — an .sfz naming its sounds (a multi-sample)"},
             {"strips[].devices[].sample", "string", "that sound, as stored (relative to the song); \"\" = none"},
+            {"strips[].devices[].labels", "object[]", "R-INST-19: the player's own names for its parameters (`device label`); absent when it has none"},
+            {"strips[].devices[].labels[].param", "string", "the parameter (\"macro.1\")"},
+            {"strips[].devices[].labels[].name", "string", "its name (\"Brightness\")"},
             {"strips[].devices[].tables", "object[]", "R-INST-18: the wavetables it holds, one per name its type has (Pulsar: osc1, osc2); empty for most"},
             {"strips[].devices[].tables[].name", "string", "the table's name — `device table <dv> <name> --src <file>` gives it one"},
             {"strips[].devices[].tables[].label", "string", "the sound it was made from (to show); \"\" = none given"},
@@ -525,6 +528,12 @@ namespace solaris
                               .set("plugin", d.plugin).set("offline", d.offline).set("why", d.why).set("editor", d.editor)
                               .set("groups", groupsOf(d.groups))
                               .set("params", params);
+                if (!d.labels.empty()) // R-INST-19
+                {
+                    Json ls = Json::array();
+                    for (const auto &kv : d.labels) ls.push(Json::object().set("param", kv.first).set("name", kv.second));
+                    dj.set("labels", ls);
+                }
                 if (!d.tables.empty()) // R-INST-18
                 {
                     Json ts = Json::array();
