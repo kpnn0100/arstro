@@ -64,7 +64,7 @@ R-UI-26, R-UI-30; Pulsar's own `apps/solaris/instrument/pulsar/app/REQUIREMENTS.
 - **2026-12-08: the compact layout is the lab's** (Solaris R-UI-37, `pulsar --layout compact`): `PulsarLab::setCompact`
   — a rail of eight sections, a strip with − / + and a MOD sheet. The neon `PulsarCompact` is no longer drawn.
 - **2026-12-08: wavetable presets** — `app/tools/make_wavetable_presets.py` writes 46 (20 Bell `BL …`, 20 Dubstep
-  `DS …`, six more); 227 presets in nine folders. Measure a new one with `pulsar render --preset …` before shipping.
+  `DS …`, six more); 225 preset files in nine folders. Measure a new one with `pulsar render --preset …` before shipping.
 
 ## Usual changes
 
