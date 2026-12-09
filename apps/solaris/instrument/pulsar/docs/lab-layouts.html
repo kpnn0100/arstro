@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pulsar lab — five layouts</title>
+<style>
+  body { margin: 0; background: #08090A; color: #E6E7EA; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  main { max-width: 1220px; margin: 0 auto; padding: 24px 20px 80px; }
+  h1 { font-size: 16px; letter-spacing: .12em; font-weight: 600; margin: 0 0 8px; }
+  h2 { font-size: 13px; letter-spacing: .1em; margin: 48px 0 4px; }
+  h2 b { color: #F0711F; font-weight: 600; }
+  p, li { color: #8A8D96; max-width: 920px; }
+  p { margin: 4px 0 10px; }
+  ol { margin: 6px 0 14px; padding-left: 22px; }
+  svg { display: block; width: 100%; height: auto; border: 1px solid #26282D; }
+  svg text { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .walls { display: none; }
+  body.show .walls { display: inline; }
+  .cap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 8px; color: #8A8D96; font-size: 12px; }
+  .cap b { color: #E6E7EA; font-weight: 500; display: block; }
+  .bar { position: sticky; top: 0; background: #08090A; padding: 8px 0; border-bottom: 1px solid #26282D; z-index: 2; display: flex; gap: 18px; align-items: center; }
+  .bar a { color: #8A8D96; text-decoration: none; }
+  .bar a:hover { color: #E6E7EA; }
+  .bar label { margin-left: auto; color: #E6E7EA; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+<h1>PULSAR LAB — FIVE LAYOUTS</h1>
+<p>Same controls in every option, same 1180 × 640 page. Only the places change.</p>
+<ol>
+  <li>Lines that are near each other are made one line; the rest are kept clearly apart.</li>
+  <li>The sources catch the eye first: the largest area, a lighter panel, the only bright traces.</li>
+  <li>No empty space: every block fills its box.</li>
+</ol>
+<div class="bar">
+  <a href="#A">A</a><a href="#B">B</a><a href="#C">C</a><a href="#D">D</a><a href="#E">E</a>
+  <label><input type="checkbox" id="walls"> show the walls (lines that run through more than one section)</label>
+</div>
+<div id="out"></div>
+</main>
+<script>
+const W = 1180, H = 640;
+const C = { bg: '#0E0F11', panel: '#16181C', well: '#0A0B0C', line: '#26282D', line2: '#34373D', text: '#E6E7EA', ink: '#9A9DA6',
+            muted: '#8A8D96', dim: '#5A5D66', level: '#F0711F', env: '#E8A33A', lfo: '#3EC6D8', macro: '#9B7BFF', key: '#62CC7C' };
+let s = '';
+const f = n => Math.round(n * 10) / 10;
+function R(x, y, w, h, fill, stroke) { s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill || 'none'}"${stroke ? ` stroke="${stroke}"` : ''}/>`; }
+function L(x1, y1, x2, y2, c, w) { s += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${c || C.line}" stroke-width="${w || 1}"/>`; }
+function T(x, y, str, c, size, anchor, ls) { s += `<text x="${f(x)}" y="${f(y)}" fill="${c || C.muted}" font-size="${size || 8.5}" text-anchor="${anchor || 'start'}" letter-spacing="${ls || 0}">${str}</text>`; }
+function P(pts, c, w, op) { s += `<polyline points="${pts.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}" fill="none" stroke="${c}" stroke-width="${w || 1.2}" opacity="${op == null ? 1 : op}" stroke-linejoin="round"/>`; }
+function arc(cx, cy, r, a0, a1, c, w) {
+  const p = a => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  s += `<path d="M${f(x0)} ${f(y0)}A${f(r)} ${f(r)} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${f(x1)} ${f(y1)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+}
+function dial(cx, cy, r, name, col, v) { arc(cx, cy, r, 135, 405, C.line2, 2.4); arc(cx, cy, r, 135, 135 + 270 * v, col || C.text, 2.4); T(cx, cy + r + 11, name, C.muted, 8.5, 'middle'); }
+function dials(x, y, w, h, names, cols) {
+  const n = names.length, cw = w / n, r = Math.max(7, Math.min(17, (h - 16) / 2, cw / 2 - 5));
+  names.forEach((nm, i) => dial(x + cw * (i + .5), y + (h - 12) / 2, r, nm, cols && cols[i], .25 + ((i * 37) % 60) / 100));
+}
+function dialGrid(x, y, w, h, names, cols, rows) {
+  const per = Math.ceil(names.length / rows);
+  for (let k = 0; k < rows; k++) dials(x, y + k * h / rows, w, h / rows, names.slice(k * per, (k + 1) * per), cols && cols.slice(k * per, (k + 1) * per));
+}
+function keys(x, y, w, h, labels, sel, cols) {
+  const cw = w / labels.length;
+  labels.forEach((lb, i) => { R(x + i * cw, y, cw, h, i === sel ? C.line2 : C.well, C.line2); T(x + cw * (i + .5), y + h / 2 + 3, lb, cols ? cols[i] : (i === sel ? C.text : C.muted), 8.5, 'middle'); });
+}
+function major(n, title, x, y) { T(x + 12, y + 15, n, C.dim, 9.5, 'start', 1); T(x + 12 + n.length * 7 + 8, y + 15, title, C.text, 9.5, 'start', 1.5); }
+function minor(title, x, y, right, extra) { T(x, y, title, C.muted, 8.5, 'start', 1); if (extra) T(right, y, extra, C.dim, 8.5, 'end'); }
+
+// ---- the screens
+function table(x, y, w, h, odd) {
+  R(x, y, w, h, C.well, C.line);
+  const N = 9, fw = w * .72, ddx = w * .2 / (N - 1), ddy = h * .42 / (N - 1), amp = h * .17;
+  for (let k = N - 1; k >= 0; k--) {
+    const m = k / (N - 1), x0 = x + w * .04 + k * ddx, y0 = y + h * .76 - k * ddy, pts = [];
+    for (let i = 0; i <= 64; i++) {
+      const t = i / 64; let v = 0;
+      for (let j = 1; j <= 7; j += odd ? 2 : 1) v += Math.sin(2 * Math.PI * j * t) / j;
+      pts.push([x0 + fw * t, y0 - amp * ((1 - m) * Math.sin(2 * Math.PI * t) + m * v * .75)]);
+    }
+    P(pts, k === 3 ? C.text : C.muted, k === 3 ? 1.8 : 1, k === 3 ? 1 : .25 + .5 * (1 - m));
+  }
+}
+function wave(x, y, w, h) { R(x, y, w, h, C.well, C.line); const p = []; for (let i = 0; i <= 48; i++) p.push([x + 6 + (w - 12) * i / 48, y + h / 2 - (h * .34) * Math.sin(2 * Math.PI * i / 48)]); P(p, C.text, 1.6); }
+function plot(x, y, w, h) {
+  R(x, y, w, h, C.well, C.line);
+  const p = [], fc = .55, Q = 3;
+  for (let i = 0; i <= 90; i++) { const t = i / 90, u = Math.pow(10, (t - fc) * 3), g = 1 / Math.sqrt((1 - u * u) ** 2 + (u / Q) ** 2), db = Math.max(-48, 20 * Math.log10(g)); p.push([x + w * t, y + h * (12 - db) / 62]); }
+  L(x + w * fc, y, x + w * fc, y + h, C.line2); P(p, C.ink, 1.4);
+  ['100', '1k', '10k'].forEach((lb, i) => T(x + w * (.233 + i * .333), y + h - 4, lb, C.dim, 7.5, 'middle'));
+}
+function slider(x, y, w, v, label) { L(x, y + 6, x + w, y + 6, C.line2, 2); R(x + w * v - 3, y, 6, 12, C.text); if (label) T(x + w, y - 2, label, C.dim, 8, 'end'); }
+function adsr(x, y, w, h) { R(x, y, w, h, C.well, C.line); P([[x + 6, y + h - 5], [x + w * .12, y + 6], [x + w * .34, y + h * .45], [x + w * .7, y + h * .45], [x + w - 6, y + h - 5]], C.ink, 1.4); }
+function curve(x, y, w, h) { R(x, y, w, h, C.well, C.line); const p = []; for (let i = 0; i <= 60; i++) { const t = (i / 60 * 2) % 1; p.push([x + 5 + (w - 10) * i / 60, y + h - 6 - (h - 12) * Math.pow(1 - t, 2.2)]); } P(p, C.lfo, 1.3, .85); }
+
+// ---- the blocks; each fills the rect it is given
+function osc(r) {
+  const x = r.x + 12, w = r.w - 24, n = r.n;
+  minor('oscillator ' + n, x, r.y + 15, r.x + r.w - 12, 'wavetable');
+  R(x + 78, r.y + 5, 78, 14, C.well, C.line2); T(x + 84, r.y + 15, (n === 1 ? 'formant' : 'harmonics') + ' ▾', C.text, 8.5);
+  const y = r.y + 24, h = r.h - 32, names = ['pos', 'env', 'oct', 'semi', 'fine', 'uni', 'pan', 'level'], cols = [0, 0, 0, 0, 0, 0, 0, C.level];
+  if (w / h > 3) { const sw = w * .6; table(x, y, sw, h, n === 2); dialGrid(x + sw + 8, y, w - sw - 8, h, names, cols, 2); }
+  else { table(x, y, w, h - 50, n === 2); dials(x, y + h - 46, w, 46, names, cols); }
+}
+function sub(r) {
+  const x = r.x + 12, w = r.w - 24, y = r.y + 24, h = r.h - 32, wv = ['sine', 'sqr', 'saw', 'tri'], oc = ['-2', '-1', '0'];
+  minor('sub', x, r.y + 15, r.x + r.w - 12, '+ noise');
+  if (w / h > 3) {
+    const sw = w * .3, kx = x + sw + 12, kw = w * .36, ky = y + (h - 46) / 2;
+    wave(x, y, sw, h); keys(kx, ky, kw, 20, wv, 0); keys(kx, ky + 26, kw, 20, oc, 1);
+    dials(kx + kw + 12, y, w - sw - kw - 24, h, ['level', 'noise'], [C.level, C.level]);
+  } else {
+    const sh = h - 50 - 52;
+    wave(x, y, w, sh); keys(x, y + sh + 6, w, 20, wv, 0); keys(x, y + sh + 30, w, 20, oc, 1);
+    dials(x, y + h - 46, w, 46, ['level', 'noise'], [C.level, C.level]);
+  }
+}
+function filter(r) {
+  major(r.num, 'FILTER', r.x, r.y);
+  const x = r.x + 12, w = r.w - 24, types = ['lp12', 'lp24', 'bp', 'hp', 'notch'];
+  let y = r.y + 26, h = r.h - 34;
+  if (r.w >= 330) keys(r.x + r.w - 12 - 200, r.y + 4, 200, 16, types, 1); else { keys(x, y, w, 16, types, 1); y += 22; h -= 22; }
+  if (h < 150) { const pw = w - 112; plot(x, y, pw, h - 18); slider(x, y + h - 13, pw, .55); T(x + pw + 56, y + 12, '1.20 kHz', C.text, 10, 'middle'); dials(x + pw + 8, y + 18, 104, h - 18, ['res', 'drv']); }
+  else { plot(x, y, w, h - 66); slider(x, y + h - 61, w, .55); T(x, y + h - 16, '1.20 kHz', C.text, 12); T(x, y + h - 2, 'cutoff', C.muted, 8.5); dials(x + w - 120, y + h - 44, 120, 44, ['res', 'drv']); }
+}
+function amp(r) {
+  major(r.num, 'AMP', r.x, r.y);
+  const x = r.x + 12, w = r.w - 24, y = r.y + 26, h = r.h - 34;
+  adsr(x, y, w, h - 50); dials(x, y + h - 46, w, 46, ['a', 'd', 's', 'r', 'vol'], [0, 0, 0, 0, C.level]);
+}
+function macros(r, inner) {
+  const x = r.x + 12, right = r.x + r.w - 12, names = ['wobble', 'bright', 'space', 'grit', 'macro 5', 'macro 6', 'macro 7', 'macro 8', 'macro 9'];
+  minor('macros', x, r.y + 15, right, '4 of 20');
+  let y = r.y + 24, i = 0;
+  for (; y + 18 <= r.y + r.h - 8 - 16 && i < 4; y += 18, i++) {
+    T(x, y + 11, names[i], C.text, 8.5); const bx = x + 52, bw = right - bx - 30, v = [.7, .35, .5, .2][i];
+    R(bx, y + 5, bw, 6, C.well, C.line2); R(bx, y + 5, bw * v, 6, C.macro); T(right, y + 11, Math.round(v * 100) + '', C.muted, 8.5, 'end');
+  }
+  T(x, y + 11, '+ add macro', C.dim, 8.5);
+}
+function mod(r) {
+  major(r.num, 'MODULATION', r.x, r.y);
+  let x = r.x + 12, w = r.w - 24, y = r.y + 26, h = r.h - 34;
+  if (r.macrosAt) { w = r.macrosAt - r.x - 24; L(r.macrosAt, r.y, r.macrosAt, r.y + r.h); macros({ x: r.macrosAt, y: r.y, w: r.x + r.w - r.macrosAt, h: r.h }); }
+  else if (r.macrosBelow) { h -= r.macrosBelow; L(r.x, r.y + r.h - r.macrosBelow, r.x + r.w, r.y + r.h - r.macrosBelow); macros({ x: r.x, y: r.y + r.h - r.macrosBelow, w: r.w, h: r.macrosBelow }); }
+  keys(x, y, w, 18, ['env1', 'env2', 'lfo1', 'lfo2', 'vel', 'pitch'], 2, [C.env, C.env, C.lfo, C.lfo, C.key, C.key]);
+  curve(x, y + 24, w, h - 24 - 46);
+  T(x, y + h - 28, 'sync', C.muted, 8.5); slider(x, y + h - 20, w * .5, .6, '1/8');
+  dials(x + w * .5 + 8, y + h - 44, w * .5 - 8, 44, ['rate', 'phase']);
+}
+function fx(r) {
+  major(r.num, 'EFFECTS', r.rackRight ? r.x + r.w - r.rack : r.x, r.y);
+  const rx = r.rackRight ? r.x + r.w - r.rack : r.x, px = r.rackRight ? r.x : r.x + r.rack, pw = r.w - r.rack;
+  L(r.rackRight ? rx : px, r.y, r.rackRight ? rx : px, r.y + r.h);
+  const names = ['drive', 'chorus', 'delay', 'reverb', 'eq', 'comp', 'phaser', 'crush'];
+  let y = r.y + 24, i = 0;
+  for (; y + 19 <= r.y + r.h - 8 - 16 && i < names.length; y += 19, i++) {
+    if (i === 1) R(rx + 6, y, r.rack - 12, 18, C.line);
+    s += `<circle cx="${rx + 18}" cy="${y + 9}" r="3" fill="${i < 4 ? C.text : 'none'}" stroke="${C.muted}"/>`;
+    T(rx + 30, y + 12, names[i], i === 1 ? C.text : C.muted, 8.5); T(rx + r.rack - 14, y + 12, '≡', C.dim, 10, 'end');
+  }
+  T(rx + 12, y + 12, '+ add effect', C.dim, 8.5);
+  major(r.num + '.2', 'CHORUS', px, r.y);
+  const x = px + 12, w = pw - 24, yy = r.y + 26, h = r.h - 34, sw = r.splitAt ? r.splitAt - x - 12 : w * .5;
+  R(x, yy, sw, h, C.well, C.line);
+  for (let k = 0; k < 3; k++) { const p = []; for (let j = 0; j <= 48; j++) p.push([x + 6 + (sw - 12) * j / 48, yy + h / 2 - h * .3 * Math.sin(2 * Math.PI * (j / 48 * 2 + k * .12))]); P(p, C.ink, 1.2, 1 - k * .3); }
+  if (r.splitAt) L(r.splitAt, r.y, r.splitAt, r.y + r.h);
+  dialGrid(x + sw + (r.splitAt ? 24 : 8), yy, w - sw - (r.splitAt ? 24 : 8), h, ['rate', 'depth', 'delay', 'fb', 'width', 'mix'], [0, 0, 0, 0, 0, C.level], 2);
+}
+function control(r) {
+  major(r.num, 'CONTROL', r.x, r.y); T(r.x + r.w - 12, r.y + 15, 'osc1.pos · 42 %', C.text, 9, 'end');
+  const cols = r.w >= 500, x = r.x + 12, w = r.w - 24, y = r.y + 26, h = r.h - 34, chips = [['env1 +0.60', C.env], ['lfo1 +0.20', C.lfo], ['macro1 +1.00', C.macro]];
+  const cell = k => cols ? { x: x + k * (w + 12) / 3, y, w: (w + 12) / 3 - 12, h } : { x, y: y + k * h / 3, w, h: h / 3 };
+  let c = cell(0); minor('modulated by', c.x, c.y + 9, c.x + c.w, '3');
+  const chh = cols ? Math.min(40, (c.h - 16 - 12) / 3) : 18;
+  chips.forEach((ch, i) => { const cw = cols ? c.w : (c.w - 12) / 3, cx = cols ? c.x : c.x + i * (cw + 6), cy = cols ? c.y + 16 + i * (chh + 6) : c.y + 16; R(cx, cy, cw, chh, C.well, ch[1]); T(cx + 8, cy + chh / 2 + 3, ch[0], ch[1], 8.5); if (cols) T(cx + cw - 8, cy + chh / 2 + 3, '\u00D7', C.dim, 10, 'end'); });
+  c = cell(1); minor('equation', c.x, c.y + 9, c.x + c.w);
+  const eh = cols ? c.h - 16 - 18 : 18;
+  R(c.x, c.y + 16, c.w, eh, C.well, C.line2); T(c.x + 8, c.y + 28, cols ? 'env1*0.6 + lfo1*0.2' : 'env1*0.6 + lfo1*0.2 + macro1', C.text, 8.5); if (cols) T(c.x + 8, c.y + 44, '+ macro1', C.text, 8.5);
+  if (cols) T(c.x, c.y + c.h - 4, 'env1 env2 lfo1 lfo2 vel pitch macro1\u202620', C.dim, 7.5);
+  c = cell(2); minor('range', c.x, c.y + 9, c.x + c.w, '12 % \u2026 88 %');
+  const by = c.y + (cols ? 22 : 18), bh = cols ? 14 : 10;
+  R(c.x, by, c.w, bh, C.well, C.line2); R(c.x + c.w * .12, by, c.w * .34, bh, C.env); R(c.x + c.w * .46, by, c.w * .14, bh, C.lfo); R(c.x + c.w * .6, by, c.w * .28, bh, C.macro); R(c.x + c.w * .42 - 1, by - 3, 2, bh + 6, C.text);
+  if (cols) { const rows = [['base', '42 %', C.text], ['env1', '12 \u2026 46 %', C.env], ['lfo1', '46 \u2026 60 %', C.lfo], ['macro1', '60 \u2026 88 %', C.macro]], step = (c.y + c.h - by - bh - 10) / rows.length;
+    rows.forEach((rw, i) => { const ry = by + bh + 8 + step * (i + .5) + 3; T(c.x, ry, rw[0], rw[2], 8.5); T(c.x + c.w, ry, rw[1], C.muted, 8.5, 'end'); }); }
+}
+const draw = { osc, sub, filter, amp, mod, macros, fx, control, title: r => major('01', 'SOURCES', r.x, r.y) };
+const SRC = { osc: 1, sub: 1, title: 1 };
+
+const options = [
+  { id: 'A', name: 'ONE WALL, ONE FLOOR', idea: 'The smallest move from what is built. One wall at 660 from the top to the bottom, one floor at 452 from left to right. Sources are the whole top left; the filter and amp share a row over the modulation.',
+    trade: 'Sub is a low strip under the oscillators. Filter and amp screens stay small.',
+    items: [['title', 0, 40, 660, 22], ['osc', 0, 62, 660, 150, { n: 1 }], ['osc', 0, 212, 660, 150, { n: 2 }], ['sub', 0, 362, 660, 90],
+            ['filter', 660, 40, 300, 206, { num: '02' }], ['amp', 960, 40, 220, 206, { num: '03' }], ['mod', 660, 246, 520, 206, { num: '04', macrosAt: 960 }],
+            ['fx', 0, 452, 660, 188, { num: '05', rack: 250 }], ['control', 660, 452, 520, 188, { num: '06' }]],
+    walls: [[660, 40, 660, 640], [0, 452, 1180, 452], [960, 40, 960, 452], [660, 246, 1180, 246]] },
+  { id: 'B', name: 'SPINE', idea: 'The two oscillators side by side across the whole top, split by a spine at 590 that runs to the bottom. Everything under them is two rows on the same five walls.',
+    trade: 'The page reads top to bottom: sources, then shaping, then effects. The sub sits in the second row, below oscillator 1.',
+    items: [['title', 0, 40, 1180, 22], ['osc', 0, 62, 590, 218, { n: 1 }], ['osc', 590, 62, 590, 218, { n: 2 }], ['sub', 0, 280, 236, 190],
+            ['filter', 236, 280, 354, 190, { num: '02' }], ['amp', 590, 280, 236, 190, { num: '03' }], ['mod', 826, 280, 354, 190, { num: '04' }],
+            ['fx', 0, 470, 590, 170, { num: '05', rack: 236 }], ['macros', 590, 470, 236, 170], ['control', 826, 470, 354, 170, { num: '06' }]],
+    walls: [[590, 62, 590, 640], [0, 280, 1180, 280], [0, 470, 1180, 470], [236, 280, 236, 640], [826, 280, 826, 640]] },
+  { id: 'C', name: 'SOURCE COLUMN', idea: 'Sources take the left side from the top bar to the bottom edge, with the tallest oscillator screens of the five. The right side is four equal rows.',
+    trade: 'The largest source area. The rows on the right are low (150), so the filter, amp and modulation screens are short and wide.',
+    items: [['title', 0, 40, 560, 22], ['osc', 0, 62, 560, 214, { n: 1 }], ['osc', 0, 276, 560, 214, { n: 2 }], ['sub', 0, 490, 560, 150],
+            ['filter', 560, 40, 340, 150, { num: '02' }], ['amp', 900, 40, 280, 150, { num: '03' }], ['mod', 560, 190, 340, 150, { num: '04' }], ['macros', 900, 190, 280, 150],
+            ['fx', 560, 340, 620, 150, { num: '05', rack: 280, rackRight: true }], ['control', 560, 490, 620, 150, { num: '06' }]],
+    walls: [[560, 40, 560, 640], [900, 40, 900, 490], [0, 490, 1180, 490], [560, 190, 1180, 190], [560, 340, 1180, 340]] },
+  { id: 'D', name: 'MIRROR', idea: 'Oscillator 1, the sub, oscillator 2 in one band across the top: the sub in the middle, the two oscillators as mirror images. Two walls at 472 and 708 run to the bottom.',
+    trade: 'Symmetric, and the sub stands tall next to both oscillators. The amp is a narrow column in the middle.',
+    items: [['title', 0, 40, 1180, 22], ['osc', 0, 62, 472, 238, { n: 1 }], ['sub', 472, 62, 236, 238], ['osc', 708, 62, 472, 238, { n: 2 }],
+            ['filter', 0, 300, 472, 170, { num: '02' }], ['amp', 472, 300, 236, 170, { num: '03' }], ['mod', 708, 300, 472, 170, { num: '04', macrosAt: 944 }],
+            ['fx', 0, 470, 708, 170, { num: '05', rack: 236, splitAt: 472 }], ['control', 708, 470, 472, 170, { num: '06' }]],
+    walls: [[472, 62, 472, 640], [708, 62, 708, 640], [0, 300, 1180, 300], [0, 470, 1180, 470], [944, 300, 944, 470], [236, 470, 236, 640]] },
+  { id: 'E', name: 'CENTRE STAGE', idea: 'Three columns from left to right as the sound is made: what moves it (modulation), what makes it (sources, in the middle, the widest), what shapes it (filter, amp). Two walls at 260 and 860 run from the top to the bottom.',
+    trade: 'The eye lands in the middle. Sources get the smallest share of the five, and the section numbers no longer read left to right.',
+    items: [['mod', 0, 40, 260, 412, { num: '04', macrosBelow: 150 }], ['title', 260, 40, 600, 22], ['osc', 260, 62, 600, 150, { n: 1 }], ['osc', 260, 212, 600, 150, { n: 2 }], ['sub', 260, 362, 600, 90],
+            ['filter', 860, 40, 320, 216, { num: '02' }], ['amp', 860, 256, 320, 196, { num: '03' }],
+            ['fx', 0, 452, 860, 188, { num: '05', rack: 260 }], ['control', 860, 452, 320, 188, { num: '06' }]],
+    walls: [[260, 40, 260, 640], [860, 40, 860, 640], [0, 452, 1180, 452], [860, 256, 1180, 256]] },
+];
+
+let html = '';
+for (const o of options) {
+  s = '';
+  R(0, 0, W, H, C.bg); R(0, 0, W, 40, C.bg, C.line);
+  T(16, 25, 'PULSAR', C.text, 12, 'start', 3); T(104, 25, 'by arstro', C.dim, 8.5);
+  R(430, 9, 320, 22, C.well, C.line2); T(442, 24, '‹', C.muted, 11); T(590, 24, 'Bell / BL Glass Chime', C.text, 9.5, 'middle'); T(738, 24, '›', C.muted, 11, 'end');
+  T(1090, 24, 'save', C.muted, 9, 'end'); T(1140, 24, 'save as', C.muted, 9, 'end'); T(1164, 24, '?', C.text, 10, 'end');
+  let area = 0;
+  for (const it of o.items) {
+    const r = Object.assign({ x: it[1], y: it[2], w: it[3], h: it[4] }, it[5] || {});
+    R(r.x, r.y, r.w, r.h, SRC[it[0]] ? C.panel : C.bg, C.line);
+    if (SRC[it[0]]) area += r.w * r.h;
+    draw[it[0]](r);
+  }
+  s += '<g class="walls">'; for (const w of o.walls) L(w[0], w[1], w[2], w[3], C.level, 1.6); s += '</g>';
+  const share = Math.round(100 * area / (W * (H - 40)));
+  html += `<h2 id="${o.id}"><b>${o.id}</b> · ${o.name}</h2><p>${o.idea}</p>
+    <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${s}</svg>
+    <div class="cap"><div><b>Sources: ${share} % of the page</b>built now: 34 %</div>
+    <div><b>Walls: ${o.walls.length}</b>${o.walls.map(w => w[0] === w[2] ? 'x ' + w[0] + ' (' + (w[3] - w[1]) + ' long)' : 'y ' + w[1] + ' (' + (w[2] - w[0]) + ' long)').join(' · ')}</div>
+    <div><b>What you give up</b>${o.trade}</div></div>`;
+}
+document.getElementById('out').innerHTML = html;
+document.getElementById('walls').addEventListener('change', e => document.body.classList.toggle('show', e.target.checked));
+</script>
+</body>
+</html>

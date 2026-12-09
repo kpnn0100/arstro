@@ -825,7 +825,7 @@ namespace solaris_ui
         {
             // R-UI-36: over an oscillator's block it is that oscillator's (the two share the left column, one over the other)
             const Point local = mLab->toLocal(world);
-            if (local.x < 548.0 && local.y >= 261.0 && local.y < 452.0 && d->tables.size() > 1) return d->tables[1].name;
+            if (local.x < 660.0 && local.y >= 213.0 && local.y < 362.0 && d->tables.size() > 1) return d->tables[1].name;
         }
         if (mFace)
         {

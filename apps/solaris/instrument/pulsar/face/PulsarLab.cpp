@@ -41,21 +41,14 @@ namespace solaris_ui
         Color A(Color c, double a) { c.a *= a; return c; }
 
         constexpr double kTop = 40.0, kBody = 452.0;      // the top bar's bottom; the band's top
-        // R-UI-36c: the SOURCES take the most room — 640 of the page's 1180 — and lead the eye; the filter and the amp (260) and
-        // the modulation (280) are narrower beside them, their screens shorter
-        constexpr double kColB = 640.0, kColC = 900.0, kSubX = 548.0;
-        constexpr double kOscW = 250.0, kOscDial = 55.2;
-        constexpr double kRackW = 250.0, kFxW = 298.0;   // R-UI-36d: the effects end where the oscillators do (548)
-        constexpr double kMid = 226.0;                    // … and under the sub and the amp the filter runs from that wall to the modulation
-        
-        
-        
-        
-        
-        
-        
-        const Rect kEq{802.0, 504.0, 170.0, 58.0};
-        const Rect kRange{984.0, 504.0, 184.0, 100.0};
+        // R-UI-36e (the user chose it from five): ONE WALL, ONE FLOOR. The sources are the whole top left — the two oscillators
+        // and, under them, the sub's strip — up to a wall at 660 that runs to the bottom of the page; the filter and the amp
+        // share a row over the modulation and its macros (a second wall at 960), and the floor at 452 runs from edge to edge
+        constexpr double kWall = 660.0, kWall2 = 960.0, kMid = 246.0;
+        constexpr double kOscY = 64.0, kOscH = 149.0, kSubY = 362.0, kOscScreenW = 378.0;
+        constexpr double kRackW = 250.0, kFxW = 410.0, kFxPic = 190.0;
+        const Rect kEq{846.0, 504.0, 150.0, 82.0};
+        const Rect kRange{1008.0, 504.0, 160.0, 124.0};
         
         
         
@@ -620,53 +613,57 @@ namespace solaris_ui
         add(Hit::Voice, Rect{1082.0, 7.0, 54.0, 26.0});
         add(Hit::Help, Rect{1142.0, 7.0, 26.0, 26.0});
         mBar = mHits.size();
-        mPlot = Rect{kSubX + 12.0, kMid + 32.0, kColC - kSubX - 24.0, 80.0};
-        mCutoff = Rect{kSubX + 12.0, kMid + 112.0, kColC - kSubX - 24.0, 16.0};
-        mLfoScreen = Rect{912.0, 234.0, 180.0, 84.0};
-        mSync = Rect{1098.0, 304.0, 70.0, 14.0};
-        mMacroList = Rect{912.0, 346.0, 256.0, 105.0}; // five rows: the four macros a song starts with, and "+ Add macro"
+        mPlot = Rect{kWall + 12.0, 88.0, kWall2 - kWall - 24.0, 70.0};
+        mCutoff = Rect{mPlot.x, mPlot.bottom(), mPlot.w, 16.0};
+        mLfoScreen = Rect{kWall + 12.0, kMid + 54.0, kWall2 - kWall - 24.0, 84.0}; // the one screen of 04: the envelope's, or the LFO's
+        mSync = Rect{kWall + 112.0, kMid + 172.0, kWall2 - kWall - 124.0, 14.0};
+        mMacroList = Rect{kWall2 + 12.0, kMid + 24.0, kW - kWall2 - 24.0, 168.0}; // eight rows
+        mRackList = Rect{0.0, 482.0, kRackW, 154.0};
         // 01 sources
         for (int o = 0; o < 2; ++o)
         {
             const std::string osc = o == 0 ? "osc1" : "osc2";
-            const double y0 = 70.0 + o * 191.0;
-            add(Hit::Step, Rect{12.0, y0 + 157.0, 22.0, 22.0}, osc + ".wave", -1);
-            add(Hit::Name, Rect{34.0, y0 + 157.0, kOscW - 44.0, 22.0}, osc + ".wave");
-            add(Hit::Step, Rect{12.0 + kOscW - 22.0, y0 + 157.0, 22.0, 22.0}, osc + ".wave", 1);
+            const double y0 = kOscY + o * kOscH;
+            add(Hit::Step, Rect{118.0, y0 + 3.0, 20.0, 18.0}, osc + ".wave", -1); // its wave: in its title's row
+            add(Hit::Name, Rect{138.0, y0 + 3.0, 100.0, 18.0}, osc + ".wave");
+            add(Hit::Step, Rect{238.0, y0 + 3.0, 20.0, 18.0}, osc + ".wave", 1);
             static const char *names[] = {"octave", "semi", "fine", "position", "width", "unison", "detune", "blend", "spread", "level"};
             for (int k = 0; k < 10; ++k)
-                add(Hit::Dial, Rect{22.0 + kOscW + (k % 5) * kOscDial, y0 + 26.0 + (k / 5) * 84.0, kOscDial, 60.0}, osc + "." + names[k]);
+                add(Hit::Dial, Rect{kOscScreenW + 20.0 + (k % 5) * 50.0, y0 + 24.0 + (k / 5) * 62.0, 50.0, 60.0}, osc + "." + names[k]);
         }
-        add(Hit::Step, Rect{kSubX + 8.0, 92.0, 20.0, 22.0}, "sub.wave", -1);
-        add(Hit::Name, Rect{456.0, 92.0, 36.0, 22.0}, "sub.wave");
-        add(Hit::Step, Rect{492.0, 92.0, 20.0, 22.0}, "sub.wave", 1);
-        add(Hit::Choice, Rect{kSubX + 8.0, 134.0, 38.0, 18.0}, "sub.octave", 0);
-        add(Hit::Choice, Rect{474.0, 134.0, 38.0, 18.0}, "sub.octave", 1);
-        add(Hit::Dial, Rect{kSubX + 4.0, 158.0, 42.0, 60.0}, "sub.level"); // R-UI-36d: the noise is the sub's neighbour, in its block
-        add(Hit::Dial, Rect{kSubX + 46.0, 158.0, 42.0, 60.0}, "sub.noise");
+        // the sub's strip: its wave drawn, its wave and octave as keys, its level and the noise at the end
+        for (int k = 0; k < 4; ++k) add(Hit::Choice, Rect{226.0 + k * 56.0, kSubY + 26.0, 56.0, 20.0}, "sub.wave", k);
+        for (int k = 0; k < 2; ++k) add(Hit::Choice, Rect{226.0 + k * 112.0, kSubY + 56.0, 112.0, 20.0}, "sub.octave", k);
+        add(Hit::Dial, Rect{470.0, kSubY + 24.0, 89.0, 60.0}, "sub.level");
+        add(Hit::Dial, Rect{559.0, kSubY + 24.0, 89.0, 60.0}, "sub.noise");
         // 02 filter, 03 amp
         add(Hit::Slider, mCutoff, "filter.cutoff");
-        for (int k = 0; k < 5; ++k) add(Hit::Choice, Rect{kColC - 12.0 - 230.0 + k * 46.0, kMid + 5.0, 46.0, 20.0}, "filter.mode", k); // its type: beside its name
-        add(Hit::Dial, Rect{kColC - 132.0, kMid + 148.0, 60.0, 60.0}, "filter.res");
-        add(Hit::Dial, Rect{kColC - 72.0, kMid + 148.0, 60.0, 60.0}, "filter.drive");
+        for (int k = 0; k < 5; ++k) add(Hit::Choice, Rect{mPlot.x + k * mPlot.w / 5.0, 66.0, mPlot.w / 5.0, 18.0}, "filter.mode", k);
+        add(Hit::Dial, Rect{kWall2 - 132.0, 184.0, 60.0, 60.0}, "filter.res");
+        add(Hit::Dial, Rect{kWall2 - 72.0, 184.0, 60.0, 60.0}, "filter.drive");
         {
             static const char *names[] = {"amp.attack", "amp.decay", "amp.sustain", "amp.release", "volume"};
-            for (int k = 0; k < 5; ++k) add(Hit::Dial, Rect{652.0 + k * 47.2, 150.0, 47.2, 60.0}, names[k]);
+            for (int k = 0; k < 5; ++k) add(Hit::Dial, Rect{kWall2 + 12.0 + k * 39.2, 184.0, 39.2, 60.0}, names[k]);
         }
-        // 04 modulation
-        add(Hit::Chip, Rect{1066.0, 49.0, 46.0, 18.0}, "vel");
-        add(Hit::Chip, Rect{1116.0, 49.0, 52.0, 18.0}, "pitch");
+        // 04 modulation: one row of tabs (three envelopes, three LFOs), one screen, the controls of the one shown
+        add(Hit::Chip, Rect{kWall2 - 114.0, kMid + 7.0, 46.0, 18.0}, "vel");
+        add(Hit::Chip, Rect{kWall2 - 64.0, kMid + 7.0, 52.0, 18.0}, "pitch");
         for (int k = 0; k < 3; ++k)
         {
-            add(Hit::EnvTab, Rect{912.0 + k * 62.0, 72.0, 62.0, 22.0}, "env " + std::to_string(k + 1), k);
-            add(Hit::LfoTab, Rect{912.0 + k * 62.0, 208.0, 62.0, 22.0}, "lfo " + std::to_string(k + 1), k);
+            add(Hit::EnvTab, Rect{kWall + 12.0 + k * 46.0, kMid + 30.0, 46.0, 20.0}, "env " + std::to_string(k + 1), k);
+            add(Hit::LfoTab, Rect{kWall + 12.0 + (3 + k) * 46.0, kMid + 30.0, 46.0, 20.0}, "lfo " + std::to_string(k + 1), k);
         }
+        if (!mModLfo)
         {
-            const std::string e = "env" + std::to_string(mEnvTab + 1), l = "lfo" + std::to_string(mLfoTab + 1);
+            const std::string e = "env" + std::to_string(mEnvTab + 1);
             static const char *names[] = {"attack", "decay", "sustain", "release"};
-            for (int k = 0; k < 4; ++k) add(Hit::Dial, Rect{912.0 + k * 64.0, 138.0, 64.0, 60.0}, e + "." + names[k]);
+            for (int k = 0; k < 4; ++k) add(Hit::Dial, Rect{kWall + 12.0 + k * 69.0, kMid + 142.0, 69.0, 60.0}, e + "." + names[k]);
+        }
+        else
+        {
+            const std::string l = "lfo" + std::to_string(mLfoTab + 1);
             add(Hit::LfoScreen, mLfoScreen, l);
-            if (choice(l + ".sync") == 0) add(Hit::Dial, Rect{1098.0, 232.0, 70.0, 60.0}, l + ".rate");
+            if (choice(l + ".sync") == 0) add(Hit::Dial, Rect{kWall + 12.0, kMid + 142.0, 88.0, 60.0}, l + ".rate");
             add(Hit::Sync, mSync, l + ".sync");
         }
         {
@@ -679,7 +676,7 @@ namespace solaris_ui
                 if (m >= n) { add(Hit::AddMacro, r, std::string(), 0, mMacroList); continue; }
                 add(Hit::Chip, Rect{r.x + 4.0, r.y + 3.0, 26.0, 15.0}, "macro " + std::to_string(m + 1), 0, mMacroList);
                 add(Hit::MacroName, Rect{r.x + 34.0, r.y + 1.0, 56.0, mMacroRowH - 2.0}, "macro." + std::to_string(m + 1), m + 1, mMacroList);
-                add(Hit::MacroBar, Rect{r.x + 94.0, r.y + 4.0, 116.0, 13.0}, "macro." + std::to_string(m + 1), m + 1, mMacroList);
+                add(Hit::MacroBar, Rect{r.x + 94.0, r.y + 4.0, mMacroList.w - 132.0, 13.0}, "macro." + std::to_string(m + 1), m + 1, mMacroList);
             }
         }
         // 05 effects
@@ -700,12 +697,19 @@ namespace solaris_ui
             }
             if (!mFxSel.empty())
             {
-                int k = 0;
+                // its controls: beside its picture, two rows
+                std::vector<std::string> ps;
                 for (const auto &n : mOrder)
                 {
                     const std::string sfx = suffixOf(n);
-                    if (prefixOf(n) != mFxSel || sfx == "on" || sfx == "place" || sfx == "rack") continue;
-                    const Rect c{kRackW + 12.0 + (k % 4) * 69.0, 566.0, 69.0, 60.0};
+                    if (prefixOf(n) == mFxSel && sfx != "on" && sfx != "place" && sfx != "rack") ps.push_back(n);
+                }
+                const int cols = ps.size() <= 4 ? 2 : (int)((ps.size() + 1) / 2);
+                const double fx0 = kRackW + 12.0 + kFxPic + 8.0, cw = (kRackW + kFxW - 12.0 - fx0) / cols;
+                for (int k = 0; k < (int)ps.size(); ++k)
+                {
+                    const std::string &n = ps[(size_t)k];
+                    const Rect c{fx0 + (k % cols) * cw, 486.0 + (k / cols) * 74.0, cw, 60.0};
                     const Prm *p = prm(n);
                     if (p && !p->spec.choices.empty())
                     {
@@ -713,7 +717,6 @@ namespace solaris_ui
                         add(Hit::Step, Rect{c.x + c.w * 0.5, c.y, c.w * 0.5, c.h}, n, 1);
                     }
                     else add(Hit::Dial, c, n);
-                    ++k;
                 }
             }
         }
@@ -723,8 +726,8 @@ namespace solaris_ui
             for (size_t k = 0; k < ts.size() && k < 6; ++k)
             {
                 const double y = 504.0 + (double)k * 20.0;
-                add(Hit::TermBar, Rect{640.0, y + 3.0, 96.0, 13.0}, "mod" + std::to_string(ts[k].slot) + ".amount", ts[k].slot);
-                add(Hit::TermRemove, Rect{776.0, y, 14.0, 20.0}, std::string(), ts[k].slot);
+                add(Hit::TermBar, Rect{kWall + 74.0, y + 3.0, 50.0, 13.0}, "mod" + std::to_string(ts[k].slot) + ".amount", ts[k].slot);
+                add(Hit::TermRemove, Rect{kWall + 162.0, y, 14.0, 20.0}, std::string(), ts[k].slot);
             }
             add(Hit::Equation, kEq);
         }
@@ -1221,8 +1224,8 @@ namespace solaris_ui
                         mHost.menu(std::move(items), g.pos);
                     }
                 break;
-            case Hit::EnvTab: mEnvTab = h->i; layout(); break;
-            case Hit::LfoTab: mLfoTab = h->i; layout(); break;
+            case Hit::EnvTab: mEnvTab = h->i; mModLfo = false; layout(); break;
+            case Hit::LfoTab: mLfoTab = h->i; mModLfo = true; layout(); break;
             case Hit::AddMacro: send("macro.count=" + std::to_string(std::min(20, macroCount() + 1))); break;
             case Hit::MacroName:
                 if (mHost.ask && mHost.label)
@@ -1599,17 +1602,34 @@ namespace solaris_ui
 
     void PulsarLab::paintControl(IRenderTarget &t) const
     {
-        const double x0 = kRackW + kFxW;
+        const double x0 = kWall;
         major(t, "06", tr(N_("CONTROL")), x0, kBody);
         const Prm *p = prm(mSel);
         if (!p) return;
         textR(t, mSel + "  \xC2\xB7  " + formatValue(p->spec, fromUnit(p->spec, p->shown.value())), kW - 12.0, kBody + 20.0, 10.0, font::mono(), cText());
         const auto ts = terms(mSel);
-        minor(t, tr(N_("MODULATED BY")), x0 + 12.0, 498.0, 790.0, std::to_string(ts.size()));
+        minor(t, tr(N_("MODULATED BY")), x0 + 12.0, 498.0, x0 + 174.0, std::to_string(ts.size()));
         if (ts.empty())
         {
+            // said in the column's width, wrapped by words
             const std::string why = routable(mSel) ? tr(N_("Nothing yet. Right-click the control, or drag a source onto it.")) : tr(N_("This control is not one a source can move."));
-            text(t, textfit::ellipsize(t, why, 226.0, 9.5, font::sans()), x0 + 12.0, 518.0, 9.5, font::sans(), cMuted());
+            std::string lineText;
+            double y = 518.0;
+            for (size_t i = 0; i <= why.size();)
+            {
+                const size_t sp = why.find(' ', i);
+                const std::string w = why.substr(i, sp == std::string::npos ? std::string::npos : sp - i);
+                if (!lineText.empty() && textW(t, lineText + " " + w, 9.5, font::sans()) > 160.0)
+                {
+                    text(t, lineText, x0 + 12.0, y, 9.5, font::sans(), cMuted());
+                    y += 13.0;
+                    lineText = w;
+                }
+                else lineText += (lineText.empty() ? "" : " ") + w;
+                if (sp == std::string::npos) break;
+                i = sp + 1;
+            }
+            text(t, lineText, x0 + 12.0, y, 9.5, font::sans(), cMuted());
         }
         for (size_t k = 0; k < ts.size() && k < 6; ++k)
         {
@@ -1617,18 +1637,18 @@ namespace solaris_ui
             const Color c = sourceColor(ts[k].source);
             fill(t, Rect{x0 + 12.0, y + 6.0, 7.0, 7.0}, c);
             text(t, token(ts[k].source), x0 + 26.0, y + 13.5, 10.0, font::mono(), cText());
-            const Rect bar{640.0, y + 3.0, 96.0, 13.0};
+            const Rect bar{x0 + 74.0, y + 3.0, 50.0, 13.0};
             fill(t, bar, cWell());
             stroke(t, bar, cLine());
             const double mid = bar.x + bar.w * 0.5, w = bar.w * 0.5 * std::fabs(ts[k].amount);
             fill(t, Rect{ts[k].amount >= 0 ? mid : mid - w, bar.y + 1.0, std::max(1.0, w), bar.h - 2.0}, c);
             char b[16];
             std::snprintf(b, sizeof b, "%+.2f", ts[k].amount);
-            textR(t, b, 772.0, y + 13.5, 9.0, font::mono(), cText());
-            text(t, "\xC3\x97", 779.0, y + 14.0, 11.0, font::sans(), cMuted());
+            textR(t, b, x0 + 160.0, y + 13.5, 9.0, font::mono(), cText());
+            text(t, "\xC3\x97", x0 + 165.0, y + 14.0, 11.0, font::sans(), cMuted());
         }
-        line(t, 796.0, 486.0, 796.0, kH, cLine());
-        minor(t, tr(N_("EQUATION")), 802.0, 498.0, 972.0);
+        line(t, kEq.x - 5.5, 486.0, kEq.x - 5.5, kH, cLine());
+        minor(t, tr(N_("EQUATION")), kEq.x, 498.0, kEq.right());
         fill(t, kEq, cWell());
         stroke(t, kEq, mEqError.empty() ? cLine2() : cLevel());
         {
@@ -1648,8 +1668,9 @@ namespace solaris_ui
             if (eq.empty()) text(t, "env1*0.5 + lfo1*0.2", kEq.x + 7.0, kEq.y + 15.0, 10.0, font::mono(), cDim());
         }
         text(t, textfit::ellipsize(t, mEqError.empty() ? tr(N_("Added to the value. Click to edit.")) : mEqError, kEq.w, 9.0, font::sans()), kEq.x, kEq.bottom() + 13.0, 9.0, font::sans(), mEqError.empty() ? cMuted() : cLevel());
-        text(t, "env1\xE2\x80\xA6" "3  lfo1\xE2\x80\xA6" "3  macro1\xE2\x80\xA6" + std::to_string(macroCount()) + "  vel  pitch", kEq.x, kEq.bottom() + 26.0, 8.5, font::mono(), cDim());
-        line(t, 978.0, 486.0, 978.0, kH, cLine());
+        text(t, "env1\xE2\x80\xA6" "3  lfo1\xE2\x80\xA6" "3  vel  pitch", kEq.x, kEq.bottom() + 26.0, 8.5, font::mono(), cDim());
+        text(t, "macro1\xE2\x80\xA6" + std::to_string(macroCount()), kEq.x, kEq.bottom() + 38.0, 8.5, font::mono(), cDim());
+        line(t, kRange.x - 5.5, 486.0, kRange.x - 5.5, kH, cLine());
         // the range: each source's reach in its colour, the total underneath
         const double pos = p->shown.value();
         double tlo = 0.0, thi = 0.0;
@@ -1668,7 +1689,7 @@ namespace solaris_ui
         }
         fill(t, Rect{X(pos + tlo), box.bottom() + 5.0, std::max(1.0, X(pos + thi) - X(pos + tlo)), 4.0}, cText());
         line(t, X(pos), box.y, X(pos), box.bottom() + 12.0, cText(), 1.5);
-        minor(t, tr(N_("RANGE")), 984.0, 498.0, kW - 12.0,
+        minor(t, tr(N_("RANGE")), kRange.x, 498.0, kW - 12.0,
               formatValue(p->spec, fromUnit(p->spec, std::clamp(pos + tlo, 0.0, 1.0))) + " \xE2\x80\xA6 " + formatValue(p->spec, fromUnit(p->spec, std::clamp(pos + thi, 0.0, 1.0))));
     }
 
@@ -1759,7 +1780,7 @@ namespace solaris_ui
     {
         if (mCompact) { paintCompact(t); return; }
         fill(t, Rect{0.0, 0.0, kW, kH}, cBg());
-        fill(t, Rect{0.0, kBody, kW, kH - kBody}, cPanel());
+        fill(t, Rect{0.0, kTop, kWall, kBody - kTop}, cPanel()); // the sources: the one lighter block — the eye's first stop
         // the top bar
         text(t, "PULSAR", 16.0, 25.5, 14.0, font::sansSemiBold(), cText(), 4.6);
         text(t, tr(N_("WAVETABLE SYNTHESIZER")), 118.0, 25.0, 9.0, font::sans(), cMuted(), 1.2);
@@ -1781,40 +1802,56 @@ namespace solaris_ui
             textC(t, "?", hr.x + hr.w * 0.5, hr.y + 18.0, 12.0, font::sansSemiBold(), mHelpOn ? cText() : cMuted());
         }
         line(t, 0.0, kTop + 0.5, kW, kTop + 0.5, cLine());
-        line(t, kColB + 0.5, kTop, kColB + 0.5, kMid, cLine());
-        line(t, kSubX, kMid + 0.5, kColC, kMid + 0.5, cLine());
-        line(t, kColC + 0.5, kTop, kColC + 0.5, kBody, cLine());
+        line(t, kWall + 0.5, kTop, kWall + 0.5, kH, cLine());
+        line(t, kWall2 + 0.5, kTop, kWall2 + 0.5, kBody, cLine());
+        line(t, kWall, kMid + 0.5, kW, kMid + 0.5, cLine());
         line(t, 0.0, kBody + 0.5, kW, kBody + 0.5, cLine());
         line(t, kRackW + 0.5, kBody, kRackW + 0.5, kH, cLine());
-        line(t, kRackW + kFxW + 0.5, kBody, kRackW + kFxW + 0.5, kH, cLine());
 
         // 01 sources
         major(t, "01", tr(N_("SOURCES")), 0.0, kTop);
         for (int o = 0; o < 2; ++o)
         {
             const std::string osc = o == 0 ? "osc1" : "osc2";
-            const double y0 = 70.0 + o * 191.0;
-            if (o == 1) line(t, 0.0, y0 - 2.5, kSubX, y0 - 2.5, cLine());
-            minor(t, tr(o == 0 ? N_("OSCILLATOR 1") : N_("OSCILLATOR 2")), 12.0, y0 + 13.0, kSubX - 12.0, choice(osc + ".wave") >= 4 ? tr(N_("wavetable")) : tr(N_("shape")));
-            paintOsc(t, osc, Rect{12.0, y0 + 24.0, kOscW, 128.0});
-            const Rect pk{12.0, y0 + 157.0, kOscW, 22.0};
-            stroke(t, pk, cLine());
-            tri(t, pk.x + 11.0, pk.y + 11.0, -1, cMuted());
-            tri(t, pk.right() - 11.0, pk.y + 11.0, 1, cMuted());
-            textC(t, shortChoice(choiceName(osc + ".wave")), pk.x + pk.w * 0.5, pk.y + 15.0, 10.5, font::mono(), cText());
+            const double y0 = kOscY + o * kOscH;
+            line(t, 0.0, y0 - 0.5, kWall, y0 - 0.5, cLine());
+            text(t, tr(o == 0 ? N_("OSCILLATOR 1") : N_("OSCILLATOR 2")), 12.0, y0 + 15.0, 9.0, font::sansMedium(), cMuted(), 1.4);
+            const Rect pk{118.0, y0 + 3.0, 140.0, 18.0};
+            fill(t, pk, cWell());
+            stroke(t, pk, cLine2());
+            tri(t, pk.x + 10.0, pk.y + 9.0, -1, cMuted());
+            tri(t, pk.right() - 10.0, pk.y + 9.0, 1, cMuted());
+            textC(t, shortChoice(choiceName(osc + ".wave")), pk.x + pk.w * 0.5, pk.y + 13.0, 10.0, font::mono(), cText());
+            const std::string kind = choice(osc + ".wave") >= 4 ? tr(N_("wavetable")) : tr(N_("shape"));
+            text(t, kind, 266.0, y0 + 15.0, 9.0, font::sans(), cDim());
+            line(t, 274.0 + textW(t, kind, 9.0, font::sans()), y0 + 12.0, kWall - 12.0, y0 + 12.0, cLine());
+            paintOsc(t, osc, Rect{12.0, y0 + 24.0, kOscScreenW, 120.0});
         }
-        line(t, kSubX + 0.5, 70.0, kSubX + 0.5, kBody, cLine());
-        minor(t, tr(N_("SUB")), kSubX + 8.0, 83.0, kColB - 8.0);
+        line(t, 0.0, kSubY - 0.5, kWall, kSubY - 0.5, cLine());
+        minor(t, tr(N_("SUB")), 12.0, kSubY + 15.0, kWall - 12.0);
         {
-            const Rect pk{kSubX + 8.0, 92.0, 76.0, 22.0};
-            stroke(t, pk, cLine());
-            tri(t, pk.x + 10.0, pk.y + 11.0, -1, cMuted());
-            tri(t, pk.right() - 10.0, pk.y + 11.0, 1, cMuted());
-            textC(t, shortChoice(choiceName("sub.wave")), pk.x + pk.w * 0.5, pk.y + 15.0, 10.0, font::mono(), cText());
-            text(t, tr(N_("octave")), kSubX + 8.0, 129.0, 9.0, font::mono(), cMuted());
+            const Rect sr{12.0, kSubY + 24.0, 158.0, 60.0};
+            screen(t, sr);
+            std::vector<Point> pts;
+            const std::string w = choiceName("sub.wave");
+            for (int q = 0; q <= 96; ++q) pts.push_back(Point{sr.x + 6.0 + (sr.w - 12.0) * q / 96.0, sr.y + sr.h * 0.5 - sr.h * 0.36 * waveAt(w, q / 96.0)});
+            poly(t, pts, cText(), 1.4);
+            text(t, tr(N_("wave")), 182.0, kSubY + 40.0, 9.0, font::mono(), cMuted());
+            text(t, tr(N_("octave")), 182.0, kSubY + 70.0, 9.0, font::mono(), cMuted());
         }
+        // the keys of the page: the sub's wave and octave, the filter's type
+        for (const auto &h : mHits)
+            if (h.kind == Hit::Choice)
+            {
+                const Prm *m = prm(h.a);
+                if (!m || h.i >= (int)m->spec.choices.size()) continue;
+                const bool on = h.i == choice(h.a);
+                if (on) fill(t, h.r, cText());
+                stroke(t, Rect{h.r.x, h.r.y, h.r.w + 1.0, h.r.h}, cLine2());
+                textC(t, shortChoice(m->spec.choices[(size_t)h.i]), h.r.x + h.r.w * 0.5, h.r.y + h.r.h * 0.5 + 3.5, 9.5, font::mono(), on ? cBg() : cMuted());
+            }
         // 02 filter, 03 amp
-        major(t, "02", tr(N_("FILTER")), kSubX, kMid);
+        major(t, "02", tr(N_("FILTER")), kWall, kTop);
         paintFilter(t, mPlot);
         {
             const Prm *p = prm("filter.cutoff");
@@ -1838,24 +1875,15 @@ namespace solaris_ui
                 const double x = mCutoff.x + mCutoff.w * std::log(tk.first / 20.0) / std::log(1000.0), w = textW(t, tk.second, 8.0, font::mono());
                 text(t, tk.second, tk.first <= 20.0 ? x : tk.first >= 20000.0 ? x - w : x - w * 0.5, mCutoff.bottom() + 11.0, 8.0, font::mono(), cDim());
             }
-            if (const Prm *m = prm("filter.mode"))
-                for (int k = 0; k < (int)m->spec.choices.size() && k < 5; ++k)
-                {
-                    const Rect kr{kColC - 12.0 - 230.0 + k * 46.0, kMid + 5.0, 46.0, 20.0};
-                    const bool on = k == choice("filter.mode");
-                    if (on) fill(t, kr, cText());
-                    stroke(t, Rect{kr.x, kr.y, kr.w + 1.0, kr.h}, cLine());
-                    textC(t, shortChoice(m->spec.choices[(size_t)k]), kr.x + kr.w * 0.5, kr.y + 14.0, 9.5, font::mono(), on ? cBg() : cMuted());
-                }
-            text(t, shortName("filter.cutoff"), mPlot.x, kMid + 168.0, 9.0, font::mono(), cMuted());
-            if (p && p->bound) text(t, bindingText(p->spec.formula), mPlot.x, kMid + 192.0, 17.0, font::mono(), palette::primary());
-            else if (p) text(t, formatValue(p->spec, fromUnit(p->spec, pos)), mPlot.x, kMid + 192.0, 17.0, font::mono(), cText());
+            text(t, shortName("filter.cutoff"), mPlot.x, 210.0, 9.0, font::mono(), cMuted());
+            if (p && p->bound) text(t, bindingText(p->spec.formula), mPlot.x, 234.0, 17.0, font::mono(), palette::primary());
+            else if (p) text(t, formatValue(p->spec, fromUnit(p->spec, pos)), mPlot.x, 234.0, 17.0, font::mono(), cText());
             if (p && p->lit.value() > 0.001) fill(t, mCutoff, A(cText(), 0.10 * p->lit.value()));
         }
-        major(t, "03", tr(N_("AMP")), kColB, kTop);
-        paintEnv(t, "amp", Rect{652.0, 72.0, 236.0, 70.0}, cText());
+        major(t, "03", tr(N_("AMP")), kWall2, kTop);
+        paintEnv(t, "amp", Rect{kWall2 + 12.0, 66.0, kW - kWall2 - 24.0, 112.0}, cText());
         // 04 modulation
-        major(t, "04", tr(N_("MODULATION")), kColC, kTop);
+        major(t, "04", tr(N_("MODULATION")), kWall, kMid);
         for (const auto &h : mHits)
         {
             if (h.kind == Hit::Chip)
@@ -1871,26 +1899,26 @@ namespace solaris_ui
             }
             else if (h.kind == Hit::EnvTab || h.kind == Hit::LfoTab)
             {
-                const bool on = h.i == (h.kind == Hit::EnvTab ? mEnvTab : mLfoTab);
+                const bool on = h.kind == Hit::EnvTab ? !mModLfo && h.i == mEnvTab : mModLfo && h.i == mLfoTab;
                 stroke(t, Rect{h.r.x, h.r.y, h.r.w + 1.0, h.r.h}, h.a == mSrcDrag ? sourceColor(h.a) : cLine());
-                if (on) line(t, h.r.x, h.r.bottom() - 0.5, h.r.right(), h.r.bottom() - 0.5, cText());
-                fill(t, Rect{h.r.x + 8.0, h.r.y + 7.5, 7.0, 7.0}, sourceColor(h.a));
-                std::string up = h.a;
-                for (auto &ch : up) ch = (char)std::toupper((unsigned char)ch);
-                text(t, up, h.r.x + 21.0, h.r.y + 15.0, 9.5, font::sansMedium(), on ? cText() : cMuted(), 0.8);
+                if (on) { fill(t, Rect{h.r.x + 1.0, h.r.y + 1.0, h.r.w - 1.0, h.r.h - 2.0}, cWell()); line(t, h.r.x, h.r.bottom() - 0.5, h.r.right(), h.r.bottom() - 0.5, cText()); }
+                fill(t, Rect{h.r.x + 5.0, h.r.y + 6.5, 7.0, 7.0}, sourceColor(h.a));
+                std::string up;
+                for (char ch : h.a) if (ch != ' ') up += (char)std::toupper((unsigned char)ch);
+                text(t, up, h.r.x + 16.0, h.r.y + 14.0, 9.5, font::sansMedium(), on ? cText() : cMuted(), 0.6);
             }
         }
-        paintEnv(t, "env" + std::to_string(mEnvTab + 1), Rect{912.0, 98.0, 256.0, 34.0}, cEnv());
-        line(t, kColC, 203.5, kW, 203.5, cLine());
-        paintLfo(t, mLfoScreen);
+        if (!mModLfo) paintEnv(t, "env" + std::to_string(mEnvTab + 1), mLfoScreen, cEnv());
+        else
         {
+            paintLfo(t, mLfoScreen);
             const std::string l = "lfo" + std::to_string(mLfoTab + 1);
             const Prm *s = prm(l + ".sync");
             const int k = choice(l + ".sync"), n = s ? (int)s->spec.choices.size() : 1;
             if (k > 0)
             {
-                textC(t, shortChoice(choiceName(l + ".sync")), 1133.0, 260.0, 15.0, font::mono(), cLfo());
-                textC(t, tr(N_("beat")), 1133.0, 279.0, 9.5, font::sans(), cMuted());
+                textC(t, shortChoice(choiceName(l + ".sync")), kWall + 56.0, kMid + 168.0, 15.0, font::mono(), cLfo());
+                textC(t, tr(N_("beat")), kWall + 56.0, kMid + 187.0, 9.5, font::sans(), cMuted());
             }
             text(t, tr(N_("sync")), mSync.x, mSync.y - 5.0, 9.0, font::mono(), cMuted());
             textR(t, k > 0 ? shortChoice(choiceName(l + ".sync")) : tr(N_("free")), mSync.right(), mSync.y - 5.0, 9.0, font::mono(), cText());
@@ -1898,8 +1926,7 @@ namespace solaris_ui
             stroke(t, mSync, cLine());
             fill(t, Rect{mSync.x + 1.0, mSync.y + 1.0, std::max(2.0, (mSync.w - 2.0) * k / std::max(1, n - 1)), mSync.h - 2.0}, cLfo());
         }
-        line(t, kColC, 325.5, kW, 325.5, cLine());
-        minor(t, tr(N_("MACROS")), 912.0, 341.0, kW - 12.0, fillIn(tr(N_("{1} of 20")), std::to_string(macroCount())));
+        minor(t, tr(N_("MACROS")), kWall2 + 12.0, kMid + 16.0, kW - 12.0, fillIn(tr(N_("{1} of 20")), std::to_string(macroCount())));
         t.save();
         t.clipRect(mMacroList.x, mMacroList.y, mMacroList.w, mMacroList.h);
         for (const auto &h : mHits)
@@ -1958,7 +1985,7 @@ namespace solaris_ui
             for (auto &ch : title) ch = (char)std::toupper((unsigned char)ch);
             major(t, ("05." + std::to_string((int)(at - in.begin()) + 1)).c_str(), title, kRackW, kBody);
             textR(t, on ? tr(N_("on")) : tr(N_("bypassed")), kRackW + kFxW - 12.0, kBody + 20.0, 10.0, font::sans(), cMuted());
-            paintFx(t, mFxSel, Rect{kRackW + 12.0, 484.0, kFxW - 24.0, 74.0}, false);
+            paintFx(t, mFxSel, Rect{kRackW + 12.0, 484.0, kFxPic, 144.0}, false);
             std::string lastChoice;
             for (const auto &h : mHits)
                 if (h.kind == Hit::Step && h.i == -1 && prefixOf(h.a) == mFxSel && h.a != lastChoice)
@@ -1976,16 +2003,6 @@ namespace solaris_ui
             major(t, "05.\xE2\x80\x93", tr(N_("NO EFFECT")), kRackW, kBody);
             text(t, tr(N_("Add one from the list.")), kRackW + 12.0, 506.0, 10.0, font::sans(), cMuted());
         }
-        // the sub's octave keys
-        if (const Prm *so = prm("sub.octave"))
-            for (int k = 0; k < 2 && k < (int)so->spec.choices.size(); ++k)
-            {
-                const Rect kr{kSubX + 8.0 + k * 38.0, 134.0, 38.0, 18.0};
-                const bool on = k == choice("sub.octave");
-                if (on) fill(t, kr, cText());
-                stroke(t, Rect{kr.x, kr.y, kr.w + (k == 0 ? 1.0 : 0.0), kr.h}, cLine());
-                textC(t, so->spec.choices[(size_t)k], kr.x + kr.w * 0.5, kr.y + 13.0, 9.5, font::mono(), on ? cBg() : cMuted());
-            }
         // every dial on the page (a sheet over the page draws its own, over this: the page stays as it is under it)
         for (const auto &h : mHits)
             if (h.kind == Hit::Dial) paintDial(t, h);

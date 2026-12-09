@@ -4808,6 +4808,16 @@ reads the oscillators' column to 548. Tests as R-UI-36's (they aim at published 
 (328 × 80) and `mCutoff` from `kSubX + 12`; the filter's keys in its title row. The frame looked at; the nine UI tests
 that open Pulsar's window pass, each alone.
 
+**R-UI-36e (2026-12-09).** `PulsarLab.cpp`: the page's geometry rewritten on `kWall` 660, `kWall2` 960, `kMid` 246
+(`kSubX`, `kColB`, `kColC`, `kOscW` gone); oscillator rows from `kOscY` 64, 149 high, the sub's strip from `kSubY` 362.
+`sub.wave` is four `Choice` keys now (was a stepper); every `Choice` on the page is painted by one loop. `mModLfo`
+(set by the tab clicked) chooses what 04's one screen (`mLfoScreen`) shows and whether the envelope's dials or the
+LFO's rate / sync are laid out — the other set has no hit, so `controlRect` of it is empty. `mMacroList` 196 × 168;
+the effect's controls in two rows beside a 190-wide picture; `kEq` / `kRange` moved right of the wall, the empty
+state wrapped by words. `DevicePanel::tableAt`: oscillator 2 is y 213…362 left of 660. New word `wave`
+(`lang/vi.strings`). The frame looked at; `test_pulsars_face_is_the_lab` amended (eight macros before the list
+scrolls; an LFO's tab clicked before its sync and screen are used).
+
 ### DR-UI-37 The lab's compact layout (R-UI-37, 2026-12-08)
 
 `PulsarLab::setCompact` / `layoutCompact` / `paintCompact` (the page's larger rects are members a layout sets:

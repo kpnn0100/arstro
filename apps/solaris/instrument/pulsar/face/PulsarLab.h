@@ -253,6 +253,7 @@ namespace solaris_ui
         double mSentAt = -1e9;
         std::string mSel = "filter.cutoff", mFxSel, mEqError, mLastChanged;
         int mEnvTab = 0, mLfoTab = 0;
+        bool mModLfo = false; // 04's one screen shows the envelope chosen, or the LFO chosen (the tab clicked last)
         bool mHelpOn = false, mVoiceOn = false;
         artboard::AnimatedProperty mHelp{0.0}, mVoice{0.0}, mDropLight{0.0};
         double mNow = 0.0;

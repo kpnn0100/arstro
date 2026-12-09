@@ -708,6 +708,7 @@
 "no free route: all 32 are in use" = "hết đường điều biến: cả 32 đang dùng";
 "not understood: {1}" = "không hiểu: {1}";
 "octave" = "quãng tám";
+"wave" = "sóng";
 "shape" = "dạng sóng";
 "sync" = "đồng bộ";
 "this control cannot be modulated" = "núm này không điều biến được";

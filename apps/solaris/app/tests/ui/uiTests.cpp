@@ -5116,8 +5116,11 @@ static void test_pulsars_face_is_the_lab()
     r.click(at(f->addMacroRect()));
     r.settle();
     assert(sentLine(r, "set dv_1.macro.count=5") && f->macroCount() == 5);
+    r.cmd("set dv_1.macro.count=8");
+    r.settle();
+    assert(f->macroCount() == 8);
     {
-        // six rows now, five in view: the wheel brings the last one in — the rows EASE a row on (R-UI-36b), caught mid-way
+        // nine rows now (R-UI-36e: eight in view): the wheel brings the last one in — the rows EASE a row on (R-UI-36b), caught mid-way
         const artboard::Rect m1 = at(f->macroBarRect(1));
         r.app->wheel(cx(m1), cy(m1), 1.0, false, false, false);
         r.frame();
@@ -5175,6 +5178,11 @@ static void test_pulsars_face_is_the_lab()
     r.settle();
     assert(sentLine(r, "set dv_1.dist.on=off dv_1.dist.rack=off") && f->rack() == (std::vector<std::string>{"reverb"}));
     // the LFO: its sync is a slider — at its far end the shortest division; its screen pressed makes it a drawn curve
+    // (R-UI-36e: 04 has ONE screen — an LFO's tab clicked shows that LFO in it, an envelope's the envelope and its four dials)
+    assert(f->controlRect("env1.attack").w > 0.0 && f->controlRect("lfo1.rate").w <= 0.0);
+    r.click(at(f->lfoTabRect(0)));
+    r.settle();
+    assert(f->controlRect("env1.attack").w <= 0.0 && f->controlRect("lfo1.rate").w > 0.0);
     const artboard::Rect sy = at(f->syncRect());
     r.click(sy.right() - 1.0, cy(sy));
     r.settle();

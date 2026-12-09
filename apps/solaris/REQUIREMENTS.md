@@ -2107,6 +2107,20 @@ a process is the host's (law 12).
   its type a row of keys beside its name, the cutoff's reading and Res / Drive under the slider. 05 Effects ends at
   548 (its module 298 wide), so that one wall runs from the page's top to its bottom. The numbers stay the signal's
   (filter 02, amp 03) though the amp is drawn above.
+- **R-UI-36e One wall, one floor** ✅ (DR-UI-36) (user request, 2026-12-09: *"the layout is still not good — propose me
+  5 option for layout following rule: if line is near align make it align else make it seperate; the major part that
+  capture eye first is the sources; no unwanted space"*, then of the five drawn in
+  `instrument/pulsar/docs/lab-layouts.html`: *"option 1 nice, choose that"*). **REPLACES the page geometry of R-UI-36c
+  and R-UI-36d.** Four lines run through more than one section and nothing else does: a wall at x 660 from the top bar
+  to the bottom, the floor at y 452 from edge to edge, a wall at x 960 down to the floor, a line at y 246 from the
+  first wall to the right edge. **01 Sources** is the whole top left (660 × 412), the one lighter block: each
+  oscillator a row — its wave picker in its title's row, a 378-wide screen, ten dials in two rows of five — and under
+  them the sub's strip: its wave drawn, its wave and its octave as keys, its level and the noise last. **02 Filter**
+  (300 wide) and **03 Amp** (220) share the row over **04 Modulation** and its macros (eight rows in view).
+  **04 has ONE screen and one row of six tabs** (ENV1…3, LFO1…3): the tab clicked last decides what the screen shows
+  and which controls are under it — an envelope's four dials, or an LFO's rate and sync. A tab is still the source to
+  drag. **05 Effects** ends at the wall (rack 250, the module 410: its picture beside its controls) and **06 Control**
+  is the 520 right of it.
 - **R-UI-37 The lab's compact layout, for a small touch screen** ✅ (DR-UI-37) (user request, 2026-12-08: *"also make
   me a compact design for small touch screen"*, then of the page *"it need to be more clean, no unwanted space"*, then
   *"implement it"* — `instrument/pulsar/docs/lab-compact.html`). The same face in a second layout, 800 × 480, scaled to

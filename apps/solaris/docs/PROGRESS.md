@@ -17,6 +17,10 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-09 (the lab: one wall, one floor).** `[x]` R-UI-36e (user request): the user chose option A of five drawn
+(`instrument/pulsar/docs/lab-layouts.html`) — sources the whole top left to a wall at 660, filter + amp over the
+modulation (one screen, six tabs) and its macros, effects and control under the floor. NEXT: the user's test.
+
 **2026-12-08 (the lab: noise in the sub, amp over a wide filter, one wall).** `[x]` R-UI-36d (user request). NEXT: the
 user's test.
 
