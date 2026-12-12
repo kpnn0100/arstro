@@ -225,13 +225,6 @@ namespace interstellar
             songs.push(o);
         }
         j.set("songs", songs);
-        {
-            Json beats = Json::array();   // R-SONG-10
-            for (double b : m.songGrid.beats) beats.push(Json::number(b));
-            j.set("songGrid", Json::object().set("clip", m.songGrid.clip).set("song", m.songGrid.song)
-                                  .set("beatsPerBar", Json::integer(m.songGrid.beatsPerBar)).set("firstBeat", Json::integer(m.songGrid.firstBeat))
-                                  .set("beats", beats));
-        }
 
         Json trs = Json::array();
         for (const auto &t : m.transitions)
@@ -511,12 +504,6 @@ namespace interstellar
             {"songs[].sections[].from", "number", "Seconds into the song where it starts, heard."},
             {"songs[].sections[].to", "number", "Seconds into the song where it ends, heard."},
             {"songs[].error", "string", "Why a clip of it cannot be played (\"\" none)."},
-            {"songGrid", "group", "R-SONG-9/10: the song Cut keeps time with — `song follow`'s clip, else the current timeline's first song clip."},
-            {"songGrid.clip", "string", "That song clip (\"\" = no song on this timeline)."},
-            {"songGrid.song", "string", "Its song's name."},
-            {"songGrid.beatsPerBar", "integer", "The song's meter: beats in a bar."},
-            {"songGrid.firstBeat", "integer", "The song's beat number of beats[0] (0 = bar 1, beat 1): beat k is bar k / beatsPerBar + 1."},
-            {"songGrid.beats", "array", "Timeline seconds of every whole beat the clip plays, in order — Cut's beat grid and snap points."},
             {"fps", "number", "Project frame rate."},
             {"width", "integer", "Delivery width."},
             {"height", "integer", "Delivery height."},

@@ -2633,7 +2633,6 @@ namespace
         r.pump(64);
         CHECK(r.app->tab() == arstro::interstellar_v1::EditScreen::Song && view->song == "trap" && r.svc.songViewAsks == 1,
               "a double-click on a song clip opens its song on the Song page, its window asked of the host once");
-        CHECK(hasLine(r.svc, "song follow a3"), "…and Cut keeps time with that clip: song follow a3 (R-SONG-9)");
         r.settle();
         const Rect f = r.app->edit().songPage()->deviceFrame();
         CHECK(view->renders > 0 && f.y >= 29.0 && f.h > 800.0 && std::fabs(view->frame.y - f.y) < 0.5 && std::fabs(view->frame.w - f.w) < 0.5,
@@ -2671,40 +2670,6 @@ namespace
         r.app->key(four);
         r.settle();
         CHECK(r.app->tab() == arstro::interstellar_v1::EditScreen::Song && r.svc.songViewAsks == 1, "key 4 opens the Song page again, with the window it had");
-    }
-
-    /** R-SONG-10: the song's beats on Cut — drawn, eased when they change, and a drag lands on one. */
-    void testSongGrid()
-    {
-        std::printf("song grid: the song's beats on Cut\n");
-        Rig r(1440, 900, [](FakeService &s) {
-            s.edit();
-            arstro::interstellar::SongGridModel g;
-            g.clip = "a3"; g.song = "trap"; g.beatsPerBar = 4; g.firstBeat = 3;
-            for (int k = 0; k < 9; ++k) g.beats.push_back(13.375 + 0.5 * k);
-            s.m.songGrid = g;
-            ++s.m.revision;
-        });
-        r.app->setTab(EditScreen::Cut);
-        r.settle();
-        auto tl = r.app->edit().timeline();
-        CHECK(tl->songGrid().beats.size() == 9 && tl->songGridAmount() == 1.0, "the grid is bound and placed whole the first time");
-        // a drag that lets go 4 px past a beat lands ON it — the cut is on the beat
-        const Rect cr = tl->clipRect("c7");
-        const Point s0 = world(*tl, cr.x + cr.w * 0.5, cr.y + cr.h * 0.5);
-        const double tx = tl->timeToX(14.375) + 4.0 + cr.w * 0.5;
-        r.svc.lines.clear();
-        r.drag(s0.x, s0.y, world(*tl, tx, 0).x, s0.y, 10);
-        CHECK(hasLine(r.svc, "clip move c7 --at 14.375"), "dropping 4 px off a song beat snaps to it: clip move c7 --at 14.375");
-        // a change of the grid (a tempo edit, the clip moved) cross-fades — never a jump
-        r.settle();
-        for (auto &b : r.svc.m.songGrid.beats) b += 0.25;
-        ++r.svc.m.revision;
-        r.frame();
-        r.frame();
-        CHECK(strictlyBetween(tl->songGridAmount(), 0.0, 1.0), "a changed grid cross-fades over the old one (eased, not popped)");
-        r.settle();
-        CHECK(tl->songGridAmount() == 1.0 && tl->songGrid().beats.front() == 13.625, "…and settles on the new beats");
     }
 
     void testSongPageEmpty()
@@ -4075,7 +4040,6 @@ int main()
     testSoundUi();
     testSongUi();
     testSongPage();
-    testSongGrid();
     testSongPageEmpty();
     testInterchangeUi();
     testEditingUi();

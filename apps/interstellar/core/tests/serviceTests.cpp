@@ -80,9 +80,6 @@ static AppModel populatedModel()
         sc.out = 3.2; sc.section = "Drop"; sc.songError = "x";
         sc.songLanes.push_back({"Drums", 2, {{0.0, 1.5}}});
         m.clips.push_back(sc);
-        // … which Cut keeps time with, its beats on the timeline (R-SONG-9/10)
-        m.songGrid.clip = "aclp_1"; m.songGrid.song = "trap"; m.songGrid.firstBeat = 4;
-        m.songGrid.beats = {1.0, 1.5, 2.0};
     }
     m.transitions.push_back({"tr_1", "clp_1", "clp_2", "dissolve", 0.5});
     m.markers.push_back({"mk_1", "chorus", 48, "chorus in"});

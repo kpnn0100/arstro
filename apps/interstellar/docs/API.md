@@ -64,10 +64,9 @@ interstellar-cc project open mv.isp : set s_day01.basic.exposure=0.35 : project 
 | `audio track add [--name <n>]` | Add an audio track (suite schema `#atrack kind=audio`). | R-AUD-2 |
 | `audio clip add [--track <atrk>] [--src <file>] [--at <t>] [--in <t>] [--out <t>] [--gain <dB>] [--fade <s>]` | Place a sound on an audio track: a file, or a rack source's own sound (`--src <bind>`). Without --out it runs to the end of the file's sound. | R-AUD-2 |
 | `song open <file.slp>` | Host a Solaris song without placing it: its versions and sections appear in the model's songs[]. | R-SONG-3 |
-| `song import <file.slp> [--version <name\|main>] [--section <marker>] [--track <atrk>] [--at <t>] [--gain <dB>] [--fade <s>]` | Place a Solaris song as an audio clip: one version (default main) and one section of its arrangement (a marker; default the whole song), played live by Solaris. Without --track it gets an audio track of its own. | R-SONG-1 |
-| `song run <song> <solaris line…>` | Run one Solaris command line on a hosted song (its file, its name, or one of its clips): Solaris's grammar and refusals, one step of the song's own history. Its clips play the edit from the next block. | R-SONG-4 |
+| `song import <file.slp> [--version <name\|main>] [--section <marker>] [--track <atrk>] [--at <t>] [--gain <dB>] [--fade <s>]` | Place a Solaris song as an audio clip: one version (default main) and one section of its arrangement (a marker; default the whole song), rendered by Solaris. Without --track it gets an audio track of its own. | R-SONG-1 |
+| `song run <song> <solaris line…>` | Run one Solaris command line on a hosted song (its file, its name, or one of its clips): Solaris's grammar and refusals, one step of the song's own history. Its clips re-render. | R-SONG-4 |
 | `song save [song]` | Write a hosted song (every edited one without an argument) to its own .slp, through Solaris. | R-SONG-5 |
-| `song follow <aclip>\|none` | Keep time with this song clip's song (R-SONG-9/10): Cut's playhead and the song's time bar move together, and its beats are Cut's grid (songGrid; `playhead @<bar>[.<beat>]`, `--at @…`). `none`: the current timeline's first song clip, as without a follow. | R-SONG-9 |
 | `undo` | Step back one edit — a grade, an override, a cut, a version change — across the rack and the project alike. | R-EDIT-1 |
 | `redo` | Step forward again after an undo. | R-EDIT-1 |
 | `grade copy <node>` | Copy a rack node's grade (its own params, masks excluded) to the clipboard. | R-EDIT-2 |
@@ -77,7 +76,7 @@ interstellar-cc project open mv.isp : set s_day01.basic.exposure=0.35 : project 
 | `preset apply <name> [--node <bind>]` | Apply a library preset to a rack source (the Grade target by default). Root timeline only. | R-EDIT-3 |
 | `preset save <name> [--node <bind>]` | Save a rack source's grade to the library as <name>.apf. | R-EDIT-3 |
 | `preset import <path.apf>` | Copy an .apf (from Cosmo or anywhere) into the library. | R-EDIT-3 |
-| `playhead <t>\|+<dt>\|-<dt>\|next-cut\|prev-cut\|next-beat\|prev-beat\|next-bar\|prev-bar\|@<bar>[.<beat>]` | Move the playhead; snapped to a frame. The beat forms are the followed song's grid (R-SONG-10): its next or previous beat or bar, or bar <bar>, beat <beat> (1-based; `@9` = bar 9's first beat). | R-TL-5 |
+| `playhead <t>\|+<dt>\|-<dt>\|next-cut\|prev-cut` | Move the playhead; snapped to a frame. | R-TL-5 |
 | `play` | Start playback of the current timeline. | R-UI-3 |
 | `pause` | Stop playback. | R-UI-3 |
 | `render [--timeline <tl>] [--out <path>] [--range <a:b>] [--format <h264\|h265\|prores\|dnxhr\|png-seq\|dcp\|imf>] [--container <2k-flat\|2k-scope\|2k-full\|4k-flat\|4k-scope\|4k-full>] [--profile <proxy\|lt\|standard\|hq\|4444 · lb\|sq\|hq\|hqx\|444>] [--res <WxH>] [--fps <n\|num/den>] [--quality <0..51>] [--speed <ultrafast…veryslow>] [--bits <8\|10>] [--encoder <software\|hardware>] [--output <rec709\|rec709-2.4\|srgb\|p3d65\|pq\|hlg>] [--peak <400..10000>] [--preset <name>] [--burnin <tc@bl,clip@tl,source@tr,srctc@br,text=…@tc>] [--captions <burn,track,sidecar>]` | Queue a render of a NAMED timeline (no implicit current one), with its whole output spec: codec and profile, size (never above the project, same aspect), frame rate (the timeline is sampled at it), constant quality and encoder speed for H.264/H.265, bit depth for H.265, the output colour transform (HDR PQ/HLG need 10 bits; --peak is PQ's mastering peak in cd/m²). A flag the codec cannot honour is refused. dcp and imf write a folder (R-DLV-4): a SMPTE DCP (JPEG 2000 DCI X'Y'Z' fitted in its --container, 5.1 PCM) or an IMF App 2E package (JPEG 2000 RGB 12-bit, stereo PCM) — neither validated here, and the render says so. | R-RENDER-6 |
@@ -345,12 +344,6 @@ Each line on the stream is `[evt] <name> key=value …`.
 | `songs[].sections[].from` | number |  | Seconds into the song where it starts, heard. |
 | `songs[].sections[].to` | number |  | Seconds into the song where it ends, heard. |
 | `songs[].error` | string |  | Why a clip of it cannot be played ("" none). |
-| `songGrid` | group |  | R-SONG-9/10: the song Cut keeps time with — `song follow`'s clip, else the current timeline's first song clip. |
-| `songGrid.clip` | string |  | That song clip ("" = no song on this timeline). |
-| `songGrid.song` | string |  | Its song's name. |
-| `songGrid.beatsPerBar` | integer |  | The song's meter: beats in a bar. |
-| `songGrid.firstBeat` | integer |  | The song's beat number of beats[0] (0 = bar 1, beat 1): beat k is bar k / beatsPerBar + 1. |
-| `songGrid.beats` | array |  | Timeline seconds of every whole beat the clip plays, in order — Cut's beat grid and snap points. |
 | `fps` | number |  | Project frame rate. |
 | `width` | integer |  | Delivery width. |
 | `height` | integer |  | Delivery height. |

@@ -20,7 +20,6 @@
 #include "ServiceInternal.h"
 #include "ServiceSong.h"
 #include "Project.h"
-#include "Versions.h"   // ResolvedTimeline: the followed clip as this version places it
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -207,140 +206,6 @@ namespace interstellar
         return mSongs->slots[path].host.get();
     }
 
-    namespace
-    {
-        /** A version's facts (with its beats) at its song's `gen`: made once per change of the song. */
-        InterstellarService::SongState::VersionFacts &versionFacts(InterstellarService::SongState &S, const std::string &path,
-                                                                   InterstellarService::SongState::Slot &sl, const std::string &version)
-        {
-            InterstellarService::SongState::VersionFacts &vf = S.versions[path + "|" + (version.empty() ? std::string("main") : version)];
-            if (!vf.made || vf.gen != sl.gen)
-            {
-                std::string err;
-                vf.made = true;
-                vf.gen = sl.gen;
-                vf.ok = sl.host->factsOf(version, vf.facts, err, true);
-            }
-            return vf;
-        }
-    }
-
-    double InterstellarService::SongFollowing::secOfBeat(double b) const
-    {
-        const auto &bs = facts->beatSec;
-        if (bs.size() < 2) return b * 60.0 / std::max(1.0, facts->bpm);
-        if (b <= 0) return 0.0;
-        const size_t k = (size_t)std::floor(b);
-        if (k + 1 < bs.size()) return bs[k] + (bs[k + 1] - bs[k]) * (b - (double)k);
-        const size_t n = bs.size();   // past the table: its last beat's length, on
-        return bs[n - 1] + (bs[n - 1] - bs[n - 2]) * (b - (double)(n - 1));
-    }
-
-    double InterstellarService::SongFollowing::beatOfSec(double s) const
-    {
-        const auto &bs = facts->beatSec;
-        if (bs.size() < 2) return std::max(0.0, s * std::max(1.0, facts->bpm) / 60.0);
-        if (s <= 0) return 0.0;
-        const size_t n = bs.size();
-        if (s >= bs[n - 1]) return (double)(n - 1) + (s - bs[n - 1]) / std::max(1e-9, bs[n - 1] - bs[n - 2]);
-        const size_t k = (size_t)(std::upper_bound(bs.begin(), bs.end(), s) - bs.begin()) - 1;
-        return (double)k + (s - bs[k]) / std::max(1e-9, bs[k + 1] - bs[k]);
-    }
-
-    bool InterstellarService::songFollowing(SongFollowing &f)
-    {
-        if (!mOpen) return false;
-        ResolvedTimeline R;
-        std::string err;
-        if (!resolved(currentTimeline(), R, err)) return false;
-        const AClip *pick = nullptr;
-        for (const auto &a : R.audioClips)
-            if (isSongSrc(a.src) && a.id == mSongs->follow) pick = &a;
-        for (const auto &a : R.audioClips)   // without a follow (or one not on this timeline): its first song clip
-            if (!pick && isSongSrc(a.src)) pick = &a;
-        if (!pick) return false;
-        std::error_code ec;
-        const std::string abs = fs::absolute(resolvePath(pick->src), ec).lexically_normal().string();
-        auto sl = mSongs->slots.find(abs);
-        if (sl == mSongs->slots.end()) return false;
-        SongState::VersionFacts &vf = versionFacts(*mSongs, abs, sl->second, pick->version);
-        if (!vf.ok) return false;
-        f.clip = *pick;
-        f.slot = &sl->second;
-        f.facts = &vf.facts;
-        f.from = 0;
-        for (const auto &x : vf.facts.sections)
-            if (!pick->section.empty() && (x.id == pick->section || x.name == pick->section)) { f.from = x.fromSec; break; }
-        return true;
-    }
-
-    void InterstellarService::syncSongTime()
-    {
-        SongState &S = *mSongs;
-        SongFollowing F;
-        if (!songFollowing(F)) { S.syncClip.clear(); return; }
-        SongHost &h = *F.slot->host;
-        const double fps = mProject->fps > 0 ? mProject->fps : 24.0;
-        const bool relinked = S.syncClip != F.clip.id;
-        if (relinked) { S.syncClip = F.clip.id; S.syncT = S.syncBeat = -1e9; }
-        auto follow = [&](double beat, bool say) {
-            // Cut's playhead goes where the song's time bar is
-            const double t = std::max(0.0, snapToFrame(F.timeOfSec(F.secOfBeat(beat)), fps));
-            if (std::fabs(t - mModel.playhead) > 1e-9)
-            {
-                mModel.playhead = t;
-                bumpFrame();
-                if (say) emit(Event(EK::PlayheadMoved).with("t", t).with("frame", (long long)std::llround(t * fps)));
-                refreshModel();
-            }
-            S.syncT = mModel.playhead;
-            S.syncBeat = beat;
-        };
-        if (h.playing() && !mPlaying) { follow(h.position(), false); return; }   // the Song page plays: Cut follows it
-        if (relinked || std::fabs(mModel.playhead - S.syncT) > 1e-9)
-        {
-            // Cut's playhead moved — a click, a scrub, its own playback: the song's time bar goes there
-            if (!h.playing())
-            {
-                std::string err;
-                h.seek(F.beatOfSec(F.secOfTime(mModel.playhead)), err);
-            }
-            S.syncT = mModel.playhead;
-            S.syncBeat = h.position();
-            return;
-        }
-        if (std::fabs(h.position() - S.syncBeat) > 1e-6) follow(h.position(), true);   // the song's time bar moved: Cut goes there
-    }
-
-    bool InterstellarService::songBeatTime(const std::string &spelling, double &t, std::string &err)
-    {
-        SongFollowing F;
-        if (!songFollowing(F)) { err = "no song to keep time with on this timeline — `song import` one"; return false; }
-        double bar = 0, beat = 1;
-        const std::string body = spelling.size() > 1 && spelling[0] == '@' ? spelling.substr(1) : std::string();
-        const auto dot = body.find('.');
-        if (!parseNum(body.substr(0, dot), bar) || bar < 1 || bar != std::floor(bar) ||
-            (dot != std::string::npos && (!parseNum(body.substr(dot + 1), beat) || beat < 1 || beat >= F.facts->beatsPerBar + 1)))
-        {
-            err = "a beat is @<bar>[.<beat>] — bar from 1, beat 1 … " + std::to_string(F.facts->beatsPerBar) + ", got `" + spelling + "`";
-            return false;
-        }
-        t = F.timeOfSec(F.secOfBeat((bar - 1) * F.facts->beatsPerBar + (beat - 1)));
-        return true;
-    }
-
-    bool InterstellarService::songBeatStep(int dir, bool bar, double from, double &t, std::string &err)
-    {
-        SongFollowing F;
-        if (!songFollowing(F)) { err = "no song to keep time with on this timeline — `song import` one"; return false; }
-        const double step = bar ? (double)F.facts->beatsPerBar : 1.0;
-        const double eps = 1e-4;   // a beat the playhead is already on is not the next one
-        const double b = F.beatOfSec(F.secOfTime(from)) / step;
-        const double k = dir > 0 ? std::floor(b + eps) + 1.0 : std::ceil(b - eps) - 1.0;
-        t = F.timeOfSec(F.secOfBeat(std::max(0.0, k) * step));
-        return true;
-    }
-
     std::string InterstellarService::songMedia(const std::string &src, const std::string &version, const std::string &section)
     {
         SongState &S = *mSongs;
@@ -442,7 +307,6 @@ namespace interstellar
             bumpFrame();
             refreshModel();
         }
-        if (mOpen) syncSongTime();   // R-SONG-9: one time, Cut's and the song's
     }
 
     void InterstellarService::fillSongModel(AppModel &m)
@@ -481,7 +345,14 @@ namespace interstellar
             c.offline = false;
             c.media = songMedia(c.src, c.version, c.section);
             c.songError = S.heard[wantOf(abs, c.version, c.section)].err;
-            SongState::VersionFacts &vf = versionFacts(S, abs, sl->second, c.version);
+            SongState::VersionFacts &vf = S.versions[abs + "|" + (c.version.empty() ? std::string("main") : c.version)];
+            if (!vf.made || vf.gen != sl->second.gen)
+            {
+                std::string err;
+                vf.made = true;
+                vf.gen = sl->second.gen;
+                vf.ok = sl->second.host->factsOf(c.version, vf.facts, err);
+            }
             if (!vf.ok) continue;
             double from = 0, len = vf.facts.lengthSeconds;
             for (const auto &x : vf.facts.sections)
@@ -498,19 +369,6 @@ namespace interstellar
                 }
                 c.songLanes.push_back(std::move(l));
             }
-        }
-        // R-SONG-10: the followed song's beats, where they fall on the timeline — over the span its clip plays
-        m.songGrid = SongGridModel();
-        SongFollowing F;
-        if (songFollowing(F))
-        {
-            m.songGrid.clip = F.clip.id;
-            m.songGrid.song = F.slot->host->facts().name;
-            m.songGrid.beatsPerBar = F.facts->beatsPerBar;
-            const double lo = F.secOfTime(F.clip.at), hi = F.secOfTime(F.clip.at + (F.clip.out - F.clip.in));
-            const long long k0 = (long long)std::ceil(F.beatOfSec(lo) - 1e-9), k1 = (long long)std::floor(F.beatOfSec(hi) + 1e-9);
-            m.songGrid.firstBeat = (int)std::max(0LL, k0);
-            for (long long k = std::max(0LL, k0); k <= k1 && k - k0 < 100000; ++k) m.songGrid.beats.push_back(F.timeOfSec(F.secOfBeat((double)k)));
         }
     }
 
@@ -680,25 +538,6 @@ namespace interstellar
                 ++mProjectRev;   // heard from the next block the player reads (syncSoundPlan)
                 bumpFrame();
             }
-            if (mOpen) syncSongTime();   // R-SONG-9: a seek of the song (its window's, or this line's) is Cut's too, at once
-            refreshModel();
-            return true;
-        }
-
-        if (c.kind == CK::SongFollow)
-        {
-            if (!mOpen) return fail("song follow: no project is open");
-            const std::string ref = c.arg(0);
-            if (ref == "none") S.follow.clear();
-            else
-            {
-                const NodeId id = mProject->idForRef(ref);
-                const AClip *a = mProject->audioClip(id);
-                if (!a || !isSongSrc(a->src)) return fail("song follow: " + ref + " is not a song clip");
-                S.follow = id;
-            }
-            S.syncClip.clear();   // the new link starts from Cut's playhead
-            syncSongTime();
             refreshModel();
             return true;
         }
@@ -736,17 +575,6 @@ namespace interstellar
     SongHost *InterstellarService::songHost(const std::string &) { return nullptr; }
     std::string InterstellarService::songMedia(const std::string &, const std::string &, const std::string &) { return std::string(); }
     std::unique_ptr<IAudioSource> InterstellarService::songSource(const std::string &, int) const { return nullptr; }
-    void InterstellarService::syncSongTime() {}
-    bool InterstellarService::songBeatTime(const std::string &, double &, std::string &err)
-    {
-        err = "this build hosts no Solaris song";
-        return false;
-    }
-    bool InterstellarService::songBeatStep(int, bool, double, double &, std::string &err)
-    {
-        err = "this build hosts no Solaris song";
-        return false;
-    }
     void InterstellarService::pumpSongs() {}
     void InterstellarService::fillSongModel(AppModel &m)
     {

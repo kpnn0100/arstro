@@ -430,7 +430,7 @@ reserves the rest so adopting it is not a migration.
 
 ---
 
-## R-SONG — a Solaris song as a whole DAW project inside Interstellar, edited and saved where it lives — ✅ IMPLEMENTED (DR-SONG-1, DR-SONG-2, DR-SONG-3; the live GTK window not yet looked at)
+## R-SONG — a Solaris song as a whole DAW project inside Interstellar, edited and saved where it lives — ✅ IMPLEMENTED (DR-SONG-1, DR-SONG-2; the live GTK window not yet looked at)
 
 The founder (2026-11-18): *"interstellar shall be able to import solaris project and select
 arrangement plus version as an audio track and can edit directly + save directly"*. Built as the
@@ -503,22 +503,6 @@ Solaris's own window inside Interstellar** (R-SONG-7, new), and the clip **shows
   each lane a row, each of its clips a block, over the span the clip plays — instead of a waveform.
   When an edit moves them, the new picture cross-fades over the old (never a cut). The model carries
   them (`clips[].songLanes`).
-- **R-SONG-9 One time, Cut's and the song's** (added 2026-11-18, the founder: *"at least sync the time
-  on cut and time on song"*). Cut keeps time with one song clip — the one its song was opened from on
-  the Song page, `song follow <aclip>`, else the current timeline's first song clip. Through that clip
-  (its place, its in point, its section), Cut's playhead and the song's time bar are one time: moving
-  either moves the other, at once (a click, a scrub, `playhead`, Cut's own playback; the song's window,
-  `song run <song> transport seek`), and while the song plays on the Song page Cut's playhead — and its
-  monitor — travel with it. Moving the time bar is not an edit of the song.
-- **R-SONG-10 Cut on the song's beat** (added 2026-11-18, the founder: *"can change time on cut to
-  match the beat of the song"*). The followed song's bars and beats are Cut's grid, over the span its
-  clip plays, through the song's tempo map: drawn through the lanes and numbered by bar on the ruler,
-  and snap points for every drag on Cut (a clip moved, trimmed, rolled; a source dropped), as clip
-  edges, markers and the playhead are. A command names a beat too: `playhead next-beat | prev-beat |
-  next-bar | prev-bar | @<bar>[.<beat>]`, and `--at @<bar>[.<beat>]` for `clip add | split | move`
-  (`@9.3` = bar 9, beat 3 of the song). The model carries the grid (`songGrid`). A grid that changes
-  (a tempo edit, the clip moved) cross-fades. A timeline with no song has no grid, and the beat forms
-  say so.
 
 ---
 

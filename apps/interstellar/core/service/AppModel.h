@@ -228,16 +228,6 @@ namespace interstellar
         std::string error;            // why a clip of it cannot be played ("" none)
     };
 
-    /** R-SONG-9/10: the song Cut keeps time with — the followed song clip (`song follow`, else the current
-     *  timeline's first song clip) — and its beats, where they fall on the timeline. */
-    struct SongGridModel
-    {
-        std::string clip, song;       // the song clip and its song's name ("" = no song on this timeline)
-        int beatsPerBar = 4;          // the song's meter
-        int firstBeat = 0;            // the song's beat number of beats[0] (0 = bar 1, beat 1)
-        std::vector<double> beats;    // timeline seconds of every whole beat the clip plays, in order
-    };
-
     struct TransitionModel
     {
         NodeId id, clipA, clipB;
@@ -375,7 +365,6 @@ namespace interstellar
         std::vector<TrackModel> tracks;
         std::vector<ClipModel> clips;
         std::vector<SongModel> songs;     // R-SONG: every hosted song, by name
-        SongGridModel songGrid;           // R-SONG-9/10: the song Cut keeps time with, and its beats
         std::vector<TransitionModel> transitions;
         std::vector<MarkerModel> markers;
         NodeId selectedClip;

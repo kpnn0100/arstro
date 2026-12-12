@@ -11,7 +11,7 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Defects: [`DEFECTS.md`](DEFECTS.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-11-18 — Cut and the song keep one time, and Cut cuts on the song's beat (R-SONG-9/10; DR-SONG-3).*
+*Last updated: 2026-11-18 — a Solaris song as a whole DAW project: played live, edited in Solaris's own window on the Song page, saved in place (R-SONG amended; DR-SONG-1, DR-SONG-2).*
 
 ---
 
@@ -58,10 +58,6 @@ native app; NOT committed (the tree holds other sessions' work).**
   over the hosted song, its lines as `song run`, double-click a song clip to open it; the clip draws the
   song's lanes (R-SONG-8). DR-SONG-1/2. L2 (bit for bit with `solaris-cc render`, any block size),
   UI (692 checks) and the live shots (Solaris's real window in Interstellar's frame) green; mutant seen red.
-- `[x]` **R-SONG-9/10** (2026-11-18, the founder: *"at least sync the time on cut and time on song, and can change
-  time on cut to match the beat of the song"*): one time — Cut's playhead and the followed song's time bar move
-  together (`song follow`), the song's play carries Cut's playhead; the song's bars and beats are Cut's grid, drawn,
-  snapped to, and named (`playhead next-beat|…|@<bar>[.<beat>]`, `--at @…`, `songGrid`). DR-SONG-3. L2 + UI green.
 - `[!]` UNVERIFIED: R-SONG in the live GTK window (L5) — the picker, a hand on Solaris's window inside
   Interstellar's (dock, piano roll, device windows), its transport through the sound server, its
   cursors; Open in Solaris starting the real Solaris and its save coming back through the file watch.

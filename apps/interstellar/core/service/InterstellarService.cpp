@@ -315,7 +315,7 @@ namespace interstellar
             case CK::AudioTrackAdd: case CK::AudioClipAdd: case CK::ClipCopy: case CK::ClipPaste:
                 ok = requireProject() && arrangeCommand(c);
                 break;
-            case CK::SongOpen: case CK::SongRun: case CK::SongSave: case CK::SongFollow: ok = songCommand(c); break;   // R-SONG
+            case CK::SongOpen: case CK::SongRun: case CK::SongSave: ok = songCommand(c); break;   // R-SONG
             case CK::SongImport: ok = requireProject() && songCommand(c); break;
 
             case CK::EffectAdd: case CK::EffectRemove: case CK::EffectMove:
@@ -2910,14 +2910,7 @@ namespace interstellar
                 if (required) return fail(std::string("--") + flag + " is required: " + usageOf(*specFor(c.kind)));
                 return true;
             }
-            const std::string v = c.flag(flag);
-            if (std::string(flag) == "at" && !v.empty() && v[0] == '@')
-            {
-                // R-SONG-10: a timeline time on the followed song's beat — `--at @9.3` is bar 9, beat 3
-                std::string e;
-                if (!songBeatTime(v, out, e)) return fail(std::string("--at: ") + e);
-            }
-            else if (!parseDouble(v, out)) return fail(std::string("--") + flag + " needs seconds, got `" + v + "`");
+            if (!parseDouble(c.flag(flag), out)) return fail(std::string("--") + flag + " needs seconds, got `" + c.flag(flag) + "`");
             out = snapToFrame(out, fps);   // R-TL-5: a cut between frames is a bug
             return true;
         };
@@ -3351,23 +3344,11 @@ namespace interstellar
                 t = best;
             }
         }
-        else if (a == "next-beat" || a == "prev-beat" || a == "next-bar" || a == "prev-bar")
-        {
-            // R-SONG-10: the followed song's grid
-            std::string err;
-            if (!songBeatStep(a.compare(0, 4, "next") == 0 ? 1 : -1, a.find("bar") != std::string::npos, t, t, err)) return fail("playhead: " + err);
-        }
-        else if (!a.empty() && a[0] == '@')
-        {
-            std::string err;
-            if (!songBeatTime(a, t, err)) return fail("playhead: " + err);
-        }
         else
         {
             double v = 0;
             const bool rel = !a.empty() && (a[0] == '+' || a[0] == '-');
-            if (!parseDouble(a, v))
-                return fail("playhead: a time in seconds, +<dt>, -<dt>, next-cut, prev-cut, next-beat, prev-beat, next-bar, prev-bar or @<bar>[.<beat>], got `" + a + "`");
+            if (!parseDouble(a, v)) return fail("playhead: a time in seconds, +<dt>, -<dt>, next-cut or prev-cut, got `" + a + "`");
             t = rel ? t + v : v;
         }
         t = std::max(0.0, snapToFrame(t, fps));
@@ -3381,7 +3362,6 @@ namespace interstellar
         else soundGrain(t);   // R-AUD-6: a scrub plays a short grain where it lands
         bumpFrame();
         emit(Event(EK::PlayheadMoved).with("t", t).with("frame", (long long)std::llround(t * fps)));
-        syncSongTime();   // R-SONG-9: the followed song's time bar goes with it, now — not at the next pump
         return true;
     }
 
