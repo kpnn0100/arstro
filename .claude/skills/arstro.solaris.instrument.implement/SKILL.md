@@ -204,6 +204,9 @@ build/apps/solaris/cli/solaris-cc ntwb api > apps/solaris/docs/ntwb-api.json    
 - **Commit and push** (the user: "auto push please"): the DSP submodule first when it moved — commit, push
   `feature/1.0.0` — then the umbrella. Another session leaves files staged: commit through a temporary index
   (`GIT_INDEX_FILE=<scratch>/idx git read-tree HEAD; git add -- <your paths>; git commit …`), then
-  `git reset -q -- <your paths>` so the shared index matches HEAD. Never `rm` with a shell variable path.
+  `git reset -q -- <your paths>` so the shared index matches HEAD. **Run `git diff --cached --stat` before EVERY
+  commit, even a one-file one:** a plain `git commit` takes whatever is staged — on 2026-12-12 it swept 21 of another
+  session's Interstellar files into this skill's own commit and pushed them (taken back in the next commit, the files
+  staged again as they were). Never `rm` with a shell variable path.
 - Tell the user, in plain words: what was built, what was measured (and that their ears and eyes have not judged it),
   what differs from the accepted design, what is not done.
