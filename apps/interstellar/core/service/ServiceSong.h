@@ -9,6 +9,7 @@
  */
 #pragma once
 #include "AudioSource.h"
+#include "Project.h"
 #include <map>
 #include <memory>
 #include <mutex>
@@ -56,6 +57,11 @@ namespace interstellar
 #endif
         };
 
+        // R-SONG-9: the song clip Cut keeps time with (`song follow`; "" = the timeline's first), and where the two
+        // clocks were when they last agreed — so each side's own move is told from the other's following it
+        std::string follow, syncClip;
+        double syncT = -1e9, syncBeat = -1e9;
+
         std::map<std::string, Slot> slots;           // by absolute path — the UI thread's
         std::map<std::string, Heard> heard;          // by want — the UI thread's
         std::map<std::string, VersionFacts> versions; // by path | version — the UI thread's
@@ -67,5 +73,23 @@ namespace interstellar
         std::map<std::string, std::shared_ptr<const SongHost::Program>> programs;   // media → program: any thread reads
 #endif
     };
+
+#if INTERSTELLAR_HAVE_SONG
+    /** R-SONG-9/10: the followed song clip, resolved on the current timeline, and the facts of its version (with
+     *  its beats). Song seconds s and timeline seconds t meet through the clip: t = at + (s − from − in). */
+    struct InterstellarService::SongFollowing
+    {
+        AClip clip;
+        SongState::Slot *slot = nullptr;
+        const SongHost::Facts *facts = nullptr;
+        double from = 0;                             // its section's start, song seconds (0 = the whole song)
+        double timeOfSec(double s) const { return clip.at + (s - from - clip.in); }
+        double secOfTime(double t) const { return from + clip.in + (t - clip.at); }
+        /** Where song beat `b` is heard, song seconds — the tempo map between whole beats, its last tempo past them. */
+        double secOfBeat(double b) const;
+        /** … and the beat heard at song second `s` (0 before the song). */
+        double beatOfSec(double s) const;
+    };
+#endif
 }
 }

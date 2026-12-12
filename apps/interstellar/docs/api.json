@@ -788,7 +788,7 @@
           "value": "<s>"
         }
       ],
-      "summary": "Place a Solaris song as an audio clip: one version (default main) and one section of its arrangement (a marker; default the whole song), rendered by Solaris. Without --track it gets an audio track of its own.",
+      "summary": "Place a Solaris song as an audio clip: one version (default main) and one section of its arrangement (a marker; default the whole song), played live by Solaris. Without --track it gets an audio track of its own.",
       "requirement": "R-SONG-1"
     },
     {
@@ -798,7 +798,7 @@
       "minArgs": 2,
       "maxArgs": 2,
       "flags": [],
-      "summary": "Run one Solaris command line on a hosted song (its file, its name, or one of its clips): Solaris's grammar and refusals, one step of the song's own history. Its clips re-render.",
+      "summary": "Run one Solaris command line on a hosted song (its file, its name, or one of its clips): Solaris's grammar and refusals, one step of the song's own history. Its clips play the edit from the next block.",
       "requirement": "R-SONG-4"
     },
     {
@@ -810,6 +810,16 @@
       "flags": [],
       "summary": "Write a hosted song (every edited one without an argument) to its own .slp, through Solaris.",
       "requirement": "R-SONG-5"
+    },
+    {
+      "verb": "song follow",
+      "usage": "song follow <aclip>|none",
+      "args": "<aclip>|none",
+      "minArgs": 1,
+      "maxArgs": 1,
+      "flags": [],
+      "summary": "Keep time with this song clip's song (R-SONG-9/10): Cut's playhead and the song's time bar move together, and its beats are Cut's grid (songGrid; `playhead @<bar>[.<beat>]`, `--at @…`). `none`: the current timeline's first song clip, as without a follow.",
+      "requirement": "R-SONG-9"
     },
     {
       "verb": "undo",
@@ -918,12 +928,12 @@
     },
     {
       "verb": "playhead",
-      "usage": "playhead <t>|+<dt>|-<dt>|next-cut|prev-cut",
-      "args": "<t>|+<dt>|-<dt>|next-cut|prev-cut",
+      "usage": "playhead <t>|+<dt>|-<dt>|next-cut|prev-cut|next-beat|prev-beat|next-bar|prev-bar|@<bar>[.<beat>]",
+      "args": "<t>|+<dt>|-<dt>|next-cut|prev-cut|next-beat|prev-beat|next-bar|prev-bar|@<bar>[.<beat>]",
       "minArgs": 1,
       "maxArgs": 1,
       "flags": [],
-      "summary": "Move the playhead; snapped to a frame.",
+      "summary": "Move the playhead; snapped to a frame. The beat forms are the followed song's grid (R-SONG-10): its next or previous beat or bar, or bar <bar>, beat <beat> (1-based; `@9` = bar 9's first beat).",
       "requirement": "R-TL-5"
     },
     {
@@ -2419,6 +2429,42 @@
       "type": "string",
       "stable": true,
       "doc": "Why a clip of it cannot be played (\"\" none)."
+    },
+    {
+      "path": "songGrid",
+      "type": "group",
+      "stable": true,
+      "doc": "R-SONG-9/10: the song Cut keeps time with — `song follow`'s clip, else the current timeline's first song clip."
+    },
+    {
+      "path": "songGrid.clip",
+      "type": "string",
+      "stable": true,
+      "doc": "That song clip (\"\" = no song on this timeline)."
+    },
+    {
+      "path": "songGrid.song",
+      "type": "string",
+      "stable": true,
+      "doc": "Its song's name."
+    },
+    {
+      "path": "songGrid.beatsPerBar",
+      "type": "integer",
+      "stable": true,
+      "doc": "The song's meter: beats in a bar."
+    },
+    {
+      "path": "songGrid.firstBeat",
+      "type": "integer",
+      "stable": true,
+      "doc": "The song's beat number of beats[0] (0 = bar 1, beat 1): beat k is bar k / beatsPerBar + 1."
+    },
+    {
+      "path": "songGrid.beats",
+      "type": "array",
+      "stable": true,
+      "doc": "Timeline seconds of every whole beat the clip plays, in order — Cut's beat grid and snap points."
     },
     {
       "path": "fps",

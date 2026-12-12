@@ -429,6 +429,15 @@ namespace interstellar
         std::string songMedia(const std::string &src, const std::string &version, const std::string &section);
         /** … that media played: its own engine, built on the calling thread (any thread). */
         std::unique_ptr<IAudioSource> songSource(const std::string &media, int rate) const;
+        /** R-SONG-9/10: the song clip Cut keeps time with, on the current timeline (ServiceSong.h). */
+        struct SongFollowing;
+        bool songFollowing(SongFollowing &out);
+        /** R-SONG-9: Cut's playhead and the followed song's time bar, moved together (every pump). */
+        void syncSongTime();
+        /** R-SONG-10: a time in the followed song's grid — `@<bar>[.<beat>]` — as timeline seconds; and the
+         *  next / previous beat or bar from `from`. False + err when there is no song to keep time with. */
+        bool songBeatTime(const std::string &spelling, double &t, std::string &err);
+        bool songBeatStep(int dir, bool bar, double from, double &t, std::string &err);
         void pumpSongs();
         void fillSongModel(AppModel &m);
         bool saveSongs(std::string &err);

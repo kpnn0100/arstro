@@ -150,12 +150,16 @@ namespace interstellar
             {K::SongImport, "song import", "<file.slp>", 1, 1,
              {"version=<name|main>", "section=<marker>", "track=<atrk>", "at=<t>", "gain=<dB>", "fade=<s>"},
              "Place a Solaris song as an audio clip: one version (default main) and one section of its arrangement "
-             "(a marker; default the whole song), rendered by Solaris. Without --track it gets an audio track of its own.", "R-SONG-1"},
+             "(a marker; default the whole song), played live by Solaris. Without --track it gets an audio track of its own.", "R-SONG-1"},
             {K::SongRun, "song run", "<song> <solaris line…>", 2, 2, {},
              "Run one Solaris command line on a hosted song (its file, its name, or one of its clips): Solaris's grammar "
-             "and refusals, one step of the song's own history. Its clips re-render.", "R-SONG-4", false, true},
+             "and refusals, one step of the song's own history. Its clips play the edit from the next block.", "R-SONG-4", false, true},
             {K::SongSave, "song save", "[song]", 0, 1, {},
              "Write a hosted song (every edited one without an argument) to its own .slp, through Solaris.", "R-SONG-5"},
+            {K::SongFollow, "song follow", "<aclip>|none", 1, 1, {},
+             "Keep time with this song clip's song (R-SONG-9/10): Cut's playhead and the song's time bar move together, and "
+             "its beats are Cut's grid (songGrid; `playhead @<bar>[.<beat>]`, `--at @…`). `none`: the current timeline's "
+             "first song clip, as without a follow.", "R-SONG-9"},
 
             {K::Undo, "undo", "", 0, 0, {},
              "Step back one edit — a grade, an override, a cut, a version change — across the rack and "
@@ -181,8 +185,9 @@ namespace interstellar
             {K::PresetImport, "preset import", "<path.apf>", 1, 1, {},
              "Copy an .apf (from Cosmo or anywhere) into the library.", "R-EDIT-3"},
 
-            {K::Playhead, "playhead", "<t>|+<dt>|-<dt>|next-cut|prev-cut", 1, 1, {},
-             "Move the playhead; snapped to a frame.", "R-TL-5"},
+            {K::Playhead, "playhead", "<t>|+<dt>|-<dt>|next-cut|prev-cut|next-beat|prev-beat|next-bar|prev-bar|@<bar>[.<beat>]", 1, 1, {},
+             "Move the playhead; snapped to a frame. The beat forms are the followed song's grid (R-SONG-10): its next or "
+             "previous beat or bar, or bar <bar>, beat <beat> (1-based; `@9` = bar 9's first beat).", "R-TL-5"},
             {K::Play, "play", "", 0, 0, {}, "Start playback of the current timeline.", "R-UI-3"},
             {K::Pause, "pause", "", 0, 0, {}, "Stop playback.", "R-UI-3"},
 

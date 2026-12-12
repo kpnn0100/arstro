@@ -1134,6 +1134,53 @@ and nowhere outside it; Ctrl+S pressed on the page saves the song through Solari
 **Not verified:** the live GTK window (L5) — a real hand on Solaris's window inside Interstellar's (its dock drag,
 its piano roll, its device windows), its transport through the sound server, its cursors.
 
+### DR-SONG-3 One time with the song, and its beats on Cut (R-SONG-9, R-SONG-10)
+**The song's clock.** `SongHost` reads the hosted transport — `position()` in beats, `playing()` — and seeks it
+quietly (`seek`, `song/SongHost.cpp:216`: `transport seek`, its events said nowhere, no history). `factsOf(…,
+beats=true)` adds the song's meter (`beatsPerBar`, the signature's numerator) and `beatSec`: every whole beat's
+time through the tempo map, to eight bars past the end (`:183`).
+
+**The followed clip.** `song follow <aclip>|none` (`ServiceSong.cpp:688`) names the song clip Cut keeps time with;
+`songFollowing` (`:250`) resolves it on the current timeline — that clip, else the timeline's first song clip — with
+its version's facts (cached per song `gen`) and its section's start. `SongFollowing` (`ServiceSong.h`) maps both
+ways: song seconds s and timeline seconds t meet through the clip, t = at + (s − from − in); `secOfBeat`/`beatOfSec`
+(`:228`) go through `beatSec`, its last beat's length past the table.
+
+**Sync** (`syncSongTime`, `:277`; every pump, after the playhead's advance, and at once after `playhead`
+(`InterstellarService.cpp:3384`) and after a `song run` line (`:683`)). Where the two clocks last agreed is kept
+(`SongState::syncT`, `syncBeat`), so each side's own move is told from the other following it: the song playing
+(and Cut not) → Cut's playhead goes where the song is heard, the frame with it, nothing said each frame; Cut's
+playhead moved (or a new link) → the song's time bar is sought there; the song's time bar moved → Cut's playhead goes
+there (`playhead.moved`). The song's position is what is HEARD, so a play starts a hair before where it was put — the
+output's latency.
+
+**The grid.** `fillSongModel` (`:502`) fills `songGrid` — the followed clip and song, the meter, the first beat's
+number and the timeline time of every whole beat the clip plays. `songBeatTime` (`:315`) reads `@<bar>[.<beat>]`
+(bar from 1, beat 1 … the meter) as a timeline time; `songBeatStep` (`:332`) is the next or previous beat or bar.
+`playhead next-beat | prev-beat | next-bar | prev-bar | @…` (`InterstellarService.cpp:3356`) and `--at @…` of the
+arrange commands (`:2916`) use them; without a song on the timeline they are refused, saying so.
+
+**On Cut.** The Timeline binds `songGrid` (placed whole the first time; a change kept as `prev` and cross-faded in
+200 ms, `app/widgets/Timeline.cpp:125`), draws it (`paintGrid`, `:389`: bar lines at 30% and beat lines at 12% of the
+accent through the lanes, a beat only when beats are 8 px apart; on the ruler's foot a tick per beat and a numbered
+tick per bar, the numbers thinned to 28 px apart), and makes every beat a snap point (`:440`) beside 0, the
+playhead, the markers and the clip edges. Opening a song from its clip (double-click, Edit Song) dispatches `song
+follow <clip>` first (`app/App.cpp:1239`).
+
+Tests: `interstellar_service_l2` `Cut and the song keep one time, and Cut's edits land on the song's beats`
+(`core/tests/serviceL2Tests.cpp:669`): the Drop placed at 1 s has the grid 1.0, 1.5, 2.0, 2.5, 3.0 from beat 4 in
+4/4; `playhead 2` puts the song at beat 6; `song run s transport seek 7` puts Cut at 2.5 s with `playhead.moved
+t=2.5` and the song still saved; next-beat 3.0, next-bar 5.0, prev-bar 3.0, prev-beat 2.5, `@2.3` 2.0; `clip split
+shotA --at @2.2` cuts at 1.5 s; `@0`, `@2.5` and `song follow shotB` refused; the song's own play (an output in the
+fixture) carries Cut's playhead from 0.958 to 1.250 s with the song at beat 4.465 — the same time within a frame; a
+timeline with no song has no grid and refuses `next-beat`. `interstellar_app_ui_tests` `testSongGrid`
+(`app/tests/ui/uiTests.cpp:2677`): the grid placed whole; a clip dropped 4 px past a beat dispatches `clip move c7
+--at 14.375`; a changed grid is mid-cross-fade two frames later and settles on the new beats. `testSongPage`: a
+double-click on a song clip dispatches `song follow a3`. `interstellar_live`: the Cut shot shows the bars numbered 1,
+2, 3 on the ruler over the song clip.
+**Not verified:** in the live GTK window by hand. Two songs followed in turn keep one link at a time (the last
+opened). A song clip at another speed is not mapped (a song clip has no speed today).
+
 ### DR-AUD-1 The suite audio schema parses and round-trips; Interstellar places clips (R-AUD-2, R-AUD-4)
 `#atrack` / `#aclip` are typed (`model/Project.h`); `#note`, `#arack`, `#aeffect`, `#aauto`,
 `#asend` are kept as `RawNode` and preserved byte-exact. `audio track add` and `audio clip add`

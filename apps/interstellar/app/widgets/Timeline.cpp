@@ -121,6 +121,13 @@ namespace interstellar_v1
             it->second.cur = c.songLanes;
             it->second.wanted = true;   // the tween starts in advance (a setter has no clock)
         }
+        {
+            // R-SONG-10: the grid placed whole the first time; any change after cross-fades (a tempo edit, a moved clip)
+            const auto &g = m.songGrid;
+            const bool same = g.clip == mGrid.cur.clip && g.firstBeat == mGrid.cur.firstBeat && g.beatsPerBar == mGrid.cur.beatsPerBar && g.beats == mGrid.cur.beats;
+            if (!mGrid.bound) { mGrid.cur = g; mGrid.bound = true; }
+            else if (!same) { mGrid.prev = mGrid.cur; mGrid.cur = g; mGrid.wanted = true; }
+        }
         mFps = m.fps > 0 ? m.fps : 24.0;
         if (!mLaneDragging) mLaneHTarget = m.settings.keyLaneHeight > 0 ? m.settings.keyLaneHeight : 140.0;   // R-ANIM-8
         mDuration = std::max(0.0, m.duration);
@@ -377,6 +384,40 @@ namespace interstellar_v1
         mPpsTarget = fitPps();
     }
 
+    // ── the song's grid (R-SONG-10) ───────────────────────────────────────────────────────
+
+    void Timeline::paintGrid(IRenderTarget &t, const interstellar::SongGridModel &g, double alpha, double top, double bottom, bool ruler) const
+    {
+        if (alpha <= 0.001 || g.beats.size() < 2) return;
+        const double pps = mPps.value();
+        const int bpb = std::max(1, g.beatsPerBar);
+        // a beat drawn only where beats are far enough apart to read; a bar always, unless bars crowd too
+        const double beatPx = (g.beats[1] - g.beats[0]) * pps;
+        const bool beats = beatPx >= 8.0, bars = beatPx * bpb >= 6.0;
+        const double barLabelEvery = beatPx * bpb >= 28.0 ? 1.0 : std::ceil(28.0 / std::max(1e-6, beatPx * bpb));
+        const double x0 = shell::headerWidth(), x1 = width.value();
+        for (size_t i = 0; i < g.beats.size(); ++i)
+        {
+            const int k = g.firstBeat + (int)i;
+            const bool bar = k % bpb == 0;
+            if (bar ? !bars : !beats) continue;
+            const double x = timeToX(g.beats[i]);
+            if (x < x0 || x > x1) continue;
+            if (ruler)
+            {
+                if (!bar) { glyph::line(t, x, bottom - 3.0, x, bottom - 1.0, palette::primaryAlpha(0.45 * alpha), 1.0); continue; }
+                glyph::line(t, x, bottom - 7.0, x, bottom - 1.0, palette::primaryAlpha(0.9 * alpha), 1.0);
+                const int n = k / bpb + 1;
+                if (std::fmod((double)(n - 1), barLabelEvery) == 0.0)
+                {
+                    t.setFill(palette::primaryAlpha(0.95 * alpha));
+                    t.drawText(std::to_string(n), x + 2.5, bottom - 2.5, 8.0, font::mono());
+                }
+            }
+            else glyph::line(t, x, top, x, bottom, palette::primaryAlpha((bar ? 0.30 : 0.12) * alpha), 1.0);
+        }
+    }
+
     // ── snapping ─────────────────────────────────────────────────────────────────────────
 
     double Timeline::snap(double start, double dur, const std::string &self, bool twoEdges, bool &snapped, double &snapT) const
@@ -396,6 +437,7 @@ namespace interstellar_v1
         consider(0.0);
         consider(mPlayhead);
         for (const auto &mk : mMarkers) consider(mk.at);
+        for (double b : mGrid.cur.beats) consider(b);   // R-SONG-10: the song's beats — a cut lands on the beat
         for (const auto &kv : mModelClips)
         {
             if (kv.first == self) continue;
@@ -781,6 +823,13 @@ namespace interstellar_v1
 
     void Timeline::advance(double nowMs)
     {
+        if (mGrid.wanted)
+        {
+            mGrid.amount.set(0.0);
+            mGrid.amount.animateTo(1.0, motion::kCrossFadeMs, Easing::EaseInOutCubic, nowMs);
+            mGrid.wanted = false;
+        }
+        mGrid.amount.update(nowMs);
         for (auto &kv : mSongLanes)
         {
             SongLanes &s = kv.second;
@@ -1018,6 +1067,12 @@ namespace interstellar_v1
         {
             const double xe = timeToX(mDuration);
             if (xe < lr.right()) drawRoundedRect(t, Rect{std::max(lr.x, xe), lr.y, lr.right() - std::max(lr.x, xe), lr.h}, 0.0, Paint::filled(surface::scrim(0.35)));
+        }
+        // R-SONG-10: the song's bars and beats through the lanes, over the span its clip plays
+        {
+            const double k = mGrid.amount.value();
+            paintGrid(t, mGrid.prev, 1.0 - k, lr.y, H, false);
+            paintGrid(t, mGrid.cur, k, lr.y, H, false);
         }
         // markers through the lanes
         for (const auto &mk : mMarkers)
@@ -1320,6 +1375,11 @@ namespace interstellar_v1
             bc.a *= ba;
             if (mMarkIn >= 0) glyph::line(t, timeToX(mMarkIn), 3.0, timeToX(mMarkIn), rh, bc, 1.5);
             if (mMarkOut >= 0) glyph::line(t, timeToX(mMarkOut), 3.0, timeToX(mMarkOut), rh, bc, 1.5);
+        }
+        {
+            const double k = mGrid.amount.value();   // R-SONG-10: the bars, numbered, along the ruler's foot
+            paintGrid(t, mGrid.prev, 1.0 - k, 0.0, rh, true);
+            paintGrid(t, mGrid.cur, k, 0.0, rh, true);
         }
         for (const auto &mk : mMarkers)
         {

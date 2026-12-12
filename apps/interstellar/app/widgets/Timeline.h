@@ -133,6 +133,10 @@ namespace interstellar_v1
         }
         /** Right-click on clip `id` / on an empty lane (`trackId` "" = below the tracks) at `t`, WORLD point. */
         std::function<void(const std::string &id, artboard::Point world)> onClipContext;
+        /** R-SONG-10: the followed song's beats on the timeline, as last bound — Cut's grid and snap points — and
+         *  the grid's live amount (0 → 1 as it appears or as a changed grid cross-fades over the old one). */
+        const interstellar::SongGridModel &songGrid() const { return mGrid.cur; }
+        double songGridAmount() const { return mGrid.amount.value(); }
         /** A double-click on clip `id` — a song clip opens its song on the Song page (R-SONG-7). */
         std::function<void(const std::string &id)> onClipOpen;
         /** R-SONG-8: the live amount of a song clip's lanes picture (1 at rest; 0 → 1 as an edit's new lanes
@@ -289,6 +293,14 @@ namespace interstellar_v1
             bool wanted = false;
         };
         std::map<std::string, SongLanes> mSongLanes;   // by clip id
+        // R-SONG-10: the song's grid — the one before a change kept to cross-fade from, as the lanes are
+        struct GridAnim
+        {
+            interstellar::SongGridModel cur, prev;
+            artboard::AnimatedProperty amount{1.0};
+            bool wanted = false, bound = false;
+        } mGrid;
+        void paintGrid(artboard::IRenderTarget &t, const interstellar::SongGridModel &g, double alpha, double top, double bottom, bool ruler) const;
         unsigned mPeaksEpoch = ~0u;
         bool mEverBound = false, mPopulated = false;
 

@@ -12,6 +12,9 @@
 #include "SolarisService.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 
@@ -131,7 +134,7 @@ namespace interstellar
 
     namespace
     {
-        SongHost::Facts factsFrom(const sol::AppModel &m, const sol::Project *p, const std::string &path)
+        SongHost::Facts factsFrom(const sol::AppModel &m, const sol::Project *p, const std::string &path, bool beats = false)
         {
             SongHost::Facts f;
             f.path = path;
@@ -173,22 +176,52 @@ namespace interstellar
                 }
                 f.lanes.push_back(std::move(ln));
             }
+            {
+                const int n = std::atoi(m.sig.c_str());
+                f.beatsPerBar = n > 0 && n < 64 ? n : 4;
+            }
+            // R-SONG-10: every whole beat, through the tempo map — to eight bars past the end, so a clip dragged into the
+            // tail still has a grid
+            if (beats && p)
+            {
+                const int last = (int)std::ceil(std::max(0.0, m.lengthBeats)) + 8 * f.beatsPerBar;
+                f.beatSec.reserve((size_t)last + 1);
+                for (int k = 0; k <= last; ++k) f.beatSec.push_back((double)sol::beatsToSamples(*p, (double)k) / rate);
+            }
             return f;
         }
     }
 
     SongHost::Facts SongHost::facts() const { return factsFrom(d->svc->model(), d->svc->project(), d->path); }
 
-    bool SongHost::factsOf(const std::string &version, Facts &out, std::string &err) const
+    bool SongHost::factsOf(const std::string &version, Facts &out, std::string &err, bool beats) const
     {
         const Facts now = facts();
         const std::string want = version.empty() ? "main" : version;
-        if (want == now.open) { out = now; return true; }
+        if (want == now.open)
+        {
+            out = beats ? factsFrom(d->svc->model(), d->svc->project(), d->path, true) : now;
+            return true;
+        }
         // a copy opens it: the hosted song keeps the version its user had open
         sol::SolarisService probe(*d->svc);
         if (!probe.dispatchText("version open " + quoted(want), err)) return false;
-        out = factsFrom(probe.model(), probe.project(), d->path);
+        out = factsFrom(probe.model(), probe.project(), d->path, beats);
         return true;
+    }
+
+    double SongHost::position() const { return d->svc->model().transport.position; }
+    bool SongHost::playing() const { return d->svc->model().transport.playing; }
+
+    bool SongHost::seek(double beats, std::string &err)
+    {
+        char b[48];
+        std::snprintf(b, sizeof b, "transport seek %.6f", std::max(0.0, beats));
+        std::vector<std::string> ev;   // said nowhere: the time bar following Interstellar's playhead is not news
+        d->events = &ev;
+        const bool ok = d->svc->dispatchText(b, err);
+        d->events = nullptr;
+        return ok;
     }
 
     namespace

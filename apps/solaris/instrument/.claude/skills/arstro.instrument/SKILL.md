@@ -12,6 +12,9 @@ moves INTO the folder, out of the DSP library). This skill is the map and the or
 instrument's own skill (in its folder) holds what is particular to it. **Load both: this one, then
 `arstro.instrument.<name>`.** For a new instrument, write its skill as part of the work (§5).
 
+> **To BUILD or change one, load `arstro.solaris.instrument.implement`** — the recipe: every file's place and shape,
+> what the VST3 requires, every place Solaris must be told. This file is the map and the order of work.
+>
 > Invoke `arstro.rule` first, `arstro.rule.design` for any pixel, `arstro.rule.animation` for any motion,
 > `arstro.dsp.implement` for any sample of sound (its six rules bind an instrument's `dsp/` too), `arstro.solaris.implement`
 > for Solaris itself.

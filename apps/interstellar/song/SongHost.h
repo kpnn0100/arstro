@@ -66,6 +66,10 @@ namespace interstellar
             std::vector<Version> versions;       // main first
             std::vector<Section> sections;       // the open version's, by time
             std::vector<Lane> lanes;             // the open version's, in order
+            int beatsPerBar = 4;                 // the song's meter (its signature's numerator)
+            /** R-SONG-10: where each whole beat is heard, seconds into the song, through its tempo map —
+             *  beat 0 … a few bars past its end (only from `factsOf(…, beats=true)`). */
+            std::vector<double> beatSec;
             bool dirty = false;
             std::string lastError;
         };
@@ -106,8 +110,9 @@ namespace interstellar
         void pump();
 
         Facts facts() const;
-        /** Another version's facts — its own sections, lanes and length — without opening it here. */
-        bool factsOf(const std::string &version, Facts &out, std::string &err) const;
+        /** Another version's facts — its own sections, lanes and length (and its beats, with `beats`) — without
+         *  opening it here. */
+        bool factsOf(const std::string &version, Facts &out, std::string &err, bool beats = false) const;
         /** The span a clip of `version` ("" or "main" = main) hears: the whole song, or one `section` (a marker's
          *  id or name). False + err when the version or the section is not the song's, or it is empty. */
         bool span(const std::string &version, const std::string &section, double &seconds, std::string &err) const;
@@ -120,6 +125,12 @@ namespace interstellar
         std::shared_ptr<const Program> program(const std::string &version, const std::string &section, std::string &err) const;
         /** A stream of `p`, its engine built on THIS thread. Null + err when the engine refuses the graph. */
         static std::unique_ptr<Stream> stream(const std::shared_ptr<const Program> &p, std::string &err);
+
+        /** R-SONG-9: the song's transport — where its time bar is (beats, what is heard while playing), whether it
+         *  plays (the Song page's play) — and a quiet seek of it (no history, nothing said). */
+        double position() const;
+        bool playing() const;
+        bool seek(double beats, std::string &err);
 
         /** The hosted service's model, for Solaris's own window drawn inside Interstellar (the Song page). */
         const solaris::AppModel &model() const;

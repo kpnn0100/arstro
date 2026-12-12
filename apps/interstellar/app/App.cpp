@@ -1050,7 +1050,7 @@ namespace interstellar_v1
                     items.push_back(it);
                 }
                 // R-SONG-7: the song as a whole project — here, on the Song page; or in the Solaris app itself
-                items.push_back({"Edit Song", [this, n = g->name] { openSong(n); }});
+                items.push_back({"Edit Song", [this, id = clip.id] { openSongOfClip(id); }});
                 if (onOpenInSolaris) items.push_back({"Open in Solaris", [this, p = g->path] { onOpenInSolaris(p); }});
             }
         }
@@ -1234,7 +1234,13 @@ namespace interstellar_v1
             if (c.id != clipId || !c.song) continue;
             const std::string stem = std::filesystem::path(c.src).stem().string();
             for (const auto &g : m.songs)
-                if (g.src == c.src || std::filesystem::path(g.path).stem().string() == stem) { openSong(g.name); return; }
+                if (g.src == c.src || std::filesystem::path(g.path).stem().string() == stem)
+                {
+                    // R-SONG-9: Cut keeps time with the clip the song was opened from
+                    if (m.songGrid.clip != clipId) dispatch("song follow " + cmd::quote(clipId));
+                    openSong(g.name);
+                    return;
+                }
             say(cosmo_v2::Toast::Kind::Error, "The song " + stem + " is not hosted \xE2\x80\x94 its file is offline");
             return;
         }

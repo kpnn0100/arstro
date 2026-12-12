@@ -545,6 +545,7 @@ Every Arstro skill invokes `arstro.rule` first, then applies its own:
 | `arstro.piano.implement` | which milestone is next, and how to measure it |
 | `arstro.launcher.implement` | the shell milestones and its own ledger |
 | `arstro.interstellar.implement` · `.debug` | Interstellar's map, laws and recipes |
+| `arstro.solaris.instrument.implement` | the recipe for an instrument or effect: its folder, each file's shape, what its VST3 requires, where Solaris is told |
 | `arstro.solaris.implement` · `.debug` | Solaris's map, laws and recipes — above all, that its sound is built in the DSP library — and its reproduce/measure/file loop |
 
 **Known gaps this file does not paper over.** `core/ImageProcessing` has no requirements document

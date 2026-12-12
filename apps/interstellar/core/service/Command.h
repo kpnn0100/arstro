@@ -52,7 +52,7 @@ namespace interstellar
             // audio subset (R-AUD-2)
             AudioTrackAdd, AudioClipAdd,
             // a Solaris song, hosted (R-SONG)
-            SongOpen, SongImport, SongRun, SongSave,
+            SongOpen, SongImport, SongRun, SongSave, SongFollow,
             // edit, settings, presets (R-EDIT, R-SET) — cosmo's File/Edit/Settings/Preset menus
             Undo, Redo, GradeCopy, GradePaste, RackUngroup, SettingsSet, PresetApply, PresetSave,
             PresetImport, RackRemove, Capture,
