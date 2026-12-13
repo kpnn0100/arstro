@@ -7,7 +7,7 @@ a real grand: [`../docs/calibration.md`](../docs/calibration.md).
 
 ## Why a new class (reuse check)
 
-The DSP library's `src/physical/PianoEngine` (modal, milestones M0–M12) is not offered by Solaris (R-INST-16) and its own
+The DSP library's `src/physical/PianoEngine` (modal, milestones M0–M12) is not offered by Solaris (retired with R-INST-5) and its own
 ledger lists what it cannot do: an explicit hammer that had to be softened in the top 2.5 octaves to stay stable, at most
 64 partials, per-partial decay from a two-parameter law, unison beating and double decay dialled in, constants calibrated
 by hand. `Grand` shares its string model — a bank of decaying modes, which Bank & Chabassier (2019) name as the state of

@@ -8834,7 +8834,7 @@ static void test_an_empty_song_offers_its_first_sound()
     int instruments = 0, drums = -1;
     for (const auto &t : r.svc->model().deviceTypes)
         if (t.kind == "instrument") ++instruments;
-    assert(menu.isOpen() && instruments == 3 && menu.itemCount() == instruments);
+    assert(menu.isOpen() && instruments >= 3 && menu.itemCount() == instruments); // one item each, however many
     for (int i = 0; i < menu.itemCount(); ++i)
         if (menu.item(i).label == "Drum Factory") drums = i;
     assert(drums >= 0);

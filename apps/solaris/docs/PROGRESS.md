@@ -24,6 +24,10 @@ bending modes, dampers, pedal, sympathetic strings; fitted to and measured again
 `[!]` not heard by the user (`grand-demo.wav` at the repo root is a render through `solaris-cc`); no face of its own, no
 presets, no phantom partials; the plugin not tried in a host. NEXT: the user's ears, then what they say.
 
+**2026-12-13 (no limit on instruments).** `[x]` the user: "adding it, remove the rule, that rule is only for base
+developement, now it time to extend" — R-INST-16's limit withdrawn (its clean-out stands); the two tests that counted
+instruments count none.
+
 **2026-12-09 (the lab: one wall, one floor).** `[x]` R-UI-36e (user request): the user chose option A of five drawn
 (`instrument/pulsar/docs/lab-layouts.html`) — sources the whole top left to a wall at 660, filter + amp over the
 modulation (one screen, six tabs) and its macros, effects and control under the floor. NEXT: the user's test.

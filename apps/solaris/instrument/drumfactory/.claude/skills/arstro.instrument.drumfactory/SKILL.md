@@ -30,7 +30,7 @@ tone, also fadeout mechanic"*.
 | prototypes / brief | `apps/drumfactory/REQUIREMENTS.md`, `apps/drumfactory/prototypes/index.html` (A, B, C — B chosen) |
 
 **Requirements.** REQ-drumfactory-1…7. Solaris R-INST-15 (the instrument), R-INST-17 (a drum by name), R-UI-24
-(its face), R-UI-27 (one kind at a time), R-INST-16 (only Pulsar and Drum Factory as instruments), R-UI-30.
+(its face), R-UI-27 (one kind at a time), R-INST-16 (the clean-out that left Pulsar and Drum Factory; its limit withdrawn 2026-12-13), R-UI-30.
 
 **Tests.** `tests/drumFactoryTests.cpp` (ctest `instrument_drumfactory`); `vst3_validate_drumfactory`,
 `vst3_equivalence`; Solaris `test_drum_factorys_window_draws_through_the_grammar`, `test_a_sample_dropped_on_a_drum_loads_it`;

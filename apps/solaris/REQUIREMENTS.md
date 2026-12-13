@@ -123,8 +123,17 @@ OSC."*
   **Its window** is the generated face (R-UI-12), which must draw what this synth is: the unison's voices fanned in the
   oscillator's screen, the pulse at its width, the LADDER's response (four poles, its resonance) by its mode, a
   filter switched off as a flat line. The Basic Synth stays, for songs that use it.
-- **R-INST-16 Only Pulsar and Drum Factory** ✅ (DR-INST-16) (**AMENDED (R-INST-20), 2026-12-13:** a third
-  instrument, `grand`, asked for by the user; the refusal's list is `pulsar drumfactory grand`.) (user request, 2026-12-03: *"remove all other plugin beside
+- **R-INST-16 Only Pulsar and Drum Factory** — ❌ THE LIMIT WITHDRAWN (2026-12-13) (DR-INST-16) (**The user,
+  2026-12-13, of adding Grand: *"adding it, remove the rule, that rule is only for base developement, now it time to
+  extend"*.** There is no cap on the instruments or effects Solaris offers any more: what it offers is
+  `ARSTRO_INSTRUMENTS`, and a new one needs no amendment here — only its own requirement. **What was tried, so nobody
+  tries it again:** a closed list, amended by hand for each addition (True Position, Prism, Entangle, Venturi, Grand —
+  five amendments in ten days) and pinned by tests that counted instruments (`played == 2`, `instruments == 2`); every
+  addition broke them for no defect. **What the withdrawal must not break:** everything this entry REMOVED stays
+  removed — the Basic Synth, Drum Machine, old piano, guitar, the first effect set, `strip duck`, `clip slice --kit`, the
+  demo songs (each marked RETIRED (R-INST-16) where it was specified); the default instrument stays `pulsar`, the
+  metronome Drum Factory's kick; an unknown type is still refused by name with the list of those offered. The text below
+  is the record of the clean-out, not a limit in force.) (user request, 2026-12-03: *"remove all other plugin beside
   pulsar … we will now start to make every plugin from scratch"*, then *"you didn't remove every other plugin except pulsa
   and drum factory"*; asked, the user chose **delete them fully**, **effects too**). The instruments a song can have are
   the DSP library's two — `pulsar` and `drumfactory` — and it offers no effect; every other type is refused by name
@@ -188,9 +197,8 @@ OSC."*
   a wavetable layer, LFO 2 and 3, four macros, an eight-slot matrix; 161 parameters, the first 91 unmoved — and twenty
   presets: ten more for future bass and melodic dubstep that use the layer, the macros and the matrix.)
 - **R-INST-20 Grand — a physically modelled grand piano** ✅ (DR-INST-20) (user request, 2026-12-13: *"now learn,
-  research and make me physical base piano that can replicate true sound of grand pino"*). **AMENDS R-INST-16** ("only
-  Pulsar and Drum Factory"): the instruments a song can have are three — `pulsar`, `drumfactory`, `grand` — and a
-  refusal names all three. `grand` is the instrument of `apps/solaris/instrument/grand/` (REQ-grand-1…12): a piano
+  research and make me physical base piano that can replicate true sound of grand pino"*). The first instrument added after the base set; with it the user withdrew R-INST-16's limit (see there). A refusal's
+  list of instruments names it with the others. `grand` is the instrument of `apps/solaris/instrument/grand/` (REQ-grand-1…12): a piano
   computed from its hammer, strings, bridge and soundboard, nothing sampled, its 21 parameters each an address
   (`dv.hammer.hardness`, `dv.pedal.sustain` — the sustain pedal is a parameter, so a formula or an automation lane
   presses it), on the default panel until it has a face of its own. It is NOT R-INST-5's piano (retired; the DSP

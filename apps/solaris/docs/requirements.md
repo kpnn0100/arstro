@@ -4664,6 +4664,11 @@ both. Tests: `vst3_validate_drumfactory`, `vst3_equivalence` (0 of 96 000 differ
 
 ### DR-INST-16 Only Pulsar and Drum Factory (R-INST-16)
 
+**The limit is withdrawn (2026-12-13, R-INST-16).** What is offered is the catalog of `ARSTRO_INSTRUMENTS`
+(`instrument/CMakeLists.txt:9`), whatever its length; no test counts the instruments any more — the service's "every
+instrument drops as one line and sounds" plays each the registry lists and the UI's first-sound menu has one item per
+instrument of the model, whatever their number. The rest of this entry describes the clean-out of 2026-12-03, which stands.
+
 The DSP library's registry lists `pulsar` and `drumfactory` only (DSP REQ-device-14, `DeviceRegistry.cpp` `types()`);
 Solaris follows with no instrument code of its own (law 1), and these places that named a removed type:
 
@@ -4838,9 +4843,8 @@ stays` (back by "full face"; a 1024 × 600 screen). The neon compact layout's th
 refusal's list. Solaris has no code for it (law 1): the catalog's `instrument::grand()`
 (`instrument/grand/device/GrandDevice.cpp`) describes its 21 parameters in five groups, which the default device panel
 draws, the API document lists and `set dv_n.<param>=` writes. Its sound is `instrument/grand/dsp/Grand.cpp` (math:
-`instrument/grand/dsp/README.md`). Tests that counted two instruments count three
-(`core/tests/serviceTests.cpp` "every instrument … drops as one line and sounds", `app/tests/ui/uiTests.cpp` "an empty
-song offers its first sound"). End to end: `solaris-cc --script` with `clip add --instrument grand`, `notes add`,
+`instrument/grand/dsp/README.md`). The tests that counted instruments count none now (DR-INST-16): the service's "every instrument … drops as one line and
+sounds" plays it with the others, the UI's "an empty song offers its first sound" finds it in the menu. End to end: `solaris-cc --script` with `clip add --instrument grand`, `notes add`,
 `render` wrote 52.7 s, peak −11 dBFS.
 
 ### DR-INST-19 A parameter takes the player's name (R-INST-19, 2026-12-08)

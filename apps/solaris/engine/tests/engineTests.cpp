@@ -62,7 +62,7 @@ namespace
         return p;
     }
 
-    // R-INST-16: the registry offers instruments only (Pulsar, Drum Factory). The engine's rack is generic, so its rules —
+    // R-INST-16 (2026-12-03; its limit withdrawn 2026-12-13): the registry then offered instruments only. The engine's rack is generic, so its rules —
     // latency, keys, bypass, live parameters, bindings — are shown with effects made HERE and handed in through
     // `DeviceDesc::make`, as another maker's plugin is:
     //   Lag  — its input `lag` samples late, saying so (what a lookahead limiter under its ceiling is, exactly)
