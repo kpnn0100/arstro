@@ -8,6 +8,7 @@
  *    prism <mode>         an impulse in the left channel through Prism (0 IIR, 1 FIR) — stereo
  *    trueposition <x>     an impulse through True Position, the source at x — stereo
  *    entangle <decay>     an impulse through Entangle, wet only, the decay in seconds — stereo, 6 s
+ *    grand <note>         the catalog's "grand": MIDI note <note> struck at velocity 100 and held, 6 s — stereo
  *    venturi <ratio>      a 1 kHz sine stepped up from −40 to 0 dBFS, 0.5 s a step of 5 dB, through Venturi (threshold
  *                         −24 dB, no knee, no makeup, peak) — stereo
  */
@@ -205,6 +206,23 @@ static void renderVenturi(double ratio, std::vector<double> &L, std::vector<doub
     R.assign(r.begin(), r.end());
 }
 
+// REQ-grand-2, -5: one key of the catalog's "grand", struck and held
+static void renderGrand(double note, std::vector<double> &L, std::vector<double> &R)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("grand");
+    std::vector<Sample> l(6 * (size_t)kSampleRate, 0.0), r = l;
+    d->noteOn((int)note, 100);
+    for (size_t pos = 0; pos < l.size(); pos += 128)
+    {
+        Sample *io[2] = {l.data() + pos, r.data() + pos};
+        d->process(io, 2, (int)std::min<size_t>(128, l.size() - pos));
+    }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3)
@@ -214,12 +232,13 @@ int main(int argc, char **argv)
     }
     const std::string scenario = argv[1], out = argv[2];
     const double arg = argc > 3 ? std::atof(argv[3]) : 0.0;
-    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi")
+    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand")
     {
         std::vector<double> L, R;
         if (scenario == "prism") renderPrism(arg, L, R);
         else if (scenario == "trueposition") renderTruePosition(arg, L, R);
         else if (scenario == "venturi") renderVenturi(arg, L, R);
+        else if (scenario == "grand") renderGrand(arg, L, R);
         else renderEntangle(arg, L, R);
         writeWavStereo16(out, L, R, kSampleRate);
         return 0;

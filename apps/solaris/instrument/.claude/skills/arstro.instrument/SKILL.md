@@ -142,6 +142,7 @@ that its skill does not reflect is unfinished.**
 | `arstro.instrument.prism` | `prism` | effect | `ArstroPrism.vst3` |
 | `arstro.instrument.entangle` | `entangle` | effect (reverb) | `ArstroEntangle.vst3` |
 | `arstro.instrument.venturi` | `venturi` | effect (compressor) | `ArstroVenturi.vst3` |
+| `arstro.instrument.grand` | `grand` | instrument (physically modelled grand piano) | `ArstroGrand.vst3` |
 
 The user's larger goal (2026-12-04): remake their song **Sugary Side** in Solaris. What it still needs, its state, and
 the user's six-step loop (tell what is left → they choose → design options → they choose → build → they test and accept

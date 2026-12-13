@@ -1188,6 +1188,34 @@ A drum you draw: one sample — drawn by hand, edited, or rendered from a kick r
 | `volume` | -60.0 … 6.0 dB | -6.0 dB |
 | `velocity` | 0.0 … 1.0 | 0.5 |
 
+### `grand` — Grand (instrument)
+
+A grand piano computed from its physics: felt hammers solved against stiff strings, unison strings coupled through the bridge (two-stage decay, beating), a soundboard of bending modes, dampers, the sustain pedal and the strings that answer it. Nothing is sampled. A new value is heard from the next note struck; the pedals and the volume at once.
+
+| parameter | range | default |
+|---|---|---|
+| `volume` | -40.0 … 12.0 dB | 0.0 dB |
+| `tune` | 415.0 … 466.0 Hz | 440.0 Hz |
+| `dynamics` | 0.25 … 2.0 | 1.0 |
+| `hammer.hardness` | 0.1 … 10.0 | 1.0 |
+| `hammer.mass` | 0.5 … 2.0 | 1.0 |
+| `hammer.felt` | 0.0 … 3.0 | 1.0 |
+| `hammer.strike` | 0.5 … 2.0 | 1.0 |
+| `hammer.knock` | 0.0 … 4.0 | 1.0 |
+| `string.unison` | 0.0 … 5.0 | 1.0 |
+| `string.stretch` | 0.0 … 2.0 | 1.0 |
+| `string.stiffness` | 0.1 … 10.0 | 1.0 |
+| `string.sustain` | 0.25 … 4.0 | 1.0 |
+| `string.damping` | 0.1 … 10.0 | 1.0 |
+| `string.bloom` | 0.0 … 3.0 | 1.0 |
+| `board.impedance` | 0.25 … 4.0 | 1.0 |
+| `board.ring` | 0.25 … 4.0 | 1.0 |
+| `board.resonance` | 0.0 … 2.0 | 1.0 |
+| `board.width` | 0.0 … 1.0 | 1.0 |
+| `pedal.sustain` | 0.0 … 1.0 | 0.0 |
+| `pedal.soft` | 0.0 … 1.0 | 0.0 |
+| `pedal.damper` | 0.25 … 4.0 | 1.0 |
+
 ### `trueposition` — True Position (effect)
 
 A sound placed in a room: heard by two ears at the room's centre — straight from where it is, from its six images in the walls, and through a reverb — each path delayed by its length over the speed of sound, quieter by its distance and shadowed by the head.

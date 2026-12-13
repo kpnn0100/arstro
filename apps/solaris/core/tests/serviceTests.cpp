@@ -805,7 +805,7 @@ static void test_an_instrument_drop_is_one_command_and_a_refusal_says_nothing_ch
 
     const std::string before = r.text();
     r.events.clear();
-    assert(contains(r.no("clip add --instrument flute"), "`flute` is not an instrument (instruments: pulsar drumfactory)"));
+    assert(contains(r.no("clip add --instrument flute"), "`flute` is not an instrument (instruments: pulsar drumfactory grand)"));
     assert(contains(r.no("clip add --instrument pulsar --strip ch_2"), "without --src or --strip"));
     assert(contains(r.no("clip add --instrument pulsar --length -1"), "--length"));   // the strip was made, then the clip refused
     assert(r.text() == before && r.events.size() == 3);                                // three rejections, no change
@@ -5660,7 +5660,7 @@ static void test_every_instrument_drops_as_one_line_and_sounds()
         assert(peak > 0.01f);
         ++played;
     }
-    assert(played == 2); // R-INST-16: Pulsar and Drum Factory, the only two
+    assert(played == 3); // R-INST-16 (amended, R-INST-20): Pulsar, Drum Factory and Grand
     pass("every instrument (R-INST-7…11, law 1): each the DSP library's registry describes drops as one line and sounds, with no code here");
 }
 

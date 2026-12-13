@@ -4832,6 +4832,17 @@ effects added, the rack moved by a key; presets with no keyboard), `test_the_gea
 stays` (back by "full face"; a 1024 × 600 screen). The neon compact layout's three tests are retired with it
 (`PulsarCompact` is still in the tree for its `LayoutSheet`; it is not drawn).
 
+### DR-INST-20 Grand, the physically modelled grand piano (R-INST-20, 2026-12-13)
+
+`grand` is third in `ARSTRO_INSTRUMENTS` (`instrument/CMakeLists.txt:9`), so third in the instrument menus and in a
+refusal's list. Solaris has no code for it (law 1): the catalog's `instrument::grand()`
+(`instrument/grand/device/GrandDevice.cpp`) describes its 21 parameters in five groups, which the default device panel
+draws, the API document lists and `set dv_n.<param>=` writes. Its sound is `instrument/grand/dsp/Grand.cpp` (math:
+`instrument/grand/dsp/README.md`). Tests that counted two instruments count three
+(`core/tests/serviceTests.cpp` "every instrument … drops as one line and sounds", `app/tests/ui/uiTests.cpp` "an empty
+song offers its first sound"). End to end: `solaris-cc --script` with `clip add --instrument grand`, `notes add`,
+`render` wrote 52.7 s, peak −11 dBFS.
+
 ### DR-INST-19 A parameter takes the player's name (R-INST-19, 2026-12-08)
 
 `Project.h` `DeviceNode::labels`, `.slp` keys `label.<param>` (`Project.cpp`); `Command.cpp` `K::DeviceLabel`,

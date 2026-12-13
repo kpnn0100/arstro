@@ -53,7 +53,11 @@ arstro_instrument_tests(<name> tests/<name>Tests.cpp)
 include(vst3/plugin.cmake)
 ```
 and the name added to `ARSTRO_INSTRUMENTS` in `apps/solaris/instrument/CMakeLists.txt` — its place in that list is its
-place in Solaris's "+ Effect" / instrument list. The face's `.cpp` needs no line: `apps/solaris/app/CMakeLists.txt`
+place in Solaris's "+ Effect" / instrument list. `ARSTRO_INSTRUMENTS` is a CACHE variable: a build tree that
+already exists keeps its old list until `cmake -S . -B build -DARSTRO_INSTRUMENTS="<the new list, ; between>"` is run
+once (2026-12-13, Grand: `ninja: unknown target 'grand_tests'`). A new INSTRUMENT (not an effect) also moves three
+counts: `instrument/tests/catalogTests.cpp` (the list, the kinds, "instruments sound and stop"),
+`core/tests/serviceTests.cpp` (the refusal's list; `played == n`), `app/tests/ui/uiTests.cpp` (`instruments == n`). The face's `.cpp` needs no line: `apps/solaris/app/CMakeLists.txt`
 globs `instrument/*/face/*.cpp` into `solaris_app`.
 
 **The device** (`device/<Name>Device.cpp` — Venturi's is the shortest to copy):

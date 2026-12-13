@@ -17,6 +17,13 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-13 (Grand).** `[x]` a physically modelled grand piano, Grand by arstro (R-INST-20, REQ-grand-1…12):
+`instrument/grand/` — implicit felt hammer, modal stiff strings, unisons coupled through the bridge, a soundboard of
+bending modes, dampers, pedal, sympathetic strings; fitted to and measured against a real grand
+(`instrument/grand/docs/calibration.md`); `ArstroGrand.vst3`; third in the instrument menu, on the default panel.
+`[!]` not heard by the user (`grand-demo.wav` at the repo root is a render through `solaris-cc`); no face of its own, no
+presets, no phantom partials; the plugin not tried in a host. NEXT: the user's ears, then what they say.
+
 **2026-12-09 (the lab: one wall, one floor).** `[x]` R-UI-36e (user request): the user chose option A of five drawn
 (`instrument/pulsar/docs/lab-layouts.html`) — sources the whole top left to a wall at 660, filter + amp over the
 modulation (one screen, six tabs) and its macros, effects and control under the floor. NEXT: the user's test.

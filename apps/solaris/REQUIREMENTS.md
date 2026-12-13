@@ -123,7 +123,8 @@ OSC."*
   **Its window** is the generated face (R-UI-12), which must draw what this synth is: the unison's voices fanned in the
   oscillator's screen, the pulse at its width, the LADDER's response (four poles, its resonance) by its mode, a
   filter switched off as a flat line. The Basic Synth stays, for songs that use it.
-- **R-INST-16 Only Pulsar and Drum Factory** ✅ (DR-INST-16) (user request, 2026-12-03: *"remove all other plugin beside
+- **R-INST-16 Only Pulsar and Drum Factory** ✅ (DR-INST-16) (**AMENDED (R-INST-20), 2026-12-13:** a third
+  instrument, `grand`, asked for by the user; the refusal's list is `pulsar drumfactory grand`.) (user request, 2026-12-03: *"remove all other plugin beside
   pulsar … we will now start to make every plugin from scratch"*, then *"you didn't remove every other plugin except pulsa
   and drum factory"*; asked, the user chose **delete them fully**, **effects too**). The instruments a song can have are
   the DSP library's two — `pulsar` and `drumfactory` — and it offers no effect; every other type is refused by name
@@ -186,6 +187,14 @@ OSC."*
   preset for future bass, melodic dubstep too, refer xfer serum"):** the DSP library's REQ-pulsar-5…8 — thirteen slots,
   a wavetable layer, LFO 2 and 3, four macros, an eight-slot matrix; 161 parameters, the first 91 unmoved — and twenty
   presets: ten more for future bass and melodic dubstep that use the layer, the macros and the matrix.)
+- **R-INST-20 Grand — a physically modelled grand piano** ✅ (DR-INST-20) (user request, 2026-12-13: *"now learn,
+  research and make me physical base piano that can replicate true sound of grand pino"*). **AMENDS R-INST-16** ("only
+  Pulsar and Drum Factory"): the instruments a song can have are three — `pulsar`, `drumfactory`, `grand` — and a
+  refusal names all three. `grand` is the instrument of `apps/solaris/instrument/grand/` (REQ-grand-1…12): a piano
+  computed from its hammer, strings, bridge and soundboard, nothing sampled, its 21 parameters each an address
+  (`dv.hammer.hardness`, `dv.pedal.sustain` — the sustain pedal is a parameter, so a formula or an automation lane
+  presses it), on the default panel until it has a face of its own. It is NOT R-INST-5's piano (retired; the DSP
+  library's `PianoEngine`): that class is untouched and still not offered.
 - **R-INST-12 A guitar — a plucked string, the DSP library's** ✅ (DR-INST-12) (user request, 2026-10-21: *"make me another future **RETIRED (R-INST-16): the guitar is deleted.**
   bass banger, that sound good, apply style from san holo, illenium …"* — that style is built on a clean electric
   guitar, and Solaris has none). The DSP library's guitar (REQ-guitar-1/2): a string PLUCKED — released from rest at a
