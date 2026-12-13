@@ -27,6 +27,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -34,11 +35,11 @@ QUERY = Path(".cmake/api/v1/query/codemodel-v2")
 REPLY = Path(".cmake/api/v1/reply")
 
 TYPE_ORDER = ["EXECUTABLE", "STATIC_LIBRARY", "SHARED_LIBRARY", "MODULE_LIBRARY",
-              "OBJECT_LIBRARY", "INTERFACE_LIBRARY", "UTILITY"]
+              "OBJECT_LIBRARY", "INTERFACE_LIBRARY", "UTILITY", "UNKNOWN"]
 TYPE_LABEL = {"EXECUTABLE": "executables", "STATIC_LIBRARY": "static libraries",
               "SHARED_LIBRARY": "shared libraries", "MODULE_LIBRARY": "module libraries",
               "OBJECT_LIBRARY": "object libraries", "INTERFACE_LIBRARY": "interface libraries",
-              "UTILITY": "utility targets"}
+              "UTILITY": "utility targets", "UNKNOWN": "targets (type unknown)"}
 
 
 def die(msg, code=1):
@@ -138,8 +139,9 @@ def load_codemodel(bdir, index):
     return json.loads((bdir / REPLY / ref["jsonFile"]).read_text())
 
 
-def load_targets(bdir, build_type):
-    index = ensure_configured(bdir, build_type)
+def read_targets(bdir, index):
+    """The targets of one reply. Raises OSError when a file it names is gone: another
+    configure (VS Code's CMake Tools, a second cmk) replaced the reply while we read it."""
     model = load_codemodel(bdir, index)
     targets = {}
     for t in model["configurations"][0]["targets"]:
@@ -151,6 +153,22 @@ def load_targets(bdir, build_type):
             "artifact": arts[0] if arts else None,
         }
     return targets
+
+
+def load_targets(bdir, build_type):
+    index = ensure_configured(bdir, build_type)
+    for _ in range(10):  # the reply settles once the other configure is done
+        try:
+            return read_targets(bdir, index)
+        except (OSError, ValueError):
+            time.sleep(0.5)
+            index = reply_index(bdir) or index
+    # still moving: the names alone (all build needs), types and paths unknown
+    print("cmk: the file-API reply keeps changing (is another tool configuring "
+          f"{bdir}?) - using target names only", file=sys.stderr)
+    model = load_codemodel(bdir, index)
+    return {t["name"]: {"type": "UNKNOWN", "source": "", "artifact": None}
+            for t in model["configurations"][0]["targets"]}
 
 
 def resolve(name, targets):
@@ -202,6 +220,8 @@ def cmd_run(a, bdir):
     targets = load_targets(bdir, a.build_type)
     name = resolve(a.target, targets)
     t = targets[name]
+    if t["type"] == "UNKNOWN":
+        die(f"cannot tell where '{name}' is built while the reply keeps changing; run again once the other configure is done")
     if t["type"] != "EXECUTABLE" or not t["artifact"]:
         die(f"'{name}' is a {t['type'].lower()}, not an executable")
     if build(bdir, [name], a.jobs) != 0:
