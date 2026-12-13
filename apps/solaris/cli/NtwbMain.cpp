@@ -35,6 +35,9 @@
 #include "Machine.h"
 #include "NtwbAdapter.h"
 #include "SolarisService.h"
+#ifdef SOLARIS_HAVE_WASAPI
+#include "AudioWasapi.h"
+#endif
 #ifdef SOLARIS_HAVE_PULSE
 #include "AudioInPulse.h"
 #include "AudioOutPulse.h"
@@ -285,6 +288,10 @@ namespace solaris_cli
 #ifdef SOLARIS_HAVE_PULSE
             host.audioOut = [] { return std::unique_ptr<solaris::IAudioOut>(new solaris_host::AudioOutPulse()); };
             host.audioIn = [] { return std::unique_ptr<solaris::IAudioIn>(new solaris_host::AudioInPulse()); }; // R-REC-1
+#endif
+#ifdef SOLARIS_HAVE_WASAPI
+            host.audioOut = [] { return std::unique_ptr<solaris::IAudioOut>(new solaris_host::AudioOutWasapi()); }; // R-DEV-8: Windows
+            host.audioIn = [] { return std::unique_ptr<solaris::IAudioIn>(new solaris_host::AudioInWasapi()); }; // R-REC-1
 #endif
             // R-SVC-7: the "web" driver - the engine plays into the pages that listen (WebAudio.h); PipeWire's as the CLI has it
             auto webAudio = std::make_shared<WebAudioHub>();

@@ -6,6 +6,9 @@
 #include "Machine.h"
 #include "PluginInstance.h"
 #include "Plugins.h"
+#ifdef SOLARIS_HAVE_WASAPI
+#include "AudioWasapi.h"
+#endif
 #ifdef SOLARIS_HAVE_PULSE
 #include "AudioInPulse.h"
 #include "AudioOutPulse.h"
@@ -36,6 +39,10 @@ solaris::SolarisService::Host desktopServiceHost()
 #ifdef SOLARIS_HAVE_PULSE
     h.audioOut = [] { return std::unique_ptr<solaris::IAudioOut>(new solaris_host::AudioOutPulse()); };
     h.audioIn = [] { return std::unique_ptr<solaris::IAudioIn>(new solaris_host::AudioInPulse()); }; // R-REC-1
+#endif
+#ifdef SOLARIS_HAVE_WASAPI
+    h.audioOut = [] { return std::unique_ptr<solaris::IAudioOut>(new solaris_host::AudioOutWasapi()); }; // R-DEV-8: Windows
+    h.audioIn = [] { return std::unique_ptr<solaris::IAudioIn>(new solaris_host::AudioInWasapi()); }; // R-REC-1
 #endif
 #ifdef SOLARIS_HAVE_PIPEWIRE
     h.audioOutFor = [](const std::string &d) { return d == "pipewire" ? std::unique_ptr<solaris::IAudioOut>(new solaris_host::AudioOutPipewire()) : nullptr; }; // R-DEV-9

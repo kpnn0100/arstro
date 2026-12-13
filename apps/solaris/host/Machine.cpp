@@ -6,6 +6,9 @@
 #ifdef SOLARIS_HAVE_PULSE
 #include <pulse/pulseaudio.h>
 #endif
+#ifdef SOLARIS_HAVE_WASAPI
+#include "AudioWasapi.h"
+#endif
 
 namespace fs = std::filesystem;
 
@@ -112,7 +115,9 @@ namespace solaris_host
 
     bool listDevices(std::vector<solaris::DeviceInfo> &out, std::string &err)
     {
-#ifndef SOLARIS_HAVE_PULSE
+#if defined(SOLARIS_HAVE_WASAPI)
+        return listDevicesWasapi(out, err);
+#elif !defined(SOLARIS_HAVE_PULSE)
         (void)out;
         err = "this build has no sound-server support (libpulse)";
         return false;

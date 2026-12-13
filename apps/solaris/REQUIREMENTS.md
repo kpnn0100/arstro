@@ -539,6 +539,9 @@ audio devices so the user can take advantage of their devices."*
   the driver resamples and the transport says so.
 - **R-DEV-8 Linux first**, over the PulseAudio API (which PipeWire also serves); Windows later. (**AMENDED
   (R-DEV-9, 2026-10-16):** a native PipeWire driver beside it, for low latency; PulseAudio stays the fallback.)
+  (**AMENDED (2026-12-13):** Windows plays, records and lists its devices through WASAPI in shared mode
+  (host/AudioWasapi.*): float at the song's rate, converted by Windows to the device's format; a device is
+  its endpoint id, "" the default. The `driver` setting's `pulse` means this default driver there.)
 
 ## R-SET — settings — ✅ IMPLEMENTED (DR-SET-1, DR-SET-2, DR-SET-3, DR-SET-4, DR-SET-5)
 

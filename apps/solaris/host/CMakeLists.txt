@@ -39,6 +39,13 @@ if(SOLARIS_PIPEWIRE_FOUND)
   target_compile_definitions(solaris_host PUBLIC SOLARIS_HAVE_PIPEWIRE=1)
 endif()
 
+# R-DEV-8 on Windows: WASAPI — the clock device, capture and the device list (no sound server there)
+if(WIN32)
+  target_sources(solaris_host PRIVATE AudioWasapi.cpp)
+  target_link_libraries(solaris_host PRIVATE ole32)
+  target_compile_definitions(solaris_host PUBLIC SOLARIS_HAVE_WASAPI=1)
+endif()
+
 # R-MIDI-2: a MIDI keyboard through the ALSA sequencer
 pkg_check_modules(SOLARIS_ALSA IMPORTED_TARGET alsa)
 if(SOLARIS_ALSA_FOUND)
