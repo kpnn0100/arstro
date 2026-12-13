@@ -6,7 +6,11 @@
 # Catalog.cpp defining DeviceRegistry::types(), find() and create() over a list of instruments:
 #   arstro_instruments           the defaults, ARSTRO_INSTRUMENTS, in the order Solaris offers them (Solaris links it)
 #   arstro_instrument_catalog()  writes a catalog of any list (each plugin offers only its own instrument)
-set(ARSTRO_INSTRUMENTS pulsar drumfactory grand trueposition prism entangle venturi CACHE STRING "The instruments built and offered by default, in their order")
+# A plain variable, NOT a cache entry: a cached list is frozen at a build tree's first configure, so a tree made before an
+# instrument was added never built it — and, its generated Catalog.cpp unchanged, said "no work to do" (the user's Windows
+# tree, 2026-12-13, after Grand). The unset drops the entry such a tree still holds.
+unset(ARSTRO_INSTRUMENTS CACHE)
+set(ARSTRO_INSTRUMENTS pulsar drumfactory grand trueposition prism entangle venturi)
 set(ARSTRO_INSTRUMENT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" CACHE INTERNAL "")
 set(ARSTRO_INSTRUMENT_PLUGINS "" CACHE INTERNAL "the instruments' VST3 targets (the editor is attached by apps/solaris/plugins)")
 set(ARSTRO_INSTRUMENT_BUNDLES "" CACHE INTERNAL "")

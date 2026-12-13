@@ -34,8 +34,7 @@ options on localhost before one is built.
    `compare.py <name> <midi> <layer> <velocity> [param=value…]` = one note's partials.
 3. Update the README's equation, `calibration.md`'s tables, and the unit test that pins the behaviour.
 
-Gotchas paid for: `ARSTRO_INSTRUMENTS` is a CACHE variable — an existing build tree needs
-`cmake -S . -B build -DARSTRO_INSTRUMENTS="pulsar;drumfactory;grand;trueposition;prism;entangle;venturi"` once. At these
+Gotchas paid for: At these
 felt stiffnesses the STRINGS set the contact time (hammer mass over 2·S·Z0), so `hammer.hardness` moves brightness less
 than velocity does. A partial's pitch is pulled by the board (G9) — the first is tuned out (G16b), the others are real.
 The board's modes are random with the right statistics: note-to-note spread against any one real piano is 8–10 dB.

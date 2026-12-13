@@ -53,9 +53,9 @@ arstro_instrument_tests(<name> tests/<name>Tests.cpp)
 include(vst3/plugin.cmake)
 ```
 and the name added to `ARSTRO_INSTRUMENTS` in `apps/solaris/instrument/CMakeLists.txt` — its place in that list is its
-place in Solaris's "+ Effect" / instrument list. `ARSTRO_INSTRUMENTS` is a CACHE variable: a build tree that
-already exists keeps its old list until `cmake -S . -B build -DARSTRO_INSTRUMENTS="<the new list, ; between>"` is run
-once (2026-12-13, Grand: `ninja: unknown target 'grand_tests'`). There is no limit on what is offered (the user,
+place in Solaris's "+ Effect" / instrument list. `ARSTRO_INSTRUMENTS` is a plain variable, never a
+cache entry: cached, a build tree made earlier kept its old list, never built the new instrument and said "no work to
+do" (2026-12-13, Grand, the user's Windows tree). There is no limit on what is offered (the user,
 2026-12-13: "remove the rule, that rule is only for base developement, now it time to extend" — Solaris R-INST-16's
 limit withdrawn): a new one needs its own requirement, no amendment of another's, and one test line — the catalog's
 list in `instrument/tests/catalogTests.cpp` (and its kind there, if it is an instrument). The face's `.cpp` needs no line: `apps/solaris/app/CMakeLists.txt`
