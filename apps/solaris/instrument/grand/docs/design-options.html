@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grand — five faces</title>
+<style>
+@font-face{font-family:"Roboto";font-weight:400;src:url(fonts/Roboto/Roboto-Regular.ttf)}
+@font-face{font-family:"Roboto";font-weight:500;src:url(fonts/Roboto/Roboto-Medium.ttf)}
+@font-face{font-family:"Roboto";font-weight:600;src:url(fonts/Roboto/Roboto-SemiBold.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:400;src:url(fonts/JetBrainsMono/JetBrainsMono-Regular.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:500;src:url(fonts/JetBrainsMono/JetBrainsMono-Medium.ttf)}
+:root{--bg:#141414;--card:#1C1C1C;--fg:#DBDBDB;--fg2:#AAAAAA;--muted:#636363;--plot:#0D0D0D;
+  --border:rgba(255,255,255,.072);--accent:#DD5A0C;--sans:"Roboto",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0A0A0A;color:var(--fg);font:12px/1.5 var(--sans)}
+main{max-width:980px;margin:0 auto;padding:28px 16px 80px}
+h1{font-size:14px;font-weight:600;margin:0 0 6px} h1 i{font-style:normal;color:var(--accent)}
+p{margin:0;color:var(--fg2);max-width:86ch}
+.top{position:sticky;top:0;z-index:9;background:#0A0A0A;padding:10px 0;margin:12px 0 0;display:flex;gap:14px;align-items:center;border-bottom:1px solid var(--border);color:var(--muted);font-size:11px}
+.top b{font:500 10px var(--mono);color:var(--fg2)} .top .sp{flex:1}
+.btn{font:500 11px var(--sans);color:var(--fg);background:#252525;border:1px solid var(--border);border-radius:2px;height:24px;padding:0 10px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+section{margin-top:40px}
+.cap{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.cap .l{font:500 11px var(--mono);color:var(--accent)} .cap .n{font-size:13px;font-weight:600}
+.cap .rec{font:600 9px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:2px;padding:1px 5px}
+.why{margin-bottom:12px}
+.stage{position:relative;width:940px;height:540px;background:var(--card);border:1px solid var(--border);border-radius:2px;overflow:hidden;user-select:none}
+.stage canvas{position:absolute;left:0;top:0}
+.chip{position:absolute;width:104px;height:30px;padding:3px 6px 0;background:rgba(20,20,20,.92);border:1px solid var(--border);border-radius:2px;cursor:ew-resize;touch-action:none}
+.chip:hover,.chip.on{border-color:var(--accent)}
+.chip .k{font:600 8px var(--sans);letter-spacing:.11em;text-transform:uppercase;color:var(--muted);white-space:nowrap;display:flex;gap:4px}
+.chip .k b{font:inherit;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.chip .k span{font:500 10px var(--mono);letter-spacing:0;color:var(--fg);text-transform:none}
+.chip .bar{position:absolute;left:6px;right:6px;bottom:4px;height:2px;background:#2c2c2c}
+.chip .bar i{display:block;height:2px;background:var(--accent)}
+.note{margin-top:8px;color:var(--muted);font-size:11px}
+</style>
+</head>
+<body>
+<main>
+<h1>Grand <i>—</i> five faces that show the piano it computes</h1>
+<p>Every page below is live and they share one piano: drag any value and all five redraw. Click a key (or press <b>Space</b>) to strike — the hammer flies, the string moves, the board answers. What is drawn is computed from the same laws as the sound (contact time, partials, two-stage decay, board modes), simplified for the page. Sizes are the face as it would be built: 940 × 540.</p>
+<div class="top"><span>drag a value <b>←→</b></span><span>double-click a value: back to default</span><span>click a key: strike</span><span class="sp"></span>
+<button class="btn" id="strike">Strike</button><button class="btn" id="reset">All defaults</button></div>
+
+<section><div class="cap"><span class="l">A</span><span class="n">Open lid</span><span class="rec">recommended</span></div>
+<p class="why">The grand from above with the lid off: strings, the hammer line, the bridge, the soundboard glowing where it moves. Each value sits ON the part it changes — move the strike point and the hammer line slides along the strings; raise Ring and the board's pattern lives longer. Three small scopes underneath give the numbers. Reads as a piano first, a lab second.</p>
+<div class="stage" id="A"></div></section>
+
+<section><div class="cap"><span class="l">B</span><span class="n">One key, cut open</span></div>
+<p class="why">A side cut through the key you played: key, hammer, strings, damper, bridge, soundboard. The hammer's head grows with Mass and its felt darkens as it hardens; the damper lifts with the pedal; the string bends where the hammer meets it. The clearest picture of cause and effect — but it shows one key, not the instrument.</p>
+<div class="stage" id="B"></div></section>
+
+<section><div class="cap"><span class="l">C</span><span class="n">Lab bench</span></div>
+<p class="why">Four instruments on a bench: the hammer's force against time, the partials (with the harmonic grid they stray from), the level over ten seconds, the soundboard's response. The piano itself is a thin strip on top. The most exact, the least like a piano: for someone who reads graphs.</p>
+<div class="stage" id="C"></div></section>
+
+<section><div class="cap"><span class="l">D</span><span class="n">Blueprint</span></div>
+<p class="why">A maker's drawing: plan above, section below, line only, and every parameter written as a dimension on the drawing — you drag the dimension itself. Quiet and precise; the motion is small (the string and the hammer only), so it teaches by labels more than by animation.</p>
+<div class="stage" id="D"></div></section>
+
+<section><div class="cap"><span class="l">E</span><span class="n">The chain</span></div>
+<p class="why">Left to right as the energy travels: hammer → strings → bridge and board → dampers and pedals → what is heard. Each stage has its picture, its one graph and its values under it. The easiest to learn from in order, and it has a place for every one of the 21 values; the piano is never seen whole.</p>
+<div class="stage" id="E"></div></section>
+
+<p class="note">Not shown, the same in all five: the header Solaris draws (name, presets, bypass). In the built face a value under a formula is drawn where it plays and says its binding; right-click is the shared menu.</p>
+</main>
+<script>
+"use strict";
+// ---------- the shared piano ----------
+const DEF = {volume:[-40,12,0,0,'dB'],tune:[415,466,440,0,'Hz'],dynamics:[.25,2,1,0,''],
+ 'hammer.hardness':[.1,10,1,1,'×'],'hammer.mass':[.5,2,1,1,'×'],'hammer.felt':[0,3,1,0,''],'hammer.strike':[.5,2,1,1,''],'hammer.knock':[0,4,1,0,''],
+ 'string.unison':[0,5,1,0,''],'string.stretch':[0,2,1,0,''],'string.stiffness':[.1,10,1,1,'×'],'string.sustain':[.25,4,1,1,'×'],'string.damping':[.1,10,1,1,'×'],'string.bloom':[0,3,1,0,''],
+ 'board.impedance':[.25,4,1,1,'×'],'board.ring':[.25,4,1,1,'×'],'board.resonance':[0,2,1,0,''],'board.width':[0,1,1,0,''],
+ 'pedal.sustain':[0,1,0,0,''],'pedal.soft':[0,1,0,0,''],'pedal.damper':[.25,4,1,1,'×']};
+const LABEL = {volume:'Volume',tune:'Tuning',dynamics:'Dynamics','hammer.hardness':'Hardness','hammer.mass':'Mass','hammer.felt':'Felt loss','hammer.strike':'Strike point','hammer.knock':'Knock',
+ 'string.unison':'Unison','string.stretch':'Stretch','string.stiffness':'Stiffness','string.sustain':'Sustain','string.damping':'High loss','string.bloom':'Bloom',
+ 'board.impedance':'Impedance','board.ring':'Ring','board.resonance':'Sympathetic','board.width':'Width','pedal.sustain':'Sustain pedal','pedal.soft':'Una corda','pedal.damper':'Damper time'};
+const SHORT = {'pedal.sustain':'Pedal','pedal.damper':'Damper','pedal.soft':'Una corda','board.resonance':'Sympath.','hammer.strike':'Strike','board.impedance':'Imped.','string.stiffness':'Stiff.','string.damping':'Hi loss',volume:'Vol',tune:'Tune',dynamics:'Dyn','hammer.hardness':'Hard'};
+const P = {}; for (const k in DEF) P[k] = DEF[k][2];
+let key = 60, vel = 96, t0 = -1e9, hot = null;   // the key played, when it was struck, the value being dragged
+const now = () => performance.now() / 1000;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, u) => a + (b - a) * u;
+const C = {fg:'#DBDBDB', fg2:'#AAAAAA', mu:'#636363', dim:'#3a3a3a', line:'rgba(255,255,255,.10)', acc:'#DD5A0C', plot:'#0D0D0D', wood:'#3b2a1c', wood2:'#5a4028', iron:'#8a7a55', felt:'#d8d2c4'};
+
+// what the page computes (the instrument's laws, simplified — README G1…G16)
+function phys(k = key) {
+  const u = (k - 21) / 87, f0 = P.tune * Math.pow(2, (k - 69) / 12);
+  const B = (8.3e-4 * Math.exp(.0888 * (k - 72)) + 2e-4 * Math.exp(-.087 * (k - 21))) * P['string.stiffness'];
+  const strings = k <= 28 ? 1 : k <= 40 ? 2 : 3;
+  const beta = clamp((k <= 60 ? .125 : .125 - .055 * (k - 60) / 48) * P['hammer.strike'], .03, .3);
+  const soft = P['pedal.soft'];
+  const tc = lerp(5.8, .5, Math.pow(u, .75)) * Math.sqrt(P['hammer.mass']) * Math.pow(P['hammer.hardness'] * (1 - .7 * soft), -.18) * Math.pow(vel / 96, -.12 * P.dynamics);   // ms
+  const v = clamp(.7 * Math.exp(.0285 * P.dynamics * (vel - 40)), .1, 7.5);
+  const fc = 1000 / tc * (1.1 + .5 * Math.log2(1 + P['hammer.hardness']) * (v / 3));          // where the felt stops feeding partials
+  const parts = [];
+  for (let n = 1; n <= 40; n++) {
+    const f = n * f0 * Math.sqrt(1 + B * n * n); if (f > 16000) break;
+    let a = Math.abs(Math.sin(n * Math.PI * beta)) / n / (1 + Math.pow(f / fc, 2.4));
+    a *= 1 / (1 + Math.pow(f / 3000, 2));
+    const loss = (.08 * Math.pow(2, (k - 21) / 21) / P['string.sustain'] + 1.5e-4 * f * P['string.damping'] + 1e-9 * 39.5 * f * f * P['string.damping']);
+    parts.push({n, f, a, cents: 1200 * Math.log2(f / (n * f0)), loss});
+  }
+  const m = Math.max(...parts.map(p => p.a)); parts.forEach(p => p.a /= m);
+  const prompt = 28 * Math.pow(2, (k - 60) / 30) / P['board.impedance'] * (strings > 1 ? 1 : .35);   // dB/s
+  const after = clamp(2.2 * Math.pow(2, (k - 60) / 18) / P['string.sustain'], .2, 40);
+  const knee = -(14 - 4.5 * P['string.bloom']) - (strings > 1 ? 0 : 30);                               // where the aftersound takes over, dB
+  const beat = .35 * P['string.unison'] * (strings > 1 ? 1 : 0);                                       // Hz
+  const stretch = [-13,-15,-7,-5,-1,2,5,21,34]; const si = clamp((k - 12) / 12, 0, 7.999), s0 = Math.floor(si);
+  const cents = lerp(stretch[s0], stretch[s0 + 1], si - s0) * P['string.stretch'];
+  return {u, f0, B, strings, beta, tc, v, parts, prompt, after, knee, beat, cents, force: 9 * Math.pow(v, 1.55) * Math.pow(P['hammer.hardness'], .2) * P['hammer.mass']};
+}
+function levelAt(ph, t, held = true) {            // dB below the strike
+  const a = Math.pow(10, -ph.prompt * t / 20), b = Math.pow(10, (ph.knee - ph.after * t) / 20) * (1 + .5 * Math.sin(2 * Math.PI * ph.beat * t)) ;
+  let d = 20 * Math.log10(a + Math.max(0, b) + 1e-6);
+  return d;
+}
+function forceAt(ph, ms) {                        // the felt's pulse, 0…1
+  const x = ms / ph.tc; if (x <= 0 || x >= 1) return 0;
+  const skew = .42 - .08 * clamp(Math.log10(P['hammer.hardness']), -1, 1) + .05 * P['hammer.felt'];
+  const y = x < skew ? x / skew : (1 - x) / (1 - skew);
+  return Math.pow(Math.sin(y * Math.PI / 2), 1.6 + .5 * Math.log10(P['hammer.hardness'] * 10));
+}
+const boardModes = (() => { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; const m = [];
+  for (let i = 0; i < 14; i++) m.push({f: 48 * Math.pow(1.33, i) * (.9 + .2 * r()), kx: 1 + Math.floor(i / 2.2 + r() * 1.5), ky: 1 + Math.floor(i / 3.5 + r() * 1.3), ph: r() * 6.28}); return m; })();
+
+// ---------- drawing pieces ----------
+function txt(g, s, x, y, col = C.mu, font = '600 8px Roboto', al = 'left') { g.font = font; g.fillStyle = col; g.textAlign = al; g.fillText(s, x, y); }
+function cap(g, s, x, y) { g.save(); g.font = '600 8px Roboto'; g.fillStyle = C.mu; g.textAlign = 'left'; g.fillText(s.toUpperCase().split('').join(' '), x, y); g.restore(); }
+function mono(g, s, x, y, col = C.fg2, al = 'left') { txt(g, s, x, y, col, '500 10px "JetBrains Mono"', al); }
+function frame(g, x, y, w, h) { g.fillStyle = C.plot; g.fillRect(x, y, w, h); g.strokeStyle = C.line; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, w - 1, h - 1); }
+const feltCol = () => { const h = clamp((Math.log10(P['hammer.hardness']) + 1) / 2, 0, 1); return `rgb(${lerp(232, 150, h)|0},${lerp(226, 140, h)|0},${lerp(210, 120, h)|0})`; };
+const isHot = p => hot && hot.startsWith(p);
+
+function keyboard(g, x, y, w, h) {                // 88 keys; returns nothing, hit-tested by keyAt
+  const ww = w / 52; let wi = 0; g.fillStyle = '#0b0b0b'; g.fillRect(x, y, w, h);
+  const blacks = [];
+  for (let k = 21; k <= 108; k++) { const pc = k % 12, bl = [1,3,6,8,10].includes(pc);
+    if (bl) { blacks.push([k, x + wi * ww - ww * .3]); continue; }
+    g.fillStyle = k === key ? C.acc : '#cfcac0'; g.fillRect(x + wi * ww + .5, y, ww - 1, h); wi++; }
+  for (const [k, bx] of blacks) { g.fillStyle = k === key ? C.acc : '#141414'; g.fillRect(bx, y, ww * .6, h * .62); }
+}
+function keyAt(mx, x, w) { const ww = w / 52, target = (mx - x) / ww; let wi = 0, best = 21, bd = 1e9;
+  for (let k = 21; k <= 108; k++) { const bl = [1,3,6,8,10].includes(k % 12); const c = bl ? wi : wi + .5; const d = Math.abs(c - target) + (bl ? .15 : 0); if (d < bd) { bd = d; best = k; } if (!bl) wi++; } return best; }
+
+function scopeForce(g, x, y, w, h, ph) { frame(g, x, y, w, h); cap(g, 'Hammer force', x + 8, y + 13);
+  const span = Math.max(8, Math.ceil(ph.tc * 1.4)), pk = clamp(ph.force / 160, .08, 1);
+  g.strokeStyle = C.line; g.beginPath(); for (let i = 1; i < 4; i++) { const gx = x + w * i / 4; g.moveTo(gx + .5, y + 20); g.lineTo(gx + .5, y + h - 14); } g.stroke();
+  g.beginPath(); for (let i = 0; i <= w - 16; i++) { const ms = i / (w - 16) * span, f = forceAt(ph, ms) * pk; const py = y + h - 16 - f * (h - 40); i ? g.lineTo(x + 8 + i, py) : g.moveTo(x + 8 + i, py); }
+  g.strokeStyle = isHot('hammer') || isHot('dyn') ? C.acc : C.fg; g.lineWidth = 1.5; g.stroke();
+  const el = (now() - t0) * 1000 / 60;            // the strike, slowed 60×
+  if (el < span) { const px = x + 8 + el / span * (w - 16); g.strokeStyle = C.acc; g.lineWidth = 1; g.beginPath(); g.moveTo(px, y + 20); g.lineTo(px, y + h - 14); g.stroke(); }
+  mono(g, ph.tc.toFixed(2) + ' ms', x + w - 8, y + 13, C.fg, 'right'); mono(g, ph.force.toFixed(0) + ' N', x + w - 8, y + 26, C.fg2, 'right');
+  mono(g, '0', x + 8, y + h - 4, C.mu); mono(g, span + ' ms', x + w - 8, y + h - 4, C.mu, 'right'); }
+function scopeSpec(g, x, y, w, h, ph) { frame(g, x, y, w, h); cap(g, 'Partials', x + 8, y + 13);
+  const fmax = Math.min(16000, Math.max(ph.f0 * 24, 2500)), X = f => x + 10 + (f / fmax) * (w - 20), el = Math.max(0, now() - t0);
+  for (let n = 1; n * ph.f0 < fmax; n++) { g.strokeStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(X(n * ph.f0) + .5, y + 20); g.lineTo(X(n * ph.f0) + .5, y + h - 14); g.stroke(); }
+  for (const p of ph.parts) { if (p.f > fmax) break; const db = 20 * Math.log10(p.a + 1e-5) - Math.min(60, p.loss * 8.7 * Math.min(el, 12) * .5);
+    const hgt = clamp(1 + db / 60, 0, 1) * (h - 40); g.fillStyle = isHot('string.sti') || isHot('hammer.str') || isHot('string.dam') ? C.acc : C.fg; g.fillRect(X(p.f) - 1, y + h - 16 - hgt, 2, hgt); }
+  mono(g, 'B ' + ph.B.toExponential(1), x + w - 8, y + 13, C.fg, 'right'); mono(g, ph.f0.toFixed(1) + ' Hz ' + (ph.cents >= 0 ? '+' : '') + ph.cents.toFixed(0) + 'c', x + w - 8, y + 26, C.fg2, 'right');
+  mono(g, 'grey: harmonics', x + 8, y + h - 4, C.mu); mono(g, (fmax / 1000).toFixed(1) + ' kHz', x + w - 8, y + h - 4, C.mu, 'right'); }
+function scopeDecay(g, x, y, w, h, ph) { frame(g, x, y, w, h); cap(g, 'Level over time', x + 8, y + 13);
+  const T = 10, Y = d => y + 20 + clamp(-d / 60, 0, 1) * (h - 36);
+  g.strokeStyle = C.line; g.beginPath(); for (let d = 20; d < 60; d += 20) { g.moveTo(x + 8, Y(-d) + .5); g.lineTo(x + w - 8, Y(-d) + .5); } g.stroke();
+  g.beginPath(); for (let i = 0; i <= w - 16; i++) { const d = levelAt(ph, i / (w - 16) * T); i ? g.lineTo(x + 8 + i, Y(d)) : g.moveTo(x + 8 + i, Y(d)); }
+  g.strokeStyle = isHot('string.sus') || isHot('string.blo') || isHot('string.uni') || isHot('board.imp') ? C.acc : C.fg; g.lineWidth = 1.5; g.stroke();
+  const el = now() - t0; if (el < T) { const px = x + 8 + el / T * (w - 16); g.fillStyle = C.acc; g.beginPath(); g.arc(px, Y(levelAt(ph, el)), 3, 0, 7); g.fill(); }
+  mono(g, ph.prompt.toFixed(0) + ' → ' + ph.after.toFixed(1) + ' dB/s', x + w - 8, y + 13, C.fg, 'right'); mono(g, ph.strings + (ph.strings > 1 ? ' strings' : ' string') + (ph.beat ? ', beat ' + ph.beat.toFixed(2) + ' Hz' : ''), x + w - 8, y + 26, C.fg2, 'right');
+  mono(g, '0', x + 8, y + h - 4, C.mu); mono(g, T + ' s', x + w - 8, y + h - 4, C.mu, 'right'); }
+function scopeBoard(g, x, y, w, h, ph) { frame(g, x, y, w, h); cap(g, 'Soundboard', x + 8, y + 13);
+  const X = f => x + 10 + Math.log(f / 40) / Math.log(8000 / 40) * (w - 20), q = 12 * P['board.ring'];
+  g.beginPath(); for (let i = 0; i <= w - 20; i++) { const f = 40 * Math.pow(200, i / (w - 20)); let s = 0;
+    for (const m of boardModes) { const r = f / m.f; s += 1 / Math.sqrt(Math.pow(1 - r * r, 2) + Math.pow(r / q, 2)) / (1 + m.f / 300); }
+    s = s / P['board.impedance'] + .6 / P['board.impedance'] * Math.min(1, f / 600);
+    const py = y + h - 16 - clamp(Math.log10(1 + s) / 1.5, 0, 1) * (h - 40); i ? g.lineTo(x + 10 + i, py) : g.moveTo(x + 10 + i, py); }
+  g.strokeStyle = isHot('board') ? C.acc : C.fg; g.lineWidth = 1.5; g.stroke();
+  for (const p of ph.parts.slice(0, 6)) if (p.f < 8000) { g.fillStyle = C.acc; g.fillRect(X(p.f) - .5, y + h - 16, 1, -6); }
+  mono(g, (1000 * P['board.impedance']).toFixed(0) + ' kg/s', x + w - 8, y + 13, C.fg, 'right'); mono(g, 'loss ' + (2 / P['board.ring']).toFixed(1) + ' %', x + w - 8, y + 26, C.fg2, 'right');
+  mono(g, '40 Hz', x + 8, y + h - 4, C.mu); mono(g, '8 kHz', x + w - 8, y + h - 4, C.mu, 'right'); }
+
+// the grand from above. o: {line:true} = drawing style
+function topView(g, x, y, w, h, ph, o = {}) {
+  const el = Math.max(0, now() - t0), amp = Math.pow(10, levelAt(ph, el) / 20) * (el < 30 ? 1 : 0);
+  const kx = u => x + 26 + u * (w - 52);                      // a key's place along the keyboard side (bottom)
+  const len = u => (h - 70) * (.26 + .74 * Math.pow(1 - u, 1.6)); // its string's length, drawn
+  const yb = y + h - 34;                                      // the hammer side
+  // the case
+  g.beginPath(); g.moveTo(x + 12, yb + 20); g.lineTo(x + 12, y + 30); g.quadraticCurveTo(x + 14, y + 8, x + 60, y + 8);
+  g.bezierCurveTo(x + w * .42, y + 6, x + w * .5, y + h * .42, x + w * .78, y + h * .5); g.bezierCurveTo(x + w - 14, y + h * .55, x + w - 12, y + h * .7, x + w - 12, yb + 20); g.closePath();
+  if (o.line) { g.strokeStyle = C.fg2; g.lineWidth = 1; g.stroke(); } else { g.fillStyle = '#17120d'; g.fill(); g.strokeStyle = C.wood2; g.lineWidth = 3; g.stroke(); }
+  g.save(); g.clip();
+  // the board's motion
+  if (!o.line) { const cell = 12, ring = P['board.ring'], str = (.25 + .5 * P['board.resonance'] * P['pedal.sustain'] + .75) / P['board.impedance'];
+    for (let cy = y + 8; cy < yb; cy += cell) for (let cx = x + 12; cx < x + w - 12; cx += cell) { let s = 0; const ux = (cx - x) / w, uy = (cy - y) / h;
+      for (let i = 0; i < boardModes.length; i++) { const m = boardModes[i]; const near = 1 / (1 + Math.pow(Math.log2(m.f / Math.min(ph.f0, 1500)) * 1.2, 2));
+        s += near * Math.sin(m.kx * Math.PI * ux + m.ph) * Math.sin(m.ky * Math.PI * uy + m.ph * .7) * Math.cos(6.28 * (1.2 + i * .23) * el) * Math.exp(-el * (.5 + i * .12) / ring); }
+      const a = clamp(Math.abs(s) * str * .9 * (el < 20 ? 1 : 0), 0, .85); if (a > .02) { g.fillStyle = s > 0 ? `rgba(221,90,12,${a})` : `rgba(120,160,190,${a * .7})`; g.fillRect(cx, cy, cell - 1, cell - 1); } } }
+  // strings
+  for (let k = 21; k <= 108; k += 1) { const u = (k - 21) / 87, sx = kx(u), L = len(u), me = k === key;
+    const sym = P['pedal.sustain'] > .3 && !me && [12, 19, 24, -12, 7, 28].includes(k - key) ? P['board.resonance'] * amp * 2.5 : 0;
+    g.strokeStyle = me ? C.acc : k <= 40 ? (o.line ? C.mu : '#8d6a3c') : (o.line ? C.dim : 'rgba(190,190,190,.36)'); g.lineWidth = me ? 1.6 : k <= 40 ? 1.2 : .7;
+    g.beginPath(); const wob = me ? amp * 5 : sym; const lean = (u - .5) * -18 - (k <= 40 ? 26 : 0);
+    for (let i = 0; i <= 16; i++) { const q = i / 16, px = sx + lean * q + (wob ? Math.sin(q * Math.PI) * Math.sin(el * 38 + k) * wob : 0), py = yb - q * L; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); }
+  // the bridge
+  g.beginPath(); for (let k = 21; k <= 108; k++) { const u = (k - 21) / 87, lean = (u - .5) * -18 - (k <= 40 ? 26 : 0), px = kx(u) + lean * .93, py = yb - len(u) * .93; k === 21 || k === 41 ? g.moveTo(px, py) : g.lineTo(px, py); }
+  g.strokeStyle = isHot('board.imp') ? C.acc : o.line ? C.fg : C.wood2; g.lineWidth = o.line ? 1.5 : 4; g.stroke();
+  // the hammer line and dampers
+  g.beginPath(); for (let k = 21; k <= 108; k++) { const u = (k - 21) / 87, b = phys(k).beta, px = kx(u) + ((u - .5) * -18 - (k <= 40 ? 26 : 0)) * b + P['pedal.soft'] * 3, py = yb - len(u) * b; k === 21 ? g.moveTo(px, py) : g.lineTo(px, py); }
+  g.strokeStyle = isHot('hammer') || isHot('pedal.soft') ? C.acc : o.line ? C.fg : feltCol(); g.lineWidth = o.line ? 1.5 : 2 + 2 * P['hammer.mass']; g.stroke();
+  g.beginPath(); for (let k = 21; k <= 88; k++) { const u = (k - 21) / 87, b = phys(k).beta + .06, px = kx(u) + ((u - .5) * -18 - (k <= 40 ? 26 : 0)) * b, py = yb - len(u) * b; k === 21 ? g.moveTo(px, py) : g.lineTo(px, py); }
+  g.strokeStyle = isHot('pedal') ? C.acc : `rgba(200,200,200,${lerp(.75, .15, P['pedal.sustain'])})`; g.lineWidth = 3; g.setLineDash([2, 2]); g.stroke(); g.setLineDash([]);
+  g.restore();
+  // the two listening points
+  const wd = P['board.width']; for (const s of [-1, 1]) { const mx = x + w * .5 + s * wd * w * .22, my = y + h * .62; g.strokeStyle = isHot('board.wid') ? C.acc : C.fg2; g.lineWidth = 1; g.beginPath(); g.arc(mx, my, 5, 0, 7); g.stroke(); g.beginPath(); g.arc(mx, my, 1.5, 0, 7); g.fillStyle = g.strokeStyle; g.fill(); }
+  keyboard(g, x + 26, yb + 6, w - 52, 22);
+  return {kx, len, yb};
+}
+
+// a cut through one key. o.line = drawing style
+function sideView(g, x, y, w, h, ph, o = {}) {
+  const el = Math.max(0, now() - t0), slow = el * 1000 / 60, amp = Math.pow(10, levelAt(ph, el) / 20) * (el < 30 ? 1 : 0);
+  const sy = y + h * .36, x0 = x + 70, x1 = x + w - 60, L = x1 - x0, hx = x0 + L * ph.beta * 2.2;       // the string, drawn (its speaking length compressed)
+  const stroke = (c, lw = 1) => { g.strokeStyle = c; g.lineWidth = lw; };
+  // the board and its ribs
+  const by = sy + 52, flex = amp * 4 * Math.sin(el * 30) / P['board.impedance'];
+  g.beginPath(); g.moveTo(x + 20, by); g.quadraticCurveTo(x + w / 2, by + flex - 5, x + w - 20, by); g.lineTo(x + w - 20, by + 8); g.quadraticCurveTo(x + w / 2, by + flex + 3, x + 20, by + 8); g.closePath();
+  if (o.line) { stroke(isHot('board') ? C.acc : C.fg2); g.stroke(); } else { g.fillStyle = isHot('board') ? '#7a4a22' : C.wood2; g.fill(); }
+  for (let i = 0; i < 6; i++) { const rx = x + 60 + i * (w - 120) / 5; o.line ? (stroke(C.mu), g.strokeRect(rx, by + 9, 8, 10)) : (g.fillStyle = C.wood, g.fillRect(rx, by + 9, 8, 10)); }
+  // the bridge, the pins
+  const bx = x1 - 24; o.line ? (stroke(C.fg2), g.strokeRect(bx, sy + 3, 16, by - sy - 3)) : (g.fillStyle = C.wood2, g.fillRect(bx, sy + 3, 16, by - sy - 3));
+  g.fillStyle = C.iron; g.fillRect(x0 - 8, sy - 6, 6, 12); g.fillRect(x1 + 2, sy - 6, 6, 12);
+  // the strings (two or three, a little apart; una corda leaves one)
+  for (let s = 0; s < ph.strings; s++) { const off = (s - (ph.strings - 1) / 2) * 3, missed = P['pedal.soft'] > .5 && ph.strings > 1 && s === 0;
+    g.beginPath(); for (let i = 0; i <= 120; i++) { const q = i / 120; let d = 0;
+      if (slow < ph.tc) { const push = forceAt(ph, slow) * 7 * (missed ? 0 : 1), xb = ph.beta * 2.2; d = -push * (q < xb ? q / xb : (1 - q) / (1 - xb)) * Math.max(0, 1 - Math.abs(q - xb) * (6 - 5 * slow / ph.tc)); }
+      else for (const p of ph.parts.slice(0, 7)) d += (missed ? .25 : 1) * p.a * amp * 9 * Math.sin(p.n * Math.PI * q) * Math.cos(el * (8 + s * ph.beat) * p.n + s) * Math.exp(-p.loss * el * .3);
+      const px = x0 + q * (bx + 8 - x0), py = sy + off + d; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+    stroke(missed ? C.mu : isHot('string') ? C.acc : C.fg, 1.1); g.stroke(); }
+  // the damper
+  const lift = Math.max(P['pedal.sustain'] > .3 ? (P['pedal.sustain'] - .3) / .7 : 0, el < 2.5 ? 1 : Math.max(0, 1 - (el - 2.5) / (.25 * P['pedal.damper']))) * 16;
+  if (key <= 88) { const dx = hx + 46, dy = sy - 9 - lift; g.fillStyle = o.line ? 'transparent' : '#2a2a2a'; stroke(isHot('pedal') ? C.acc : C.fg2); g.beginPath(); g.rect(dx - 16, dy - 14, 32, 10); g.fill(); g.stroke();
+    g.fillStyle = o.line ? C.dim : C.felt; g.fillRect(dx - 15, dy - 4, 30, 4); g.beginPath(); g.moveTo(dx, dy - 14); g.lineTo(dx, dy - 40); g.stroke(); }
+  // the hammer: head grows with mass, felt darkens as it hardens
+  const r = 11 * Math.pow(P['hammer.mass'] * lerp(1.25, .7, ph.u), .5), rest = sy + 58, top = sy + 2 + r;
+  let hy = rest; if (slow < ph.tc) hy = top - forceAt(ph, slow) * 2; else if (slow < ph.tc + 40) hy = lerp(top, rest, (slow - ph.tc) / 40); else if (slow < 0) hy = rest;
+  if (el < 0.0001) hy = rest; const shift = P['pedal.soft'] * 5;
+  stroke(o.line ? C.fg2 : C.wood2, 3); g.beginPath(); g.moveTo(hx + shift, hy + r); g.lineTo(hx + shift, hy + r + 20); g.lineTo(hx - 110, rest + 44); g.stroke();
+  g.beginPath(); g.moveTo(hx + shift - r, hy + r * .9); g.quadraticCurveTo(hx + shift - r * 1.1, hy - r * .9, hx + shift, hy - r); g.quadraticCurveTo(hx + shift + r * 1.1, hy - r * .9, hx + shift + r, hy + r * .9); g.closePath();
+  if (o.line) { stroke(isHot('hammer') ? C.acc : C.fg, 1.4); g.stroke(); } else { g.fillStyle = feltCol(); g.fill(); stroke(isHot('hammer') ? C.acc : 'rgba(0,0,0,.4)', 1.4); g.stroke(); }
+  // the key
+  const ky = rest + 62, down = el < 2.5 ? 5 : 0; g.save(); g.translate(x + 60, ky); g.rotate(-down * .006);
+  o.line ? (stroke(C.fg2, 1), g.strokeRect(0, 0, w * .42, 12)) : (g.fillStyle = '#cfcac0', g.fillRect(0, 0, w * .42, 12)); g.restore();
+  // what the picture measures
+  stroke(C.mu, 1); g.setLineDash([3, 3]); g.beginPath(); g.moveTo(hx, sy - 44); g.lineTo(hx, sy - 4); g.moveTo(x0, sy - 44); g.lineTo(x0, sy - 4); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.moveTo(x0, sy - 38); g.lineTo(hx, sy - 38); stroke(isHot('hammer.str') ? C.acc : C.fg2); g.stroke();
+  mono(g, 'L / ' + (1 / ph.beta).toFixed(1), (x0 + hx) / 2, sy - 43, isHot('hammer.str') ? C.acc : C.fg2, 'center');
+  return {sy, hx, x0, x1, by, bx, rest, ky};
+}
+
+// ---------- the five layouts ----------
+const stages = {};
+function build(id, chips, draw, keysRect) {
+  const el = document.getElementById(id), cv = document.createElement('canvas'), dpr = Math.max(1, window.devicePixelRatio || 1);
+  cv.width = 940 * dpr; cv.height = 540 * dpr; cv.style.width = '940px'; cv.style.height = '540px'; el.appendChild(cv);
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const cs = chips.map(([p, x, y, wd]) => { const d = document.createElement('div'); d.className = 'chip'; d.style.left = x + 'px'; d.style.top = y + 'px'; if (wd) d.style.width = wd + 'px';
+    d.innerHTML = `<div class="k"><b>${(wd && wd < 100) || LABEL[p].length > 10 ? (SHORT[p] || LABEL[p]) : LABEL[p]}</b><span></span></div><div class="bar"><i></i></div>`; el.appendChild(d);
+    let sx, sv; const [mn, mx, df, lg] = DEF[p]; const to = v => lg ? Math.log(v / mn) / Math.log(mx / mn) : (v - mn) / (mx - mn), from = u => lg ? mn * Math.pow(mx / mn, u) : mn + u * (mx - mn);
+    d.onpointerdown = e => { d.setPointerCapture(e.pointerId); sx = e.clientX; sv = to(P[p]); hot = p; d.classList.add('on'); };
+    d.onpointermove = e => { if (sx == null) return; P[p] = from(clamp(sv + (e.clientX - sx) / 160, 0, 1)); };
+    d.onpointerup = d.onpointercancel = () => { sx = null; hot = null; d.classList.remove('on'); };
+    d.ondblclick = () => { P[p] = df; };
+    return {p, v: d.querySelector('span'), b: d.querySelector('i'), to}; });
+  if (keysRect) cv.onpointerdown = e => { const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; const [kx, ky, kw, kh] = keysRect;
+    if (mx >= kx && mx <= kx + kw && my >= ky && my <= ky + kh) { key = keyAt(mx, kx, kw); vel = clamp(Math.round(40 + (my - ky) / kh * 87), 20, 127); t0 = now(); } };
+  stages[id] = {g, cs, draw};
+}
+const fmt = p => { const v = P[p], u = DEF[p][4] === '×' ? '' : DEF[p][4]; return (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)) + (u ? ' ' + u : ''); };
+
+// A — open lid
+build('A', [['string.stiffness', 12, 30], ['string.stretch', 12, 64], ['string.unison', 12, 98], ['string.sustain', 12, 132], ['string.damping', 12, 166], ['string.bloom', 12, 200],
+  ['hammer.strike', 12, 262], ['hammer.hardness', 12, 296], ['hammer.mass', 12, 330], ['hammer.felt', 12, 364], ['hammer.knock', 12, 398],
+  ['board.impedance', 424, 30], ['board.ring', 532, 30], ['board.resonance', 424, 64], ['board.width', 532, 64],
+  ['pedal.sustain', 150, 476], ['pedal.damper', 258, 476], ['pedal.soft', 366, 476],
+  ['volume', 652, 30, 88], ['tune', 746, 30, 88], ['dynamics', 840, 30, 88]],
+  (g, ph) => { const tv = topView(g, 128, 8, 512, 446, ph);
+    cap(g, 'Strings', 12, 22); cap(g, 'Hammers', 12, 254); cap(g, 'Soundboard', 424, 22); cap(g, 'Dampers · pedals', 150, 468); cap(g, 'Instrument', 652, 22);
+    g.strokeStyle = C.mu; g.lineWidth = 1; g.beginPath();                       // each group points at its part
+    g.moveTo(116, 115); g.lineTo(150, 115); g.lineTo(170, 150);                 // strings
+    g.moveTo(116, 277); g.lineTo(136, 277); g.lineTo(160, tv.yb - tv.len(.02) * phys(23).beta);   // the hammer line
+    g.moveTo(476, 94); g.lineTo(476, 130); g.lineTo(440, 250);                  // the board
+    g.moveTo(202, 476); g.lineTo(202, 462); g.lineTo(230, tv.yb - tv.len(.2) * (phys(38).beta + .06));   // the dampers
+    g.stroke();
+    scopeForce(g, 652, 76, 276, 140, ph); scopeSpec(g, 652, 224, 276, 140, ph); scopeDecay(g, 652, 372, 276, 156, ph);
+    mono(g, noteName(key) + '  vel ' + vel + '  ' + ph.v.toFixed(1) + ' m/s', 480, 496, C.fg2); mono(g, 'click lower on a key = harder', 480, 512, C.mu); },
+  [154, 428, 460, 22]);
+
+// B — one key, cut open
+build('B', [['hammer.strike', 140, 176], ['hammer.hardness', 20, 300], ['hammer.mass', 20, 334], ['hammer.felt', 20, 368], ['hammer.knock', 20, 402],
+  ['string.stiffness', 330, 40], ['string.stretch', 442, 40], ['string.unison', 554, 40], ['string.sustain', 330, 76], ['string.damping', 442, 76], ['string.bloom', 554, 76],
+  ['pedal.sustain', 330, 112], ['pedal.damper', 442, 112], ['pedal.soft', 554, 112],
+  ['board.impedance', 470, 356], ['board.ring', 582, 356], ['board.resonance', 470, 390], ['board.width', 582, 390],
+  ['volume', 826, 12], ['tune', 826, 48], ['dynamics', 826, 84]],
+  (g, ph) => { sideView(g, 130, 150, 560, 330, ph);
+    cap(g, 'Hammer', 20, 292); cap(g, 'String · damper', 330, 32); cap(g, 'Board and bridge', 470, 440);
+    scopeForce(g, 700, 130, 228, 118, ph); scopeSpec(g, 700, 256, 228, 118, ph); scopeDecay(g, 700, 382, 228, 110, ph);
+    keyboard(g, 20, 506, 900, 24); mono(g, noteName(key) + '  ' + ph.strings + (ph.strings > 1 ? ' strings' : ' string') + '  hammer ' + ph.v.toFixed(1) + ' m/s  (the blow is shown 60× slower)', 20, 498, C.fg2); },
+  [20, 506, 900, 24]);
+
+// C — lab bench
+build('C', [['hammer.hardness', 16, 286], ['hammer.mass', 126, 286], ['hammer.felt', 236, 286], ['hammer.knock', 346, 286],
+  ['hammer.strike', 478, 286], ['string.stiffness', 588, 286], ['string.stretch', 698, 286], ['string.damping', 808, 286],
+  ['string.sustain', 16, 498, 84], ['string.bloom', 106, 498, 84], ['string.unison', 196, 498, 84], ['pedal.sustain', 286, 498, 84], ['pedal.damper', 376, 498, 84],
+  ['board.impedance', 478, 498, 84], ['board.ring', 568, 498, 84], ['board.resonance', 658, 498, 84], ['board.width', 748, 498, 84], ['pedal.soft', 838, 498, 84],
+  ['volume', 610, 10], ['tune', 720, 10], ['dynamics', 830, 10]],
+  (g, ph) => { keyboard(g, 16, 14, 580, 22); mono(g, noteName(key) + ' vel ' + vel, 16, 52, C.fg2); mono(g, ph.v.toFixed(1) + ' m/s', 596, 52, C.mu, 'right');
+    scopeForce(g, 16, 62, 446, 216, ph); scopeSpec(g, 478, 62, 446, 216, ph); scopeDecay(g, 16, 326, 446, 164, ph); scopeBoard(g, 478, 326, 446, 164, ph); },
+  [16, 14, 580, 22]);
+
+// D — blueprint
+build('D', [['string.stiffness', 14, 34], ['string.stretch', 14, 68], ['string.unison', 14, 102], ['string.sustain', 14, 136], ['string.damping', 14, 170], ['string.bloom', 14, 204],
+  ['board.impedance', 470, 34], ['board.ring', 470, 68], ['board.resonance', 470, 102], ['board.width', 470, 136],
+  ['hammer.strike', 520, 252], ['hammer.hardness', 520, 430], ['hammer.mass', 520, 464], ['hammer.felt', 632, 430], ['hammer.knock', 632, 464],
+  ['pedal.sustain', 632, 252], ['pedal.damper', 744, 252], ['pedal.soft', 744, 430],
+  ['volume', 826, 12], ['tune', 826, 48], ['dynamics', 826, 84]],
+  (g, ph) => { g.strokeStyle = 'rgba(255,255,255,.035)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 940; i += 20) { g.moveTo(i + .5, 0); g.lineTo(i + .5, 540); } for (let j = 0; j < 540; j += 20) { g.moveTo(0, j + .5); g.lineTo(940, j + .5); } g.stroke();
+    topView(g, 126, 8, 330, 250, ph, {line: true}); cap(g, 'Plan — 1 : 20', 136, 276); cap(g, 'Strings', 14, 26); cap(g, 'Soundboard', 470, 26); cap(g, 'Section at ' + noteName(key) + ' — the blow 60× slower', 30, 300);
+    sideView(g, 0, 286, 500, 230, ph, {line: true});
+    g.strokeStyle = C.mu; g.beginPath(); g.moveTo(500, 300.5); g.lineTo(928, 300.5); g.stroke();
+    mono(g, 'f0   ' + ph.f0.toFixed(2) + ' Hz  ' + (ph.cents >= 0 ? '+' : '') + ph.cents.toFixed(1) + ' c', 520, 340, C.fg2); mono(g, 'B    ' + ph.B.toExponential(2), 520, 356, C.fg2);
+    mono(g, 'tc   ' + ph.tc.toFixed(2) + ' ms   F ' + ph.force.toFixed(0) + ' N', 520, 372, C.fg2); mono(g, 'T60  ' + (60 / ph.after).toFixed(1) + ' s   prompt ' + ph.prompt.toFixed(0) + ' dB/s', 520, 388, C.fg2);
+    mono(g, 'Zb   ' + (1000 * P['board.impedance']).toFixed(0) + ' kg/s   η ' + (2 / P['board.ring']).toFixed(1) + ' %', 520, 404, C.fg2); cap(g, 'Computed', 520, 322);
+    scopeSpec(g, 584, 130, 344, 108, ph); keyboard(g, 520, 510, 400, 20); },
+  [520, 510, 400, 20]);
+
+// E — the chain
+build('E', [['hammer.hardness', 12, 372, 84], ['hammer.mass', 100, 372, 84], ['hammer.felt', 12, 408, 84], ['hammer.knock', 100, 408, 84], ['hammer.strike', 12, 444, 84],
+  ['string.stiffness', 198, 372, 84], ['string.stretch', 286, 372, 84], ['string.unison', 198, 408, 84], ['string.bloom', 286, 408, 84], ['string.sustain', 198, 444, 84], ['string.damping', 286, 444, 84],
+  ['board.impedance', 384, 372, 84], ['board.ring', 472, 372, 84], ['board.resonance', 384, 408, 84], ['board.width', 472, 408, 84],
+  ['pedal.sustain', 570, 372, 84], ['pedal.damper', 658, 372, 84], ['pedal.soft', 570, 408, 84],
+  ['volume', 756, 372, 84], ['dynamics', 844, 372, 84], ['tune', 756, 408, 84]],
+  (g, ph) => { const cols = [[12, 172, 'Hammer'], [198, 172, 'Strings'], [384, 172, 'Bridge · board'], [570, 172, 'Dampers · pedals'], [756, 172, 'Heard']];
+    cols.forEach(([cx, cw, name], i) => { cap(g, (i + 1) + '  ' + name, cx, 20); if (i < 4) { g.strokeStyle = C.acc; g.lineWidth = 1; g.beginPath(); g.moveTo(cx + cw + 2, 16); g.lineTo(cx + cw + 12, 16); g.lineTo(cx + cw + 8, 13); g.moveTo(cx + cw + 12, 16); g.lineTo(cx + cw + 8, 19); g.stroke(); } });
+    g.save(); g.beginPath(); g.rect(12, 28, 544, 180); g.clip(); frame(g, 12, 28, 544, 180); sideView(g, -40, 16, 640, 190, ph); g.restore();
+    frame(g, 570, 28, 358, 180); topView(g, 600, 30, 300, 176, ph);
+    scopeForce(g, 12, 216, 172, 146, ph); scopeSpec(g, 198, 216, 172, 146, ph); scopeBoard(g, 384, 216, 172, 146, ph); scopeDecay(g, 570, 216, 358, 146, ph);
+    keyboard(g, 198, 506, 730, 24); mono(g, noteName(key) + ' vel ' + vel, 198, 498, C.fg2); },
+  [198, 506, 730, 24]);
+
+function noteName(k) { return ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][k % 12] + (Math.floor(k / 12) - 1); }
+function tick() { const ph = phys();
+  for (const id in stages) { const s = stages[id]; s.g.clearRect(0, 0, 940, 540); s.draw(s.g, ph); for (const c of s.cs) { c.v.textContent = fmt(c.p); c.b.style.width = (c.to(P[c.p]) * 100).toFixed(1) + '%'; } }
+  requestAnimationFrame(tick); }
+document.getElementById('strike').onclick = () => { t0 = now(); };
+document.getElementById('reset').onclick = () => { for (const k in DEF) P[k] = DEF[k][2]; };
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); t0 = now(); } });
+const q = new URLSearchParams(location.search); if (q.get('t')) t0 = now() - parseFloat(q.get('t'));      // ?t=0.4 : a frame 0.4 s after a strike (for screenshots)
+if (q.get('key')) key = +q.get('key');
+document.fonts.ready.then(tick);
+</script>
+</body>
+</html>
