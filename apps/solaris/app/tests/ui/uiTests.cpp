@@ -17,6 +17,7 @@
 #include "prism/face/PrismEditor.h"
 #include "entangle/face/EntangleEditor.h"
 #include "venturi/face/VenturiEditor.h"
+#include "grand/face/GrandEditor.h"
 #include "pulsar/face/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
 #include "../../widgets/VideoPanel.h"
@@ -568,6 +569,146 @@ static void test_midi_clips_are_made_looped_moved_and_listed()
     r.settle();
     assert(sentLine(r, "pattern delete pt_5"));
     pass("MIDI clips: a double-click on a track makes one there (its menu too); an end dragged is the pointer's, one `set .length` on release, a shell's eases; moved onto another track it plays through it; the Song tab lists the MIDI, New MIDI grows in, a pattern dropped on a track or below plays through the right instrument, unplayed off a track says so, a double-click opens its roll (R-CLIP-6…8, R-BROWSE-4)");
+}
+
+static void test_grands_window_is_its_face()
+{
+    // R-UI-38 (the user, 2026-12-17: "i choose Night, implement it"; before it: "only show simple adjustment in the main,
+    // the other need to open detail"): Grand's window is its face — the piano seen from the keys, six dials under it, and
+    // every other value in a sheet that Details slides over the right side. A dial dragged is `set` lines; a value moves
+    // the picture (the hammers along the strings, the dampers off them, eased); a key clicked is struck — a preview of
+    // the note, its string burning; a microphone dragged is its two values in ONE line; the sheet takes what is under it
+    using arstro::solaris_ui::GrandEditor;
+    sltest::Rig r("ui-grand", 1440, 900);
+    r.cmd("project new " + r.song("Piano") + ".slp --bpm 120");
+    r.cmd("clip add --instrument grand --at 0 --length 4");
+    r.settle();
+    std::string dv, strip;
+    for (const auto &s : r.svc->model().strips)
+        for (const auto &x : s.devices)
+            if (x.type == "grand") { dv = x.id; strip = s.id; }
+    assert(!dv.empty());
+    auto &wl = r.app->project().windows();
+    wl.openDevice(dv);
+    r.settle();
+    auto *p = wl.devicePanel(dv);
+    GrandEditor *e = p ? p->grand() : nullptr;
+    assert(e && wl.window("dev:" + dv)->width.value() >= GrandEditor::kWidth && e->scaleX.value() == 1.0);
+    assert(contains(wl.window("dev:" + dv)->title(), "Grand by arstro"));
+    assert(p->readingsH() == 0.0 && e->y.value() == p->headerH());
+    auto get = [&](const std::string &param) {
+        for (const auto &s : r.svc->model().strips)
+            for (const auto &x : s.devices)
+                if (x.id == dv)
+                    for (const auto &pm : x.params)
+                        if (pm.name == param) return pm.value;
+        return -99.0;
+    };
+    auto at = [&](artboard::Point q) { const auto w = world(*e, artboard::Rect{q.x, q.y, 0, 0}); return artboard::Point{w.x, w.y}; };
+    auto sentSince = [&](size_t from, const std::string &what) {
+        int n = 0;
+        for (size_t i = from; i < r.sent.size(); ++i) n += contains(r.sent[i], what) ? 1 : 0;
+        return n;
+    };
+    // the main face: the keys over the six dials, in a row, inside the face; the sheet shut
+    for (int d = 0; d < GrandEditor::kDials; ++d)
+        assert(e->dialRect(d).y == e->dialRect(0).y && e->dialRect(d).y > e->keyPoint(21 + d * 17).y && e->dialRect(d).bottom() <= GrandEditor::kHeight);
+    assert(e->dialRect(0).x >= 0.0 && e->dialRect(5).right() <= GrandEditor::kWidth && e->sheetOpen() == 0.0);
+    assert(e->keyPoint(21).x < e->keyPoint(60).x && e->keyPoint(60).x < e->keyPoint(108).x); // the bass at the left
+    assert(e->micPoint(0).x < e->micPoint(1).x && contains(e->readout(), "C4") && contains(e->readout(), "3 strings"));
+    r.write(r.dir + "/grand.png");
+    // Tone dragged up: a harder felt, `set` lines
+    const artboard::Rect d0 = world(*e, e->dialRect(0));
+    size_t n0 = r.sent.size();
+    r.drag(cx(d0), cy(d0), cx(d0), cy(d0) - 40.0, 4);
+    r.settle();
+    assert(sentSince(n0, "set " + dv + ".hammer.hardness=") >= 1 && get("hammer.hardness") > 1.5);
+    // a double-click: its default
+    r.click(cx(d0), cy(d0));
+    r.click(cx(d0), cy(d0));
+    r.settle();
+    assert(get("hammer.hardness") == 1.0);
+    // a value moves the picture, eased: the strike point takes the hammers along the strings; the pedal lifts the dampers
+    const double hy = e->hammerPoint(60).y;
+    r.cmd("set " + dv + ".hammer.strike=2");
+    r.frame();
+    r.frame();
+    const double midY = e->hammerPoint(60).y;
+    r.settle();
+    assert(e->hammerPoint(60).y < hy - 3.0 && midY < hy && midY > e->hammerPoint(60).y); // farther from the keys, on its way
+    assert(e->damperLift() == 0.0);
+    r.cmd("set " + dv + ".pedal.sustain=1");
+    r.pump(90.0);
+    assert(e->damperLift() > 0.0 && e->damperLift() < 1.0);
+    r.settle();
+    assert(e->damperLift() == 1.0);
+    // a key pressed is struck: a preview of the note through its strip, its string burning; let go: released
+    const artboard::Point k60 = at(e->keyPoint(64));
+    n0 = r.sent.size();
+    r.app->pointer(1, k60.x, k60.y, 0, r.now);
+    r.app->pointer(0, k60.x, k60.y, 0, r.now);
+    r.pump(120.0);
+    assert(sentSince(n0, "note preview " + strip + " 64 ") == 1 && e->struckKey() == 64 && e->stringLit(64) > 0.5 && e->stringLit(65) == 0.0);
+    assert(e->animating() && contains(e->readout(), "E4"));
+    r.write(r.dir + "/grand-struck.png");
+    r.app->pointer(2, k60.x, k60.y, 0, r.now);
+    r.frame();
+    assert(sentSince(n0, "note release " + strip) == 1);
+    // a microphone dragged by its head: its two values, ONE line a step
+    const artboard::Point m0 = at(e->micPoint(0));
+    const double a0 = get("mic.lalong"), c0 = get("mic.lacross");
+    n0 = r.sent.size();
+    r.drag(m0.x, m0.y, m0.x + 60.0, m0.y - 30.0, 6);
+    r.settle();
+    bool both = false;
+    for (size_t i = n0; i < r.sent.size(); ++i) both |= contains(r.sent[i], dv + ".mic.lacross=") && contains(r.sent[i], dv + ".mic.lalong=");
+    assert(both && get("mic.lalong") > a0 + 0.02 && get("mic.lacross") > c0 + 0.02);
+    assert(std::fabs(at(e->micPoint(0)).x - (m0.x + 60.0)) < 3.0 && std::fabs(at(e->micPoint(0)).y - (m0.y - 30.0)) < 3.0); // it stands where it was put
+    // Details: the sheet slides over the right side, eased; the picture stays under it
+    r.click(world(*e, e->detailsRect()));
+    r.frame();
+    r.frame();
+    assert(e->sheetWanted() && e->sheetOpen() > 0.0 && e->sheetOpen() < 1.0);
+    r.settle();
+    assert(e->sheetOpen() == 1.0 && e->sheetRect().x == GrandEditor::kWidth - GrandEditor::kSheetW);
+    for (const char *prm : {"hammer.knock", "string.bloom", "board.width", "pedal.damper", "tune", "mic.height", "mic.racross"})
+    {
+        const artboard::Rect row = e->rowRect(prm);
+        assert(row.w > 100.0 && row.x >= e->sheetRect().x && row.right() <= GrandEditor::kWidth && row.bottom() <= GrandEditor::kHeight);
+    }
+    r.write(r.dir + "/grand-details.png");
+    // a row dragged right: more; the microphones' height is one of them
+    const artboard::Rect bloom = world(*e, e->rowRect("string.bloom"));
+    r.drag(cx(bloom), cy(bloom), cx(bloom) + 50.0, cy(bloom), 4);
+    r.settle();
+    assert(get("string.bloom") > 1.5);
+    const artboard::Rect hi = world(*e, e->rowRect("mic.height"));
+    const double headY = e->micPoint(0).y;
+    r.drag(cx(hi), cy(hi), cx(hi) + 80.0, cy(hi), 4);
+    r.settle();
+    assert(get("mic.height") > 0.15 && e->micPoint(0).y < headY - 10.0); // the stands rise
+    // the sheet takes what is under it: the Pedal dial there does not move
+    const artboard::Rect d4 = world(*e, e->dialRect(4));
+    assert(e->dialRect(4).x > e->sheetRect().x);
+    r.drag(cx(d4), cy(d4), cx(d4), cy(d4) + 40.0, 4);
+    r.settle();
+    assert(get("pedal.sustain") == 1.0);
+    // the right button on a row: its parameter menu
+    r.click(world(*e, e->rowRect("board.ring")), 2);
+    r.settle();
+    bool automation = false;
+    for (int i = 0; i < r.app->menu().itemCount(); ++i) automation |= r.app->menu().item(i).label == "Create Automation";
+    assert(r.app->menu().isOpen() && automation);
+    r.click(5.0, 890.0);
+    r.settle();
+    // Close: shut again, and the dial is the dial's
+    r.click(world(*e, e->detailsRect()));
+    r.settle();
+    assert(!e->sheetWanted() && e->sheetOpen() == 0.0);
+    r.drag(cx(d4), cy(d4), cx(d4), cy(d4) + 60.0, 4);
+    r.settle();
+    assert(get("pedal.sustain") < 0.8);
+    pass("Grand (R-UI-38): its window its face, Night — the keys over six dials, no readings band; a dial dragged is `set` lines, a double-click its default; the strike point moves the hammers and the pedal lifts the dampers, eased; a key pressed is a note preview and its string burns; a microphone dragged is its two values in one line; Details slides a sheet of every value over the right, takes what is under it, and shuts");
 }
 
 static void test_venturis_window_is_its_face()
@@ -8319,7 +8460,7 @@ static void test_the_table_has_every_word_the_window_says()
     // N_ — is a line of lang/vi.strings, and every line of it is one the code still says; the table and the code
     // cannot drift apart (as the API document cannot)
     std::set<std::string> code;
-    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face", "../instrument/venturi/face"}) // R-UI-30: the instruments' words too
+    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face", "../instrument/venturi/face", "../instrument/grand/face"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string ext = e.path().extension().string();
@@ -9072,7 +9213,7 @@ static void test_small_things_the_frames_showed()
         if (d.text == "Recent songs") heading = std::fabs(d.x - world(r.app->home(), artboard::Rect{r.app->home().headingTextLeft(), 0, 0, 0}).x) < 0.5; // after its clock (R-FAM-7)
     assert(heading);
     // no widget draws a raw hex: every colour is a token (Theme.h names the app's own)
-    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face", "../instrument/venturi/face"}) // R-UI-30: the instruments' words too
+    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face", "../instrument/venturi/face", "../instrument/grand/face"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string name = e.path().filename().string(), ext = e.path().extension().string();
@@ -9946,6 +10087,7 @@ int main(int argc, char **argv)
     RUN(test_prisms_window_is_its_face);
     RUN(test_entangles_window_is_its_face);
     RUN(test_venturis_window_is_its_face);
+    RUN(test_grands_window_is_its_face);
     RUN(test_zoom_stays_at_the_pointer_and_has_no_floor);
     RUN(test_the_view_slides_at_the_edge);
     RUN(test_a_tracks_header_focuses_its_strip_in_the_mixer);

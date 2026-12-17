@@ -78,6 +78,15 @@ takes `ρ(f)·φ_m(point)·Re z`, `ρ = (f/400)/(1+(90/f)²)/(1+(f/3000)²)^2.5`
 falling above 3 kHz — fitted, calibration §3). Two points: left, right. **(G12b) Voicing:** each key's level through the
 board (first three partials) is pulled ¾ of the way to the mean of the 13 keys around it, as a technician evens a piano.
 
+**(G12c) Microphones.** A listening point is `(across, along)` on the board, each 0 … 1, and `h` metres above it. Its
+weight for mode `m` is `ρ(f_m)·φ_m(across, along)·H_m(h)`. A bending wave of wavenumber `k_b = |k|/1.4 m` (G11, the
+board 1.4 m across) radiates sound of wavenumber `k_a = 2πf/343`. Below the board's coincidence (`k_b > k_a`, here under
+about 450 Hz) the wave is shorter than its sound and its pressure does not travel: over an infinite plate it falls as
+`e^{−γh}`, `γ = √(k_b² − k_a²)`. A finite board radiates part of it all the same — taken as `σ = (k_a/k_b)²` (the order
+of a baffled plate's radiation efficiency below coincidence; an approximation) — so `H = σ + (1 − σ)·e^{−γh}`; above
+coincidence `H = 1` (the path's delay is left out). `h = 0` is `H = 1` exactly: the piano as calibrated. Moved while
+the board sounds, the weights go 8 % of the way every 16 samples for 96 steps (32 ms), then land.
+
 **(G13) Dampers.** A key up (and the pedal up): the damper settles over 30 ms and the strings lose `6.91/T60·d³` s⁻¹
 more, `T60` 0.30 s (A0) … 0.08 s (E6), `d` how far down it is; keys above E6 have none.
 **(G14) The pedal.** `d` can fall to `smoothstep((0.7 − pedal)/0.4)`: fully on the strings under 0.3, clear over 0.7.
@@ -104,7 +113,7 @@ the pedal down 12×.
 ## Not modelled
 
 Longitudinal string modes and phantom partials (audible below about C5); the hammer shank and repetition; the strings'
-duplex lengths; the lid, the room and microphones; key-off and pedal noises. A parameter change reaches a note at its
+duplex lengths; the lid and the room (the microphones hear the board alone, G12c); a microphone's own delay and distance loss; key-off and pedal noises. A parameter change reaches a note at its
 next strike.
 
 ## References

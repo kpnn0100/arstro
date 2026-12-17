@@ -547,6 +547,40 @@ namespace
         pass("Prism's plugin editor is Prism's face, one size; a band added on the plot and FIR chosen are the host's edits of its parameters (R-UI-29)");
     }
 
+    void test_grands_editor_is_its_face()
+    {
+        // R-UI-38, REQ-grand-15: Grand's plugin opens on Grand's face, at its one size; a dial dragged up, a row of the
+        // Details sheet dragged right and a microphone dragged are the host's edits of their parameters
+        using arstro::solaris_ui::GrandEditor;
+        Rig r("grand");
+        r.settle();
+        GrandEditor *e = r.editor.grand();
+        double w = 0, h = 0;
+        r.editor.preferredSize(w, h);
+        assert(e && w == GrandEditor::kWidth && h == GrandEditor::kHeight && r.editor.fixedSize());
+        const auto &t = *arstro::DeviceRegistry::find("grand");
+        const int vol = t.paramIndex("volume"), ring = t.paramIndex("board.ring"), along = t.paramIndex("mic.ralong");
+        const double ox = e->x.value(), oy = e->y.value();
+        const artboard::Rect k = e->dialRect(5);
+        r.dragV(ox + k.x + 0.5 * k.w, oy + k.y + 0.5 * k.h, oy + k.y + 0.5 * k.h - 40.0, 4);
+        r.settle();
+        assert(r.access.value(vol) > 3.0);
+        const artboard::Point m = e->micPoint(1);
+        const double a0 = r.access.value(along);
+        r.drag(ox + m.x, oy + m.y, ox + m.x - 60.0, 6);
+        r.settle();
+        assert(r.access.value(along) != a0);
+        const artboard::Rect d = e->detailsRect();
+        r.click(ox + d.x + 0.5 * d.w, oy + d.y + 0.5 * d.h);
+        r.settle();
+        assert(e->sheetOpen() == 1.0);
+        const artboard::Rect row = e->rowRect("board.ring");
+        r.drag(ox + row.x + 0.5 * row.w, oy + row.y + 0.5 * row.h, ox + row.x + 0.5 * row.w + 50.0, 6);
+        r.settle();
+        assert(r.access.value(ring) > 1.2);
+        pass("Grand's plugin editor is Grand's face, one size; a dial, a microphone and a row of its Details are the host's edits of their parameters (R-UI-38)");
+    }
+
     void test_venturis_editor_is_its_face()
     {
         // R-UI-32, REQ-venturi-7: Venturi's plugin opens on Venturi's face, at its one size; a knob dragged up and the
@@ -741,6 +775,7 @@ int main()
     test_prisms_editor_is_its_face();
     test_entangles_editor_is_its_face();
     test_venturis_editor_is_its_face();
+    test_grands_editor_is_its_face();
     test_drum_factorys_list_shows_a_kind_at_a_time();
     test_pulsars_editor_is_the_machine();
     test_a_drag_is_the_hosts_edit_with_the_shared_mapping();

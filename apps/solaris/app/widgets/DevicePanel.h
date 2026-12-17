@@ -51,6 +51,8 @@ namespace solaris_ui
     class SolarisEntangleAccess;
     class VenturiEditor;
     class SolarisVenturiAccess;
+    class GrandEditor;
+    class SolarisGrandAccess;
     class SolarisDrumAccess;
     class SolarisPositionAccess;
     class SolarisPulsarHost;
@@ -153,6 +155,8 @@ namespace solaris_ui
         std::vector<cosmo_v2::ContextMenu::Item> paramItems(const solaris::ParamModel &spec, int choice, artboard::Point world);
         PrismEditor *prism() const { return mPrism.get(); }              // R-UI-29: Prism's face, likewise
         EntangleEditor *entangle() const { return mEntangle.get(); }     // R-UI-31: Entangle's face, likewise
+        GrandEditor *grand() const { return mGrand.get(); }              // R-UI-38: Grand's face, likewise
+        bool wantsFrames() const;                                        // R-UI-38: a face still moving (a struck string fading)
         VenturiEditor *venturi() const { return mVenturi.get(); }        // R-UI-32: Venturi's face, likewise
         std::function<double()> idsAmount;                      // View › Show IDs, eased by the screen (R-UI-11)
         double idsShown() const { return idsAmount ? idsAmount() : 0.0; }
@@ -169,6 +173,7 @@ namespace solaris_ui
         friend class SolarisPrismAccess;
         friend class SolarisEntangleAccess;
         friend class SolarisVenturiAccess;
+        friend class SolarisGrandAccess;
         friend class SolarisPulsarHost;
         const solaris::DeviceModel *model() const;
         void build(const solaris::DeviceModel &d);
@@ -192,6 +197,8 @@ namespace solaris_ui
         std::shared_ptr<SolarisEntangleAccess> mEntangleAccess;
         std::shared_ptr<VenturiEditor> mVenturi; // R-UI-32
         std::shared_ptr<SolarisVenturiAccess> mVenturiAccess;
+        std::shared_ptr<GrandEditor> mGrand; // R-UI-38
+        std::shared_ptr<SolarisGrandAccess> mGrandAccess;
         std::shared_ptr<SolarisPulsarHost> mPulsarHost; // R-UI-25
         std::shared_ptr<PulsarDeck> mDeck;
         std::shared_ptr<PulsarDeckView> mDeckView;

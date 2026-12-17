@@ -4841,8 +4841,8 @@ stays` (back by "full face"; a 1024 × 600 screen). The neon compact layout's th
 
 `grand` is third in `ARSTRO_INSTRUMENTS` (`instrument/CMakeLists.txt:9`), so third in the instrument menus and in a
 refusal's list. Solaris has no code for it (law 1): the catalog's `instrument::grand()`
-(`instrument/grand/device/GrandDevice.cpp`) describes its 21 parameters in five groups, which the default device panel
-draws, the API document lists and `set dv_n.<param>=` writes. Its sound is `instrument/grand/dsp/Grand.cpp` (math:
+(`instrument/grand/device/GrandDevice.cpp`) describes its parameters in groups (21 in five when this was written; 26 in six since REQ-grand-13), which the default device panel
+draws (its own face since R-UI-38), the API document lists and `set dv_n.<param>=` writes. Its sound is `instrument/grand/dsp/Grand.cpp` (math:
 `instrument/grand/dsp/README.md`). The tests that counted instruments count none now (DR-INST-16): the service's "every instrument … drops as one line and
 sounds" plays it with the others, the UI's "an empty song offers its first sound" finds it in the menu. End to end: `solaris-cc --script` with `clip add --instrument grand`, `notes add`,
 `render` wrote 52.7 s, peak −11 dBFS.
@@ -5055,6 +5055,26 @@ model), `DevicePanel::build` / `layout` / `readingsH` (0 under this face), `Floa
 `InstrumentEditor`. Verified by `test_venturis_window_is_its_face` (C3's order; no readings band; a number's `set` lines;
 the threshold handle; a shell's value eases; a knob; the side-chain switch lights its row, eased; a double-click; the
 menu; frames looked at) and plugin `test_venturis_editor_is_its_face`.
+
+### DR-UI-38 Grand's face (R-UI-38, 2026-12-17)
+
+`instrument/grand/face/GrandEditor.{h,cpp}` behind `GrandAccess` (value, set, reading, menu, note). One projection
+(`pj` / `unpj`: the plan seen from the player, the far end 1/2.9 the near) draws the case, the bridges, the 88 strings
+(`geo()`), hammers at `strikeAt(key)`, dampers at `damperLift()`, keys, and the microphones at
+`(mic.*along, mic.*across, mic.height)`. Hits are two lists built by `layout()` — the page's (Details, six dials, two
+microphones; a key is found by unprojecting the pointer) and the sheet's rows — and `hitAt` gives the sheet everything
+at or right of `sheetRect().x`. Per key the face keeps `mLit` and `mAnswer`, eased in `advance` toward the readings'
+bits (`sounding.*`, `answering.*`) or, with none, toward `law()` (the README's laws, simplified) for a key struck on
+the picture. A drag queues its value (`edit` / `edit2`) and `advance` sends the queue at most every 33 ms; release
+flushes. Accessors for a test: `dialRect`, `dialParam`, `detailsRect`, `sheetRect`, `rowRect(param)`, `micPoint`,
+`keyPoint`, `hammerPoint`; live `sheetOpen`, `shown`, `stringLit`, `stringAnswers`, `damperLift`, `animating`,
+`readout`. Colours: `Theme.h` `grand::`. Solaris: `GrandInSolaris.h` (`set` lines, readings from the model,
+`note preview` / `note release`), `DevicePanel::build` / `layout` (scaled down to fit) / `readingsH` (0) /
+`wantsFrames`, `FloatWindow` (`contentMoves`, read by `WindowLayer::wantsFrames`). Plugin: `GrandInPlugin.h`,
+`InstrumentEditor`. Verified by `test_grands_window_is_its_face` (the layout; a dial's `set` lines and its default; the
+hammers and dampers move, eased; a key pressed previews its note and its string burns; a microphone's two values in
+one line; the sheet slides, holds all groups, takes what is under it, shuts; the menu; frames looked at) and plugin
+`test_grands_editor_is_its_face`.
 
 ### DR-UI-33 Zoom has no floor and stays at the pointer (R-UI-33, 2026-12-07)
 

@@ -44,6 +44,11 @@ namespace arstro
         // (G4) the hammers of a concert grand (Chabassier, Chaigne & Joly 2013), grams
         const double kHammerGrams[][2] = {{21, 12.6}, {27, 12.0}, {36, 10.2}, {53, 9.0}, {73, 7.9}, {91, 6.77}, {108, 5.7}};
 
+        const double kBoardSpan = 1.4;      // m: the board's width, what the modes' shapes are counted across (G12c)
+        const double kSoundSpeed = 343.0;   // m/s, in air
+        const int kMicGlideTicks = 96;      // a moved microphone arrives in 96 × 16 samples (32 ms at 48 kHz)
+        const double kMicGlide = 0.08;      // of the way, each of those steps
+        const double kAnswerShown = 0.03;   // an undamped string is shown answering above 3 % of the strongest's energy
         const double kOutputGain = 6.0;     // board velocity sum → full scale (README ## Level)
         const double kSilence = 2.0e-5;      // N on the bridge: below it a voice is over (about −110 dB under a forte)
     }
@@ -86,6 +91,8 @@ namespace arstro
         const double bv[kBuses] = {0.72, 0.80, 0.42, 0.40, 0.36, 0.31, 0.26, 0.20};
         mBphi.assign((size_t)(kBuses + 1) * (size_t)M, 0.0);
         mBoutL.assign((size_t)M, 0.0); mBoutR.assign((size_t)M, 0.0); mBoutM.assign((size_t)M, 0.0);
+        mBkx.assign((size_t)M, 0.0); mBky.assign((size_t)M, 0.0); mBth.assign((size_t)M, 0.0); mBps.assign((size_t)M, 0.0);
+        mBrho.assign((size_t)M, 0.0);
         for (int m = 0; m < M; ++m)
         {
             const double k = kPi * 1.2 * std::sqrt(mBf[(size_t)m] / kBoardFirstHz);
@@ -103,7 +110,9 @@ namespace arstro
             mBoutL[(size_t)m] = rho * shape(0.30, 0.55);
             mBoutR[(size_t)m] = rho * shape(0.70, 0.45);
             mBoutM[(size_t)m] = 0.5 * (mBoutL[(size_t)m] + mBoutR[(size_t)m]);
+            mBkx[(size_t)m] = kx; mBky[(size_t)m] = ky; mBth[(size_t)m] = th; mBps[(size_t)m] = ps; mBrho[(size_t)m] = rho;
         }
+        mMicL = mBoutL; mMicR = mBoutR; mMicMove = 0; // the microphones where the piano was voiced (G12b, below)
         // (G9) the mobility every partial of every key meets at its bridge point
         mY.assign((size_t)kKeys * (size_t)kMaxPartials, cplx(0.0, 0.0));
         for (int k = 0; k < kKeys; ++k)
@@ -585,10 +594,49 @@ namespace arstro
         const Params old = mParams;
         mParams = p;
         mGain = kOutputGain * std::pow(10.0, p.volumeDb / 20.0);
+        if (old.micHeight != p.micHeight || old.micLeftAlong != p.micLeftAlong || old.micLeftAcross != p.micLeftAcross ||
+            old.micRightAlong != p.micRightAlong || old.micRightAcross != p.micRightAcross)
+            buildMics(!mBoardLive); // silent: they are simply there; sounding: they glide (no click)
         if (old.ring != p.ring || old.impedance != p.impedance) buildBoardRates();
         if (old.tuneHz != p.tuneHz || old.stretch != p.stretch || old.stiffness != p.stiffness || old.sustain != p.sustain ||
             old.damping != p.damping || old.impedance != p.impedance || old.resonance != p.resonance)
             buildSympathetic();
+    }
+
+    /** (G12c) What each mode sends to each microphone: its shape under the microphone, and — lifted `h` off the
+     *  board — what is left of its near field. A bending wave shorter than the sound it makes in air (k_b > k_a, below
+     *  the board's coincidence) does not travel: its pressure falls as e^{−γh}, γ = √(k_b² − k_a²), but for the part a
+     *  FINITE board radiates all the same, taken as σ = (k_a/k_b)². Above coincidence the wave leaves whole. */
+    void Grand::buildMics(bool snap)
+    {
+        const int M = (int)mBf.size();
+        const double h = std::min(0.5, std::max(0.0, mParams.micHeight));
+        const double uL = clamp01(mParams.micLeftAcross), vL = clamp01(mParams.micLeftAlong);
+        const double uR = clamp01(mParams.micRightAcross), vR = clamp01(mParams.micRightAlong);
+        for (int m = 0; m < M; ++m)
+        {
+            const size_t i = (size_t)m;
+            double lift = 1.0;
+            if (h > 0.0)
+            {
+                const double kb = std::sqrt(mBkx[i] * mBkx[i] + mBky[i] * mBky[i]) / kBoardSpan;
+                const double ka = kTwoPi * mBf[i] / kSoundSpeed;
+                if (kb > ka)
+                {
+                    const double sigma = (ka / kb) * (ka / kb);
+                    lift = sigma + (1.0 - sigma) * std::exp(-std::sqrt(kb * kb - ka * ka) * h);
+                }
+            }
+            mMicL[i] = mBrho[i] * std::sin(mBkx[i] * uL + mBth[i]) * std::sin(mBky[i] * vL + mBps[i]) * lift;
+            mMicR[i] = mBrho[i] * std::sin(mBkx[i] * uR + mBth[i]) * std::sin(mBky[i] * vR + mBps[i]) * lift;
+        }
+        if (snap)
+        {
+            mBoutL = mMicL; mBoutR = mMicR; mMicMove = 0;
+            for (int m = 0; m < M; ++m) mBoutM[(size_t)m] = 0.5 * (mBoutL[(size_t)m] + mBoutR[(size_t)m]);
+        }
+        else
+            mMicMove = kMicGlideTicks;
     }
 
     void Grand::noteOn(int midiNote, int velocity)
@@ -616,6 +664,7 @@ namespace arstro
         pick->key = midiNote;
         setupVoice(*pick, midiNote);
         strike(*pick, std::min(127, velocity));
+        mLastKey = midiNote; ++mStrikes;
         const int kk = midiNote - kLowKey;
         if (kk >= 0 && kk < kKeys) { mKeyDown[(size_t)kk] = true; mSympLive = true; }
         mBoardLive = true;
@@ -654,6 +703,8 @@ namespace arstro
         mKeyDown.fill(false);
         mBoardEnv = 0.0; mBoardQuiet = 0; mBoardLive = false; mSympLive = false; mSympTick = 0;
         mClock = 0; mPrevForce = 0.0;
+        mSoundLow = mSoundHigh = mAnswerLow = mAnswerHigh = 0.0;
+        if (mMicMove > 0) { mBoutL = mMicL; mBoutR = mMicR; mMicMove = 0; }
     }
 
     int Grand::activeVoices() const
@@ -665,7 +716,12 @@ namespace arstro
 
     void Grand::process(Sample *const *out, int channels, int frames)
     {
-        if (channels <= 0 || !mBoardLive) { mClock += frames; return; }
+        if (channels <= 0 || !mBoardLive)
+        {
+            mClock += frames;
+            mSoundLow = mSoundHigh = mAnswerLow = mAnswerHigh = 0.0;
+            return;
+        }
         const int M = mBoardN;
         const double width = clamp01(mParams.width);
         for (int f = 0; f < frames; ++f)
@@ -731,6 +787,18 @@ namespace arstro
             }
             mPrevForce = total;
 
+            // (G12c) microphones being moved glide to where they are going, a step every 16 samples
+            if (mMicMove > 0 && ((mClock + f) & 15) == 0)
+            {
+                const bool last = --mMicMove == 0;
+                for (int m = 0; m < M; ++m)
+                {
+                    const size_t i = (size_t)m;
+                    mBoutL[i] = last ? mMicL[i] : mBoutL[i] + (mMicL[i] - mBoutL[i]) * kMicGlide;
+                    mBoutR[i] = last ? mMicR[i] : mBoutR[i] + (mMicR[i] - mBoutR[i]) * kMicGlide;
+                }
+            }
+
             // (G10–G12) the board
             double *in = mBin.data();
             for (int m = 0; m < M; ++m) in[m] = 1e-18; // never exactly at rest: no denormals in a mode that has died
@@ -774,5 +842,21 @@ namespace arstro
                 mBoardQuiet = 0;
         }
         mClock += frames;
+
+        // what a face draws: which keys ring, and which answer them (G15) — a bit a key
+        uint64_t sound[2] = {0, 0}, answer[2] = {0, 0};
+        for (const auto &v : mVoices)
+            if (v.sounding && v.key >= kLowKey && v.key <= kHighKey) sound[(v.key - kLowKey) / 44] |= (uint64_t)1 << ((v.key - kLowKey) % 44);
+        if (mSympLive)
+        {
+            double top = 0.0;
+            for (const auto &s : mSymp)
+                if (s.live && s.energy > top) top = s.energy;
+            if (top > 1e-15)
+                for (int k = 0; k < kKeys; ++k)
+                    if (mSymp[(size_t)k].live && mSymp[(size_t)k].energy > kAnswerShown * top) answer[k / 44] |= (uint64_t)1 << (k % 44);
+        }
+        mSoundLow = (double)sound[0]; mSoundHigh = (double)sound[1];
+        mAnswerLow = (double)answer[0]; mAnswerHigh = (double)answer[1];
     }
 }

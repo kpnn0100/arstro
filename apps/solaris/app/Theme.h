@@ -206,5 +206,24 @@ namespace solaris_ui
         inline artboard::Color mid() { return palette::primary(); }
         inline artboard::Color side() { return artboard::Color::hex(0x4FB8D6); }
     }
+
+    // Grand's face (R-UI-38) — "Night", the design the user chose: a piano seen in the dark, lit only by its strings. A
+    // domain adaptation, meaning only — the stage is darker than any panel so the strings are the light; a string that
+    // sounds BURNS (the accent, lifted toward a filament's colour); the sound in the board is a warm white; felt and the
+    // microphones' rings are the cream of felt and nickel. Nothing outside that face uses them.
+    namespace grand
+    {
+        inline artboard::Color stage() { return artboard::Color::hex(0x070707); }
+        inline artboard::Color floorFar() { return artboard::Color::hex(0x060606); }
+        inline artboard::Color floorNear() { return artboard::Color::hex(0x0E0E0E); }
+        inline artboard::Color wall(double lit) { const double v = (6.0 + 10.0 * lit) / 255.0; return artboard::Color{v, v, v, 1.0}; } // the rim's inner side, by how it faces
+        inline artboard::Color burn(double a) { artboard::Color c = artboard::Color::hex(0xFF8A3C); c.a = a; return c; }
+        inline artboard::Color glow(double a) { artboard::Color c = artboard::Color::hex(0xFFECD6); c.a = a; return c; }
+        inline artboard::Color cream() { return artboard::Color::hex(0xF1EBDD); }
+        inline artboard::Color ebony() { return artboard::Color::hex(0x050505); }
+        inline artboard::Color micBody() { return artboard::Color::hex(0x0B0B0B); }
+        inline artboard::Color shade(double a) { return artboard::Color{0.0, 0.0, 0.0, a}; }
+        inline artboard::Color sheet() { artboard::Color c = artboard::Color::hex(0x0A0A0A); c.a = 0.92; return c; } // Details: the picture still seen through it
+    }
 }
 }

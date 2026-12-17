@@ -12131,6 +12131,103 @@
           "default": 1.0,
           "integer": false,
           "log": true
+        },
+        {
+          "name": "mic.height",
+          "label": "Height",
+          "unit": "m",
+          "min": 0.0,
+          "max": 0.5,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "mic.lalong",
+          "label": "Left Along",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.55,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "mic.lacross",
+          "label": "Left Across",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.3,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "mic.ralong",
+          "label": "Right Along",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.45,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "mic.racross",
+          "label": "Right Across",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.7,
+          "integer": false,
+          "log": false
+        }
+      ],
+      "readings": [
+        {
+          "name": "key",
+          "label": "Key",
+          "unit": ""
+        },
+        {
+          "name": "strikes",
+          "label": "Strikes",
+          "unit": ""
+        },
+        {
+          "name": "contact",
+          "label": "Contact",
+          "unit": "ms"
+        },
+        {
+          "name": "force",
+          "label": "Force",
+          "unit": "N"
+        },
+        {
+          "name": "level",
+          "label": "Level",
+          "unit": "dB"
+        },
+        {
+          "name": "sounding.low",
+          "label": "Sounding (low keys)",
+          "unit": ""
+        },
+        {
+          "name": "sounding.high",
+          "label": "Sounding (high keys)",
+          "unit": ""
+        },
+        {
+          "name": "answering.low",
+          "label": "Answering (low keys)",
+          "unit": ""
+        },
+        {
+          "name": "answering.high",
+          "label": "Answering (high keys)",
+          "unit": ""
         }
       ]
     },

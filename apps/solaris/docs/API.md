@@ -1215,6 +1215,13 @@ A grand piano computed from its physics: felt hammers solved against stiff strin
 | `pedal.sustain` | 0.0 … 1.0 | 0.0 |
 | `pedal.soft` | 0.0 … 1.0 | 0.0 |
 | `pedal.damper` | 0.25 … 4.0 | 1.0 |
+| `mic.height` | 0.0 … 0.5 m | 0.0 m |
+| `mic.lalong` | 0.0 … 1.0 | 0.55 |
+| `mic.lacross` | 0.0 … 1.0 | 0.3 |
+| `mic.ralong` | 0.0 … 1.0 | 0.45 |
+| `mic.racross` | 0.0 … 1.0 | 0.7 |
+
+Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `key` · `strikes` · `contact` (ms) · `force` (N) · `level` (dB) · `sounding.low` · `sounding.high` · `answering.low` · `answering.high`
 
 ### `trueposition` — True Position (effect)
 

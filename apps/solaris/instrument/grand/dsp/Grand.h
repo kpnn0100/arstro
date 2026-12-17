@@ -1,5 +1,5 @@
 /*
- *  Grand by arstro — a grand piano computed from its physics (REQ-grand-1…12; README.md ## Math, (G1)–(G16)).
+ *  Grand by arstro — a grand piano computed from its physics (REQ-grand-1…15; README.md ## Math, (G1)–(G16)).
  *
  *  A key is a felt hammer thrown at one, two or three stiff strings; the strings end on a bridge glued to a wooden
  *  board, and what is heard is the board. Every stage is the equation of that part, in SI units:
@@ -68,6 +68,11 @@ namespace arstro
             double pedal = 0.0;         // sustain: 0 up … 1 down (half-pedalling between)
             double soft = 0.0;          // una corda
             double damperTime = 1.0;    // × the time a damper takes to stop its strings
+            // microphones (G12c): where on the board each listens — `along` from the keys to the tail, `across` from
+            // the bass side to the treble, both 0 … 1 — and how far above it they hang, m
+            double micHeight = 0.0;
+            double micLeftAlong = 0.55, micLeftAcross = 0.30;
+            double micRightAlong = 0.45, micRightAcross = 0.70;
         };
 
         /** What one key is made of (G4): its strings and its hammer, SI. */
@@ -119,6 +124,14 @@ namespace arstro
          *  and complex weights (G8). Returns how many. */
         int unisonModes(int midiNote, int n, std::complex<double> *lambda, std::complex<double> *weight) const;
 
+        // ── what a face draws (REQ-grand-14): as of the end of the last process() ──
+        int lastKey() const { return mLastKey; }          // the key struck last, 0 before the first
+        long strikes() const { return mStrikes; }         // how many blows so far
+        double boardLevel() const { return mBoardEnv; }   // the two listening points' peak, summed, linear
+        /** One bit a key, bit 0 = A0: `low` keys 21…64, `high` 65…108 — exact in a double (44 bits). */
+        void soundingKeys(double &low, double &high) const { low = mSoundLow; high = mSoundHigh; }   // struck and ringing
+        void answeringKeys(double &low, double &high) const { low = mAnswerLow; high = mAnswerHigh; } // (G15) in sympathy
+
     private:
         struct Voice
         {
@@ -152,6 +165,7 @@ namespace arstro
         void buildTables();
         void buildBoardRates();
         void buildSympathetic();
+        void buildMics(bool snap);
         Key keyNominal(int midiNote) const;
         void setupVoice(Voice &v, int midiNote);
         void strike(Voice &v, int velocity);
@@ -169,6 +183,9 @@ namespace arstro
         int mBoardN = 0;
         std::vector<double> mBf, mBalpha, mBmass;      // its modes: Hz, Np/s, kg
         std::vector<double> mBzr, mBzi, mBrr, mBri, mBin, mBgain, mBoutL, mBoutR, mBoutM;
+        std::vector<double> mBkx, mBky, mBth, mBps, mBrho; // each mode's shape (G11) and what it sends out (G12)
+        std::vector<double> mMicL, mMicR;              // where the microphones are going (G12c); mBoutL/R ease there
+        int mMicMove = 0;
         std::vector<double> mBphi;                     // [bus][mode], then the knock's row
         std::vector<std::complex<double>> mY;          // [key][partial]: the mobility at its bridge point (G9)
         double mYc = 1e-3;                             // its mean
@@ -194,6 +211,9 @@ namespace arstro
         int mSympTick = 0;
 
         double mLastPeakForce = 0.0, mLastContact = 0.0, mLastSpeed = 0.0;
+        int mLastKey = 0;
+        long mStrikes = 0;
+        double mSoundLow = 0.0, mSoundHigh = 0.0, mAnswerLow = 0.0, mAnswerHigh = 0.0;
         double mBus[kBuses + 1]{};
         double mPrevForce = 0.0; // the bridge's force a sample ago: what the undamped strings answer
     };

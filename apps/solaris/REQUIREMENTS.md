@@ -201,7 +201,8 @@ OSC."*
   list of instruments names it with the others. `grand` is the instrument of `apps/solaris/instrument/grand/` (REQ-grand-1…12): a piano
   computed from its hammer, strings, bridge and soundboard, nothing sampled, its 21 parameters each an address
   (`dv.hammer.hardness`, `dv.pedal.sustain` — the sustain pedal is a parameter, so a formula or an automation lane
-  presses it), on the default panel until it has a face of its own. It is NOT R-INST-5's piano (retired; the DSP
+  presses it), on the default panel until it has a face of its own (**AMENDED 2026-12-17:** it has — R-UI-38 — and 26
+  parameters, the microphones' five appended, REQ-grand-13). It is NOT R-INST-5's piano (retired; the DSP
   library's `PianoEngine`): that class is untouched and still not offered.
 - **R-INST-12 A guitar — a plucked string, the DSP library's** ✅ (DR-INST-12) (user request, 2026-10-21: *"make me another future **RETIRED (R-INST-16): the guitar is deleted.**
   bass banger, that sound good, apply style from san holo, illenium …"* — that style is built on a clean electric
@@ -2359,6 +2360,24 @@ a process is the host's (law 12).
   default; the right button its parameter menu (R-WIN-3); every value eased, the one in the hand as it is. The meters are
   the device's readings, so the panel shows no readings band over this face. In the plugin the same face, no menu and no
   meters.
+
+- **R-UI-38 Grand's face** ✅ (DR-UI-38) (the user, 2026-12-13: *"nice piano, but it need a better UI, a UI that show
+  visual of a real piano with show technical aspect to show that the simulate of physics, adjusting parameter will
+  change the visual too, so that user understand what it will change"*; they chose K "Night" of the third round of
+  design pages, 2026-12-17: *"i choose Night, implement it"*, having said of the second *"it too cluttered, can you make
+  it simpler but the visual is more stunning, only show simple adjustment in the main, the other need to open
+  detail"*). Grand's window is its face, 940 × 540 (REQ-grand-15): the piano seen from the keys in the dark, six dials
+  under it (Tone, Dynamics, Sustain, Resonance, Pedal, Volume — each dragged up/down), and **Details**, which slides a
+  sheet over the right side holding every value of the device as a row dragged left/right, the microphones' five among
+  them. The picture stays drawn under the sheet; only the sheet's area takes its input. A value moves the picture,
+  eased. A key of the picture pressed is a preview of that note through the strip (nearer its front edge: harder), let
+  go its release. A microphone is dragged by its head; its two values go in ONE `set` line. The strings that burn and
+  the strings that answer are the device's readings (REQ-grand-14), live while the song plays, so the panel shows no
+  readings band over this face; stopped, a struck key is drawn by the instrument's laws. A double-click a value's
+  default; the right button its parameter menu (R-WIN-3). A held control's `set` goes out at most once a frame. A
+  window smaller than the face scales it down, never crops it. While a string still fades the window keeps drawing
+  frames though nothing is touched. In the plugin the same face: no menu, no readings, and a key clicked is drawn, not
+  heard. **Not built:** a small-screen (touch) layout of it; a bound parameter (a formula) drawn where it plays.
 
 - **R-UI-30 An instrument is arstro's, and lives in one folder** ✅ (DR-UI-30) (user request, 2026-12-04: *"why true
   position and prism have name pulsar, it should belong to arstro … put all instrument and effect inside solaris folder

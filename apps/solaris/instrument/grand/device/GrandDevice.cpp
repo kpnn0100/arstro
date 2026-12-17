@@ -1,11 +1,13 @@
 /*
- *  Grand as a device (REQ-grand-10): the piano's twenty-one parameters — every one a number a formula or an automation
+ *  Grand as a device (REQ-grand-10): the piano's twenty-six parameters — every one a number a formula or an automation
  *  lane can move, the sustain pedal among them (a Device has no controller 64: `pedal.sustain` IS the pedal). The catalog
  *  offers it by calling arstro::instrument::grand().
  */
 #include "device/Device.h"
 #include "device/DeviceKit.h"
 #include "../dsp/Grand.h"
+#include <atomic>
+#include <cmath>
 #include <memory>
 
 namespace arstro
@@ -18,7 +20,21 @@ namespace arstro
         {
         public:
             explicit GrandDevice(const DeviceType &t) : Device(t) { applyAll(); }
-            void process(Sample *const *io, int channels, int frames) override { mGrand.process(io, channels, frames); }
+            void process(Sample *const *io, int channels, int frames) override
+            {
+                mGrand.process(io, channels, frames);
+                // REQ-grand-14: what its face draws, kept where any thread may read it
+                double v[kReadings];
+                v[0] = mGrand.lastKey();
+                v[1] = (double)mGrand.strikes();
+                v[2] = mGrand.lastContactTime() * 1000.0;
+                v[3] = mGrand.lastPeakForce();
+                v[4] = 20.0 * std::log10(0.5 * mGrand.boardLevel() + 1e-6);
+                mGrand.soundingKeys(v[5], v[6]);
+                mGrand.answeringKeys(v[7], v[8]);
+                for (int i = 0; i < kReadings; ++i) mReading[i].store(v[i], std::memory_order_relaxed);
+            }
+            double reading(int i) const override { return i >= 0 && i < kReadings ? mReading[i].load(std::memory_order_relaxed) : 0.0; }
             void noteOn(int note, int velocity) override { mGrand.noteOn(note, velocity); }
             void noteOff(int note) override { mGrand.noteOff(note); }
             void allNotesOff() override { mGrand.allNotesOff(); }
@@ -51,13 +67,20 @@ namespace arstro
                 case 17: p.width = v; break;
                 case 18: p.pedal = v; break;
                 case 19: p.soft = v; break;
-                default: p.damperTime = v; break;
+                case 20: p.damperTime = v; break;
+                case 21: p.micHeight = v; break;
+                case 22: p.micLeftAlong = v; break;
+                case 23: p.micLeftAcross = v; break;
+                case 24: p.micRightAlong = v; break;
+                default: p.micRightAcross = v; break;
                 }
                 mGrand.setParams(p);
             }
 
         private:
+            static constexpr int kReadings = 9;
             Grand mGrand;
+            std::atomic<double> mReading[kReadings] = {};
         };
     }
 
@@ -93,8 +116,19 @@ namespace arstro
                         num("board.width", "Width", "", 0, 1, 1),
                         num("pedal.sustain", "Sustain Pedal", "", 0, 1, 0),
                         num("pedal.soft", "Una Corda", "", 0, 1, 0),
-                        num("pedal.damper", "Damper Time", "", 0.25, 4, 1, true)};
-            t.groupLabels = {{"", "Grand"}, {"hammer", "Hammer"}, {"string", "Strings"}, {"board", "Soundboard"}, {"pedal", "Pedals"}};
+                        num("pedal.damper", "Damper Time", "", 0.25, 4, 1, true),
+                        // REQ-grand-13 (the user, 2026-12-13: "also can we add microphone position") — appended
+                        num("mic.height", "Height", "m", 0, 0.5, 0),
+                        num("mic.lalong", "Left Along", "", 0, 1, 0.55),
+                        num("mic.lacross", "Left Across", "", 0, 1, 0.30),
+                        num("mic.ralong", "Right Along", "", 0, 1, 0.45),
+                        num("mic.racross", "Right Across", "", 0, 1, 0.70)};
+            t.groupLabels = {{"", "Grand"}, {"hammer", "Hammer"}, {"string", "Strings"}, {"board", "Soundboard"}, {"pedal", "Pedals"}, {"mic", "Microphones"}};
+            // REQ-grand-14: what the face draws — the last blow, and which strings ring (a bit a key: bit 0 = A0;
+            // `low` keys 21…64, `high` 65…108)
+            t.readings = {{"key", "Key", ""}, {"strikes", "Strikes", ""}, {"contact", "Contact", "ms"}, {"force", "Force", "N"},
+                          {"level", "Level", "dB"}, {"sounding.low", "Sounding (low keys)", ""}, {"sounding.high", "Sounding (high keys)", ""},
+                          {"answering.low", "Answering (low keys)", ""}, {"answering.high", "Answering (high keys)", ""}};
             t.create = [](const DeviceType &self) -> std::unique_ptr<Device> { return std::make_unique<GrandDevice>(self); };
             return t;
         }

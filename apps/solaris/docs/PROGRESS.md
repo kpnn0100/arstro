@@ -17,6 +17,16 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-17 (Grand's face).** `[x]` Grand's own face, "Night" (R-UI-38, REQ-grand-15) — the design the user chose of
+three rounds of pages (`instrument/grand/docs/design-options-3.html`, K): the piano seen from the keys, six dials,
+every other value in a Details sheet; in Solaris and in the plugin's editor. `[x]` microphones that move
+(REQ-grand-13: `mic.height/.lalong/.lacross/.ralong/.racross`, appended; bit-equal at their defaults; through
+`solaris-cc`, lifted 0.4 m: C2's 55–260 Hz −9.7 dB, 2–4 kHz unchanged). `[x]` the device says what rings
+(REQ-grand-14: nine readings). `[!]` seen only in the UI test's frames, not by the user in a window; whether the
+readings stay live during a `note preview` with the transport stopped was not checked (the face draws a clicked key
+by the laws either way); the lifted microphones are measured, not heard; no touch layout; a parameter bound to a
+formula is not drawn where it plays on this face. NEXT: the user's eyes and ears on it.
+
 **2026-12-13 (Grand).** `[x]` a physically modelled grand piano, Grand by arstro (R-INST-20, REQ-grand-1…12):
 `instrument/grand/` — implicit felt hammer, modal stiff strings, unisons coupled through the bridge, a soundboard of
 bending modes, dampers, pedal, sympathetic strings; fitted to and measured against a real grand

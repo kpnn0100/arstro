@@ -1,4 +1,4 @@
-// Grand: a grand piano from its physics (REQ-grand-1…12) — dsp/README.md ## Math, (G1)–(G16).
+// Grand: a grand piano from its physics (REQ-grand-1…15) — dsp/README.md ## Math, (G1)–(G16).
 #include "MiniTest.h"
 #include "synth_dsp.h"
 #include "device/Device.h"
@@ -333,13 +333,16 @@ TEST(Grand_una_corda_is_softer)
     (void)bright; // its colour barely moves: at these stiffnesses the strings, not the felt, set how long the hammer stays
 }
 
-// REQ-grand-10: the device — an instrument of the catalog, its 21 parameters all applied, its sound the same whatever the
+// REQ-grand-10: the device — an instrument of the catalog, its parameters all applied (the first 21 as first shipped, the microphones' five appended), its sound the same whatever the
 // block size, nothing allocated while it plays
 TEST(Grand_device_is_block_size_exact_and_allocates_nothing)
 {
     configure48();
     const DeviceType *t = DeviceRegistry::find("grand");
-    CHECK(t != nullptr && t->kind == DeviceKind::Instrument && t->params.size() == 21);
+    CHECK(t != nullptr && t->kind == DeviceKind::Instrument && t->params.size() >= 26);
+    // a host stores a parameter by its place: these never move
+    CHECK(t->paramIndex("pedal.damper") == 20 && t->paramIndex("mic.height") == 21 && t->paramIndex("mic.lalong") == 22 &&
+          t->paramIndex("mic.lacross") == 23 && t->paramIndex("mic.ralong") == 24 && t->paramIndex("mic.racross") == 25);
     auto play = [&](int block) {
         auto d = DeviceRegistry::create("grand");
         d->setParam("pedal.sustain", 1.0);
@@ -404,4 +407,114 @@ TEST(Grand_voices_are_stolen_quietly)
     double peak = 0.0;
     for (double s : L) peak = std::max(peak, std::fabs(s));
     CHECK(std::isfinite(peak) && peak < 4.0);
+}
+
+// REQ-grand-13: the microphones (G12c) — where they were, the sound is the sound before they could move; moved, a
+// channel hears another part of the board; lifted, the board's near field (its lows) thins and the rest stays; moved
+// while a note rings, they glide — no step in the signal
+TEST(Grand_microphones_move_and_lift)
+{
+    configure48();
+    auto note = [](const Grand::Params &p, std::vector<double> &L, std::vector<double> &R) {
+        Grand g;
+        g.setParams(p);
+        g.noteOn(36, 100);
+        render(g, L, R, 48000);
+    };
+    Grand::Params def;
+    std::vector<double> L0, R0, L1, R1;
+    note(def, L0, R0);
+    {
+        Grand g; // never told where its microphones are
+        g.noteOn(36, 100);
+        render(g, L1, R1, 48000);
+        bool same = true;
+        for (size_t i = 0; same && i < L0.size(); ++i) same = L0[i] == L1[i] && R0[i] == R1[i];
+        CHECK(same);
+    }
+    // the left one moved: the left channel is another sound, the right the same (to the rounding of the width's mid/side sum)
+    Grand::Params moved = def;
+    moved.micLeftAlong = 0.25; moved.micLeftAcross = 0.60;
+    std::vector<double> L2, R2;
+    note(moved, L2, R2);
+    double dl = 0.0, dr = 0.0, el = 0.0;
+    for (size_t i = 0; i < L0.size(); ++i) { dl += (L2[i] - L0[i]) * (L2[i] - L0[i]); dr += (R2[i] - R0[i]) * (R2[i] - R0[i]); el += L0[i] * L0[i]; }
+    CHECK(dl > 0.05 * el);
+    CHECK(dr < 1e-20 * el);
+    // lifted 0.4 m: C2's first partials (65, 131, 196 Hz — below the board's coincidence) fall; 2–4 kHz does not
+    Grand::Params high = def;
+    high.micHeight = 0.4;
+    std::vector<double> L3, R3;
+    note(high, L3, R3);
+    auto band = [](const std::vector<double> &x, double f0, double f1) {
+        double s = 0.0;
+        for (double f = f0; f <= f1; f += (f1 - f0) / 60.0) { const double a = tone(x, f, 0.05, 0.55); s += a * a; }
+        return 10.0 * std::log10(s + 1e-30);
+    };
+    const double low = band(L3, 55.0, 260.0) - band(L0, 55.0, 260.0), top = band(L3, 2000.0, 4000.0) - band(L0, 2000.0, 4000.0);
+    CHECK(low < -2.0 && low > -14.0);
+    CHECK(std::fabs(top) < 0.01);
+    // moved while it rings: the signal's largest step stays that of the note itself
+    auto step = [](bool move) {
+        Grand g;
+        g.noteOn(48, 110);
+        std::vector<double> L, R;
+        render(g, L, R, 24000);
+        if (move) { Grand::Params p = g.params(); p.micLeftAlong = 0.9; p.micLeftAcross = 0.9; p.micRightAlong = 0.1; p.micRightAcross = 0.1; g.setParams(p); }
+        const size_t at = L.size();
+        render(g, L, R, 4800);
+        double worst = 0.0;
+        for (size_t i = at; i < L.size(); ++i) worst = std::max(worst, std::fabs(L[i] - L[i - 1]));
+        return worst;
+    };
+    const double still = step(false), gliding = step(true);
+    CHECK(gliding < 3.0 * still);
+}
+
+// REQ-grand-14: what a face draws — the last blow, the keys that ring, the undamped strings that answer them (G15)
+TEST(Grand_says_which_strings_ring_and_which_answer)
+{
+    configure48();
+    auto bit = [](double low, double high, int key) {
+        const int k = key - Grand::kLowKey;
+        return ((((uint64_t)(k < 44 ? low : high)) >> (k % 44)) & 1) != 0;
+    };
+    Grand g;
+    double lo = 1.0, hi = 1.0;
+    g.soundingKeys(lo, hi);
+    CHECK(g.lastKey() == 0 && g.strikes() == 0 && lo == 0.0 && hi == 0.0);
+    Grand::Params p = g.params();
+    p.pedal = 1.0;
+    g.setParams(p);
+    std::vector<double> L, R;
+    g.noteOn(48, 100);
+    render(g, L, R, 24000);
+    CHECK(g.lastKey() == 48 && g.strikes() == 1);
+    g.soundingKeys(lo, hi);
+    CHECK(bit(lo, hi, 48) && !bit(lo, hi, 49) && !bit(lo, hi, 72));
+    g.answeringKeys(lo, hi);
+    CHECK(bit(lo, hi, 60) || bit(lo, hi, 36)); // an octave away: its partials are the struck string's
+    CHECK(!bit(lo, hi, 48));                   // the struck key is the voice, not an answer
+    int answering = 0;
+    for (int k = 21; k <= 108; ++k) answering += bit(lo, hi, k) ? 1 : 0;
+    CHECK(answering >= 2 && answering < 60);
+    // the pedal up and the key up: no damped string answers any more, and in time nothing rings
+    p.pedal = 0.0;
+    g.setParams(p);
+    g.noteOff(48);
+    render(g, L, R, 96000);
+    g.answeringKeys(lo, hi);
+    for (int k = 21; k <= 88; ++k) CHECK(!bit(lo, hi, k));
+    g.soundingKeys(lo, hi);
+    CHECK(lo == 0.0 && hi == 0.0);
+    // the device hands the same out as readings
+    auto d = DeviceRegistry::create("grand");
+    const DeviceType &t = d->type();
+    CHECK(t.readingIndex("key") == 0 && t.readingIndex("sounding.low") == 5 && t.readingIndex("answering.high") == 8);
+    std::vector<double> A(4800, 0.0), B(4800, 0.0);
+    Sample *io[2] = {A.data(), B.data()};
+    d->noteOn(69, 90);
+    d->process(io, 2, 4800);
+    CHECK(d->reading(0) == 69.0 && d->reading(1) == 1.0 && d->reading(2) > 0.2 && d->reading(2) < 6.0 && d->reading(3) > 1.0);
+    CHECK(bit(d->reading(5), d->reading(6), 69) && d->reading(4) > -60.0);
 }

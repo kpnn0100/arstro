@@ -9,6 +9,7 @@
 #include "prism/face/PrismInSolaris.h"
 #include "entangle/face/EntangleInSolaris.h"
 #include "venturi/face/VenturiInSolaris.h"
+#include "grand/face/GrandInSolaris.h"
 #include "ParamMenu.h"
 #include "ParamFormat.h"
 #include "../../../interstellar/app/widgets/Glyphs.h"
@@ -229,8 +230,20 @@ namespace solaris_ui
         double mNow = 0.0;
     };
 
+    bool DevicePanel::wantsFrames() const { return mGrand && mGrand->animating(); }
+
     void DevicePanel::build(const solaris::DeviceModel &d)
     {
+        if (d.type == "grand" && analogFace)
+        {
+            // R-UI-38: the piano's own face — in the list's place; what rings on it is the device's readings
+            mGrandAccess = std::make_shared<SolarisGrandAccess>(*this);
+            mGrand = std::make_shared<GrandEditor>(*mGrandAccess);
+            addChild(mGrand);
+            mBody->visible = false;
+            mBuilt = true;
+            return;
+        }
         if (d.type == "venturi" && analogFace)
         {
             // R-UI-32: the compressor's own face — in the list's place; its meters are the device's readings
@@ -448,6 +461,16 @@ namespace solaris_ui
     {
         const double W = width.value(), H = height.value();
         const double bodyH = std::max(0.0, H - bodyTop());
+        if (mGrand)
+        {
+            // R-UI-38: its one design, scaled DOWN to the room there is (a small screen hides nothing); never scaled up
+            const double sc = std::min(1.0, std::min(W / GrandEditor::kWidth, bodyH / GrandEditor::kHeight));
+            mGrand->scaleX.set(sc);
+            mGrand->scaleY.set(sc);
+            mGrand->x.set(std::max(0.0, std::floor((W - GrandEditor::kWidth * sc) * 0.5)));
+            mGrand->y.set(bodyTop());
+            return;
+        }
         if (mVenturi)
         {
             mVenturi->x.set(std::max(0.0, std::floor((W - VenturiEditor::kWidth) * 0.5))); // R-UI-32: one size, centred
@@ -737,7 +760,7 @@ namespace solaris_ui
     double DevicePanel::readingsH() const
     {
         const solaris::DeviceModel *d = model();
-        if (mVenturi) return 0.0; // R-UI-32: a face that draws its own readings has no readings band
+        if (mVenturi || mGrand) return 0.0; // R-UI-32, R-UI-38: a face that draws its own readings has no readings band
         return d && !d->readings.empty() ? kReadingsH : 0.0;
     }
 
