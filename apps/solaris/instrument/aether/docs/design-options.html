@@ -268,7 +268,7 @@ function fmtv(u,v,raw){const sg=x=>(x>0?'+':x<0?'−':'')+Math.abs(x);switch(u){
   case'ms':return(v<10?v.toFixed(1):Math.round(v))+' ms';case's':return v.toFixed(1)+' s';
   case'dB':return sg(+v.toFixed(1))+' dB';case'st':return sg(Math.round(v))+' st';case'ct':return sg(Math.round(v))+' ct';
   case':1':return v.toFixed(1)+' : 1';case'pan':return Math.abs(v)<1.5?'C':(v<0?'L ':'R ')+Math.round(Math.abs(v));default:return Math.round(v)+' %'}}
-const fullOff=p=>p.full&&S.mode==='rt';
+const fullOff=p=>!!p.full&&S.mode==='rt';
 function field(box,label){const f=el('div','fld',`<span class="lbl">${label}</span>`);box.appendChild(f);return f}
 function ctl(box,id,p){const V=S[id].v;
   if(p.t==='n')knob(box,p.l,()=>toN(p,V[p.k]),x=>V[p.k]=fromN(p,x),{def:toN(p,p.def),fmt:()=>fullOff(p)?'Full only':fmtv(p.u,V[p.k],p.raw),on:()=>S[id].on&&!fullOff(p)});

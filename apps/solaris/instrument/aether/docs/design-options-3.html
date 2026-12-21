@@ -68,6 +68,22 @@ canvas{display:block}
 .num{width:56px;height:30px;padding:2px 5px;border-radius:2px;cursor:ns-resize;touch-action:none}.num:hover{background:var(--wash)}
 .num .lbl{display:block;font-size:8px}.num b{font:500 10px var(--mono)}
 .x{width:20px;height:20px;margin-left:auto;color:var(--muted);border-radius:2px}.x:hover{background:#3a2222;color:#ff8a7a}
+.cs.fill{gap:6px;align-content:stretch}
+.cs.fill>.knob,.cs.fill>.fld,.cs.fill>.chips{flex:1 1 var(--b);width:auto;min-width:0;padding:4px;justify-content:center;align-items:center;gap:3px;background:#191919;border:1px solid var(--border);border-radius:3px}
+.cs.fill>.knob:hover{background:#202020}
+.cs.fill>.knob svg{width:var(--k);height:var(--k)}
+.cs.fill>.knob .v{font-size:12px}.cs.fill>.knob .lbl,.cs.fill>.fld .lbl,.cs.fill>.chips .lbl{font-size:10px;color:var(--fg2)}
+.cs.fill>.fld select,.cs.fill>.fld .btn{height:30px;min-width:70%;font-size:13px}
+.cs.fill>.chips>div{gap:4px;width:100%}.cs.fill>.chips .chip{flex:1;height:34px;font-size:12px}
+.vb .cs.fill{gap:4px;padding:8px 0 0;height:154px}
+.vb .cs.fill>.knob .v{font-size:10px}.vb .cs.fill>.knob .lbl,.vb .cs.fill>.fld .lbl{font-size:8px}
+.vb .cs.fill>.fld .btn{height:22px;font-size:11px}
+.cs.hv{flex-direction:column;flex-wrap:nowrap;gap:4px}
+.cs.hv .vh{flex:none}.cs.hv .vgrid{flex:1;grid-template-rows:repeat(4,1fr);gap:5px 8px}
+.cs.hv .vrow{height:auto}
+.vrow.empty{justify-content:center;border:1px dashed var(--border);border-left:1px dashed var(--border);background:none;color:var(--muted);font-size:12px;cursor:pointer;transition:background .2s,color .2s}
+.vrow.empty:hover{background:var(--wash);color:var(--c)}
+.vrow .num{flex:1;width:auto}.vrow .num b{font-size:11px}
 /* A */
 .tiles{display:flex;gap:6px;padding:8px 10px;background:var(--card)}
 .tile{position:relative;flex:1 1 0;min-width:0;overflow:hidden;height:96px;padding:6px 5px 0;border:1px solid var(--border);border-top:3px solid var(--c);border-radius:2px;background:var(--bg);cursor:pointer;transition:background .2s,border-color .2s,opacity .2s}
@@ -75,7 +91,8 @@ canvas{display:block}
 .tile.offm{opacity:.5}
 .tile .th{display:flex;align-items:center;gap:5px;height:14px;margin-bottom:4px}.tile .th b{font-size:11px;font-weight:600;color:var(--c);white-space:nowrap}
 .tile .ro{font:400 9px var(--mono);color:var(--fg2);white-space:nowrap;overflow:hidden;margin-top:4px}
-.tile .tag{position:absolute;right:4px;top:5px;font:600 7px var(--sans);letter-spacing:.1em;color:var(--muted)}
+.tile.snd .ro{padding-right:30px}
+.tile .tag{position:absolute;right:5px;bottom:9px;font:600 7px var(--sans);letter-spacing:.1em;color:var(--muted)}
 .abar{position:absolute;left:0;bottom:0;height:3px;background:var(--c);transition:width .12s}
 /* B */
 .board{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border)}
@@ -127,7 +144,7 @@ canvas{display:block}
 
   <section>
     <div class="cap"><span class="l">A</span><span class="n">Rack</span><span class="rec">suggested</span><span class="sz">960 × 426</span></div>
-    <p class="why">The eleven modules as one coloured row in the order the sound runs — each with its on/off, its picture and its value. Click one: its controls fill the panel below, in its colour. One module at a time, large and clear. Try Tune, then Harmony.</p>
+    <p class="why">Now filled: a module's controls share its whole panel, whatever their number. The eleven modules as one coloured row in the order the sound runs — each with its on/off, its picture and its value. Click one: its controls fill the panel below, in its colour. One module at a time, large and clear. Try Tune, then Harmony.</p>
     <div class="win" id="A"><div class="bar"><span class="wm">Aether<i>.</i></span><span class="sp"></span></div>
       <div class="tiles"></div><div class="det"></div></div>
   </section>
@@ -208,7 +225,7 @@ function fmtv(u,v,raw){const sg=x=>(x>0?'+':x<0?'−':'')+Math.abs(x);switch(u){
   case'dB':return sg(+v.toFixed(1))+' dB';case'st':return sg(Math.round(v))+' st';case'ct':return sg(Math.round(v))+' ct';
   case':1':return v.toFixed(1)+' : 1';case'pan':return Math.abs(v)<1.5?'C':(v<0?'L ':'R ')+Math.round(Math.abs(v));default:return Math.round(v)+' %'}}
 const NN=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];const gainOf=dB=>Math.pow(10,dB/20);const delayT=()=>S.delay.v.sync?SYNCB[S.delay.v.note]*BEAT:S.delay.v.ms/1000;
-const fullOff=p=>p.full&&S.mode==='rt';
+const fullOff=p=>!!p.full&&S.mode==='rt';
 const P=(id,k)=>BY[id].p.find(p=>p.k===k),V=(id,k)=>fmtv(P(id,k).u,S[id].v[k],P(id,k).raw),O=(id,k)=>P(id,k).opts[S[id].v[k]];
 const readout=id=>({gate:()=>V('gate','thr'),pitch:()=>NN[S.key]+' '+S.scale,deess:()=>V('deess','freq'),eq:()=>'cut '+V('eq','lc'),comp:()=>V('comp','thr')+' · '+S.comp.v.ratio.toFixed(1)+':1',warm:()=>O('warm','type')+' '+V('warm','drive'),chorus:()=>O('chorus','voices')+' voices',
   harmony:()=>S.voices.filter(v=>v.on).map(v=>ivShort(v.iv)).join(' ')||'no voice',delay:()=>S.delay.v.sync?O('delay','note'):V('delay','ms'),reverb:()=>O('reverb','type')+' '+V('reverb','decay'),out:()=>'ceil '+V('out','ceil')})[id]();
@@ -246,7 +263,8 @@ function voicesUI(box){const vh=el('div','vh','<b class="lbl" style="color:var(-
     const s=el('select');for(let k=14;k>=-14;k--)s.appendChild(new Option(ivName(k),k));s.onchange=()=>set(()=>v.iv=+s.value);r.appendChild(s);const us=()=>s.value=v.iv;SUB.push(us);us();
     const Q=(l,key,u2,min,max,def)=>{const p={min,max};num(r,l,()=>toN(p,v[key]),x=>v[key]=fromN(p,x),()=>fmtv(u2,v[key]),toN(p,def))};
     Q('Level','lvl','dB',-24,6,-6);Q('Pan','pan','pan',-100,100,0);Q('Detune','det','ct',-50,50,0);
-    const x=el('button','x','×');x.title='Remove this voice';x.onclick=()=>set(()=>S.voices.splice(i,1));r.appendChild(x)})}
+    const x=el('button','x','×');x.title='Remove this voice';x.onclick=()=>set(()=>S.voices.splice(i,1));r.appendChild(x)});
+  for(let i=S.voices.length;i<8;i++){const e=el('button','vrow empty','+ Add voice');e.onclick=()=>set(addVoice);g.appendChild(e)}}
 function voiceChips(box){const w=el('div','vchips');box.appendChild(w);const local=[];let n=-1;
   const run=()=>{if(n!==S.voices.length){n=S.voices.length;w.innerHTML='';local.length=0;S.voices.forEach(v=>{const b=el('button','vchip');b.onclick=e=>{e.stopPropagation();set(()=>{v.on=!v.on;if(v.on)S.harmony.on=true})};w.appendChild(b);local.push(()=>{b.textContent=ivName(v.iv);b.classList.toggle('on',v.on&&S.harmony.on)})});
       if(n<8){const a=el('button','vchip add','+ voice');a.onclick=e=>{e.stopPropagation();set(addVoice)};w.appendChild(a)}}local.forEach(f=>f())};subs.push(run);run()}
@@ -282,8 +300,11 @@ function detail(box,getId){const local=[];let sig;
   const run=()=>{const id=getId(),sg=id+'|'+(id==='harmony'?S.voices.length:'');if(sg!==sig){sig=sg;local.length=0;box.innerHTML='';if(!id)return;const prev=SUB;SUB=local;const m=BY[id];box.style.setProperty('--c',COL[id]);
       const hd=el('div','dh');mdot(hd,id);hd.appendChild(el('b','',m.n));hd.appendChild(el('span','',m.d+(m.send?' · a send, mixed in beside the voice':'')));const ro=el('i');hd.appendChild(ro);local.push(()=>ro.textContent=readout(id));box.appendChild(hd);
       const bd=el('div','db'),vb=el('div','vb'),cs=el('div','cs');box.appendChild(bd);bd.appendChild(vb);bd.appendChild(cs);
-      if(id==='harmony'){vz(vb,id,236,70);const g=el('div','cs');vb.appendChild(g);amtKnob(g,id,{sm:1});[...m.p.filter(p=>p.t==='n'),...m.p.filter(p=>p.t!=='n')].forEach(p=>ctl(g,id,p,{sm:1}));voicesUI(cs)}
-      else{vz(vb,id,236,226);amtKnob(cs,id);if(id==='pitch'){keySel(cs);scaleSel(cs).style.minWidth='140px';noteChips(cs)}m.p.forEach(p=>ctl(cs,id,p))}
+      const fill=(e,cols,k)=>{e.classList.add('fill');e.style.setProperty('--b',`calc(${100/cols}% - 6px)`);e.style.setProperty('--k',k+'px')};
+      if(id==='harmony'){vz(vb,id,236,70);const g=el('div','cs');fill(g,4,24);cs.classList.add('hv');vb.appendChild(g);amtKnob(g,id,{sm:1});[...m.p.filter(p=>p.t==='n'),...m.p.filter(p=>p.t!=='n')].forEach(p=>ctl(g,id,p,{sm:1}));voicesUI(cs)}
+      else{vz(vb,id,236,226);const n=m.p.length+1;
+        if(id==='pitch'){fill(cs,6,30);keySel(cs).style.flexBasis='16%';scaleSel(cs).parentNode.style.flexBasis='24%';noteChips(cs);cs.lastChild.style.flexBasis='50%';amtKnob(cs,id);m.p.forEach(p=>ctl(cs,id,p))}
+        else{fill(cs,n<=6?3:n<=8?4:5,n<=8?50:44);amtKnob(cs,id);m.p.forEach(p=>ctl(cs,id,p))}}
       SUB=prev}local.forEach(f=>f())};subs.push(run);run()}
 function sheet(face){const ov=$('#'+face+' .ov');detail($('.det',ov),()=>S.sel);ov.onclick=e=>{if(e.target===ov)set(()=>S.ov='')};$('.ovx',ov).onclick=()=>set(()=>S.ov='');
   const u=()=>{ov.classList.toggle('open',S.ov===face);$('.ovx',ov).style.top='calc(50% - 137px)'};subs.push(u);u()}
@@ -294,7 +315,7 @@ MODS.forEach(m=>{const s=el('span','',`<i></i>${m.n}`);s.style.setProperty('--c'
 document.querySelectorAll('.bar').forEach(bar=>{const sg=el('div','seg');[['rt','Realtime'],['full','Full']].forEach(([k,n])=>{const b=el('button','',n);b.onclick=()=>set(()=>S.mode=k);sg.appendChild(b);subs.push(()=>b.classList.toggle('on',S.mode===k))});bar.appendChild(sg);const m=el('span','meta');bar.appendChild(m);subs.push(()=>m.textContent=`${S.mode==='rt'?'≈ 8 ms':'≈ 45 ms'}  ·  ${NN[S.key]} ${S.scale}`)});
 
 // ── A — Rack ──
-{const row=$('#A .tiles');MODS.forEach(m=>{const t=el('div','tile');t.style.setProperty('--c',COL[m.id]);const th=el('div','th');mdot(th,m.id);th.appendChild(el('b','',m.n));t.appendChild(th);if(m.send)t.appendChild(el('span','tag','SEND'));
+{const row=$('#A .tiles');MODS.forEach(m=>{const t=el('div','tile');t.style.setProperty('--c',COL[m.id]);const th=el('div','th');mdot(th,m.id);th.appendChild(el('b','',m.n));t.appendChild(th);if(m.send){t.classList.add('snd');t.appendChild(el('span','tag','SEND'))}
    vz(t,m.id,68,34);const ro=el('div','ro'),ab=el('div','abar');t.appendChild(ro);t.appendChild(ab);t.onclick=()=>set(()=>S.sel=m.id);row.appendChild(t);
    const u=()=>{ro.textContent=readout(m.id);ab.style.width=S[m.id].amt*100+'%';t.classList.toggle('sel',S.sel===m.id);t.classList.toggle('offm',!S[m.id].on)};subs.push(u);u()});
  detail($('#A .det'),()=>S.sel||'pitch')}

@@ -47,5 +47,10 @@ and visual more easy to watch, so that user can immediately clock in what they w
 - **REQ-aether-12** **Read at a glance.** Each module shows a picture of what it does, drawn from its own values, and
   its main value in words; nothing moves unless the user moves it.
 
+Fourth request, 2026-12-21 — *"try to fill the UI of each item, so that it don't have vacancy in the UI / currently text
+is overlapped (the text send) fix that"*: REQ-aether-10 made exact — **a module's controls share its whole panel**,
+whatever their number (and Harmony's eight voice places are always drawn, the free ones as "+ Add voice"); no label may
+touch another.
+
 Open, on the page: which additions stay; a "Live" low-latency mode for singing through it; a fixed or a draggable order;
 one device or a rack of small ones.
