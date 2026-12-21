@@ -5256,6 +5256,14 @@ The take is `Player::input`'s capture buffer, read before the engine runs the st
 `<song folder>/Recordings/<line> <n>.wav` (R-REC-1, unchanged). Tests: as DR-REC-3 (armed by the record, the clip's
 lane, `at ≥ 1` when begun at beat 1 while playing with the count-in set to 2 bars; the R key in the window).
 
+### DR-REC-5 An input kept close (R-REC-5, 2026-12-21)
+`core/TrimIn.h`: an `IAudioIn` over the host's capture; at each `read`, when the capture holds more than the block
+asked for plus `kLimit` (3) blocks (`IAudioIn::held`), the oldest frames are read away until `kKeep` (1) block of
+cushion is left; `skipped()` counts them. `SolarisService::openInput` (`core/service/ServiceInput.cpp`) wraps the
+default input and the one chosen beside the clock in it; an input on another device stays `DriftIn`'s. A capture
+without `held` passes through. Test: `test_an_input_on_the_clocks_device_drops_its_backlog` (simulated capture: 200 ms
+waiting, an impulse read within two blocks; nothing skipped in step).
+
 ### DR-DEV-10 An output from the mixer (R-DEV-10, 2026-12-21)
 `output add [--name][--device][--from <ch|master>][--mono]` (`ServiceInput.cpp`, `case K::OutputAdd`): an output port
 ("Out", numbered when taken); `--from <ch>` sets that strip's out to it (a VCA refused), `--from master` appends it to

@@ -16,6 +16,7 @@
 #include "Keymap.h"
 #include "Notation.h"
 #include "SolarisService.h"
+#include "TrimIn.h"
 #include "util/SampleText.h"
 #include "Surface.h"
 #include "meter/Meters.h"
@@ -5564,6 +5565,57 @@ namespace
     };
 }
 
+static void test_an_input_on_the_clocks_device_drops_its_backlog()
+{
+    // R-REC-5 (user, 2026-12-21: "why the delay is too much"): a capture began before the clock read it — 9600 frames
+    // (200 ms) already wait. Read as it is, an impulse landing now would be read 9600 frames late, for ever. Through
+    // TrimIn the backlog is dropped at the first read: the impulse is read within two blocks of landing; and in step
+    // (a block lands, a block is read; even two landing at once) nothing more is ever skipped
+    const int block = 256;
+    auto owned = std::make_unique<SimIn>();
+    SimIn *in = owned.get();
+    in->block = block;
+    in->stream.assign(9600, 0.0f);
+    in->landedAt.push_back(0);
+    TrimIn t(std::move(owned), 1, block);
+    std::vector<float> buf((size_t)block);
+    long long landedAtRead = -1, reads = 0, impulseAt = -1;
+    auto land = [&](bool hit) {
+        for (int i = 0; i < block; ++i) in->stream.push_back(hit && i == 0 ? 1.0f : 0.0f);
+        if (hit) impulseAt = reads;
+        in->landedAt.push_back(1);
+    };
+    for (int k = 0; k < 40; ++k)
+    {
+        if (k == 9 || k == 20) land(false); // two blocks at once now and then: still in step
+        land(k == 5);
+        t.read(buf.data(), block);
+        for (float v : buf)
+            if (v == 1.0f) landedAtRead = reads;
+        ++reads;
+        if (k == 0) assert(t.skipped() == 9600 - block); // one block of cushion left beside the one read
+    }
+    assert(impulseAt == 5 && landedAtRead >= 5 && landedAtRead <= 7);  // heard within two blocks, not 37 later
+    assert(t.skipped() == 9600 - block);                               // nothing skipped once in step
+    long long frames = 0, ns = 0;
+    int last = 0;
+    assert(t.held(frames, ns, last) && frames <= 3 * block);
+    // a capture that cannot say what it holds is read as it is
+    struct Blind : IAudioIn
+    {
+        int reads = 0;
+        bool open(const std::string &, int, int, int, std::string &) override { return true; }
+        int read(float *, int n) override { ++reads; return n; }
+        double latency() override { return 0.0; }
+    };
+    auto blind = std::make_unique<Blind>();
+    Blind *b = blind.get();
+    TrimIn u(std::move(blind), 1, block);
+    u.read(buf.data(), block);
+    assert(b->reads == 1 && u.skipped() == 0);
+    pass("an input on the clock's own device (R-REC-5): what landed before the first read is dropped — a sound is read within two blocks of landing, not the backlog later; in step nothing is skipped; a capture that cannot say what it holds is read as it is");
+}
+
 static void test_an_input_held_alone()
 {
     // R-DEV-2/4, DriftIn in SIMULATED time: a capture 200 ppm fast landing 256-frame blocks, the clock reading 128 at a
@@ -8060,6 +8112,7 @@ int main()
     test_the_language_is_a_setting();
     test_a_follower_alone();
     test_a_port_on_another_device_follows_the_clock();
+    test_an_input_on_the_clocks_device_drops_its_backlog();
     test_an_input_held_alone();
     test_an_input_on_another_device_follows_the_clock();
     test_note_chance_is_rolled_per_pass_and_the_render_stays_pure();

@@ -1338,6 +1338,14 @@ a process is the host's (law 12).
   --with-clips`). An input track's M and S are the mixer's (the header's width goes to the device's name). "Audio
   Input" is also in the mixer's + Strip menu. A song made before keeps working: at open the plain lane named as an
   input line, holding only what it plays, becomes its track.
+- **R-REC-5 An input is heard and recorded close** ✅ (DR-REC-5) (the user, 2026-12-21: *"why the delay is too much, on
+  fl studio the route is audio interface -> fl process -> output, latency is under 20ms"*). An input on the clock's own
+  device adds no delay of its own beyond one or two buffers: what its device captured before playback first read it
+  (and whatever piles up while the clock stalls) is DROPPED, never kept as a standing delay. Before this it waited in
+  the capture's ring for ever — up to half a second, differing from one start to the next. (An input on another device
+  was already held at a target — R-DEV-2.) Not changed here, and the rest of the gap to an ASIO host: Solaris plays
+  through the system's shared mixer (WASAPI shared mode on Windows, the sound server on Linux), which adds its own
+  buffer each way — an exclusive / ASIO driver is a separate request.
 - **R-REC-4 R records** ✅ (DR-REC-4) (user request, 2026-12-21: *"when hit R, turn on recording"*; *"recording when playing mean
   record the audio at input instrument above in the same line, save the file in temp folder at project place"*). The
   action `transport.record` (R-SET-4) — default key **R** — starts a recording, and pressed again (or Space) lands it.

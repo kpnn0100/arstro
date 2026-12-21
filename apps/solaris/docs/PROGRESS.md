@@ -21,6 +21,11 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 `clip add --src` a file, its own sample strip, at the pointer's beat (R-BROWSE-5). `[!]` the GTK drop signal was not
 tried with a real drag; no hint follows the pointer while the files are held.
 
+**2026-12-21 (an input kept close).** `[x]` `core/TrimIn.h` (R-REC-5): the default input's backlog — what its device
+captured before the first read, up to half a second — is dropped instead of standing as delay. `[!]` simulated capture
+only; not measured on a real interface. Shared-mode output (WASAPI shared / the sound server) still adds its buffers:
+an exclusive or ASIO driver is not built.
+
 **2026-12-21 (MIDI on Windows).** `[x]` `host/MidiWinmm.*` — MIDI input, a surface's output and the transport keys on
 Windows through winmm (R-MIDI-2 amended), in the window and both command-line tools; the byte rules tested everywhere
 (`solaris_midi_bytes`). Audio in on Windows checked: already whole (WASAPI capture, device list, 2026-12-13). `[!]`
