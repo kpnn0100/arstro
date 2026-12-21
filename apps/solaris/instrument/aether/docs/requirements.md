@@ -4,7 +4,7 @@ Source: user request, 2026-12-21 — *"now make me Arstro Aether / this will be 
 - de es / - pitch correction / - eq / - compressor / - chorus / - harmony (like pitch correction but in send) / - delay /
 - reverb / add more if needed / propose the design first, give me 5 option"*.
 
-**State: designing.** Five faces are on [`design-options.html`](design-options.html) (a sketch — no sound). Nothing is
+**State: designing.** The current round is [`design-options-3.html`](design-options-3.html) (a sketch — no sound); rounds 1–2 were [`design-options.html`](design-options.html). Nothing is
 built, and nothing is to be built, until the user picks a face. The lines below are a DRAFT, to be fixed with that choice.
 
 - **REQ-aether-1** **One device for a voice.** "Aether by arstro" (type `aether`, an Effect): everything between the
@@ -36,6 +36,16 @@ this for performance"*.
 - **REQ-aether-9** **Two modes.** **Realtime** — for performing through it: no look-ahead anywhere, the least delay
   (target under about 10 ms, to be measured). **Full** — for the mix: look-ahead, finer pitch tracking, linear-phase EQ
   and oversampling on offer; its delay reported so Solaris compensates it.
+
+Third request, 2026-12-21 (on round 2) — *"the UI is hard to watch, can you make it fixed size, color seperated for each,
+and visual more easy to watch, so that user can immediately clock in what they want, and no unwanted space"*. Round 3 is
+[`design-options-3.html`](design-options-3.html): three faces (Rack, Board, Perform).
+
+- **REQ-aether-10** **One fixed size.** The face never grows, scrolls or leaves empty space; a module's controls open
+  inside it.
+- **REQ-aether-11** **A colour a module**, the same wherever the module appears, so it is found by colour first.
+- **REQ-aether-12** **Read at a glance.** Each module shows a picture of what it does, drawn from its own values, and
+  its main value in words; nothing moves unless the user moves it.
 
 Open, on the page: which additions stay; a "Live" low-latency mode for singing through it; a fixed or a draggable order;
 one device or a rack of small ones.
