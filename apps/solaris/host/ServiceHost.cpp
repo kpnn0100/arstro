@@ -9,6 +9,9 @@
 #ifdef SOLARIS_HAVE_WASAPI
 #include "AudioWasapi.h"
 #endif
+#ifdef SOLARIS_HAVE_WINMM
+#include "MidiWinmm.h"
+#endif
 #ifdef SOLARIS_HAVE_PULSE
 #include "AudioInPulse.h"
 #include "AudioOutPulse.h"
@@ -52,6 +55,11 @@ solaris::SolarisService::Host desktopServiceHost()
     h.listMidiInputs = solaris_host::listMidiInputs; // R-MIDI-2
     h.midiIn = [] { return std::unique_ptr<solaris::IMidiIn>(new solaris_host::MidiInAlsa()); };
     h.midiOut = [] { return std::unique_ptr<solaris::IMidiOut>(new solaris_host::MidiOutAlsa()); }; // R-CTRL-2: a surface's port
+#endif
+#ifdef SOLARIS_HAVE_WINMM
+    h.listMidiInputs = solaris_host::listMidiInputsWinmm; // R-MIDI-2 on Windows
+    h.midiIn = [] { return std::unique_ptr<solaris::IMidiIn>(new solaris_host::MidiInWinmm()); };
+    h.midiOut = [] { return std::unique_ptr<solaris::IMidiOut>(new solaris_host::MidiOutWinmm()); }; // R-CTRL-2
 #endif
     solaris_host::machinePaths(h.settingsPath, h.recentsPath); // the same files solaris-cc uses
     solaris_host::presetPaths(h.presetsPath, h.factoryPresetsPath); // R-PRESET-1

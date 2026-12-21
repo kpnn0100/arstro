@@ -3193,6 +3193,14 @@ every device listed whatever its direction; a pick without its channel; a remove
 never said.
 
 ### DR-MIDI-2 A MIDI keyboard: ports, arm, heard at once, recorded (R-MIDI-2)
+**On Windows (2026-12-21):** `host/MidiWinmm.cpp` fills the same three seams (`listMidiInputsWinmm`, `MidiInWinmm`,
+`MidiOutWinmm`; wired under `SOLARIS_HAVE_WINMM` in `host/ServiceHost.cpp`, `cli/main.cpp`, `cli/NtwbMain.cpp`). Each
+chosen device is opened with a callback (`midiInOpen`, `CALLBACK_FUNCTION`); a short message becomes the core's event
+and a system exclusive buffer is read for Machine Control then given back — both through `host/MidiBytes.h`
+(`midiEventFromShort`, `mmcFromSysex`; `splitMidiMessages` cuts what a surface is sent into `midiOutShortMsg` /
+`midiOutLongMsg`). A port's id is its name; a second device of one name is "<name> (2)". A device another program
+holds is skipped while the others open; only when none of the asked ones opens is it an error. Test:
+`solaris_midi_bytes` (the byte rules, on any platform); the Windows half is cross-built, not run.
 The host listens through the ALSA sequencer (`host/MidiInAlsa.cpp:56`): one client "Solaris" with one input port,
 subscribed to the ports `settings midiInputs` names (all — the default — none, or names, comma-separated: names, as
 ALSA's numbers move between boots), a thread polling every 100 ms handing notes, controllers and pitch bend to the

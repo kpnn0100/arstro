@@ -1224,6 +1224,12 @@ a process is the host's (law 12).
   (`settings set recordQuantize=<grid|off>`). The notes land exactly where they were played (the audio
   callback's sample time, minus the output latency). (Built 2026-10-16 — DR-MIDI-2: the count-in clicks with the song
   waiting; a take lands at the stop as one undo; inputs chosen by `settings set midiInputs=`; arming is the session's.)
+  (**AMENDED (user request, 2026-12-21: *"implement midi input for windows, also check if audio in is supported for
+  windows, if not, implement it"*):** on Windows the host listens through the system's MIDI API (winmm,
+  `host/MidiWinmm.*`) — the same list, the same settings, the same events; a control surface's output (R-CTRL-2) and a
+  keyboard's transport keys (R-CTRL-1) with it. A port is the device's name as Windows shows it. Audio in on Windows
+  was already there (WASAPI capture, R-DEV-8's amendment of 2026-12-13) — checked, nothing to add. `[!]` cross-built
+  only: not yet run on a Windows machine.)
 - **R-MIDI-3 Expression lanes**: pitch bend and any CC on a note clip as a lane in the piano roll (points, like
   automation), played into the instrument (the DSP instruments take pitch bend ±2 semitones and mod wheel →
   their filter or vibrato); recorded from the keyboard. (The DSP half built 2026-10-16 —

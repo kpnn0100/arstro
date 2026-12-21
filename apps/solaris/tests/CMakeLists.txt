@@ -30,6 +30,13 @@ if(SOLARIS_TEST_ALSA_FOUND AND TARGET solaris_host)
   set_tests_properties(solaris_midi PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
 endif()
 
+# R-MIDI-2 on Windows: the bytes its MIDI host reads and sends, with no platform in them — tested everywhere
+if(TARGET solaris_host)
+  add_executable(solaris_midi_bytes_tests faces/midiBytesTests.cpp)
+  target_link_libraries(solaris_midi_bytes_tests PRIVATE solaris_host)
+  add_test(NAME solaris_midi_bytes COMMAND solaris_midi_bytes_tests)
+endif()
+
 # the web face's adapter over ntwb::MemoryTransport, and `ntwb install` into a scratch data dir
 add_executable(solaris_ntwb_tests faces/ntwbAdapterTests.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../cli/NtwbAdapter.cpp)
 target_include_directories(solaris_ntwb_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../cli)

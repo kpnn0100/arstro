@@ -21,6 +21,11 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 `clip add --src` a file, its own sample strip, at the pointer's beat (R-BROWSE-5). `[!]` the GTK drop signal was not
 tried with a real drag; no hint follows the pointer while the files are held.
 
+**2026-12-21 (MIDI on Windows).** `[x]` `host/MidiWinmm.*` — MIDI input, a surface's output and the transport keys on
+Windows through winmm (R-MIDI-2 amended), in the window and both command-line tools; the byte rules tested everywhere
+(`solaris_midi_bytes`). Audio in on Windows checked: already whole (WASAPI capture, device list, 2026-12-13). `[!]`
+cross-built with mingw only — neither MIDI nor audio has run on a real Windows machine.
+
 **2026-12-21 (Aether, item 2 of 12: Tune).** `[x]` the Gate accepted by the user ("ok, next implement tune"). `[x]` Tune
 (REQ-aether-18): the DSP library's `PitchTracker` + `Psola` (REQ-pitchtracker-1, REQ-fx-psola-1), `dsp/Tune`, 25
 parameters, its panel on the Rack (steppers, note keys, button rows, a switch), measured end to end (45 cents flat →

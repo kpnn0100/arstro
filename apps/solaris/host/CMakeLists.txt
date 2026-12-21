@@ -44,6 +44,10 @@ if(WIN32)
   target_sources(solaris_host PRIVATE AudioWasapi.cpp)
   target_link_libraries(solaris_host PRIVATE ole32)
   target_compile_definitions(solaris_host PUBLIC SOLARIS_HAVE_WASAPI=1)
+  # R-MIDI-2, R-CTRL-2 on Windows: the multimedia MIDI API — a keyboard in, a surface out
+  target_sources(solaris_host PRIVATE MidiWinmm.cpp)
+  target_link_libraries(solaris_host PRIVATE winmm)
+  target_compile_definitions(solaris_host PUBLIC SOLARIS_HAVE_WINMM=1)
 endif()
 
 # R-MIDI-2: a MIDI keyboard through the ALSA sequencer
