@@ -48,7 +48,7 @@ Read from the project 2026-12-04: 139 channels (about 65 used), 75 mixer inserts
 | Fruity Chorus ×1 | ins 25 | a **chorus** | 📋 to do | DSP block `effects/Chorus` exists |
 | Fruity Soft Clipper ×1 | ins 74 (a vocal) | a **clipper** | 📋 to do | small; `effects/Overdrive` (tanh) is near it |
 | Effector ×1 | ins 63 ("Your", a vocal chop) | a **multi-effect** (filter / distortion / bitcrush / delay…) — or the blocks one by one | 📋 to do | which Effector mode the song uses: read its state, or ask |
-| Auto-Tune Pro ×2 | ins 23 (Serum #3), 64 (a vocal) | **pitch correction** | 📋 to do — the largest | no block (the tuner and the pitch shifter were deleted 2026-12-03): pitch detection + correction to new blocks |
+| Auto-Tune Pro ×2 | ins 23 (Serum #3), 64 (a vocal) | **pitch correction** — inside **Aether** (`aether`, the vocal chain the user asked for 2026-12-21: de-ess, pitch correction, EQ, compressor, chorus, harmony as a send, delay, reverb) | 🎨 designing 2026-12-21 — five faces on `aether/docs/design-options.html` (192.168.1.90:8797), awaiting the user's choice | no block (the tuner and the pitch shifter were deleted 2026-12-03): pitch detection + correction to new blocks |
 | six unnamed VST slots | ins 1, 46, 48 (Main Vocal), 51, 58, master | unknown — FL Studio stored no name | ❓ needs your input | the user to say what they are, or open the project in FL Studio and look |
 | Edison ×5 | ins 29, 30, 32, 50, 64 | — | ➖ not needed | a recorder / editor, no sound of its own in playback |
 
@@ -78,3 +78,4 @@ patches, sound by sound. The user chooses; this is only a suggestion.
 | 2026-12-04 | Entangle built: design A narrowed, knobs left in two columns; its VST3; in Solaris's "+ Effect" | 🧪 built | e85b245 |
 | 2026-12-05 | Venturi (compressor): chosen by the user and named; four design options shown on localhost, then redesigned, then C1–C4 | 🎨 designing | b8ac763, 3540a6c, 68a3613 |
 | 2026-12-05 | Venturi built: design C3 "Tall"; its VST3; in Solaris's "+ Effect" | 🧪 built | (this commit) |
+| 2026-12-21 | Aether (vocal chain): asked for and named by the user; five design options (Chain, Spectrum, Ribbon, Stage, Pages) shown on the LAN; gate, warmth and output proposed as additions | 🎨 designing | (this commit) |

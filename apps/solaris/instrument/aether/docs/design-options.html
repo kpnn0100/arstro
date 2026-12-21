@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aether — design options</title>
+<style>
+@font-face{font-family:"Roboto";font-weight:400;src:url(fonts/Roboto/Roboto-Regular.ttf)}
+@font-face{font-family:"Roboto";font-weight:500;src:url(fonts/Roboto/Roboto-Medium.ttf)}
+@font-face{font-family:"Roboto";font-weight:600;src:url(fonts/Roboto/Roboto-SemiBold.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:400;src:url(fonts/JetBrainsMono/JetBrainsMono-Regular.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:500;src:url(fonts/JetBrainsMono/JetBrainsMono-Medium.ttf)}
+:root{
+  --bg:#141414;--card:#1C1C1C;--pop:#222222;--fg:#DBDBDB;--fg2:#AAAAAA;--muted:#636363;
+  --secondary:#252525;--plot:#0B0C0E;--border:rgba(255,255,255,.072);--wash:rgba(255,255,255,.07);
+  --accent:#DD5A0C;--ae:#9AD7F5;--ha:#B9A2FF;--ec:#6FD6C4;
+  --sans:"Roboto",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0A0A0A;color:var(--fg);font:12px/1.5 var(--sans)}
+main{max-width:1000px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:14px;font-weight:600;margin:0 0 6px}
+h1 i,.wm i{font-style:normal;color:var(--ae)}
+p{margin:0;color:var(--fg2);max-width:80ch}
+.top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.keys{display:flex;flex-wrap:wrap;gap:6px 16px;margin:14px 0 0;color:var(--muted);font-size:11px}
+.keys b{font:500 10px var(--mono);color:var(--fg2)}
+section{margin-top:44px}
+.cap{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.cap .l{font:500 11px var(--mono);color:var(--ae)}
+.cap .n{font-size:13px;font-weight:600}
+.cap .rec{font:600 9px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ae);border:1px solid var(--ae);border-radius:2px;padding:1px 5px}
+.why{margin-bottom:12px}
+.win{position:relative;background:var(--bg);border:1px solid var(--border);border-radius:2px;overflow:hidden}
+.bar{display:flex;align-items:center;gap:13px;height:32px;padding:0 13px;border-bottom:1px solid var(--border);background:var(--card)}
+.wm{font-size:13px;font-weight:600;letter-spacing:-.03em}
+.bar .sp{flex:1}
+.meta{font:400 10px var(--mono);color:var(--muted)}
+.lbl{font:600 9px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+canvas{display:block;width:100%;background:var(--plot);touch-action:none}
+button,select{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.btn,select{height:24px;padding:0 10px;border:1px solid var(--border);border-radius:2px;background:var(--secondary);color:var(--fg);transition:background .12s,border-color .2s,color .2s}
+.btn:hover{background:#2c2c2c}
+.btn.on{border-color:var(--ae);color:var(--ae)}
+.knob{width:70px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0;border-radius:2px;cursor:ns-resize;user-select:none;touch-action:none;transition:background .12s}
+.knob:hover{background:var(--wash)}
+.knob svg{width:38px;height:38px;overflow:visible}
+.knob.big{width:112px}.knob.big svg{width:62px;height:62px}
+.knob.big .lbl{font-size:10px;color:var(--fg2)}
+.knob .v{font:400 10px var(--mono);color:var(--fg)}
+.knob .tr{fill:none;stroke:#333;stroke-width:3;stroke-linecap:round}
+.knob .ar{fill:none;stroke:var(--ae);stroke-width:3;stroke-linecap:round}
+.knob.off .ar{stroke:#555}.knob.off .v{color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;border:1px solid var(--muted);transition:background .2s,border-color .2s,box-shadow .2s}
+.dot.on{background:var(--ae);border-color:var(--ae);box-shadow:0 0 6px rgba(154,215,245,.6)}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px;margin-top:12px}
+.dec div{background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:13px}
+.dec h3{margin:0 0 4px;font-size:12px;font-weight:500}
+.dec p{font-size:11px}
+.mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);margin-top:14px}
+.mods div{background:var(--bg);padding:8px 10px}
+.mods b{font-weight:500}.mods em{font:600 8px var(--sans);letter-spacing:.13em;text-transform:uppercase;font-style:normal;color:var(--accent);margin-left:6px}
+.mods span{display:block;color:var(--muted);font-size:11px}
+/* A — chain */
+.chain{display:flex;align-items:stretch;padding:12px 13px 4px;background:var(--card);gap:0;overflow-x:auto}
+.chain .arrow{align-self:center;width:14px;height:1px;background:#3a3a3a;flex:none}
+.mcard{flex:1 0 82px;border:1px solid var(--border);border-radius:2px;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:6px 0 2px;cursor:pointer;transition:border-color .2s,background .2s}
+.mcard.sel{border-color:var(--ae);background:#171a1c}
+.mcard .hd{display:flex;align-items:center;gap:6px;height:14px}
+.sends{display:flex;gap:10px;padding:0 13px 12px;background:var(--card);align-items:flex-start}
+.sends .bus{flex:1;border-top:1px dashed #3a3a3a;margin-top:26px;position:relative}
+.sends .bus span{position:absolute;top:-17px;left:0}
+.sends .mcard{flex:0 0 96px}
+.detail{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;padding:8px 13px;border-top:1px solid var(--border);background:var(--bg);min-height:78px}
+.detail .ttl{width:120px}.detail .ttl b{display:block;font-size:12px;font-weight:500}.detail .ttl span{color:var(--muted);font-size:10px;line-height:1.3;display:block}
+/* B */
+.bsplit{display:grid;grid-template-columns:1fr 92px}
+.bside{border-left:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:space-around;padding:6px 0}
+/* C */
+.macros{display:flex;justify-content:center;gap:10px;padding:14px 13px 12px;background:linear-gradient(#0B0C0E,#121416);border-top:1px solid var(--border)}
+.sheet{position:absolute;top:33px;right:0;bottom:0;width:330px;background:rgba(24,25,27,.96);border-left:1px solid var(--border);transform:translateX(100%);opacity:0;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .24s;overflow-y:auto;padding:8px 0}
+.sheet.open{transform:none;opacity:1}
+.srow{display:flex;align-items:center;gap:8px;padding:5px 13px;cursor:pointer;transition:background .12s}
+.srow:hover{background:var(--wash)}.srow.sel{background:#1d2226}
+.srow .nm{flex:1;font-weight:500}.srow .pc{font:400 10px var(--mono);color:var(--fg2)}
+.sheet .detail{border-top:0;border-bottom:1px solid var(--border);min-height:0;padding:2px 9px 8px}
+.sheet .detail .ttl{display:none}
+/* D */
+.dstrip{display:flex;justify-content:center;gap:4px;padding:8px 13px;background:var(--card);border-top:1px solid var(--border)}
+/* E */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--card)}
+.tab{height:34px;padding:0 18px;color:var(--muted);border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
+.tab.on{color:var(--fg);border-bottom-color:var(--ae)}
+.page{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1px;background:var(--border);min-height:214px}
+.panel{background:var(--bg);padding:10px 12px}
+.panel .ph{display:flex;align-items:center;gap:8px;margin-bottom:4px;cursor:pointer}
+.panel .ph b{font-size:12px;font-weight:500;flex:1}
+.panel .ks{display:flex;flex-wrap:wrap;gap:2px}
+#err{color:#ff7a6b;font:11px var(--mono);white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Aether<i>.</i> — five faces for the vocal chain</h1>
+      <p>One device for a voice: everything between the microphone and the mix. The five faces below share one state — move a control in any of them and all five follow. The moving voice is a sketch drawn in the browser (a sung line with drift, vibrato, "s" sounds and rests) so each control has something to show; it is not the real engine, and nothing here makes sound.</p>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center"><span class="lbl">Key</span><select id="key"></select><select id="scale"><option>major</option><option>minor</option><option>chromatic</option></select></div>
+  </div>
+  <div class="keys">
+    <span><b>drag</b> a dial up or down</span><span><b>double-click</b> a dial: its default</span><span><b>click</b> a dot: on / off</span><span><b>drag</b> a white handle on a plot</span>
+  </div>
+  <div class="mods" id="mods"></div>
+  <div id="err"></div>
+
+  <section>
+    <div class="cap"><span class="l">A</span><span class="n">Chain</span></div>
+    <p class="why">The signal path, left to right, as it runs. One dial a module; the three sends hang under the line. Click a module and its own controls open beneath. Nothing hidden, nothing drawn large — the channel-strip answer.</p>
+    <div class="win"><div class="bar"><span class="wm">Aether<i>.</i></span><span class="sp"></span><span class="meta kmeta"></span></div>
+      <canvas id="cvA" style="height:110px"></canvas>
+      <div class="chain" id="chainA"></div>
+      <div class="sends" id="sendsA"></div>
+      <div class="detail" id="detA"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="l">B</span><span class="n">Spectrum</span></div>
+    <p class="why">The voice's spectrum fills the face and every tone control is a handle ON it: the low cut, three EQ points, the de-esser's band over the "s" region, the compressor's threshold as a line. The pitch runs along the top; the four wideners and spaces are a column at the right. The technical face — you see what each move does to the sound.</p>
+    <div class="win"><div class="bar"><span class="wm">Aether<i>.</i></span><span class="sp"></span><span class="meta kmeta"></span></div>
+      <div class="bsplit"><canvas id="cvB" style="height:380px"></canvas><div class="bside" id="sideB"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="l">C</span><span class="n">Ribbon</span><span class="rec">suggested</span></div>
+    <p class="why">One picture: the sung line as a ribbon of light. The grey thread is what was sung, the bright ribbon what Aether makes of it — pulled onto the notes (Tune), even in width (Body), sparks where an "s" gets through (Clean), violet ribbons above it (Harmony), fading copies behind it (Delay), the glow around it (Reverb). Six dials underneath; every other value is behind Details. The same idea as Grand's Night.</p>
+    <div class="win"><div class="bar"><span class="wm">Aether<i>.</i></span><span class="sp"></span><span class="meta kmeta"></span><button class="btn" id="detBtnC">Details</button></div>
+      <canvas id="cvC" style="height:360px"></canvas>
+      <div class="macros" id="macC"></div>
+      <div class="sheet" id="sheetC"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="l">D</span><span class="n">Stage</span></div>
+    <p class="why">The room from above. The singer stands in the middle; the harmony voices are singers you place — left and right is the pan, nearer is louder. Echoes step away toward the back; the back wall is the reverb's size, dragged. The dry chain (what happens before the room) is six dials under the stage.</p>
+    <div class="win"><div class="bar"><span class="wm">Aether<i>.</i></span><span class="sp"></span><span class="meta kmeta"></span></div>
+      <canvas id="cvD" style="height:360px"></canvas>
+      <div class="dstrip" id="stripD"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="l">E</span><span class="n">Pages</span></div>
+    <p class="why">Four pages by what you are doing — Correct, Shape, Widen, Space — each showing its modules whole, every value at hand, with the meters always above. The most complete and the least of a picture; the layout that also works on a touch screen as it is.</p>
+    <div class="win"><div class="bar"><span class="wm">Aether<i>.</i></span><span class="sp"></span><span class="meta kmeta"></span></div>
+      <canvas id="cvE" style="height:54px"></canvas>
+      <div class="tabs" id="tabsE"></div>
+      <div class="page" id="pageE"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cap"><span class="n">To decide with the face</span></div>
+    <div class="dec">
+      <div><h3>Three modules I added</h3><p><b>Gate</b> (closes the microphone between phrases, so the compressor does not lift the room noise), <b>Warmth</b> (a soft saturation — the body a clean chain lacks) and <b>Output</b> (level and a limiter, so the chain cannot clip the mix). Say which to drop.</p></div>
+      <div><h3>One device, or a rack of small ones</h3><p>This page assumes ONE device, "Aether by arstro", with every value a parameter (so automation and formulas reach all of it). Its EQ, compressor and reverb would reuse the engines of Prism, Venturi and Entangle, not copy them.</p></div>
+      <div><h3>Harmony "in send"</h3><p>Read as: the harmony voices are made beside the dry voice and mixed in by a send level, never replacing it — as Delay and Reverb are. Up to three voices, each an interval in the key, with its own level and pan.</p></div>
+      <div><h3>Pitch correction costs latency</h3><p>Finding the pitch and moving it needs to look a little ahead (about 20–40 ms). Solaris compensates it in the mix, but through headphones while singing it is heard. A "Live" switch that trades accuracy for near-zero delay can be part of it — say if you sing through it.</p></div>
+      <div><h3>The order of the chain</h3><p>Shown fixed: Gate → Tune → De-ess → EQ → Compress → Warmth, then the sends, then Output. A draggable order is possible in A and E, and costs a parameter a slot.</p></div>
+      <div><h3>Mix the faces</h3><p>They combine: C's ribbon with D's stage behind Details, or C's six dials over B's spectrum. Name the picture and the controls you want and I will draw that round.</p></div>
+    </div>
+  </section>
+</main>
+<script>
+window.onerror=(m,s,l)=>{document.getElementById('err').textContent+=m+' @'+l+'\n'};
+const $=(q,e=document)=>e.querySelector(q),el=(t,c,h)=>{const d=document.createElement(t);if(c)d.className=c;if(h!=null)d.innerHTML=h;return d};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t;
+const AE='#9AD7F5',HA='#B9A2FF',EC='#6FD6C4',SP='#FFD98A';
+const rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+const MODS=[
+ {id:'gate',n:'Gate',d:'closes between phrases',added:1,p:['Threshold','Range','Release']},
+ {id:'pitch',n:'Tune',d:'pulls each note onto the scale',p:['Speed','Humanize','Formant','Detune']},
+ {id:'deess',n:'De-ess',d:'tames "s" and "sh"',p:['Frequency','Threshold','Range']},
+ {id:'eq',n:'EQ',d:'low cut · body · presence · air',p:['Low cut','Body','Presence','Air']},
+ {id:'comp',n:'Compress',d:'evens loud and quiet',p:['Threshold','Ratio','Attack','Release','Makeup']},
+ {id:'warm',n:'Warmth',d:'a soft saturation',added:1,p:['Drive','Tone','Mix']},
+ {id:'chorus',n:'Chorus',d:'a doubled, wider voice',send:1,p:['Rate','Depth','Width']},
+ {id:'harmony',n:'Harmony',d:'voices a third and a fifth away',send:1,p:['3rd','5th','Octave','Spread','Formant','Humanize']},
+ {id:'delay',n:'Delay',d:'echoes in time',send:1,p:['Time','Feedback','Tone','Ping-pong','Duck']},
+ {id:'reverb',n:'Reverb',d:'a room around it',send:1,p:['Size','Decay','Pre-delay','Tone','Duck']},
+ {id:'out',n:'Output',d:'level and a limiter',added:1,p:['Gain','Ceiling','Width']}];
+const BY={};MODS.forEach(m=>BY[m.id]=m);
+const S={key:0,scale:'major',sel:'pitch',tab:0,sheet:false,eqh:{lc:.22,body:.55,pres:.62,air:.66},size:.55,harm:[{pan:-.62,lvl:.7,on:true},{pan:.62,lvl:.6,on:true},{pan:0,lvl:.4,on:false}]};
+MODS.forEach(m=>S[m.id]={on:true,amt:{gate:.6,pitch:.7,deess:.6,eq:.6,comp:.55,warm:.3,chorus:.25,harmony:.45,delay:.35,reverb:.5,out:.7}[m.id],p:m.p.map(()=>.5)});
+const subs=[];const set=f=>{f();subs.forEach(g=>g())};
+
+// ── the sketched voice ──
+const NOTES=[60,62,64,67,65,64,62,60,67,69,67,64,62,64,60,60],BEAT=.5,SC={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],chromatic:[0,1,2,3,4,5,6,7,8,9,10,11]};
+const inScale=n=>SC[S.scale].includes(((n-S.key)%12+12)%12);
+function snap(m){let b=Math.round(m),best=1e9,r=b;for(let n=b-3;n<=b+3;n++)if(inScale(n)&&Math.abs(n-m)<best){best=Math.abs(n-m);r=n}return r}
+function up(n,k){if(S.scale==='chromatic')return n+[4,7,12][k];let s=[2,4,7][k];while(s>0){n++;if(inScale(n))s--}return n}
+function voice(t){const N=NOTES.length,L=N*BEAT,u=((t%L)+L)%L,i=Math.floor(u/BEAT),ph=u/BEAT-i,n=NOTES[i],pv=NOTES[(i+N-1)%N];
+  const raw=pv+(n-pv)*Math.min(1,ph/.2)+.42*Math.sin(t*1.3+i*1.7)+.17*Math.sin(t*3.1)+.15*Math.sin(t*34.5)*Math.min(1,ph*2);
+  const rest=i%8===7,lvl=rest?.045+.02*Math.sin(t*40):(.5+.38*Math.sin(t*2.2+i*.9))*Math.min(1,ph*9+.2);
+  return{raw,lvl,rest,ess:(i%4===2&&ph<.24&&!rest)?1-ph/.24:0,vow:.5+.5*Math.sin(t*1.1)}}
+function proc(t){const v=voice(t),a=S.pitch.on?Math.min(1,S.pitch.amt*1.5):0,sn=snap(v.raw),tun=v.raw+(sn-v.raw)*a;
+  let l=v.lvl*(S.gate.on&&v.lvl<.12?1-S.gate.amt:1),gr=0;if(S.comp.on){const c=Math.pow(Math.max(l,1e-4),1-.6*S.comp.amt)*lerp(1,.8,S.comp.amt);gr=Math.max(0,l-c);l=c}
+  return{t,raw:v.raw,tun,sn,l,gr,rawl:v.lvl,ess:v.ess*(S.deess.on?1-.88*S.deess.amt:1),ess0:v.ess,vow:v.vow}}
+const trace=(now,span,N,sh=0)=>{const a=[];for(let k=0;k<=N;k++)a.push(proc(now-span+span*k/N-sh));return a};
+const NN=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+
+// ── shared parts ──
+function fit(cv){const d=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);return[c,w,h]}
+const pol=(a,r)=>[20+r*Math.cos(a),20+r*Math.sin(a)];
+function arc(v){const a0=Math.PI*.75,a1=a0+Math.PI*1.5*v,[x0,y0]=pol(a0,15),[x1,y1]=pol(a1,15);return`M${x0} ${y0}A15 15 0 ${a1-a0>Math.PI?1:0} 1 ${x1} ${y1}`}
+function knob(par,label,get,sett,opt={}){const k=el('div','knob'+(opt.big?' big':''),`<svg viewBox="0 0 40 40"><path class="tr" d="${arc(1)}"/><path class="ar"/></svg><span class="v"></span><span class="lbl">${label}</span>`);par.appendChild(k);
+  const ar=$('.ar',k),v=$('.v',k),upd=()=>{const x=get();ar.setAttribute('d',arc(Math.max(.001,x)));v.textContent=opt.fmt?opt.fmt(x):Math.round(x*100)+' %';k.classList.toggle('off',opt.on?!opt.on():false)};
+  let y0,v0;k.onpointerdown=e=>{y0=e.clientY;v0=get();k.setPointerCapture(e.pointerId);e.stopPropagation()};k.onpointermove=e=>{if(y0!=null)set(()=>sett(clamp(v0-(e.clientY-y0)/150,0,1)))};k.onpointerup=k.onpointercancel=()=>y0=null;k.ondblclick=()=>set(()=>sett(opt.def??.5));k.onclick=e=>e.stopPropagation();
+  subs.push(upd);upd();return k}
+function dot(par,id){const d=el('button','dot');par.appendChild(d);d.onclick=e=>{e.stopPropagation();set(()=>S[id].on=!S[id].on)};const u=()=>d.classList.toggle('on',S[id].on);subs.push(u);u();return d}
+const amtKnob=(par,id,opt={})=>knob(par,opt.label??BY[id].n,()=>S[id].amt,x=>S[id].amt=x,{on:()=>S[id].on,...opt});
+function details(box,getId){let cur;const build=()=>{const id=getId();if(id===cur)return;cur=id;box.innerHTML='';const m=BY[id];box.appendChild(el('div','ttl',`<b>${m.n}</b><span>${m.d}${m.send?' — a send':''}</span>`));
+    knob(box,m.send?'Send':'Amount',()=>S[id].amt,x=>S[id].amt=x,{on:()=>S[id].on});m.p.forEach((p,i)=>knob(box,p,()=>S[id].p[i],x=>S[id].p[i]=x))};subs.push(build);build()}
+function ribbon(c,x0,y0,w,h,now,o={}){const span=o.span||6,N=o.N||150,lo=55,hi=o.hi||81,X=t=>x0+(t-(now-span))/span*w,Y=m=>y0+h-(m-lo)/(hi-lo)*h,pts=trace(now,span,N);
+  c.save();c.beginPath();c.rect(x0,y0,w,h);c.clip();c.font='400 9px "JetBrains Mono"';c.textBaseline='middle';
+  for(let n=lo;n<=hi;n++)if(inScale(n)){c.fillStyle=n%12===((S.key%12)+12)%12?'rgba(255,255,255,.075)':'rgba(255,255,255,.03)';c.fillRect(x0,Y(n),w,1);if(o.names&&(n-S.key)%12===0||o.names&&n%2===0&&h>200){c.fillStyle='#4a4a4a';c.fillText(NN[((n%12)+12)%12],x0+6,Y(n)-6)}}
+  const seg=(P,key,col,wm,al,bl,dy=0,add=0)=>{c.shadowColor=col;c.shadowBlur=bl;c.lineCap='round';for(let k=1;k<P.length;k++){const p=P[k],q=P[k-1],l=(p.l+q.l)/2;if(l<.03)continue;c.strokeStyle=rgba(col,al*Math.min(1,l*1.7));c.lineWidth=Math.max(.6,wm*l);c.beginPath();c.moveTo(X(q.t+add),Y(q[key])+dy);c.lineTo(X(p.t+add),Y(p[key])+dy);c.stroke()}c.shadowBlur=0};
+  const big=o.big?1:.55;
+  if(S.reverb.on&&S.reverb.amt>.02)seg(pts,'tun',AE,lerp(10,46,S.size)*big,.07*S.reverb.amt+.02,24*big);                    // the room: a glow around it
+  if(S.delay.on)for(let k=3;k>=1;k--){const a=S.delay.amt*Math.pow(.55,k-1);if(a>.03)seg(trace(now,span,N,k*.375),'tun',EC,5*big,.55*a,4,k*5*big,k*.375)} // echoes: copies, later and lower
+  if(S.harmony.on)S.harm.forEach((hv,k)=>{if(!hv.on)return;const P=pts.map(p=>({...p,hm:up(p.sn,k)+(p.tun-p.sn)*.6+.05*Math.sin(p.t*7+k)}));seg(P,'hm',HA,5*big*hv.lvl+1,.8*S.harmony.amt+.08,8)});
+  c.strokeStyle='rgba(150,150,150,.55)';c.lineWidth=1;c.beginPath();let pen=false;pts.forEach(p=>{if(p.rawl<.1){pen=false;return}const x=X(p.t),y=Y(p.raw);pen?c.lineTo(x,y):c.moveTo(x,y);pen=true});c.stroke(); // what was sung
+  seg(pts,'tun',AE,9*big,.95,14*big);seg(pts,'tun','#FFFFFF',2.2*big,.7,0);
+  pts.forEach((p,k)=>{if(p.ess0>.05&&k%2===0){const a=p.ess,x=X(p.t),y=Y(p.tun);for(let j=0;j<4;j++){const r=Math.sin(k*12.9+j*78.2)*43758.5,f=r-Math.floor(r);c.fillStyle=rgba(SP,(.25+.75*f)*Math.max(.07,a));c.fillRect(x+f*6-3,y-10-f*34*big-j*4,1.6,1.6)}}}); // "s": sparks
+  const hd=pts[pts.length-1];if(hd.l>.05){c.fillStyle='#fff';c.shadowColor=AE;c.shadowBlur=16;c.beginPath();c.arc(X(hd.t)-1,Y(hd.tun),3.2*big+1,0,7);c.fill();c.shadowBlur=0}
+  c.restore();return pts}
+function dragCv(cv,hit){let h=null;const P=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,r.width,r.height]};
+  cv.onpointerdown=e=>{h=hit(...P(e));if(h){cv.setPointerCapture(e.pointerId);set(()=>h(...P(e)))}};cv.onpointermove=e=>{if(h)set(()=>h(...P(e)));else cv.style.cursor=hit(...P(e))?'grab':'default'};cv.onpointerup=cv.onpointercancel=()=>h=null}
+
+// ── the list at the top, key and scale ──
+MODS.forEach(m=>$('#mods').appendChild(el('div','',`<b>${m.n}</b>${m.added?'<em>added</em>':''}${m.send?'<em style="color:var(--ha)">send</em>':''}<span>${m.d}</span>`)));
+NN.forEach((n,i)=>$('#key').appendChild(new Option(n,i)));$('#key').onchange=e=>set(()=>S.key=+e.target.value);$('#scale').onchange=e=>set(()=>S.scale=e.target.value);
+subs.push(()=>document.querySelectorAll('.kmeta').forEach(k=>k.textContent=NN[S.key]+' '+S.scale));
+
+// ── A ──
+{const ch=$('#chainA'),sd=$('#sendsA');const card=(par,m)=>{const c=el('div','mcard');const hd=el('div','hd');c.appendChild(hd);dot(hd,m.id);hd.appendChild(el('span','lbl',m.n));amtKnob(c,m.id,{label:''});c.onclick=()=>set(()=>S.sel=m.id);subs.push(()=>c.classList.toggle('sel',S.sel===m.id));par.appendChild(c)};
+ const dry=MODS.filter(m=>!m.send);dry.forEach((m,i)=>{if(m.id==='out'){ch.appendChild(el('div','arrow'));ch.appendChild(el('div','',`<span class="lbl" style="color:var(--ha);padding:0 6px;white-space:nowrap">+ sends</span>`)).style.alignSelf='center' }if(i)ch.appendChild(el('div','arrow'));card(ch,m)});
+ sd.appendChild(el('div','bus','<span class="lbl">sends — mixed in beside the voice</span>'));MODS.filter(m=>m.send).forEach(m=>card(sd,m));details($('#detA'),()=>S.sel)}
+// ── B ──
+{const sb=$('#sideB');['chorus','harmony','delay','reverb'].forEach(id=>{const w=el('div','',''),h=el('div','','');h.style.cssText='display:flex;justify-content:center;margin-bottom:-2px';dot(h,id);w.appendChild(h);amtKnob(w,id);sb.appendChild(w)})}
+const FX=(f,w)=>52+Math.log(f/60)/Math.log(18000/60)*(w-64),DBY=(d,h)=>h*.62-d*(h*.0105);
+const eqA=()=>S.eq.on?S.eq.amt/.6:0;const eqDb=f=>{const lc=lerp(40,260,S.eqh.lc),g=(fc,q,v)=>(v-.5)*20*Math.exp(-Math.pow(Math.log(f/fc)/q,2));return eqA()*(g(220,.9,S.eqh.body)+g(3200,.8,S.eqh.pres)+g(11000,.9,S.eqh.air))-(S.eq.on?12*Math.max(0,Math.log2(lc/f)):0)};
+function specDb(f,v,f0){let d=-8-9*Math.max(0,Math.log2(f/500));const F=[[lerp(700,320,v.vow),.5],[lerp(1150,2300,v.vow),.35],[2900,.3]];F.forEach(([fc,q],i)=>d+=(13-i*2)*Math.exp(-Math.pow(Math.log(f/fc)/q,2)));
+  d+=f<4500?4.5*Math.cos(2*Math.PI*f/f0)*Math.exp(-f/2600):0;d+=Math.log10(Math.max(v.rawl,.02))*14+6;return[d,22*v.ess0*Math.exp(-Math.pow(Math.log(f/7400)/.33,2))]}
+const HB=[['lc',null],['body',220],['pres',3200],['air',11000]];
+dragCv($('#cvB'),(x,y,w,h)=>{const top=96;if(y<top)return null;const cand=[];HB.forEach(([k,fc])=>{const hx=fc?FX(fc,w):FX(lerp(40,260,S.eqh.lc),w),hy=fc?DBY((S.eqh[k]-.5)*20*eqA(),h-top)+top:DBY(0,h-top)+top;cand.push([Math.hypot(x-hx,y-hy),(X,Y,W,H)=>{if(fc)S.eqh[k]=clamp(.5+((H-top)*.62-(Y-top))/((H-top)*.0105)/20/Math.max(.2,eqA()),0,1);else S.eqh.lc=clamp((60*Math.pow(300,(X-52)/(W-64))-40)/220,0,1)}])});
+  const dx=FX(7400,w),dyy=top+12+S.deess.amt*120;cand.push([Math.hypot(x-dx,y-dyy),(X,Y)=>S.deess.amt=clamp((Y-top-12)/120,0,1)]);
+  const ty=top+DBY(lerp(4,-26,S.comp.amt),h-top);cand.push([Math.abs(y-ty)+(x>w-90?0:30),(X,Y,W,H)=>S.comp.amt=clamp((4-((H-top)*.62-(Y-top))/((H-top)*.0105))/30,0,1)]);
+  cand.sort((a,b)=>a[0]-b[0]);return cand[0][0]<18?cand[0][1]:null});
+function drawB(now){const cv=$('#cvB'),[c,w,h]=fit(cv),top=96;ribbon(c,0,0,w,top-8,now,{span:5});c.fillStyle='rgba(255,255,255,.06)';c.fillRect(0,top-8,w,1);
+  const v=proc(now),f0=440*Math.pow(2,(v.tun-69)/12),H=h-top,y=d=>top+DBY(d,H);c.font='400 9px "JetBrains Mono"';c.textBaseline='alphabetic';
+  [100,200,500,1000,2000,5000,10000].forEach(f=>{c.fillStyle='rgba(255,255,255,.04)';c.fillRect(FX(f,w),top,1,H);c.fillStyle='#4a4a4a';c.fillText(f<1000?f:f/1000+'k',FX(f,w)+4,h-6)});
+  const gl=S.gate.on&&v.rawl<.12?-30*S.gate.amt:0,mk=S.comp.on?-v.gr*26+S.comp.amt*5:0;
+  c.beginPath();c.moveTo(FX(60,w),h);const out=[];for(let i=0;i<=160;i++){const f=60*Math.pow(300,i/160),[d,e]=specDb(f,v,f0),x=FX(f,w);c.lineTo(x,y(d+e));out.push([x,d+e*(S.deess.on?1-.88*S.deess.amt:1)+eqDb(f)+gl+mk+(S.warm.on?S.warm.amt*5*Math.exp(-Math.pow(Math.log(f/2400)/1.1,2)):0)])}c.lineTo(FX(18000,w),h);c.fillStyle='rgba(255,255,255,.05)';c.fill();
+  const g=c.createLinearGradient(0,top,0,h);g.addColorStop(0,rgba(AE,.30));g.addColorStop(1,rgba(AE,0));c.beginPath();c.moveTo(out[0][0],h);out.forEach(p=>c.lineTo(p[0],y(p[1])));c.lineTo(out[out.length-1][0],h);c.fillStyle=g;c.fill();
+  c.beginPath();out.forEach((p,i)=>i?c.lineTo(p[0],y(p[1])):c.moveTo(p[0],y(p[1])));c.strokeStyle=AE;c.lineWidth=1.5;c.shadowColor=AE;c.shadowBlur=8;c.stroke();c.shadowBlur=0;
+  c.beginPath();for(let i=0;i<=160;i++){const f=60*Math.pow(300,i/160),x=FX(f,w);i?c.lineTo(x,y(eqDb(f))):c.moveTo(x,y(eqDb(f)))}c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=1;c.stroke(); // the EQ's own curve
+  const x0=FX(4800,w),x1=FX(11500,w),dh=12+S.deess.amt*120;c.fillStyle=rgba(SP,S.deess.on?.07+.1*v.ess0:.03);c.fillRect(x0,top,x1-x0,dh);c.fillStyle=rgba(SP,S.deess.on?.8:.3);c.fillRect(x0,top+dh,x1-x0,1);c.fillText('DE-ESS',x0+4,top+12);
+  const ty=y(lerp(4,-26,S.comp.amt));c.setLineDash([4,4]);c.strokeStyle=S.comp.on?'rgba(255,255,255,.45)':'rgba(255,255,255,.15)';c.beginPath();c.moveTo(52,ty);c.lineTo(w-12,ty);c.stroke();c.setLineDash([]);c.fillStyle='#8a8a8a';c.fillText('THRESHOLD',w-78,ty-5);
+  c.fillStyle=AE;c.fillRect(w-10,ty,4,Math.min(60,v.gr*220));
+  const hnd=(x,yy,on)=>{c.beginPath();c.arc(x,yy,5,0,7);c.fillStyle=on?'#fff':'#666';c.fill();c.strokeStyle='#0B0C0E';c.lineWidth=2;c.stroke()};
+  HB.forEach(([k,fc])=>hnd(fc?FX(fc,w):FX(lerp(40,260,S.eqh.lc),w),fc?y((S.eqh[k]-.5)*20*eqA()):y(0),S.eq.on));hnd(FX(7400,w),top+dh,S.deess.on);hnd(w-34,ty,S.comp.on)}
+// ── C ──
+{const mc=$('#macC'),two=(a,b)=>[()=>(S[a].amt+S[b].amt)/2,x=>{S[a].amt=x;S[b].amt=x}];
+ [['Tune',()=>S.pitch.amt,x=>S.pitch.amt=x],['Clean',...two('gate','deess')],['Tone',()=>S.eq.amt,x=>S.eq.amt=x],['Body',...two('comp','warm')],['Wide',...two('chorus','harmony')],['Space',...two('delay','reverb')]].forEach(([n,g,s])=>knob(mc,n,g,s,{big:1}));
+ const sh=$('#sheetC'),b=$('#detBtnC');b.onclick=()=>set(()=>S.sheet=!S.sheet);subs.push(()=>{sh.classList.toggle('open',S.sheet);b.classList.toggle('on',S.sheet)});
+ MODS.forEach(m=>{const r=el('div','srow');dot(r,m.id);r.appendChild(el('span','nm',m.n));const pc=el('span','pc');r.appendChild(pc);sh.appendChild(r);const d=el('div','detail');d.style.display='none';sh.appendChild(d);let made=false;
+  r.onclick=()=>set(()=>S.sel=S.sel===m.id?'':m.id);subs.push(()=>{pc.textContent=Math.round(S[m.id].amt*100)+' %';const o=S.sel===m.id;r.classList.toggle('sel',o);d.style.display=o?'flex':'none';if(o&&!made){made=true;details(d,()=>m.id)}})})}
+function drawC(now){const[c,w,h]=fit($('#cvC'));const g=c.createRadialGradient(w*.7,h*.5,10,w*.7,h*.5,w*.7);g.addColorStop(0,'rgba(154,215,245,.055)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,w,h);
+  ribbon(c,0,14,w-46,h-28,now,{span:6,N:190,big:1,names:1});const v=proc(now);c.fillStyle='rgba(255,255,255,.06)';c.fillRect(w-22,24,3,h-48);c.fillStyle=AE;const mh=(h-48)*Math.min(1,v.l*1.25);c.fillRect(w-22,h-24-mh,3,mh);
+  if(v.gr>.01){c.fillStyle='#fff';c.fillRect(w-15,24,2,Math.min(h-48,v.gr*(h-48)*3))}}
+// ── D ──
+{const sd=$('#stripD');['gate','pitch','deess','eq','comp','warm','chorus','out'].forEach(id=>{const w=el('div');const hh=el('div');hh.style.cssText='display:flex;justify-content:center';dot(hh,id);w.appendChild(hh);amtKnob(w,id);sd.appendChild(w)})}
+const stage=(w,h)=>{const back=lerp(h*.44,26,S.size),sy=h*.66;return{back,sy,sx:w/2,hv:S.harm.map(v=>[w/2+v.pan*w*.32,sy+18-(1-v.lvl)*(sy-back-30)])}};
+dragCv($('#cvD'),(x,y,w,h)=>{const g=stage(w,h);for(let k=0;k<3;k++)if(Math.hypot(x-g.hv[k][0],y-g.hv[k][1])<16)return(X,Y,W,H)=>{const q=stage(W,H);S.harm[k].on=true;S.harm[k].pan=clamp((X-W/2)/(W*.32),-1,1);S.harm[k].lvl=clamp(1-(q.sy+18-Y)/(q.sy-q.back-30),0,1)};
+  if(Math.abs(y-g.back)<10)return(X,Y,W,H)=>S.size=clamp((H*.44-Y)/(H*.44-26),0,1);return null});
+$('#cvD').ondblclick=e=>{const r=e.target.getBoundingClientRect(),g=stage(r.width,r.height);g.hv.forEach((p,k)=>{if(Math.hypot(e.clientX-r.left-p[0],e.clientY-r.top-p[1])<16)set(()=>S.harm[k].on=!S.harm[k].on)})};
+function drawD(now){const[c,w,h]=fit($('#cvD')),g=stage(w,h),v=proc(now),rv=S.reverb.on?S.reverb.amt:0,L=w*.12,R=w*.88,fl=h-18;
+  const wg=c.createLinearGradient(0,g.back,0,fl);wg.addColorStop(0,rgba(AE,.05+.16*rv));wg.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=wg;c.beginPath();c.moveTo(L+40,g.back);c.lineTo(R-40,g.back);c.lineTo(R,fl);c.lineTo(L,fl);c.closePath();c.fill();
+  c.strokeStyle=rgba(AE,.25+.5*rv);c.lineWidth=1.5;c.shadowColor=AE;c.shadowBlur=14*rv;c.beginPath();c.moveTo(L,fl);c.lineTo(L+40,g.back);c.lineTo(R-40,g.back);c.lineTo(R,fl);c.stroke();c.shadowBlur=0;
+  c.font='600 9px Roboto';c.fillStyle='#777';c.fillText('BACK WALL — DRAG: THE ROOM’S SIZE',L+48,g.back-7);c.fillStyle='#555';c.fillText('LISTENER',w/2-24,h-5);
+  c.fillStyle='#fff';c.fillRect(w/2-14,g.back-1,28,3);
+  for(let k=1;k<=3;k++){const r=((now*.55+k/3)%1);c.strokeStyle=rgba(AE,(1-r)*.28*Math.min(1,v.l*2));c.lineWidth=1;c.beginPath();c.ellipse(g.sx,g.sy,r*w*.3,r*w*.3*.55,0,0,7);c.stroke()}
+  if(S.delay.on)for(let k=1;k<=5;k++){const a=S.delay.amt*Math.pow(.62,k-1)*Math.min(1,proc(now-k*.375).l*2.2);const x=g.sx+(k%2?-1:1)*w*.07*k*.8,y=lerp(g.sy,g.back+12,k/5.6);c.fillStyle=rgba(EC,a);c.shadowColor=EC;c.shadowBlur=10;c.beginPath();c.arc(x,y,7-k*.8,0,7);c.fill();c.shadowBlur=0}
+  const ch=S.chorus.on?S.chorus.amt:0;if(ch>.02)[-1,1].forEach(s=>{c.fillStyle=rgba(AE,.35*ch+.05);c.beginPath();c.arc(g.sx+s*(10+ch*46)+Math.sin(now*3+s)*3,g.sy+2,7,0,7);c.fill()});
+  const ha=S.harmony.on?S.harmony.amt:0;g.hv.forEach((p,k)=>{const hv=S.harm[k],a=hv.on?(.25+.75*ha):.0;c.strokeStyle=rgba(HA,hv.on?.25:.12);c.setLineDash([2,4]);c.beginPath();c.moveTo(g.sx,g.sy);c.lineTo(p[0],p[1]);c.stroke();c.setLineDash([]);
+    c.beginPath();c.arc(p[0],p[1],8+3*v.l*hv.lvl*(hv.on?1:0),0,7);if(hv.on){c.fillStyle=rgba(HA,a);c.shadowColor=HA;c.shadowBlur=14*ha;c.fill();c.shadowBlur=0}else{c.strokeStyle='#555';c.stroke()}
+    c.fillStyle=hv.on?'#cfc4ff':'#666';c.font='500 10px "JetBrains Mono"';c.fillText(['+3rd','+5th','+oct'][k],p[0]-12,p[1]-15)});
+  c.fillStyle='#fff';c.shadowColor=AE;c.shadowBlur=22;c.beginPath();c.arc(g.sx,g.sy,10+5*v.l,0,7);c.fill();c.shadowBlur=0;c.fillStyle='#9a9a9a';c.font='600 9px Roboto';c.fillText('VOICE',g.sx-14,g.sy+30)}
+// ── E ──
+{const T=[['Correct',['gate','pitch','deess']],['Shape',['eq','comp','warm']],['Widen',['chorus','harmony']],['Space',['delay','reverb','out']]],tb=$('#tabsE'),pg=$('#pageE');
+ T.forEach((t,i)=>{const b=el('button','tab',t[0]);b.onclick=()=>set(()=>S.tab=i);tb.appendChild(b);subs.push(()=>b.classList.toggle('on',S.tab===i))});let cur=-1;
+ subs.push(()=>{if(cur===S.tab)return;cur=S.tab;pg.innerHTML='';T[cur][1].forEach(id=>{const m=BY[id],p=el('div','panel'),ph=el('div','ph');dot(ph,id);ph.appendChild(el('b','',m.n));ph.appendChild(el('span','meta',m.d));p.appendChild(ph);const ks=el('div','ks');p.appendChild(ks);
+   knob(ks,m.send?'Send':'Amount',()=>S[id].amt,x=>S[id].amt=x,{on:()=>S[id].on});m.p.forEach((q,j)=>knob(ks,q,()=>S[id].p[j],x=>S[id].p[j]=x));pg.appendChild(p)})})}
+function drawE(now){const[c,w,h]=fit($('#cvE')),v=proc(now);c.font='600 9px Roboto';[['IN',v.rawl,'#777'],['REDUCTION',v.gr*3,'#fff'],['OUT',v.l*(.5+S.out.amt*.7),AE]].forEach(([n,x,col],i)=>{const y=10+i*14;c.fillStyle='#666';c.fillText(n,13,y+7);c.fillStyle='rgba(255,255,255,.06)';c.fillRect(84,y,w*.42,6);c.fillStyle=col;c.fillRect(84,y,w*.42*clamp(x,0,1),6)});
+  ribbon(c,w*.55,2,w*.45-8,h-4,now,{span:3.5,N:90})}
+// ── run ──
+const seen=new Set(),io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?seen.add(e.target.id):seen.delete(e.target.id)));['cvA','cvB','cvC','cvD','cvE'].forEach(i=>io.observe($('#'+i)));
+function drawA(now){const[c,w,h]=fit($('#cvA'));ribbon(c,0,6,w,h-12,now,{span:7,N:170,names:0})}
+function frame(ms){const now=ms/1000+3;try{seen.has('cvA')&&drawA(now);seen.has('cvB')&&drawB(now);seen.has('cvC')&&drawC(now);seen.has('cvD')&&drawD(now);seen.has('cvE')&&drawE(now)}catch(e){$('#err').textContent=e.stack;return}requestAnimationFrame(frame)}
+set(()=>{});requestAnimationFrame(frame);
+window.__shot=()=>{const now=7.3;drawA(now);drawB(now);drawC(now);drawD(now);drawE(now)};
+</script>
+</body>
+</html>
