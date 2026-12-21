@@ -10,7 +10,7 @@
 # instrument was added never built it — and, its generated Catalog.cpp unchanged, said "no work to do" (the user's Windows
 # tree, 2026-12-13, after Grand). The unset drops the entry such a tree still holds.
 unset(ARSTRO_INSTRUMENTS CACHE)
-set(ARSTRO_INSTRUMENTS pulsar drumfactory grand trueposition prism entangle venturi)
+set(ARSTRO_INSTRUMENTS pulsar drumfactory grand trueposition prism entangle venturi aether)
 set(ARSTRO_INSTRUMENT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" CACHE INTERNAL "")
 set(ARSTRO_INSTRUMENT_PLUGINS "" CACHE INTERNAL "the instruments' VST3 targets (the editor is attached by apps/solaris/plugins)")
 set(ARSTRO_INSTRUMENT_BUNDLES "" CACHE INTERNAL "")

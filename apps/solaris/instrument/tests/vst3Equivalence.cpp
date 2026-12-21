@@ -342,6 +342,20 @@ int main()
         sc.points = {{6007, t.paramIndex("threshold"), 0.8}, {18001, t.paramIndex("ratio"), 0.1}};
         scene(sc);
     }
+    // Aether (REQ-aether-16): an effect — two tones through the gate, its threshold over them so it works, the threshold
+    // and the range moved off the block's grid (Realtime: the mode is not automated — it changes the latency)
+    {
+        Scene sc;
+        sc.type = "aether";
+        sc.bundle = "ArstroAether";
+        sc.effect = true;
+        const DeviceType &t = *DeviceRegistry::find("aether");
+        for (const auto &p : t.params) sc.values.push_back(p.def);
+        auto set = [&](const char *name, double v) { sc.values[(size_t)t.paramIndex(name)] = v; };
+        set("gate.threshold", -6.0); set("gate.amount", 1.0); set("gate.hold", 5.0); set("gate.release", 40.0);
+        sc.points = {{6007, t.paramIndex("gate.threshold"), 0.3}, {18001, t.paramIndex("gate.range"), 0.9}};
+        scene(sc);
+    }
     // Pulsar (REQ-pulsar-4): the analog voice with its whole rack switched on — a supersaw chord released into the
     // delay and the reverb, the cutoff and the reverb's mix automated off the block's grid
     {

@@ -5076,6 +5076,29 @@ hammers and dampers move, eased; a key pressed previews its note and its string 
 one line; the sheet slides, holds all groups, takes what is under it, shuts; the menu; frames looked at) and plugin
 `test_grands_editor_is_its_face`.
 
+### DR-FX-23 Aether, the device (R-FX-23, 2026-12-21)
+
+`instrument/aether/device/AetherDevice.cpp` (`instrument::aether()`): `mode`, then the gate's eight; readings
+`gate.level`, `gate.gain`; `latency()` = `Aether::latency()` — 0 in Realtime, `kFullBudgetMs` (48 ms) in Full
+(`dsp/Aether.cpp` `setParams`: the pad is the budget less the gate's look-ahead). The gate: `dsp/Gate.cpp` (AE-1a…d).
+A `set dv.mode=…` changes the latency and Solaris re-plans its compensation (`core/service/ServiceTransport.cpp`,
+R-MIX-17) — seen end to end: a voice-like file rendered in Realtime and in Full is identical inside a phrase, and
+the gaps fall 13 dB at the defaults with the threshold at −35. Tests: `instrument_aether` (seven: the levels, the two
+time constants, hold and hysteresis, look-ahead only in Full, off bit-exact and no allocation, each mode's latency to
+the sample, the device whatever the block size), `instrument_integration` (the gate against AE-1c; Full 48 ms late),
+`vst3_equivalence` (the plugin IS the device), `vst3_validate_aether`.
+
+### DR-UI-39 Aether's face (R-UI-39, 2026-12-21)
+
+`instrument/aether/face/AetherEditor.{h,cpp}` behind `AetherAccess`. ONE hit list (`layout()`: the mode's two, eleven
+tiles, the on/off, then the panel's controls — `Kind` Knob with a size, Slider, Fader) read by the painting and the
+gestures; `controlRect(param)`, `tileRect`, `modeRect`, `powerRect`, `pictureRect` for a test. Values through eased
+copies (`mShown`), the mode's highlight and the on/off eased (`modeAt`, `powerLit`), a Full-only control at
+`fullOnlyLit()`; a drag's edits queue and `flush()` from `advance` every 33 ms and on release, where the eased copy is
+SET to the hand's value. The gate's picture keeps 60 readings, one every 50 ms; a stopped song's reading (exactly 0)
+counts as none and the example phrase is drawn. In Solaris: `AetherInSolaris.h`, `DevicePanel::build` / `layout` /
+`readingsH`, `WindowLayer::openDevice` (962 wide, fixed); in the plugin: `AetherInPlugin.h`, `InstrumentEditor`.
+Tests: UI `test_aethers_window_is_its_rack`, plugin `test_aethers_editor_is_its_face`; the "+ Effect" menu lists five.
 ### DR-UI-33 Zoom has no floor and stays at the pointer (R-UI-33, 2026-12-07)
 
 `app/widgets/Timeline.h` `kZoomOutSteps` 40; the Ctrl+wheel case of `Timeline::handleGesture` sets `mZoomAnchored`,

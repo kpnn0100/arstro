@@ -2454,6 +2454,19 @@ a process is the host's (law 12).
   frames though nothing is touched. In the plugin the same face: no menu, no readings, and a key clicked is drawn, not
   heard. **Not built:** a small-screen (touch) layout of it; a bound parameter (a formula) drawn where it plays.
 
+- **R-FX-23 Aether, the vocal chain** ✅ the device, its first module (DR-FX-23) (user request, 2026-12-21: *"now make me
+  Arstro Aether / this will be a filter use for vocal"*; then *"implement gate"*). "+ Effect" offers **Aether** (type
+  `aether`, `instrument/aether/`): one device for a voice, built a module at a time (REQ-aether-15…; skill
+  `arstro.solaris.aether.continue`). Its `mode` is Realtime (no added delay) or Full (one fixed delay, 48 ms, which
+  Solaris compensates as any device's latency — R-MIX-17). Built so far: the Gate.
+- **R-UI-39 Aether's face, the Rack** ✅ so far (DR-UI-39) (the user, 2026-12-21, choosing face A of round 3: *"option A
+  good but box will not work, every knob don't have to be same size, make big, medium, small knob and slider for more
+  diversity and use correctly, some important knob need to be bigger than other, you decide"*; before it: *"make it
+  fixed size, color seperated for each … no unwanted space"*). Aether's window is its face, 960 × 432 (REQ-aether-17):
+  the mode and its delay; eleven tiles in chain order, a hue a module (`Theme.h` `aether::hue`), the unbuilt ones dim
+  and "soon"; the chosen module's panel — picture, controls sized by importance, its Amount fader. A drag sends at
+  most one `set` a frame and stays where it is let go; a control that works only in Full is dim in Realtime and takes
+  no drag; a double-click is the default; the right button the parameter's menu. The same face in its plugin.
 - **R-UI-30 An instrument is arstro's, and lives in one folder** ✅ (DR-UI-30) (user request, 2026-12-04: *"why true
   position and prism have name pulsar, it should belong to arstro … put all instrument and effect inside solaris folder
   under sub folder name instrument"*). **Its name:** our device's window is titled `<Label> by arstro — on <strip>` and

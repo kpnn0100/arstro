@@ -581,6 +581,33 @@ namespace
         pass("Grand's plugin editor is Grand's face, one size; a dial, a microphone and a row of its Details are the host's edits of their parameters (R-UI-38)");
     }
 
+    void test_aethers_editor_is_its_face()
+    {
+        // R-UI-39, REQ-aether-16: Aether's plugin opens on the Rack, at its one size; the big knob dragged up, the mode's
+        // Full button and the on/off switch are the host's edits of their parameters
+        using arstro::solaris_ui::AetherEditor;
+        Rig r("aether");
+        r.settle();
+        AetherEditor *e = r.editor.aether();
+        double w = 0, h = 0;
+        r.editor.preferredSize(w, h);
+        assert(e && w == AetherEditor::kWidth && h == AetherEditor::kHeight && r.editor.fixedSize());
+        const auto &t = *arstro::DeviceRegistry::find("aether");
+        const int thr = t.paramIndex("gate.threshold"), mode = t.paramIndex("mode"), on = t.paramIndex("gate.on");
+        const double ox = e->x.value(), oy = e->y.value();
+        const artboard::Rect k = e->controlRect("gate.threshold");
+        r.dragV(ox + k.x + 0.5 * k.w, oy + k.y + 53.0, oy + k.y + 13.0, 4);
+        r.settle();
+        assert(r.access.value(thr) > -45.0);
+        const artboard::Rect m = e->modeRect(1);
+        r.click(ox + m.x + 0.5 * m.w, oy + m.y + 0.5 * m.h);
+        assert(r.access.value(mode) == 1.0);
+        const artboard::Rect s = e->powerRect();
+        r.click(ox + s.x + 0.5 * s.w, oy + s.y + 0.5 * s.h);
+        assert(r.access.value(on) == 0.0);
+        pass("Aether's plugin editor is the Rack, one size; the big knob, the mode and the on/off switch are the host's edits of their parameters (R-UI-39)");
+    }
+
     void test_venturis_editor_is_its_face()
     {
         // R-UI-32, REQ-venturi-7: Venturi's plugin opens on Venturi's face, at its one size; a knob dragged up and the
@@ -775,6 +802,7 @@ int main()
     test_prisms_editor_is_its_face();
     test_entangles_editor_is_its_face();
     test_venturis_editor_is_its_face();
+    test_aethers_editor_is_its_face();
     test_grands_editor_is_its_face();
     test_drum_factorys_list_shows_a_kind_at_a_time();
     test_pulsars_editor_is_the_machine();

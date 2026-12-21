@@ -17,6 +17,7 @@
 #include "prism/face/PrismEditor.h"
 #include "entangle/face/EntangleEditor.h"
 #include "venturi/face/VenturiEditor.h"
+#include "aether/face/AetherEditor.h"
 #include "grand/face/GrandEditor.h"
 #include "pulsar/face/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
@@ -722,6 +723,126 @@ static void test_grands_window_is_its_face()
     r.settle();
     assert(get("pedal.sustain") < 0.8);
     pass("Grand (R-UI-38): its window its face, Night — the keys over six dials, no readings band; a dial dragged is `set` lines, a double-click its default; the strike point moves the hammers and the pedal lifts the dampers, eased; a key pressed is a note preview and its string burns; a microphone dragged is its two values in one line; Details slides a sheet of every value over the right, takes what is under it, and shuts");
+}
+
+static void test_aethers_window_is_its_rack()
+{
+    // R-UI-39 (user, 2026-12-21: "option A good but box will not work … make big, medium, small knob and slider"; "implement
+    // gate"): Aether's window is the Rack at its one size — the mode's two buttons, the eleven tiles in chain order (only
+    // the Gate built: the others take no click), the Gate's panel: Threshold the BIG knob, three medium, two sliders, the
+    // Amount fader. A knob dragged is `set` lines (at most one a frame) and stays where it was let go; Full is one `set`,
+    // the bar's delay reads 48 ms and Look-ahead wakes, eased; the on/off switch; a double-click the default; the menu.
+    using arstro::solaris_ui::AetherEditor;
+    sltest::Rig r("ui-aether", 1440, 900);
+    r.cmd("project new " + r.song("Vocal") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");      // ch_2
+    r.cmd("device add ch_2 --type aether");
+    r.settle();
+    std::string dv;
+    for (const auto &s : r.svc->model().strips)
+        if (s.id == "ch_2")
+            for (const auto &x : s.devices)
+                if (x.type == "aether") dv = x.id;
+    assert(!dv.empty());
+    auto &wl = r.app->project().windows();
+    wl.openDevice(dv);
+    r.settle();
+    auto *p = wl.devicePanel(dv);
+    AetherEditor *e = p ? p->aether() : nullptr;
+    assert(e && wl.window("dev:" + dv)->width.value() == AetherEditor::kWidth + 2.0);
+    assert(wl.window("dev:" + dv)->title() == "Aether by arstro \xE2\x80\x94 on Pulsar");
+    assert(p->readingsH() == 0.0 && e->y.value() == p->headerH());
+    auto get = [&](const std::string &param) {
+        for (const auto &s : r.svc->model().strips)
+            for (const auto &x : s.devices)
+                if (x.id == dv)
+                    for (const auto &pm : x.params)
+                        if (pm.name == param) return pm.value;
+        return -99.0;
+    };
+    // the Rack: bar, tiles in one row inside the face, the panel under them; sizes by importance
+    assert(e->modeRect(0).bottom() <= e->tileRect(0).y && e->tileRect(0).y == e->tileRect(10).y && e->tileRect(10).right() <= AetherEditor::kWidth &&
+           e->tileRect(0).bottom() <= e->powerRect().y && e->powerRect().bottom() <= e->pictureRect().y && e->pictureRect().bottom() <= AetherEditor::kHeight);
+    const artboard::Rect thr = e->controlRect("gate.threshold"), att = e->controlRect("gate.attack"), amt = e->controlRect("gate.amount");
+    assert(thr.w > att.w && amt.right() <= AetherEditor::kWidth && amt.h > amt.w && e->controlRect("gate.range").w > 3.0 * e->controlRect("gate.range").h);
+    for (const auto &h : e->hits()) assert(h.rect.x >= 0.0 && h.rect.right() <= AetherEditor::kWidth && h.rect.bottom() <= AetherEditor::kHeight);
+    assert(AetherEditor::built(AetherEditor::Gate) && e->selected() == AetherEditor::Gate && e->latencyText() == "0 ms");
+    r.write(r.dir + "/aether.png");
+    // a tile not built yet takes no click: the Gate stays chosen, nothing is sent
+    size_t n0 = r.sent.size();
+    for (int m = 1; m < AetherEditor::kModules; ++m)
+        if (!AetherEditor::built(m)) { r.click(world(*e, e->tileRect(m))); r.settle(); assert(e->selected() == AetherEditor::Gate && r.sent.size() == n0); }
+    // the big knob dragged up: a higher threshold; `set` lines, fewer than the pointer's steps (one a frame at most); it
+    // stays where the pointer let go — no ease back
+    const artboard::Rect k = world(*e, thr);
+    n0 = r.sent.size();
+    r.drag(cx(k), k.y + 53.0, cx(k), k.y + 53.0 - 60.0, 12, false);
+    const double held = e->shown("gate.threshold");
+    r.drag(cx(k), k.y + 53.0 - 60.0, cx(k), k.y + 53.0 - 60.0, 1);
+    size_t lines = 0;
+    for (size_t i = n0; i < r.sent.size(); ++i) lines += contains(r.sent[i], "set " + dv + ".gate.threshold=") ? 1 : 0;
+    assert(lines >= 1 && lines <= 13 && held > -45.0 + 15.0);
+    r.frame();
+    assert(std::fabs(e->shown("gate.threshold") - held) < 1e-9);
+    r.settle();
+    assert(std::fabs(get("gate.threshold") - held) < 1e-6 && std::fabs(e->shown("gate.threshold") - held) < 1e-9);
+    // a shell's value eases there
+    r.cmd("set " + dv + ".gate.threshold=-60");
+    r.frame();
+    r.frame();
+    const double mid = e->shown("gate.threshold");
+    assert(mid > -60.0 && mid < held);
+    r.settle();
+    assert(std::fabs(e->shown("gate.threshold") + 60.0) < 1e-9);
+    // Look-ahead is Full only: in Realtime it is dim and takes no drag
+    const artboard::Rect la = world(*e, e->controlRect("gate.lookahead"));
+    n0 = r.sent.size();
+    r.drag(la.x + 20.0, la.y + 32.0, la.x + 120.0, la.y + 32.0, 4);
+    r.settle();
+    assert(r.sent.size() == n0 && get("gate.lookahead") == 3.0 && e->fullOnlyLit() == 0.35);
+    // Full: ONE `set`; the highlight slides, Look-ahead wakes, eased; the bar's delay is the engine's 48 ms
+    r.click(world(*e, e->modeRect(1)));
+    r.frame();
+    r.frame();
+    assert(get("mode") == 1.0 && r.sent.back() == "set " + dv + ".mode=1" && e->modeAt() > 0.0 && e->modeAt() < 1.0);
+    r.settle();
+    assert(e->modeAt() == 1.0 && e->fullOnlyLit() == 1.0 && e->latencyText() == "48 ms");
+    r.drag(la.x + 20.0, la.y + 32.0, la.x + 120.0, la.y + 32.0, 4);
+    r.settle();
+    assert(get("gate.lookahead") > 3.0);
+    // a slider (Range) dragged left: a deeper range; the Amount fader dragged up: more
+    const artboard::Rect rg = world(*e, e->controlRect("gate.range"));
+    r.drag(rg.x + 0.6 * rg.w, rg.y + 32.0, rg.x + 0.6 * rg.w - 80.0, rg.y + 32.0, 4);
+    const artboard::Rect am = world(*e, amt);
+    r.drag(cx(am), cy(am), cx(am), cy(am) - 40.0, 4);
+    r.settle();
+    assert(get("gate.range") < -24.0 && get("gate.amount") > 0.6);
+    r.write(r.dir + "/aether-full.png");
+    // the on/off switch: off, eased; a double-click on a knob: its default; the right button: the parameter's menu
+    r.click(world(*e, e->powerRect()));
+    r.frame();
+    r.frame();
+    assert(get("gate.on") == 0.0 && e->powerLit() > 0.0 && e->powerLit() < 1.0);
+    r.settle();
+    assert(e->powerLit() == 0.0);
+    r.write(r.dir + "/aether-off.png");
+    r.click(world(*e, e->powerRect()));
+    const artboard::Rect ak = world(*e, att);
+    r.drag(cx(ak), ak.y + 53.0, cx(ak), ak.y + 13.0, 4);
+    r.settle();
+    assert(get("gate.attack") > 1.5 && get("gate.on") == 1.0);
+    r.click(cx(ak), ak.y + 53.0);
+    r.click(cx(ak), ak.y + 53.0);
+    r.settle();
+    assert(std::fabs(get("gate.attack") - 1.0) < 1e-9);
+    r.click(cx(ak), ak.y + 53.0, 2);
+    r.settle();
+    bool automation = false;
+    for (int i = 0; i < r.app->menu().itemCount(); ++i) automation |= r.app->menu().item(i).label == "Create Automation";
+    assert(r.app->menu().isOpen() && automation);
+    r.click(5.0, 890.0);
+    r.settle();
+    pass("Aether (R-UI-39): its window the Rack, one size, no readings band; eleven tiles, the unbuilt take no click; the big knob dragged is `set` lines (one a frame at most) and stays put; a shell's value eases; Look-ahead is Full only; Full is one `set`, the delay reads 48 ms; a slider, the fader, the on/off switch, a double-click, the menu");
 }
 
 static void test_venturis_window_is_its_face()
@@ -2079,7 +2200,7 @@ static void test_mixer_matrix_effects_and_device_panel()
     // + Effect with nothing scanned: our own effects alone (R-INST-16 amended: True Position, R-UI-28; Prism, R-FX-20)
     r.click(world(r.app->project().dock(), r.app->project().dock().chipRect("ch_2", r.app->project().dock().chipSlots("ch_2") - 1)));
     r.settle();
-    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 4 && r.app->menu().item(0).label == "True Position" && r.app->menu().item(0).enabled &&
+    assert(r.app->menu().isOpen() && r.app->menu().itemCount() == 5 && r.app->menu().item(4).label == "Aether" && r.app->menu().item(0).label == "True Position" && r.app->menu().item(0).enabled &&
            r.app->menu().item(1).label == "Prism" && r.app->menu().item(1).enabled && r.app->menu().item(2).label == "Entangle" && r.app->menu().item(3).label == "Venturi");
     r.click(5.0, 790.0);
     r.settle();
@@ -8617,7 +8738,7 @@ static void test_the_table_has_every_word_the_window_says()
     // N_ — is a line of lang/vi.strings, and every line of it is one the code still says; the table and the code
     // cannot drift apart (as the API document cannot)
     std::set<std::string> code;
-    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face", "../instrument/venturi/face", "../instrument/grand/face"}) // R-UI-30: the instruments' words too
+    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face", "../instrument/venturi/face", "../instrument/grand/face", "../instrument/aether/face"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string ext = e.path().extension().string();
@@ -9370,7 +9491,7 @@ static void test_small_things_the_frames_showed()
         if (d.text == "Recent songs") heading = std::fabs(d.x - world(r.app->home(), artboard::Rect{r.app->home().headingTextLeft(), 0, 0, 0}).x) < 0.5; // after its clock (R-FAM-7)
     assert(heading);
     // no widget draws a raw hex: every colour is a token (Theme.h names the app's own)
-    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face", "../instrument/venturi/face", "../instrument/grand/face"}) // R-UI-30: the instruments' words too
+    for (const char *sub : {"", "widgets", "../instrument/pulsar/face", "../instrument/drumfactory/face", "../instrument/trueposition/face", "../instrument/prism/face", "../instrument/entangle/face", "../instrument/venturi/face", "../instrument/grand/face", "../instrument/aether/face"}) // R-UI-30: the instruments' words too
         for (const auto &e : std::filesystem::directory_iterator(std::filesystem::path(SOLARIS_APP_SOURCE_DIR) / sub))
         {
             const std::string name = e.path().filename().string(), ext = e.path().extension().string();
@@ -10244,6 +10365,7 @@ int main(int argc, char **argv)
     RUN(test_prisms_window_is_its_face);
     RUN(test_entangles_window_is_its_face);
     RUN(test_venturis_window_is_its_face);
+    RUN(test_aethers_window_is_its_rack);
     RUN(test_grands_window_is_its_face);
     RUN(test_zoom_stays_at_the_pointer_and_has_no_floor);
     RUN(test_the_view_slides_at_the_edge);

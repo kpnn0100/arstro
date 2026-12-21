@@ -51,6 +51,8 @@ namespace solaris_ui
     class SolarisEntangleAccess;
     class VenturiEditor;
     class SolarisVenturiAccess;
+    class AetherEditor;
+    class SolarisAetherAccess;
     class GrandEditor;
     class SolarisGrandAccess;
     class SolarisDrumAccess;
@@ -158,6 +160,7 @@ namespace solaris_ui
         GrandEditor *grand() const { return mGrand.get(); }              // R-UI-38: Grand's face, likewise
         bool wantsFrames() const;                                        // R-UI-38: a face still moving (a struck string fading)
         VenturiEditor *venturi() const { return mVenturi.get(); }        // R-UI-32: Venturi's face, likewise
+        AetherEditor *aether() const { return mAether.get(); }           // R-UI-39: Aether's face, likewise
         std::function<double()> idsAmount;                      // View › Show IDs, eased by the screen (R-UI-11)
         double idsShown() const { return idsAmount ? idsAmount() : 0.0; }
 
@@ -173,6 +176,7 @@ namespace solaris_ui
         friend class SolarisPrismAccess;
         friend class SolarisEntangleAccess;
         friend class SolarisVenturiAccess;
+        friend class SolarisAetherAccess;
         friend class SolarisGrandAccess;
         friend class SolarisPulsarHost;
         const solaris::DeviceModel *model() const;
@@ -197,6 +201,8 @@ namespace solaris_ui
         std::shared_ptr<SolarisEntangleAccess> mEntangleAccess;
         std::shared_ptr<VenturiEditor> mVenturi; // R-UI-32
         std::shared_ptr<SolarisVenturiAccess> mVenturiAccess;
+        std::shared_ptr<AetherEditor> mAether; // R-UI-39
+        std::shared_ptr<SolarisAetherAccess> mAetherAccess;
         std::shared_ptr<GrandEditor> mGrand; // R-UI-38
         std::shared_ptr<SolarisGrandAccess> mGrandAccess;
         std::shared_ptr<SolarisPulsarHost> mPulsarHost; // R-UI-25

@@ -184,6 +184,32 @@ static void renderEntangle(double decay, std::vector<double> &L, std::vector<dou
     R.assign(r.begin(), r.end());
 }
 
+// REQ-aether-15: the gate, measured — 0.25 s of silence, then a 1 kHz sine 0.5 s at −20 dBFS, 1 s at −60, 0.5 s at −20,
+// through the catalog's "aether" (its defaults: threshold −45, range −24, amount 0.6); `mode` 0 Realtime, 1 Full
+static void renderAether(double mode, std::vector<double> &L, std::vector<double> &R)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("aether");
+    d->setParam("mode", mode);
+    const size_t q = kSampleRate / 4;
+    std::vector<Sample> l(9 * q), r;
+    for (size_t i = 0; i < l.size(); ++i)
+    {
+        const double db = i < q ? -200.0 : i < 3 * q ? -20.0 : i < 7 * q ? -60.0 : -20.0;
+        l[i] = std::pow(10.0, db / 20.0) * std::sin(2.0 * M_PI * 1000.0 * (double)i / kSampleRate);
+    }
+    r = l;
+    for (size_t pos = 0; pos < l.size(); pos += 128)
+    {
+        const int n = (int)std::min<size_t>(128, l.size() - pos);
+        Sample *io[2] = {l.data() + pos, r.data() + pos};
+        d->process(io, 2, n);
+    }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+
 // REQ-venturi-1: the static curve, measured — a sine in steps through the catalog's "venturi"
 static void renderVenturi(double ratio, std::vector<double> &L, std::vector<double> &R)
 {
@@ -232,13 +258,14 @@ int main(int argc, char **argv)
     }
     const std::string scenario = argv[1], out = argv[2];
     const double arg = argc > 3 ? std::atof(argv[3]) : 0.0;
-    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand")
+    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether")
     {
         std::vector<double> L, R;
         if (scenario == "prism") renderPrism(arg, L, R);
         else if (scenario == "trueposition") renderTruePosition(arg, L, R);
         else if (scenario == "venturi") renderVenturi(arg, L, R);
         else if (scenario == "grand") renderGrand(arg, L, R);
+        else if (scenario == "aether") renderAether(arg, L, R);
         else renderEntangle(arg, L, R);
         writeWavStereo16(out, L, R, kSampleRate);
         return 0;

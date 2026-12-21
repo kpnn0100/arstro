@@ -17,6 +17,12 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-21 (Aether, item 1 of 12: the Gate).** `[x]` the instrument folder, the chain and its two modes (Realtime 0,
+Full 48 ms — compensated), the Gate (REQ-aether-15, measured), the Rack face at 960 × 432 with ten tiles "soon"
+(R-UI-39), "+ Effect" › Aether (R-FX-23), `ArstroAether.vst3`. `[!]` unseen and unheard by the user; no live window, no
+real voice; the plugin's latency in a real host not checked. NEXT for Aether is the user's word on the Gate, then
+Tune — `arstro.solaris.aether.continue`.
+
 **2026-12-21 (the input, made easy).** `[x]` an input line's lane is its TRACK (R-LANE-3 amended): the take lands on
 it, its header has the arm ring, a device combo, Rename…, Delete Input (R-REC-3). `[x]` a header clicked chooses the
 line R records — `transport record --strip` (R-REC-4). `[x]` the take is pre-effect, pre-fader — measured. `[x]` a

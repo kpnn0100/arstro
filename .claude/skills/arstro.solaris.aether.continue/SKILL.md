@@ -34,7 +34,7 @@ States: 📋 to do · 🔨 building · 🧪 built — awaiting the user's check 
 
 | # | item | state | commit | the user's words / notes |
 |---|---|---|---|---|
-| 1 | **Gate** + the foundation (folder, device, chain, Rack face shell, mode switch, Solaris, VST3, tests, skill) | 📋 | | |
+| 1 | **Gate** + the foundation (folder, device, chain, Rack face shell, mode switch, Solaris, VST3, tests, skill) | 🧪 2026-12-21 | (the commit "aether: the Gate…") | built and measured; unseen, unheard. Ask: does the Gate stay (my addition)? |
 | 2 | **Tune** (pitch correction; key, scale, custom notes) — needs a pitch shifter block in the DSP library first | 📋 | | |
 | 3 | **De-ess** | 📋 | | |
 | 4 | **EQ** | 📋 | | |
@@ -104,7 +104,7 @@ Add `aether` to `ARSTRO_INSTRUMENTS` (`apps/solaris/instrument/CMakeLists.txt`) 
   `tune.pitch`, `tune.target`, …); the face keeps its own short history of them for a moving trace. A picture with no
   reading draws from the parameter values (curves) as the page does.
 - **Nothing allocates after warm-up; the same samples whatever the block size** (128 vs 77) — tests for both, always.
-- **The face** — one fixed size, **960 × 426** (as the page). Top bar: Realtime / Full, the latency in ms (from the
+- **The face** — one fixed size, **960 × 432** (the page's rows add up to that; 426 was a miscount). HOW IT GROWS: in `face/AetherEditor.cpp` set the module's `kBuilt`, add its parameters to `kAll`, lay its panel out in `layout()` per selected module (today the Gate's is the only one — make `layout()` switch on `mSelected` and call it when a tile is clicked), give it a picture and a tile readout, a head line, and `valueText` cases. Top bar: Realtime / Full, the latency in ms (from the
   device), Tune's key + scale. The tile row shows all eleven modules from item 1: built ones live; the ones not built
   yet dim with "soon", not clickable (the layout never changes). Below: the selected module's panel laid out from
   `LAY`, its picture at left, its Amount / Send fader at right. Hues in `apps/solaris/app/Theme.h`, namespace

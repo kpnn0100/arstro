@@ -1439,3 +1439,21 @@ A compressor: a soft-kneed curve on the louder channel's level (peak or RMS), or
 | `detector` | peak · rms | peak |
 
 Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `reduction` (dB) · `level` (dB)
+
+### `aether` — Aether (effect)
+
+A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases.
+
+| parameter | range | default |
+|---|---|---|
+| `mode` | realtime · full | realtime |
+| `gate.on` | off · on | on |
+| `gate.amount` | 0.0 … 1.0 | 0.6 |
+| `gate.threshold` | -80.0 … 0.0 dB | -45.0 dB |
+| `gate.range` | -60.0 … 0.0 dB | -24.0 dB |
+| `gate.attack` | 0.1 … 50.0 ms | 1.0 ms |
+| `gate.hold` | 0.0 … 500.0 ms | 60.0 ms |
+| `gate.release` | 10.0 … 1000.0 ms | 150.0 ms |
+| `gate.lookahead` | 0.0 … 10.0 ms | 3.0 ms |
+
+Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB)

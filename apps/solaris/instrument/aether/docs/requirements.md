@@ -4,8 +4,11 @@ Source: user request, 2026-12-21 — *"now make me Arstro Aether / this will be 
 - de es / - pitch correction / - eq / - compressor / - chorus / - harmony (like pitch correction but in send) / - delay /
 - reverb / add more if needed / propose the design first, give me 5 option"*.
 
-**State: designing — face A (Rack) chosen; awaiting the word to build.** The current round is [`design-options-4.html`](design-options-4.html) (a sketch — no sound); rounds 1–2 were [`design-options.html`](design-options.html). Nothing is
-built, and nothing is to be built, until the user picks a face. The lines below are a DRAFT, to be fixed with that choice.
+**State: building, one module at a time** (skill `arstro.solaris.aether.continue` holds what is left). Built: the
+foundation and the **Gate** (REQ-aether-15…17, 2026-12-21) — awaiting the user's check. The face is the Rack of
+[`design-options-4.html`](design-options-4.html); rounds 1–3 ([`design-options.html`](design-options.html),
+[`design-options-3.html`](design-options-3.html)) are history. REQ-aether-1…14 are the design; a line is "as built" only
+where it says so.
 
 - **REQ-aether-1** **One device for a voice.** "Aether by arstro" (type `aether`, an Effect): everything between the
   microphone and the mix, in one device, every value a parameter.
@@ -65,3 +68,29 @@ you decide"*. **The user chose face A, the Rack.** Round 4 is [`design-options-4
 
 Open, on the page: which additions stay; a "Live" low-latency mode for singing through it; a fixed or a draggable order;
 one device or a rack of small ones.
+
+Sixth request, 2026-12-21 — *"write skill to implement it arstro.solaris.aether.continue, everytime i invoke this skill
+you know what to implement left, and how to implement it, each item one, i need to check each item start with gate"*,
+then *"implement gate"*. Built, module by module; each waits for the user's word.
+
+- **REQ-aether-15** **The Gate** — AS BUILT (`dsp/Gate`, math `dsp/README.md` AE-1). Closes the microphone between
+  phrases. Parameters `gate.on`, `gate.amount` (0…1, 0.6: the share of the range), `gate.threshold` (−80…0 dB, −45),
+  `gate.range` (−60…0 dB, −24), `gate.attack` (0.1…50 ms, 1), `gate.hold` (0…500 ms, 60), `gate.release`
+  (10…1000 ms, 150), `gate.lookahead` (0…10 ms, 3; Full only). It opens at the threshold and closes 3 dB under it
+  (so a fading note does not chatter), after `hold`; the gain glides in dB (63 % after attack / release) to
+  `range × amount`. In Full the sound is delayed by the look-ahead and the detector is not, so the gate is open when
+  the phrase arrives. Off: the sound untouched, bit for bit. Readings `gate.level`, `gate.gain` (dB). (The gate was
+  Claude's addition to the user's list — theirs to keep or drop.)
+- **REQ-aether-16** **The device, its two modes, its plugin** — AS BUILT. Type `aether`, an Effect, "Aether by arstro";
+  `mode` (realtime | full) first, then each module's parameters `<module>.<control>`, only ever APPENDED as modules
+  arrive. **Realtime adds no delay** (with the gate alone: 0 samples). **Full is late by one fixed budget, 48 ms**
+  (`Aether::kFullBudgetMs`; AE-0b) whatever the modules use of it, reported as the device's latency — Solaris
+  compensates it (a render in Full lines up with one in Realtime to the sample). `ArstroAether.vst3`, category
+  Fx|Vocals, ids A2452B34-A82E40B9-9404CE75-E4F63A5A / 186219B7-4FD04726-877BF67D-F8417888 (FROZEN).
+- **REQ-aether-17** **The Rack, as built so far** (REQ-aether-13, -14; Solaris R-UI-39). One size, **960 × 432** (the
+  page's rows add up to 432, not the 426 first written). The bar: Realtime | Full and the delay that mode costs. The
+  eleven tiles in chain order, each in its hue; a module not built yet is dim, says "soon" and takes no click, so the
+  row never changes. The Gate's panel as `LAY.gate`: its picture (the level's history against the threshold, from the
+  readings while the song plays; an example phrase when there is nothing to read), "Opens at" — Threshold the BIG
+  knob, Look-ahead a slider (dim and "Full only" in Realtime); "Envelope" — Attack, Hold, Release medium knobs, Range
+  a slider; Amount the fader at the right edge. Not built yet: the key and scale in the bar (Tune's).

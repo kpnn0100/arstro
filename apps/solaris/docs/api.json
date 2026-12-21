@@ -14252,6 +14252,116 @@
           "unit": "dB"
         }
       ]
+    },
+    {
+      "type": "aether",
+      "label": "Aether",
+      "kind": "effect",
+      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases.",
+      "params": [
+        {
+          "name": "mode",
+          "label": "Mode",
+          "unit": "",
+          "choices": [
+            "realtime",
+            "full"
+          ],
+          "default": "realtime"
+        },
+        {
+          "name": "gate.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "gate.amount",
+          "label": "Amount",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.6,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "gate.threshold",
+          "label": "Threshold",
+          "unit": "dB",
+          "min": -80.0,
+          "max": 0.0,
+          "default": -45.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "gate.range",
+          "label": "Range",
+          "unit": "dB",
+          "min": -60.0,
+          "max": 0.0,
+          "default": -24.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "gate.attack",
+          "label": "Attack",
+          "unit": "ms",
+          "min": 0.1,
+          "max": 50.0,
+          "default": 1.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "gate.hold",
+          "label": "Hold",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 500.0,
+          "default": 60.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "gate.release",
+          "label": "Release",
+          "unit": "ms",
+          "min": 10.0,
+          "max": 1000.0,
+          "default": 150.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "gate.lookahead",
+          "label": "Look-ahead",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 10.0,
+          "default": 3.0,
+          "integer": false,
+          "log": false
+        }
+      ],
+      "readings": [
+        {
+          "name": "gate.level",
+          "label": "Gate level",
+          "unit": "dB"
+        },
+        {
+          "name": "gate.gain",
+          "label": "Gate gain",
+          "unit": "dB"
+        }
+      ]
     }
   ],
   "notation": {

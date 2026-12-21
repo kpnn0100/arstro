@@ -11,6 +11,7 @@
 #include "prism/face/PrismInPlugin.h"
 #include "entangle/face/EntangleInPlugin.h"
 #include "venturi/face/VenturiInPlugin.h"
+#include "aether/face/AetherInPlugin.h"
 #include "grand/face/GrandInPlugin.h"
 
 namespace arstro
@@ -69,6 +70,14 @@ namespace solaris_ui
             mPanel->visible = false;
             mRoot->addChild(mGrand);
         }
+        if (type.name == "aether")
+        {
+            // R-UI-39: Aether's face, in the panel's place
+            mAetherAccess = std::make_unique<PluginAetherAccess>(type, access);
+            mAether = std::make_shared<AetherEditor>(*mAetherAccess);
+            mPanel->visible = false;
+            mRoot->addChild(mAether);
+        }
         if (type.name == "venturi")
         {
             // R-UI-32: Venturi's face, in the panel's place
@@ -103,6 +112,7 @@ namespace solaris_ui
         if (mPrism) { w = PrismEditor::kWidth; h = PrismEditor::kHeight; return; }                  // R-UI-29: one size
         if (mGrand) { w = GrandEditor::kWidth; h = GrandEditor::kHeight; return; }                  // R-UI-38: one size
         if (mVenturi) { w = VenturiEditor::kWidth; h = VenturiEditor::kHeight; return; }           // R-UI-32: one size
+        if (mAether) { w = AetherEditor::kWidth; h = AetherEditor::kHeight; return; }              // R-UI-39: one size
         if (mEntangle) { w = EntangleEditor::kWidth; h = EntangleEditor::kHeight; return; }         // R-UI-31: one size
         if (mDrum) { w = DrumFactoryEditor::kWidth; h = DrumFactoryEditor::kHeight; return; } // a designed face: one size
         mPanel->advance(0.0); // built from the model the constructor bound
@@ -117,7 +127,7 @@ namespace solaris_ui
         h = kHeight;
     }
 
-    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPosition != nullptr || mPrism != nullptr || mEntangle != nullptr || mVenturi != nullptr || mGrand != nullptr || mPanel->bare; }
+    bool InstrumentEditor::fixedSize() const { return mDrum != nullptr || mPosition != nullptr || mPrism != nullptr || mEntangle != nullptr || mVenturi != nullptr || mGrand != nullptr || mAether != nullptr || mPanel->bare; }
 
     void InstrumentEditor::setSize(double w, double h)
     {
@@ -369,6 +379,11 @@ namespace solaris_ui
         {
             mGrand->x.set(std::max(0.0, std::floor((mW - GrandEditor::kWidth) * 0.5)));
             mGrand->y.set(std::max(0.0, std::floor((mH - GrandEditor::kHeight) * 0.5)));
+        }
+        if (mAether)
+        {
+            mAether->x.set(std::max(0.0, std::floor((mW - AetherEditor::kWidth) * 0.5)));
+            mAether->y.set(std::max(0.0, std::floor((mH - AetherEditor::kHeight) * 0.5)));
         }
         if (mVenturi)
         {

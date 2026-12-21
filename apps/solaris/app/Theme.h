@@ -225,5 +225,25 @@ namespace solaris_ui
         inline artboard::Color shade(double a) { return artboard::Color{0.0, 0.0, 0.0, a}; }
         inline artboard::Color sheet() { artboard::Color c = artboard::Color::hex(0x0A0A0A); c.a = 0.92; return c; } // Details: the picture still seen through it
     }
+
+    // Aether's face (R-UI-39) — the Rack the user chose, and their words for it: "color seperated for each … so that user
+    // can immediately clock in what they want". A domain adaptation, meaning only: ONE hue a module, the same wherever
+    // that module is drawn (its tile, its panel's head, its knobs' arcs, its picture), so a module is found by colour
+    // before its name is read. Chain order: the dynamics warm, the sends cool-to-pink, the output plain. Nothing outside
+    // that face uses them.
+    namespace aether
+    {
+        inline artboard::Color hue(int module) // gate, tune, de-ess, eq, compress, warmth, chorus, harmony, delay, reverb, output
+        {
+            static const unsigned c[11] = {0x8FA6BF, 0x56C7F7, 0xF2D35A, 0x7ED98C, 0xF7A353, 0xF2766B, 0x45D0C2, 0xB9A2FF, 0x6E9BFF, 0xE88BD0, 0xE2E2E2};
+            return artboard::Color::hex(c[module < 0 ? 0 : module > 10 ? 10 : module]);
+        }
+        inline artboard::Color a(artboard::Color c, double alpha) { c.a *= alpha; return c; }
+        inline artboard::Color well() { return artboard::Color::hex(0x0B0C0E); }   // a picture's ground
+        inline artboard::Color track() { return artboard::Color::hex(0x2E2E2E); }  // a slider's, a fader's, a dial's unlit run
+        inline artboard::Color thumb() { return artboard::Color::hex(0xFFFFFF); }
+        inline artboard::Color ink() { return artboard::Color::hex(0x0B0C0E); }    // a word on a lit button
+        inline artboard::Color mode() { return artboard::Color::hex(0x9AD7F5); }   // the lit mode: the air's own pale blue
+    }
 }
 }

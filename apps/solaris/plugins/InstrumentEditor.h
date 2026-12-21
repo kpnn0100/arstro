@@ -23,6 +23,7 @@
 #include "prism/face/PrismEditor.h"
 #include "entangle/face/EntangleEditor.h"
 #include "venturi/face/VenturiEditor.h"
+#include "aether/face/AetherEditor.h"
 #include "grand/face/GrandEditor.h"
 #include "input/GestureRecognizer.h"
 #include "device/Device.h"
@@ -130,6 +131,7 @@ namespace solaris_ui
         EntangleEditor *entangle() { return mEntangle.get(); }     // R-UI-31: Entangle's face
         GrandEditor *grand() { return mGrand.get(); }              // R-UI-38: Grand's face
         VenturiEditor *venturi() { return mVenturi.get(); }        // R-UI-32: Venturi's face
+        AetherEditor *aether() { return mAether.get(); }           // R-UI-39: Aether's face
         const solaris::AppModel &model() const { return mModel; }
         const DeviceType &type() const { return mType; }
 
@@ -153,6 +155,8 @@ namespace solaris_ui
         std::shared_ptr<EntangleEditor> mEntangle;
         std::unique_ptr<VenturiAccess> mVenturiAccess;
         std::shared_ptr<VenturiEditor> mVenturi;
+        std::unique_ptr<AetherAccess> mAetherAccess;
+        std::shared_ptr<AetherEditor> mAether;
         std::unique_ptr<GrandAccess> mGrandAccess;
         std::shared_ptr<GrandEditor> mGrand;
         artboard::GestureRecognizer mRecognizer;

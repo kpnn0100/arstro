@@ -7,6 +7,7 @@
 #include "prism/face/PrismEditor.h"
 #include "entangle/face/EntangleEditor.h"
 #include "venturi/face/VenturiEditor.h"
+#include "aether/face/AetherEditor.h"
 #include "grand/face/GrandEditor.h"
 #include "DevicePanel.h"
 #include "PianoRoll.h"
@@ -246,7 +247,7 @@ namespace solaris_ui
             panel->readSpectrum = [this](const std::string &d, float *db, int points) { return deviceSpectrum && deviceSpectrum(d, db, points); };
             panel->bind(mModel, mInteracting);
             // an instrument's window opens wide enough for its face's modules, three a row (R-UI-12); an effect's list is narrow
-            bool instrument = false, machine = false, drum = false, position = false, prism = false, entangle = false, venturi = false, grand = false;
+            bool instrument = false, machine = false, drum = false, position = false, prism = false, entangle = false, venturi = false, grand = false, aether = false;
             for (const auto &s : mModel.strips)
                 for (const auto &d : s.devices)
                     if (d.id == dv)
@@ -259,8 +260,10 @@ namespace solaris_ui
                         entangle = d.type == "entangle" && panel->analogFace;        // R-UI-31: likewise
                         venturi = d.type == "venturi" && panel->analogFace;          // R-UI-32: likewise
                         grand = d.type == "grand" && panel->analogFace;              // R-UI-38: likewise
+                        aether = d.type == "aether" && panel->analogFace;            // R-UI-39: likewise
                     }
-            w = grand ? &place(std::make_shared<FloatWindow>(key, panel), GrandEditor::kWidth + 2.0, GrandEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
+            w = aether ? &place(std::make_shared<FloatWindow>(key, panel), AetherEditor::kWidth + 2.0, AetherEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
+              : grand ? &place(std::make_shared<FloatWindow>(key, panel), GrandEditor::kWidth + 2.0, GrandEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
               : venturi ? &place(std::make_shared<FloatWindow>(key, panel), VenturiEditor::kWidth + 2.0, VenturiEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
               : entangle ? &place(std::make_shared<FloatWindow>(key, panel), EntangleEditor::kWidth + 2.0, EntangleEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
               : prism ? &place(std::make_shared<FloatWindow>(key, panel), PrismEditor::kWidth + 2.0, PrismEditor::kHeight + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0)
@@ -269,7 +272,7 @@ namespace solaris_ui
               : machine && panel->songControls ? &place(std::make_shared<FloatWindow>(key, panel), PulsarLab::kW + 2.0, PulsarLab::kH + DevicePanel::kHeaderH + FloatWindow::kTitleH + 2.0) // R-UI-36
               : machine ? &place(std::make_shared<FloatWindow>(key, panel), 1172.0, machineHeight(*panel))
               : instrument ? &place(std::make_shared<FloatWindow>(key, panel), 820.0, 580.0) : &place(std::make_shared<FloatWindow>(key, panel), 390.0, 520.0);
-            if (machine || drum || position || prism || entangle || venturi || grand) w->setFixedSize(true);
+            if (machine || drum || position || prism || entangle || venturi || grand || aether) w->setFixedSize(true);
             if (grand) w->contentMoves = [p = panel.get()] { return p->wantsFrames(); }; // R-UI-38: a string fading wants frames // R-UI-26: a designed face, one size
         }
         w->open();
