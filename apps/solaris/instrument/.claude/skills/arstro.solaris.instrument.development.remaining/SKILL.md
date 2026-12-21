@@ -79,3 +79,4 @@ patches, sound by sound. The user chooses; this is only a suggestion.
 | 2026-12-05 | Venturi (compressor): chosen by the user and named; four design options shown on localhost, then redesigned, then C1–C4 | 🎨 designing | b8ac763, 3540a6c, 68a3613 |
 | 2026-12-05 | Venturi built: design C3 "Tall"; its VST3; in Solaris's "+ Effect" | 🧪 built | (this commit) |
 | 2026-12-21 | Aether (vocal chain): asked for and named by the user; five design options (Chain, Spectrum, Ribbon, Stage, Pages) shown on the LAN; gate, warmth and output proposed as additions | 🎨 designing | (this commit) |
+| 2026-12-21 | Aether round 2, on the user's correction: every module its own controls (Tune: key + scale), Harmony a list of voices added/removed at any interval following Tune, Realtime / Full modes; the same five faces | 🎨 designing | (this commit) |

@@ -21,5 +21,21 @@ built, and nothing is to be built, until the user picks a face. The lines below 
   since 2026-12-03).
 - **REQ-aether-6** **A face the user chose** from the design page, in a window in Solaris and in its VST3.
 
+Second request, 2026-12-21 (on round 1 of the page) — *"not correct, each filter need to have detail of it, example tune
+need to select key and scale type / harmony will follow tune and user can add a voice at +5th or -5th or +3rd fully
+custom, dynamic voice count / the same for every other / and need 2 mode, realtime mode and full mode, so that i can use
+this for performance"*.
+
+- **REQ-aether-7** **Every module has its own controls**, in its own units — not one amount. Tune: key, scale type (and
+  a scale of the user's own notes), retune speed, humanize, vibrato kept, transpose, fine tune, reference, formant. The
+  others likewise (the page lists each module's proposed set; the user's corrections fix it).
+- **REQ-aether-8** **Harmony follows Tune** (its key and scale) **and is a list of voices the user adds and removes**,
+  each at an interval of its own above or below (+3rd, +5th, −5th, … an octave or more), with level, pan and detune.
+  (**AMENDS REQ-aether-3**'s "up to three". Proposed for the build: up to 8, a fixed parameter list with a switch each,
+  as a host stores parameter ids.)
+- **REQ-aether-9** **Two modes.** **Realtime** — for performing through it: no look-ahead anywhere, the least delay
+  (target under about 10 ms, to be measured). **Full** — for the mix: look-ahead, finer pitch tracking, linear-phase EQ
+  and oversampling on offer; its delay reported so Solaris compensates it.
+
 Open, on the page: which additions stay; a "Live" low-latency mode for singing through it; a fixed or a draggable order;
 one device or a rack of small ones.
