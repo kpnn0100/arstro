@@ -246,6 +246,31 @@
       "requirement": "R-REC-1"
     },
     {
+      "verb": "input add",
+      "usage": "input add [--name <text>] [--device <device>] [--mono]",
+      "args": "",
+      "flags": [
+        "name=<text>",
+        "device=<device>",
+        "mono"
+      ],
+      "summary": "An INPUT LINE, in one step (R-REC-3): an input port, an audio line that records it, and a lane of its name where its takes land. --name names all three (\"Audio In\"; a name a port has gets the next number); --mono one channel; --device <device> also tells THIS machine which device the port is (`settings set port.<name>=<device>:0` — the machine's, so an undo keeps it). Prints the strip, then `made:` the port and the lane.",
+      "requirement": "R-REC-3"
+    },
+    {
+      "verb": "output add",
+      "usage": "output add [--name <text>] [--device <device>] [--from <ch|master>] [--mono]",
+      "args": "",
+      "flags": [
+        "name=<text>",
+        "device=<device>",
+        "from=<ch|master>",
+        "mono"
+      ],
+      "summary": "An OUTPUT, in one step (R-DEV-10): an output port (\"Out\"; a name a port has gets the next number). --device <device> tells THIS machine which device it is (the machine's — an undo keeps it); with none it plays on the default output. --from <ch> routes that strip to it; --from master has the master feed it too. Prints its id.",
+      "requirement": "R-DEV-10"
+    },
+    {
       "verb": "route",
       "usage": "route <ch> [--to <ch|master|port>]",
       "args": "<ch>",
@@ -3877,6 +3902,18 @@
       "path": "ports[].channels",
       "type": "int",
       "summary": "",
+      "stable": true
+    },
+    {
+      "path": "ports[].device",
+      "type": "string",
+      "summary": "R-DEV-10: the device this machine's settings give it (\"\" = the default output or input)",
+      "stable": true
+    },
+    {
+      "path": "ports[].deviceLabel",
+      "type": "string",
+      "summary": "that device's name as shown — \"System default\" for none",
       "stable": true
     },
     {
@@ -14830,6 +14867,12 @@
         "area": "Transport",
         "label": "Play / stop — back to where the time bar was put",
         "defaults": "Space"
+      },
+      {
+        "id": "transport.record",
+        "area": "Transport",
+        "label": "Record / stop — the armed line, or the first input line",
+        "defaults": "R"
       },
       {
         "id": "transport.stopHere",

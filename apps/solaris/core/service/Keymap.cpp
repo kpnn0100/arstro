@@ -10,6 +10,7 @@ namespace solaris
         // the keys the app had before they were settings (R-TIME-7/8, R-EDM-1, R-ROLL-8) are the defaults
         static const std::vector<KeyAction> k = {
             {"transport.play", "Transport", "Play / stop — back to where the time bar was put", "Space"},
+            {"transport.record", "Transport", "Record / stop — the armed line, or the first input line", "R"},
             {"transport.stopHere", "Transport", "Stop here", "Ctrl+Space"},
             {"transport.toStart", "Transport", "To the start", "Enter"},
             {"song.new", "Song", "New song", "Ctrl+N"},            // R-FAM-8: the family's keys

@@ -86,6 +86,8 @@ namespace solaris_ui
         std::function<bool(const std::string &line)> onCommand;
         std::function<void(const std::string &)> onNotice;
         std::function<void(std::vector<cosmo_v2::ContextMenu::Item> items, artboard::Point world)> onMenu;
+        /** R-DEV-10: this machine's audio devices as they are NOW (`devices list`, then the model's) — for a menu of them. */
+        std::function<std::vector<solaris::DeviceInfo>()> onDevices;
         std::function<void(const std::string &current, artboard::Point world, std::function<void(const std::string &)> done)> onRename;
         /** A text for the host's clipboard (R-UI-11): an address, a value, an id — the App hands it to the host. */
         std::function<void(const std::string &text)> onCopy;

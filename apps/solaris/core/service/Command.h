@@ -48,6 +48,7 @@ namespace solaris
             LaneGroup, LaneUngroup, ClipsMove,               // R-ARR-3
             ClipsDuplicate, ClipsDelete,                     // R-CLIP-11
             PortAdd, TransportPunch,                         // R-REC-1
+            InputAdd, OutputAdd,                             // R-REC-3, R-DEV-10
             ClipComp,                                        // R-REC-2
             ClipSplit, ClipConsolidate, ClipSlice,           // R-EDIT-1
             ClipSeparate, ClipToMidi, ChordsDetect, ChordsClear, // R-ASSIST-1

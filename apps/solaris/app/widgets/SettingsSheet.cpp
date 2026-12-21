@@ -41,16 +41,44 @@ namespace solaris_ui
                                                    "surface", "surfacePort", "uiScale", "highContrast", "language", "cpuPercent", "threads"};
         // the sections (R-SET-3, R-SET-5) and the rows each page holds
         const char *kTitles[SettingsSheet::kSections] = {N_("Audio"), N_("Playback"), N_("New songs"), N_("Sample folders"), N_("Interface"), N_("Keyboard"), N_("MIDI"), N_("Plugins")};
-        const std::vector<int> kPageRows[SettingsSheet::kSections] = {
-            {SettingsSheet::kOutput, SettingsSheet::kInput, SettingsSheet::kRate, SettingsSheet::kBuffer, SettingsSheet::kCpu, SettingsSheet::kThreads, SettingsSheet::kDriver, SettingsSheet::kMidiIn}, // R-PERF-4: the CPU beside the buffer
-            {SettingsSheet::kMetronome, SettingsSheet::kClickLevel, SettingsSheet::kPreviewLevel, SettingsSheet::kRecQuant, SettingsSheet::kCountIn},
-            {SettingsSheet::kNewBpm, SettingsSheet::kNewSig},
+        // R-SET-7: a page's settings in titled segments — the eye lands on a group before a row. A segment with no
+        // title (a page of one group) draws none.
+        struct Seg { const char *title; std::vector<int> rows; };
+        using S = SettingsSheet;
+        const std::vector<Seg> kPageSegs[SettingsSheet::kSections] = {
+            {{N_("Devices"), {S::kOutput, S::kInput, S::kDriver}}, {N_("Engine"), {S::kRate, S::kBuffer, S::kCpu, S::kThreads}}}, // R-PERF-4: the CPU beside the buffer
+            {{N_("Metronome"), {S::kMetronome, S::kClickLevel}}, {N_("Recording"), {S::kCountIn, S::kRecQuant}}, {N_("Preview"), {S::kPreviewLevel}}},
+            {{nullptr, {S::kNewBpm, S::kNewSig}}},
             {},
-            {SettingsSheet::kLanguage, SettingsSheet::kUiScale, SettingsSheet::kContrast, SettingsSheet::kMotion, SettingsSheet::kAutosave}, // R-ACCESS-2, R-ACCESS-1 first
+            {{N_("Language & display"), {S::kLanguage, S::kUiScale, S::kContrast, S::kMotion}}, {N_("Files"), {S::kAutosave}}}, // R-ACCESS-2, R-ACCESS-1 first
             {},
-            {SettingsSheet::kSurface, SettingsSheet::kSurfacePort}, // R-CTRL-2; then R-CTRL-1's mapped controls (paintMidi)
+            {{N_("Keyboard"), {S::kMidiIn}}, {N_("Control surface"), {S::kSurface, S::kSurfacePort}}}, // R-CTRL-2; then R-CTRL-1's mapped controls (paintMidi)
             {}, // R-VST-12: the plugin folders (paintPlugins)
         };
+        constexpr double kSegH = 30.0; // a segment's title band
+        std::vector<int> flat(int s)
+        {
+            std::vector<int> out;
+            for (const Seg &g : kPageSegs[s]) out.insert(out.end(), g.rows.begin(), g.rows.end());
+            return out;
+        }
+        const std::vector<int> kPageRows[SettingsSheet::kSections] = {flat(0), flat(1), flat(2), flat(3), flat(4), flat(5), flat(6), flat(7)};
+        /** Where row `i` of page `s` begins, under its page's top: the rows and the segment titles before it. */
+        double rowTop(int s, int i)
+        {
+            double y = kPageTop;
+            int n = 0;
+            for (const Seg &g : kPageSegs[s])
+            {
+                if (g.title) y += kSegH;
+                if (i < n + (int)g.rows.size()) return y + (i - n) * S::kRowH;
+                n += (int)g.rows.size();
+                y += (double)g.rows.size() * S::kRowH;
+            }
+            return y;
+        }
+        /** The height of a page's rows and segment titles. */
+        double rowsH(int s) { return rowTop(s, (int)kPageRows[s].size()) - kPageTop; }
         bool isToggle(int row) { return row == SettingsSheet::kMetronome || row == SettingsSheet::kMotion || row == SettingsSheet::kContrast; }
         std::string num(double v)
         {
@@ -197,7 +225,22 @@ namespace solaris_ui
     // ── the sheet ─────────────────────────────────────────────────────────────────────────────────
 
     const char *SettingsSheet::sectionTitle(int s) { return s >= 0 && s < kSections ? kTitles[s] : ""; }
-
+    std::vector<std::string> SettingsSheet::segments(int s)
+    {
+        std::vector<std::string> out;
+        if (s >= 0 && s < kSections)
+            for (const Seg &g : kPageSegs[s])
+                if (g.title) out.push_back(g.title);
+        return out;
+    }
+    std::string SettingsSheet::segmentOf(int row)
+    {
+        for (int s = 0; s < kSections; ++s)
+            for (const Seg &g : kPageSegs[s])
+                for (int r : g.rows)
+                    if (r == row) return g.title ? g.title : "";
+        return std::string();
+    }
     int SettingsSheet::sectionOf(int row)
     {
         for (int s = 0; s < kSections; ++s)
@@ -205,6 +248,8 @@ namespace solaris_ui
                 if (r == row) return s;
         return -1;
     }
+
+
 
     SettingsSheet::SettingsSheet()
     {
@@ -691,7 +736,7 @@ namespace solaris_ui
             int i = 0;
             for (int r : kPageRows[s])
             {
-                const double top = kPageTop + i * kRowH;
+                const double top = rowTop(s, i);
                 Segment *c = mCombos[r] ? (Segment *)mCombos[r].get() : (Segment *)mToggles[r].get();
                 c->x.set(pr.w - 8.0 - c->width.value());
                 c->y.set(oy + top + (kRowH - c->height.value()) * 0.5);
@@ -1215,7 +1260,7 @@ namespace solaris_ui
         for (size_t i = 0; i < rows.size(); ++i)
         {
             const int r = rows[i];
-            const double top = oy + kPageTop + (double)i * kRowH;
+            const double top = oy + rowTop(s, (int)i);
             const std::string note = rowNote(r);
             const double room = w - (isToggle(r) ? 40.0 : kComboW) - 20.0;
             t.setFill(palette::foreground());
@@ -1236,14 +1281,27 @@ namespace solaris_ui
                 t.beginPath(); t.moveTo(0.0, top + kRowH); t.lineTo(w, top + kRowH); t.strokePath();
             }
         }
-        mPages[(size_t)s]->contentH = kPageTop + (double)rows.size() * kRowH + 8.0;
+        // R-SET-7: each segment's title over its first row, as the Ports and Mapped controls heads are drawn
+        {
+            int n = 0;
+            for (const Seg &g : kPageSegs[s])
+            {
+                if (g.title && !g.rows.empty())
+                {
+                    t.setFill(palette::mutedForeground());
+                    t.drawText(upper(tr(g.title)), 0.0, oy + rowTop(s, n) - 8.0, 9.0, font::sansSemiBold(), 0.13 * 9.0);
+                }
+                n += (int)g.rows.size();
+            }
+        }
+        mPages[(size_t)s]->contentH = kPageTop + rowsH(s) + 8.0;
     }
 
     void SettingsSheet::paintMidi(IRenderTarget &t, double w, double oy, double px, double py) const
     {
         // R-CTRL-1: each MIDI control and the number it moves — one the open song lacks dimmed, saying so; × forgets it
         // under the surface's rows: the mapped controls, titled as a section (R-SET-5's micro-label)
-        double fy = oy + kPageTop + (double)kPageRows[kMidi].size() * kRowH + 14.0;
+        double fy = oy + kPageTop + rowsH(kMidi) + 20.0;
         t.setFill(palette::mutedForeground());
         const std::string head = upper(tr("Mapped controls"));
         t.drawText(head, 0.0, fy, 9.0, font::sansSemiBold(), 0.13 * 9.0);
@@ -1298,7 +1356,7 @@ namespace solaris_ui
     void SettingsSheet::paintPorts(IRenderTarget &t, double w, double oy, double px, double py) const
     {
         // R-DEV-1/5: under the devices, the open song's ports — each on its device, and how that device is
-        double fy = oy + kPageTop + (double)kPageRows[kAudio].size() * kRowH + 14.0;
+        double fy = oy + kPageTop + rowsH(kAudio) + 20.0;
         t.setFill(palette::mutedForeground());
         const std::string head = upper(tr("Ports"));
         t.drawText(head, 0.0, fy, 9.0, font::sansSemiBold(), 0.13 * 9.0);

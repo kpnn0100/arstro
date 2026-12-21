@@ -128,6 +128,10 @@ namespace solaris_ui
             mMenu->openRename(cur, world.x, world.y);
         };
         mProject->onCommand = [this](const std::string &line) { return dispatch(line); };
+        mProject->onDevices = [this] {
+            dispatch("devices list"); // what is connected NOW, as Settings asks when it opens
+            return mHooks.model ? mHooks.model().devices : std::vector<solaris::DeviceInfo>{};
+        };
         mProject->onNotice = [this](const std::string &s) { showToast(s); };
         mProject->onCopy = [this](const std::string &text) { copy(text); };
         mProject->windows().onRollOpened = [this] { mRollKeys = true; }; // R-ROLL-8 (D-25): a roll opened takes the keys
@@ -1200,6 +1204,8 @@ namespace solaris_ui
                     if (r->togglePlay()) return true;
             return dispatch("transport play");
         }
+        // R-REC-4: one key records — the armed line, else the song's first input line; again lands the take
+        if (id == "transport.record") return dispatch(m.transport.recording ? "transport stop" : "transport record");
         if (id == "transport.toStart") return dispatch("transport seek 0");
         if (id == "song.save") return dispatch("project save");
         if (id == "song.undo") return dispatch("undo");

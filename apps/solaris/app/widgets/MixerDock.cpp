@@ -604,7 +604,7 @@ namespace solaris_ui
     Rect MixerDock::outRect(const std::string &id) const
     {
         const Rect c = cardRect(id);
-        return c.w > 0 && id != "master" ? geoOf(c.x, c.w, c.y, c.h).out : Rect{};
+        return c.w > 0 ? geoOf(c.x, c.w, c.y, c.h).out : Rect{}; // the master's too (R-DEV-10)
     }
     Rect MixerDock::sendRect(const std::string &id, int i) const
     {
@@ -1338,6 +1338,7 @@ namespace solaris_ui
             if (clipHit(g.clip).contains(p)) h.part = Part::Clip;
             if (loudnessRect().contains(p)) h.part = Part::Loudness;
             if (monoRect().contains(p)) h.part = Part::Mono; // R-MIX-20
+            if (g.out.contains(p)) h.part = Part::Out;       // R-DEV-10: where the master goes — its ports and their devices
             const RackView rv = rackOf(mModel.masterDevices);
             for (int k = 0; k < rv.slots(); ++k)
                 if (slotRect(g, rv, k).contains(p)) { h.part = Part::Chip; h.index = k; }
@@ -1381,12 +1382,47 @@ namespace solaris_ui
     void MixerDock::openOut(const std::string &id, Point world)
     {
         const auto *s = strip(id);
-        if (!s || !onMenu) return;
+        const bool master = id == "master";
+        if ((!s && !master) || !onMenu) return;
         std::vector<cosmo_v2::ContextMenu::Item> items;
-        const std::string cur = s->out.empty() ? std::string("master") : s->out;
-        for (const auto &t : s->targets) // exactly what the service says it may feed (R-MIX-4)
-            items.push_back({labelOf(t) + (t == cur ? "  \xC2\xB7 " + say("now") : std::string()), [this, id, t] { send("route " + id + " --to " + t); }});
+        const std::string cur = master ? std::string() : s->out.empty() ? std::string("master") : s->out;
+        if (s)
+            for (const auto &t : s->targets) // exactly what the service says it may feed (R-MIX-4)
+                items.push_back({labelOf(t) + (t == cur ? "  \xC2\xB7 " + say("now") : std::string()), [this, id, t] { send("route " + id + " --to " + t); }});
+        // R-DEV-10: the device of each port it feeds — this machine's, ONE settings line
+        for (const auto &po : mModel.ports)
+        {
+            const bool fed = master ? std::find(mModel.masterOut.begin(), mModel.masterOut.end(), po.id) != mModel.masterOut.end() : po.id == cur;
+            if (po.dir != "out" || !fed) continue;
+            items.push_back({say("Device of {1}\xE2\x80\xA6", po.name), [this, name = po.name, dev = po.device, world] { if (onMenu) onMenu(deviceItems("out", name, dev), world); }});
+        }
+        // … and a new output, made and fed in ONE line: on the default device, or on one of this machine's
+        std::vector<cosmo_v2::ContextMenu::Item> made = {{say("On the Default Device"), [this, id] { send("output add --from " + id); }}};
+        for (const auto &d : devicesNow())
+            if (d.dir == "out") made.push_back({d.name.empty() ? d.id : d.name, [this, id, dev = d.id] { send("output add --from " + id + " --device " + q(dev)); }});
+        items.push_back({say("New Output\xE2\x80\xA6"), [this, made, world] { if (onMenu) onMenu(made, world); }});
         onMenu(items, world);
+    }
+
+    std::vector<solaris::DeviceInfo> MixerDock::devicesNow() { return onDevices ? onDevices() : mModel.devices; }
+
+    std::vector<cosmo_v2::ContextMenu::Item> MixerDock::deviceItems(const std::string &dir, const std::string &port, const std::string &now)
+    {
+        // R-DEV-10 / R-REC-3: which device a port is, on this machine — `settings set port.<name>=<device>:0`, or none
+        // of its own (the default output / input)
+        std::vector<cosmo_v2::ContextMenu::Item> out;
+        const std::string own = [&] {
+            for (const auto &e : mModel.settings.ports)
+                if (e.rfind(port + "=", 0) == 0) return e.substr(port.size() + 1, e.rfind(':') - port.size() - 1);
+            return std::string();
+        }();
+        (void)now;
+        const std::string dot = "  \xC2\xB7 " + say("now");
+        out.push_back({say("System default") + (own.empty() ? dot : std::string()), [this, port] { send("settings set " + q("port." + port + "=")); }});
+        for (const auto &d : devicesNow())
+            if (d.dir == dir)
+                out.push_back({(d.name.empty() ? d.id : d.name) + (d.id == own ? dot : std::string()), [this, port, dev = d.id] { send("settings set " + q("port." + port + "=" + dev + ":0")); }});
+        return out;
     }
 
     void MixerDock::openAddLine(Point world)
@@ -1793,6 +1829,10 @@ namespace solaris_ui
                         if (po.dir == "in")
                             ins.push_back({po.name + (po.id == s.input ? "  \xC2\xB7 " + say("now") : std::string()), [this, id, pid = po.id] { send("set " + id + ".input=" + pid); }});
                     if (!s.input.empty()) ins.push_back({say("No Input"), [this, id] { send("set " + id + ".input=none"); }});
+                    // R-REC-3: the device its input is, on this machine
+                    for (const auto &po : mModel.ports)
+                        if (po.id == s.input)
+                            ins.push_back({say("Device of {1}\xE2\x80\xA6", po.name), [this, name = po.name, dev = po.device, world] { if (onMenu) onMenu(deviceItems("in", name, dev), world); }});
                     ins.push_back({say("Add an Input Port\xE2\x80\xA6"), [this, world] {
                                        if (onRename) onRename("In", world, [this](const std::string &n) { if (!n.empty()) send("port add " + q(n) + " --dir in"); });
                                    }});
@@ -2183,6 +2223,11 @@ namespace solaris_ui
         }
         std::string outs;
         for (const auto &o : mModel.masterOut) outs += (outs.empty() ? "" : ", ") + ::arstro::solaris_ui::shown(labelOf(o));
+        // R-DEV-10: fed to one port (as a new song's is), it names the DEVICE this machine plays it on — the strip is
+        // narrow, and that is what the user asks of it; several ports are named
+        if (mModel.masterOut.size() == 1)
+            for (const auto &po : mModel.ports)
+                if (po.id == mModel.masterOut[0]) outs = po.device.empty() ? tr("System default") : po.deviceLabel;
         arrowText(t, outs.empty() ? tr("no port") : outs, x + 6.5, g.out.y + g.out.h * 0.5, w - 13.0, 10.0, font::sans(), fade(palette::mutedForeground(), a));
         t.restore();
     }

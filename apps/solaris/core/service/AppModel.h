@@ -233,6 +233,8 @@ namespace solaris
     {
         std::string id, name, dir;
         int channels = 2;
+        std::string device;                      // R-DEV-10: the device this machine plays or records it on ("" = the default one)
+        std::string deviceLabel;                 // … as shown: the device's name, or "System default"
     };
 
     struct BrowserEntry

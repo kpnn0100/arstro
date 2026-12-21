@@ -513,6 +513,74 @@ namespace solaris
             mOutput = pt.id + "\n";
             return true;
         }
+        case K::InputAdd: case K::OutputAdd:
+        {
+            // R-REC-3, R-DEV-10: a port and what uses it, one command — the pieces by the rules of their own commands
+            if (!requireOpen(err)) return false;
+            const bool in = c.kind == K::InputAdd;
+            Project &p = mProject;
+            if (c.has("name") && c.flag("name").empty()) { err = "--name is empty"; return false; }
+            if (c.has("device") && c.flag("device").empty()) { err = "--device is empty (leave it out for the default device)"; return false; }
+            const Strip *from = nullptr;
+            if (!in && c.has("from") && c.flag("from") != "master")
+            {
+                from = p.strip(c.flag("from"));
+                if (!from) { err = "no strip `" + c.flag("from") + "` (--from is a strip or master)"; return false; }
+                if (from->kind == "vca") { err = from->id + " is a VCA — it carries no sound to send (R-MIX-19)"; return false; }
+            }
+            const std::string base = c.flag("name", in ? "Audio In" : "Out");
+            std::string name = base;
+            auto taken = [&](const std::string &n) {
+                for (const auto &x : p.ports)
+                    if (x.name == n) return true;
+                return false;
+            };
+            for (int k = 2; taken(name); ++k) name = base + " " + std::to_string(k);
+            Command pc;
+            pc.kind = K::PortAdd;
+            pc.args = {name};
+            pc.flags = {{"dir", in ? "in" : "out"}, {"channels", c.has("mono") ? "1" : "2"}};
+            if (!inputCommand(pc, err)) return false;
+            const std::string port = p.ports.back().id;
+            std::string out = port + "\n";
+            if (in)
+            {
+                Command sc;
+                sc.kind = K::StripAdd;
+                sc.flags = {{"kind", "audio"}, {"name", name}};
+                if (!mixCommand(sc, err)) return false;
+                const std::string ch = mOutput.substr(0, mOutput.find('\n'));
+                p.strip(ch)->input = port;
+                std::vector<int> orders;
+                for (const auto &l : p.lanes) orders.push_back(l.order);
+                Lane l; // a plain lane of its name: its takes land there (`clip add`'s rule for a line with no clip yet)
+                l.id = p.nextId("ln");
+                l.name = name;
+                l.order = orders.empty() ? 0 : *std::max_element(orders.begin(), orders.end()) + 1;
+                p.lanes.push_back(l);
+                changed("lane.added", l.id);
+                out = ch + "\nmade: port " + port + ", lane " + l.id + "\n";
+            }
+            else if (from)
+            {
+                p.strip(from->id)->out = port;
+                changed("route.set", from->id);
+            }
+            else if (c.flag("from") == "master")
+            {
+                p.header.masterOut.push_back(port);
+                changed("master.out", port);
+            }
+            if (c.has("device"))
+            {
+                Command st;
+                st.kind = K::SettingsSet;
+                st.fields = {{"port." + name, c.flag("device") + ":0"}};
+                if (!machineCommand(st, err)) return false;
+            }
+            mOutput = out;
+            return true;
+        }
         case K::MidiDevices:
         {
             if (!mHost.listMidiInputs) { err = "this build has no MIDI input"; return false; }

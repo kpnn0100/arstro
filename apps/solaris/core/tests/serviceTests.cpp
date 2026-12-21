@@ -3310,6 +3310,94 @@ static void test_an_armed_audio_line_is_monitored_as_set()
     pass("monitoring (R-REC-1): auto heard while stopped, on the device the settings give the port; off stops it at once; a build with no capture refuses to arm an audio line");
 }
 
+static void test_an_input_line_an_output_and_one_key_to_record()
+{
+    // R-REC-3: `input add` — a port, an audio line that records it and a lane of its name, ONE undo; --device tells the
+    // machine. R-REC-4: `transport record` with nothing armed arms the first input line; the take lands on the line's
+    // own lane; begun while the song plays it starts where the song is. R-DEV-10: `output add`, the ports' devices in
+    // the model. R-MIX-24: the line deleted takes its lane and its port.
+    Run r;
+    const std::string song = freshSong("inputline");
+    r.ok("project new " + song + " --bpm 120");
+    r.ok("clip add --instrument pulsar --at 0 --length 8"); // ch_2 dv_1 pt_1 ln_1
+    r.ok("note add pt_1 --pitch 69 --at 1 --length 0.25");
+    auto port = [&](const std::string &id) -> const PortModel * {
+        for (const auto &po : r.svc.model().ports)
+            if (po.id == id) return &po;
+        return nullptr;
+    };
+    auto lane = [&](const std::string &id) -> const LaneModel * {
+        for (const auto &l : r.svc.model().lanes)
+            if (l.id == id) return &l;
+        return nullptr;
+    };
+    auto strip = [&](const std::string &id) -> const StripModel * {
+        for (const auto &x : r.svc.model().strips)
+            if (x.id == id) return &x;
+        return nullptr;
+    };
+    bool key = false;
+    for (const auto &k : r.svc.model().settings.keys) key |= k.id == "transport.record";
+    assert(key);                                             // R-REC-4: the action the R key is bound to
+    const int depth = r.svc.model().undoDepth;
+    const std::string made = r.ok("input add");
+    const std::string in = firstLine(made);
+    assert(contains(made, "made: port prt_2, lane ln_2") && r.svc.model().undoDepth == depth + 1);
+    assert(strip(in) && strip(in)->kind == "audio" && strip(in)->name == "Audio In" && strip(in)->input == "prt_2");
+    assert(port("prt_2") && port("prt_2")->dir == "in" && port("prt_2")->channels == 2 && port("prt_2")->name == "Audio In");
+    assert(port("prt_2")->device.empty() && port("prt_2")->deviceLabel == "System default"); // R-DEV-10: the default input
+    assert(lane("ln_2") && lane("ln_2")->name == "Audio In" && lane("ln_2")->strip.empty());
+    r.ok("undo");                                            // ONE step takes all three
+    assert(!strip(in) && !port("prt_2") && !lane("ln_2"));
+    r.ok("redo");
+    assert(strip(in) && port("prt_2") && lane("ln_2"));
+    // a second one: the next name; --device is the machine's, --mono one channel
+    const std::string mic = firstLine(r.ok("input add --device usb_mic --mono"));
+    assert(strip(mic)->name == "Audio In 2" && port(strip(mic)->input)->channels == 1 && port(strip(mic)->input)->device == "usb_mic");
+    assert(r.svc.model().settings.ports.size() == 1 && r.svc.model().settings.ports[0] == "Audio In 2=usb_mic:0");
+    r.ok("settings set \"port.Audio In 2=\"");               // back to the default: the model says so
+    assert(port(strip(mic)->input)->device.empty() && r.svc.model().settings.ports.empty());
+    assert(contains(r.no("input add --from ch_2"), "from"));
+    // R-REC-4: nothing armed — record arms the first input line, and the take lands on ITS lane
+    r.ok("set " + in + ".monitor=off");
+    assert(r.svc.model().armed.empty());
+    r.ok("transport record --from 0 --count-in 0");
+    assert(r.svc.model().armed == in && r.svc.model().transport.recording);
+    waitFrames(r, r.fake.capture->frames.load() + 2 * 24000);
+    const std::string landed = r.ok("transport stop");
+    const std::string c1 = firstLine(landed);
+    assert(contains(landed, "into Recordings/Audio In 1.wav") && r.clip(c1) && r.clip(c1)->track == in && r.clip(c1)->lane == "ln_2");
+    assert(lane("ln_2") && r.svc.model().lanes.size() == 3); // no lane was made for it
+    // begun while the song plays: from where the song is, no bars counted in
+    r.ok("settings set countIn=2");
+    r.ok("transport play --from 0");
+    for (int i = 0; i < 400 && r.svc.model().transport.position < 1.0; ++i) r.ok("wait 0.005");
+    assert(r.svc.model().transport.position >= 1.0);
+    r.ok("transport record");
+    assert(r.svc.model().transport.recording && r.svc.model().transport.playing);
+    const long long f2 = r.fake.capture->frames.load();
+    waitFrames(r, f2 + 2 * 24000);
+    const std::string c2 = firstLine(r.ok("transport stop"));
+    assert(r.clip(c2) && r.clip(c2)->at >= 1.0 && r.clip(c2)->lane == "ln_2" && r.clip(c2)->track == in);
+    r.ok("settings set countIn=0");
+    // R-DEV-10: an output — alone, fed by a strip on a device, fed by the master too
+    assert(firstLine(r.ok("output add")) == "prt_4" && port("prt_4")->name == "Out" && port("prt_4")->dir == "out");
+    const std::string ph = firstLine(r.ok("output add --name Phones --device usb_interface --from ch_2"));
+    assert(strip("ch_2")->out == ph && port(ph)->device == "usb_interface" && port(ph)->name == "Phones");
+    const std::string cue = firstLine(r.ok("output add --name Phones --from master"));
+    assert(port(cue)->name == "Phones 2" && r.svc.model().masterOut.size() == 2 && r.svc.model().masterOut[1] == cue);
+    assert(contains(r.no("output add --from ch_99"), "no strip `ch_99`"));
+    r.ok("undo");
+    assert(!port(cue) && r.svc.model().masterOut.size() == 1);
+    // R-MIX-24 / R-REC-3: the line deleted — its clips, its lane and its port with it; one undo brings all back
+    r.ok("strip arm none");
+    r.ok("strip delete " + in + " --with-clips");
+    assert(!strip(in) && !lane("ln_2") && !port("prt_2") && !r.clip(c1) && !r.clip(c2));
+    r.ok("undo");
+    assert(strip(in) && lane("ln_2") && port("prt_2") && r.clip(c1) && r.clip(c1)->lane == "ln_2");
+    pass("an input line (R-REC-3): `input add` = port + audio line + lane, one undo, --device the machine's; record with nothing armed arms it and the take lands on its lane, begun while playing from where the song is (R-REC-4); `output add` alone / from a strip / from the master, the ports' devices in the model (R-DEV-10); deleted, its lane and port go (R-MIX-24)");
+}
+
 static void test_a_looped_recording_makes_takes_and_a_comp_chooses()
 {
     // R-REC-2: recording while the song loops 4 … 6 — the capture's level rises 0.1 each pass as it is HEARD (out + in
@@ -7389,12 +7477,24 @@ static void test_instrument_tracks()
     assert(lane("ln_4")->strip == "ch_2" && lane("ln_4")->name == "Ideas" && lane("ln_4")->ownName);
     r.ok("set ln_5.strip=none");
     assert(lane("ln_5")->strip.empty() && lane("ln_5")->name == "Bass" && r.ok("get ln_5.strip") == "none\n");
-    // relinked, its tracks go with its clips; deleted, its tracks become plain lanes
+    // relinked, its tracks go with its clips; deleted, its tracks go with it
     r.ok("clip add --instrument pulsar --at 0");                              // ch_5, ln_6
     r.ok("strip relink ch_3 --to ch_5");
     assert(lane("ln_2")->strip == "ch_5" && lane("ln_2")->name == "Pad");
-    r.ok("strip delete ch_5 --with-clips");
-    assert(lane("ln_2")->strip.empty() && lane("ln_2")->name == "Pad" && lane("ln_6")->strip.empty());
+    {
+        // R-MIX-24 (AMENDS R-LANE-3; the user, 2026-12-21: "when delete an instrument, it still there"): a deleted
+        // instrument takes its tracks and the patterns only it played with it — nothing of it is left on screen
+        std::string pt;
+        for (const auto &c : r.svc.model().clips)
+            if (c.track == "ch_5" && !c.pattern.empty()) pt = c.pattern;
+        assert(!pt.empty() && contains(r.ok("ls"), "pattern " + pt + " "));
+        r.ok("strip delete ch_5 --with-clips");
+        assert(!lane("ln_2") && !lane("ln_6") && !contains(r.ok("ls"), "pattern " + pt + " ") && !contains(r.ok("ls"), "ch_5"));
+        r.ok("undo");
+        assert(lane("ln_2") && lane("ln_2")->strip == "ch_5" && lane("ln_6") && contains(r.ok("ls"), "pattern " + pt + " "));
+        r.ok("redo");
+        assert(!lane("ln_2") && !lane("ln_6"));
+    }
     // ls says which lanes are tracks; the file keeps them
     assert(contains(r.ok("ls"), "lane ln_1 \"Bass\" · track of ch_2\n"));
     r.ok("project save");
@@ -7881,6 +7981,7 @@ int main()
     test_lane_groups_gather_fold_and_move_together();
     test_record_audio_lands_where_it_was_played();
     test_an_armed_audio_line_is_monitored_as_set();
+    test_an_input_line_an_output_and_one_key_to_record();
     test_a_looped_recording_makes_takes_and_a_comp_chooses();
     test_scale_lock_places_and_moves_notes_on_the_scale();
     test_a_clip_is_split_and_plays_the_same();

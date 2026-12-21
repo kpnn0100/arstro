@@ -502,13 +502,25 @@ namespace solaris
             // R-MIDI-2: a play that keeps the armed strip's keyboard — landed at `transport stop`
             if (!requireOpen(err)) return false;
             if (mRecording) { err = "already recording — `transport stop` lands the take"; return false; }
+            // R-REC-4: with nothing armed, the song's first input line is armed — one key records
+            if (mArmed.empty())
+                for (const auto &st : mProject.strips)
+                    if (st.kind == "audio" && !st.input.empty())
+                    {
+                        Command arm;
+                        arm.kind = K::StripArm;
+                        arm.args = {st.id};
+                        if (!inputCommand(arm, err)) return false;
+                        break;
+                    }
             // R-LAUNCH-1: with nothing armed it records what the session plays — when the song has a grid to launch
             if (mArmed.empty() && mProject.slots.empty()) { err = "arm a strip first: `strip arm <ch>` (or launch slots of the session grid)"; return false; }
             const Strip *armed = mArmed.empty() ? nullptr : mProject.strip(mArmed);
             const bool audio = armed && armed->kind == "audio"; // R-REC-1: its input, not a keyboard
             if (audio && mPath.empty()) { err = "save the song first — a recording is written beside it"; return false; }
             if (audio && c.has("overdub")) { err = "--overdub is the keyboard's: an audio take is a clip of its own"; return false; }
-            double bars = mSettings.countIn;
+            // R-REC-4: begun while the song plays it records from where the song is — no bars counted in unless asked
+            double bars = mPlayer && mPlayer->running() ? 0.0 : mSettings.countIn;
             if (c.has("count-in") && (!parseNumber(c.flag("count-in"), bars) || bars < 0 || bars > 4 || bars != std::floor(bars)))
             {
                 err = "--count-in is bars, 0 … 4";

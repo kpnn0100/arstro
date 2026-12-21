@@ -118,6 +118,10 @@ namespace solaris_ui
         double pageAmount(int s) const;            // LIVE: a page's opacity in the cross-fade
         double railHighlightY() const { return mRailY.value(); } // LIVE: the highlight's top
         static const char *sectionTitle(int s);
+        /** R-SET-7: a page's segments, their titles in order (English keys); the segment a row is under ("" none);
+         *  the page a row is on (−1 none). */
+        static std::vector<std::string> segments(int section);
+        static std::string segmentOf(int row);
         static int sectionOf(int row);
 
         // R-SET-6: the controls

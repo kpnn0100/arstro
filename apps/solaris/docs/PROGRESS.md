@@ -11,11 +11,23 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-12-04 — Prism, the equaliser: the device (R-FX-20); its face (R-UI-29, a value right-clicked opens its parameter menu), and `<strip>.level` in formulas — the side chain (R-AUTO-15).*
+*Last updated: 2026-12-21 — a deleted instrument leaves nothing; Settings in segments; an input line, R to record, an output from the mixer (R-MIX-24, R-SET-7, R-REC-3/4, R-DEV-10).*
 
 ---
 
 ## NEXT
+
+**2026-12-21 (the user's six items).** `[x]` a deleted instrument leaves nothing behind (R-MIX-24: its tracks and the
+patterns only it played go with it — the user: "when delete an instrument, it still there"). `[x]` Settings in titled
+segments, MIDI input on the MIDI page (R-SET-7). `[x]` an input as an instrument: `input add`, "Audio Input" in the
+browser, its device from the line's menu (R-REC-3). `[x]` R records; with nothing armed the first input line is armed;
+begun while playing it starts where the song is; the take lands on the line's own lane (R-REC-4). `[x]` an output from
+the mixer: `output add`, "New Output…" and "Device of <port>…" in the Out menus, the master's Out names its device
+(R-DEV-10). `[!]` all of it through the fake devices of the tests — no real microphone or second sound card was
+recorded or played; not seen by the user in a window. OPEN (asked): the user said takes go in a "temp folder at
+project place" — they are written to `<song folder>/Recordings/` as before; an unsaved song still refuses an audio
+take ("save the song first"). Decisions: an input line's lane is a PLAIN lane found by its name (a track stays an
+instrument's, R-LANE-3 untouched); the device is not drawn on the strip (no room) — it is in the menu and the model.
 
 **2026-12-17 (Grand's face).** `[x]` Grand's own face, "Night" (R-UI-38, REQ-grand-15) — the design the user chose of
 three rounds of pages (`instrument/grand/docs/design-options-3.html`, K): the piano seen from the keys, six dials,

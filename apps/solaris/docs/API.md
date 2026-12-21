@@ -34,6 +34,8 @@ A line is `<verb…> <positional…> [--flag value]…`; chain lines with ` : ` 
 | `strip relink <ch> [--to <ch>]` | Move EVERY clip playing through <ch> to strip --to, one edit. Refused across kinds: audio clips need an audio strip, note clips an instrument strip; a bus plays no clips. | R-MIX-14 |
 | `strip arm <ch\|none> [--input <port>]` | Arm an instrument strip for the MIDI keyboard (R-MIDI-2): what is played sounds through it at once — through the song while it plays, through an input monitor (the song's mix without its clips) while stopped — the sustain pedal held; `none` disarms. Not an edit: the song does not keep it. Opens the MIDI inputs `settings midiInputs` names. Or arm an AUDIO line for its input (R-REC-1): heard through it as `<ch>.monitor` says, recorded by `transport record`; --input <port> sets its input first (that part an edit). | R-MIDI-2 |
 | `port add <name> [--dir <in\|out>] [--channels <1\|2>]` | A logical port (R-DEV-3): an output the master or a strip can feed, or an INPUT (--dir in) an audio line records (R-REC-1); this machine's settings say which device it is (`settings set port.<name>=<device>`). Prints its id. | R-REC-1 |
+| `input add [--name <text>] [--device <device>] [--mono]` | An INPUT LINE, in one step (R-REC-3): an input port, an audio line that records it, and a lane of its name where its takes land. --name names all three ("Audio In"; a name a port has gets the next number); --mono one channel; --device <device> also tells THIS machine which device the port is (`settings set port.<name>=<device>:0` — the machine's, so an undo keeps it). Prints the strip, then `made:` the port and the lane. | R-REC-3 |
+| `output add [--name <text>] [--device <device>] [--from <ch\|master>] [--mono]` | An OUTPUT, in one step (R-DEV-10): an output port ("Out"; a name a port has gets the next number). --device <device> tells THIS machine which device it is (the machine's — an undo keeps it); with none it plays on the default output. --from <ch> routes that strip to it; --from master has the master feed it too. Prints its id. | R-DEV-10 |
 | `route <ch> [--to <ch\|master\|port>]` | Set a strip's main output: a strip LATER in processing order (a later mixer, or after it on its own), master, or an output port. | R-MIX-4 |
 | `send add <ch> [--to <ch\|master\|port>] [--gain <dB>] [--pre] [--sidechain]` | Add a send (post-fader unless --pre). Same forward-only rule as `route`. With --sidechain it is a KEY: it feeds the target's compressors' detectors (their Sidechain switch), not its input, and goes to a strip (R-MIX-15). | R-MIX-5 |
 | `send delete <sd>` | Remove a send. | R-MIX-5 |
@@ -277,6 +279,7 @@ Every shortcut is an action; `settings set key.<id>=<combos>` gives it this mach
 | action | area | what | default |
 |---|---|---|---|
 | `transport.play` | Transport | Play / stop — back to where the time bar was put | Space |
+| `transport.record` | Transport | Record / stop — the armed line, or the first input line | R |
 | `transport.stopHere` | Transport | Stop here | Ctrl+Space |
 | `transport.toStart` | Transport | To the start | Enter |
 | `song.new` | Song | New song | Ctrl+N |
@@ -659,6 +662,8 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `ports[].name` | string |  |
 | `ports[].dir` | string | in \| out |
 | `ports[].channels` | int |  |
+| `ports[].device` | string | R-DEV-10: the device this machine's settings give it ("" = the default output or input) |
+| `ports[].deviceLabel` | string | that device's name as shown — "System default" for none |
 | `matrix` | object | the routing matrix (R-MIX-9), computed once for every face |
 | `matrix.columns` | string[] | its columns: every strip some strip may or does reach (processing order), "master", the output ports — every route and key has a cell |
 | `lengthBeats` | number | where the last clip ends |

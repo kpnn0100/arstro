@@ -141,6 +141,19 @@ static void test_settings_combos_send_lines_and_ease()
     r.settle();
     // R-DEV-9: the driver, a combo on the Audio page — ONE line, the label cross-fading to it
     assert(s.shownValue(SettingsSheet::kDriver) == "PulseAudio" && SettingsSheet::sectionOf(SettingsSheet::kDriver) == SettingsSheet::kAudio);
+    // R-SET-7: a page in titled segments — Devices then Engine; a segment's title takes room over its first row; the
+    // keyboard's MIDI input sits on the MIDI page
+    {
+        const auto segs = SettingsSheet::segments(SettingsSheet::kAudio);
+        assert(segs.size() == 2 && segs[0] == "Devices" && segs[1] == "Engine");
+        assert(SettingsSheet::segmentOf(SettingsSheet::kOutput) == "Devices" && SettingsSheet::segmentOf(SettingsSheet::kDriver) == "Devices");
+        assert(SettingsSheet::segmentOf(SettingsSheet::kBuffer) == "Engine" && SettingsSheet::segmentOf(SettingsSheet::kNewBpm).empty());
+        assert(SettingsSheet::sectionOf(SettingsSheet::kMidiIn) == SettingsSheet::kMidi && SettingsSheet::segmentOf(SettingsSheet::kMidiIn) == "Keyboard");
+        assert(SettingsSheet::segmentOf(SettingsSheet::kCountIn) == "Recording" && SettingsSheet::segmentOf(SettingsSheet::kAutosave) == "Files");
+        const double rowStep = s.controlRect(SettingsSheet::kInput).y - s.controlRect(SettingsSheet::kOutput).y;
+        assert(std::abs((s.controlRect(SettingsSheet::kDriver).y - s.controlRect(SettingsSheet::kInput).y) - rowStep) < 0.01); // in a segment: a row apart
+        assert(s.controlRect(SettingsSheet::kRate).y - s.controlRect(SettingsSheet::kDriver).y > rowStep + 20.0);              // across one: the title between
+    }
     s.revealRect(s.controlRect(SettingsSheet::kDriver)); // the page may be shorter than its rows
     r.settle();
     r.click(s.controlRect(SettingsSheet::kDriver));
@@ -1827,7 +1840,7 @@ static void test_mixer_dock_strips()
     r.click(world(d, d.outRect("ch_3")));
     r.settle();
     auto &menu = r.app->menu();
-    assert(menu.isOpen() && menu.itemCount() == (int)S("ch_3").targets.size());
+    assert(menu.isOpen() && menu.itemCount() == (int)S("ch_3").targets.size() + 1 && menu.item(menu.itemCount() - 1).label == "New Output\xE2\x80\xA6"); // … then R-DEV-10's New Output…
     int master = -1;
     for (int i = 0; i < menu.itemCount(); ++i)
         if (menu.item(i).label.rfind("Master", 0) == 0) master = i;
@@ -6012,6 +6025,96 @@ static void test_lane_groups_on_the_timeline()
     pass("lane groups on the timeline (R-ARR-3): the chevron folds and opens a group, one line, eased — the chevron turns, the clips travel into one row; a clip dragged on the folded row carries the group's clips, one `clips move`; the folded row's menu opens it; a lane's menu puts it into a group and out");
 }
 
+static void test_an_input_line_from_the_browser_and_one_key_records()
+{
+    // R-REC-3: "Audio Input" among the browser's instruments — placed, ONE line makes the port, the line and its lane.
+    // R-REC-4: R records (the first input line armed by it), R again lands the take on the line's own lane.
+    // R-DEV-10: the master's Out names its device and opens its ports' devices; an Out menu makes a new output.
+    sltest::Rig r("ui-inputline", 1280, 800);
+    r.cmd("project new " + r.song("InputLine") + ".slp --bpm 120");
+    r.settle();
+    auto &ps = r.app->project();
+    auto &b = ps.browser();
+    auto &menu = r.app->menu();
+    b.setTab(arstro::solaris_ui::Browser::kInstruments);
+    r.settle();
+    int row = -1;
+    for (int i = 0; i < b.rowCount(); ++i)
+        if (b.row(i).kind == "input") row = i;
+    assert(row >= 0 && b.row(row).label == "Audio Input");
+    const artboard::Rect rr = world(b, b.rowRect(row));
+    r.click(rr);
+    r.click(rr);                                             // a double-click places it
+    r.settle();
+    assert(sentLine(r, "input add"));
+    std::string in, lane;
+    for (const auto &x : r.svc->model().strips) if (x.kind == "audio" && !x.input.empty()) in = x.id;
+    for (const auto &l : r.svc->model().lanes) if (l.name == "Audio In") lane = l.id;
+    assert(!in.empty() && !lane.empty());
+    r.cmd("set " + in + ".monitor=off");
+    r.settle();
+    r.write(r.dir + "/input-line.png");
+    // R: record — nothing was armed
+    assert(r.svc->model().armed.empty());
+    r.key('R');
+    assert(sentLine(r, "transport record") && r.svc->model().transport.recording && r.svc->model().armed == in);
+    for (int i = 0; i < 40; ++i) r.frame();
+    r.write(r.dir + "/input-recording.png");
+    r.key('R');
+    assert(sentLine(r, "transport stop") && !r.svc->model().transport.recording);
+    r.settle();
+    bool landed = false;
+    for (const auto &c : r.svc->model().clips) landed |= c.track == in && c.lane == lane;
+    assert(landed);
+    // the master's Out: its port and the device — and the device chosen from there, ONE settings line
+    auto &d = ps.dock();
+    const artboard::Rect mo = world(d, d.outRect("master"));
+    assert(mo.w > 0);
+    r.click(mo);
+    r.settle();
+    assert(menu.isOpen() && menuItem(r, "Device of Main\xE2\x80\xA6") >= 0 && menuItem(r, "New Output\xE2\x80\xA6") >= 0);
+    r.write(r.dir + "/master-out-menu.png");
+    r.click(menu.itemRect(menuItem(r, "Device of Main\xE2\x80\xA6")));
+    r.settle();
+    assert(menuItem(r, "Scarlett 2i2 USB") >= 0 && menuItem(r, "System default  \xC2\xB7 now") >= 0);
+    r.click(menu.itemRect(menuItem(r, "Scarlett 2i2 USB")));
+    r.settle();
+    bool onUsb = false;
+    for (const auto &po : r.svc->model().ports) onUsb |= po.name == "Main" && po.device == "usb_interface" && po.deviceLabel == "Scarlett 2i2 USB";
+    assert(onUsb && r.svc->model().settings.ports.size() == 1 && r.svc->model().settings.ports[0] == "Main=usb_interface:0");
+    r.write(r.dir + "/master-out-device.png");
+    // a strip's Out: a new output on a device, made and fed in ONE line
+    r.click(world(d, d.outRect(in)));
+    r.settle();
+    r.click(menu.itemRect(menuItem(r, "New Output\xE2\x80\xA6")));
+    r.settle();
+    assert(menuItem(r, "On the Default Device") >= 0 && menuItem(r, "Speakers") + menuItem(r, "Scarlett 2i2 USB") >= -1);
+    r.click(menu.itemRect(menuItem(r, "On the Default Device")));
+    r.settle();
+    assert(sentLine(r, "output add --from " + in));
+    std::string out;
+    for (const auto &po : r.svc->model().ports) if (po.name == "Out") out = po.id;
+    for (const auto &x : r.svc->model().strips) if (x.id == in) assert(!out.empty() && x.out == out);
+    // the line's menu: Input… → Device of Audio In ▸ → the microphone
+    const artboard::Rect card = world(d, d.cardRect(in));
+    r.click(card.x + 20.0, card.y + 16.0, 2);
+    r.settle();
+    r.click(menu.itemRect(menuItem(r, "Input\xE2\x80\xA6")));
+    r.settle();
+    assert(menuItem(r, "Device of Audio In\xE2\x80\xA6") >= 0);
+    r.click(menu.itemRect(menuItem(r, "Device of Audio In\xE2\x80\xA6")));
+    r.settle();
+    assert(menuItem(r, "Brio 100 Mono") >= 0 && menuItem(r, "Scarlett 2i2 USB") < 0); // inputs only
+    r.click(menu.itemRect(menuItem(r, "Brio 100 Mono")));
+    r.settle();
+    bool onMic = false;
+    for (const auto &po : r.svc->model().ports) onMic |= po.name == "Audio In" && po.device == "usb_mic";
+    assert(onMic);
+    r.settle();
+    r.write(r.dir + "/input-line-end.png");
+    pass("an input line from the browser (R-REC-3): Audio Input placed = `input add`; R records with nothing armed and R again lands the take on its lane (R-REC-4); the master's Out opens its port's device, a strip's Out makes a new output, the line's Input… picks its device (R-DEV-10)");
+}
+
 static void test_recording_audio_from_the_window()
 {
     // R-REC-1: an audio line's R in the mixer — with no input, a menu of the song's input ports ("Arm with Mic": ONE line);
@@ -10126,6 +10229,7 @@ int main(int argc, char **argv)
     RUN(test_markers_on_the_ruler);
     RUN(test_time_edits_from_the_ruler);
     RUN(test_lane_groups_on_the_timeline);
+    RUN(test_an_input_line_from_the_browser_and_one_key_records);
     RUN(test_recording_audio_from_the_window);
     RUN(test_takes_under_their_clip);
     RUN(test_a_clips_fades_gain_and_edits);

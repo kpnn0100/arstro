@@ -56,6 +56,12 @@ helpers it borrows.
 | Settings › Plugins › Scan now | the label cross-fades to "Scanning…"; once drawn whole, `plugins scan`; the line under says what it found and could not read (R-VST-12) |
 | Song bar › Home | `project close` — behind cosmo's ConfirmDialog when unsaved (Save → `project save` then close) |
 | Song bar › Play/Stop, Space | `transport play` / `transport stop --return` — back where the time bar was put (R-TIME-7) |
+| R (keymap `transport.record`) | `transport record` — with nothing armed the first input line is armed by it; recording: `transport stop`, the take lands on the line's lane (R-REC-4) |
+| Browser › Instruments › Audio Input (double-click, or dropped on the lanes) | `input add` — a port, an audio line, its lane (R-REC-3) |
+| Mixer › a strip's Out › New Output… › (the default device / a device) | `output add --from <ch> [--device <device>]` (R-DEV-10) |
+| Mixer › the master's Out (its label: the device it plays on) › Device of <port>… › (a device / System default) | `settings set "port.<name>=<device>:0"` / `settings set "port.<name>="`; New Output… → `output add --from master [--device …]` (R-DEV-10) |
+| Mixer › an audio line's menu › Input… › Device of <port>… | `settings set "port.<name>=<device>:0"` — the machine's inputs, listed as connected now (R-REC-3) |
+| Settings › a page's segments (Devices, Engine, Metronome, Recording, Preview, Language & display, Files, Keyboard, Control surface) | titles only — every row under them is its `settings set` line as before; MIDI input is on the MIDI page (R-SET-7) |
 | Ctrl+Space | stopped: as Space; playing: `transport stop` — the time bar stays where it was heard, for now: the next play starts there, and Space's stop after it goes back to where the time bar was put (R-TIME-8) |
 | Song bar › the tempo dragged up/down (Shift: fine) · double-clicked | `set project.bpm=<n>` per step that moved it · the App's field → one `set project.bpm=<typed>` (R-UI-13) |
 | Song bar › Save, Ctrl+S | `project save` |

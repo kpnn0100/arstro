@@ -320,6 +320,8 @@ namespace solaris
             {"ports[].name", "string", ""},
             {"ports[].dir", "string", "in | out"},
             {"ports[].channels", "int", ""},
+            {"ports[].device", "string", "R-DEV-10: the device this machine's settings give it (\"\" = the default output or input)"},
+            {"ports[].deviceLabel", "string", "that device's name as shown — \"System default\" for none"},
             {"matrix", "object", "the routing matrix (R-MIX-9), computed once for every face"},
             {"matrix.columns", "string[]", "its columns: every strip some strip may or does reach (processing order), \"master\", the output ports — every route and key has a cell"},
             {"lengthBeats", "number", "where the last clip ends"},
@@ -895,7 +897,7 @@ namespace solaris
         }
         j.set("bindings", binds);
         Json ports = Json::array();
-        for (const auto &p : m.ports) ports.push(Json::object().set("id", p.id).set("name", p.name).set("dir", p.dir).set("channels", p.channels));
+        for (const auto &p : m.ports) ports.push(Json::object().set("id", p.id).set("name", p.name).set("dir", p.dir).set("channels", p.channels).set("device", p.device).set("deviceLabel", p.deviceLabel));
         j.set("ports", ports);
         j.set("matrix", Json::object().set("columns", strings(m.matrix.columns)));
         j.set("lengthBeats", m.lengthBeats).set("lengthSeconds", m.lengthSeconds).set("audit", strings(m.audit)).set("lastError", m.lastError);

@@ -119,6 +119,17 @@ namespace solaris
              "A logical port (R-DEV-3): an output the master or a strip can feed, or an INPUT (--dir in) an audio line "
              "records (R-REC-1); this machine's settings say which device it is (`settings set port.<name>=<device>`). "
              "Prints its id.", "R-REC-1"},
+            {K::InputAdd, "input add", "", 0, 0, {"name=<text>", "device=<device>", "mono"},
+             "An INPUT LINE, in one step (R-REC-3): an input port, an audio line that records it, and a lane of its name "
+             "where its takes land. --name names all three (\"Audio In\"; a name a port has gets the next number); --mono "
+             "one channel; --device <device> also tells THIS machine which device the port is (`settings set "
+             "port.<name>=<device>:0` — the machine's, so an undo keeps it). Prints the strip, then `made:` the port and the lane.",
+             "R-REC-3"},
+            {K::OutputAdd, "output add", "", 0, 0, {"name=<text>", "device=<device>", "from=<ch|master>", "mono"},
+             "An OUTPUT, in one step (R-DEV-10): an output port (\"Out\"; a name a port has gets the next number). --device "
+             "<device> tells THIS machine which device it is (the machine's — an undo keeps it); with none it plays on the "
+             "default output. --from <ch> routes that strip to it; --from master has the master feed it too. Prints its id.",
+             "R-DEV-10"},
             {K::Route, "route", "<ch>", 1, 1, {"to=<ch|master|port>"},
              "Set a strip's main output: a strip LATER in processing order (a later mixer, or after it on its own), "
              "master, or an output port.", "R-MIX-4"},

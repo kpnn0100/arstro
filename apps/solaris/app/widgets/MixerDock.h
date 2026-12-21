@@ -124,6 +124,9 @@ namespace solaris_ui
         double vcaDbShown(const std::string &id) const;  // … the dB it shows, LIVE (eased as the VCA moves)
         double muteAmount(const std::string &id) const;
         artboard::Rect outRect(const std::string &id) const;
+        /** R-DEV-10: the devices a port may be on this machine (dir out | in) — each ONE `settings set port.<name>=…` line. */
+        std::vector<solaris::DeviceInfo> devicesNow();
+        std::vector<cosmo_v2::ContextMenu::Item> deviceItems(const std::string &dir, const std::string &port, const std::string &now);
         artboard::Rect chipRect(const std::string &id, int slot) const; // the slot's chip (a device, "+N", "+ Effect")
         int chipSlots(const std::string &id) const;
         /** R-FX-5b: a card's two sections — the title over each (0: Generator, or Input on a bus and the master; 1: Effects),
@@ -169,6 +172,8 @@ namespace solaris_ui
 
         std::function<bool(const std::string &line)> onCommand;
         std::function<void(std::vector<cosmo_v2::ContextMenu::Item> items, artboard::Point world)> onMenu;
+        /** R-DEV-10: this machine's audio devices as they are NOW (`devices list`, then the model's) — for a menu of them. */
+        std::function<std::vector<solaris::DeviceInfo>()> onDevices;
         std::function<void(const std::string &current, artboard::Point world, std::function<void(const std::string &)> done)> onRename;
         std::function<void()> onToggle;              // the chevron: fold the dock away or bring it back
         std::function<void(const std::string &dv)> onOpenDevice;      // a chip: the device's window (R-WIN-1)

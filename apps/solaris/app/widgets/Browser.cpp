@@ -169,6 +169,8 @@ namespace solaris_ui
                 mRows.push_back(Item{"header", std::string(kind) == "instrument" ? say("Instruments") : say("Effects"), "", ""}); // uppercased where drawn
                 for (const auto &t : mTypes)
                     if (t.kind == kind) mRows.push_back(Item{kind, t.label, t.name, t.name});
+                // R-REC-3: the machine's input as an instrument — placed, it is an input line (`input add`)
+                if (std::string(kind) == "instrument") mRows.push_back(Item{"input", say("Audio Input"), "", say("records a device")});
                 for (const auto &pl : mPlugins) // R-VST-6: another maker's, as the scan found them — after ours, named with its maker
                     if (pl.kind == kind)
                     {
@@ -591,7 +593,7 @@ namespace solaris_ui
             }
             else if (it.kind == "favourites") starGlyph(t, ib, ic, 0.0);
             else if (it.kind == "audio") waveGlyph(t, ib, ic);
-            else if (it.kind == "instrument" || ((it.kind == "preset" || it.kind == "plugin") && it.role == "instrument")) glyph::speaker(t, ib, ic, 1.1);
+            else if (it.kind == "instrument" || it.kind == "input" || ((it.kind == "preset" || it.kind == "plugin") && it.role == "instrument")) glyph::speaker(t, ib, ic, 1.1);
             else if (it.kind == "pattern" || it.kind == "midi") notesGlyph(t, ib, ic);
             else if (it.kind == "newmidi")
             {

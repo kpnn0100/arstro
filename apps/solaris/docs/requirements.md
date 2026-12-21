@@ -5160,3 +5160,53 @@ input, the path form. Verified by `tests/web/webFaceTest.py` (ctest `solaris_web
 button asks the page for a path and the answer opens or makes the song (the title follows); a second page takes over.
 By hand (a Node page): Home and a song's view are the window's, pixel for pixel.
 
+### DR-MIX-24 A deleted instrument leaves nothing behind (R-MIX-24, 2026-12-21)
+`strip delete <ch> --with-clips` (`ServiceEdit.cpp`, `case K::StripDelete`) erases, with the strip's clips and slots:
+every pattern only it played (`pattern.deleted`; one another strip's clip or slot plays stays), each lane that is its
+TRACK and has nothing else drawn on it (`lane.deleted`; a track that still holds another's clip becomes a plain lane
+with the name it showed — AMENDS DR-LANE-3's "tracks become plain lanes"), and a lane group left empty. One undo
+brings all of it back. Test: `solaris_service` — "a track's instrument deleted" block (lanes, pattern and `ls` clean;
+undo, redo).
+
+### DR-SET-7 A settings page in segments (R-SET-7, 2026-12-21)
+`SettingsSheet.cpp`: `kPageSegs[section]` is the one list — each `Seg{title, rows}`; `kPageRows` is its flattening,
+`rowTop(section, i)` places a row under the titles before it (`kSegH` 30 px a title) and `rowsH` is a page's height,
+used by layout, paint, the page's content height and the Ports / Mapped controls lists below the rows. A title is drawn
+as those two heads are (9 px semibold, tracked capitals, muted). Audio: Devices (Output, Input, Driver) · Engine
+(Sample rate, Buffer, CPU limit, Engine threads), then Ports; Playback: Metronome · Recording · Preview; Interface:
+Language & display · Files; MIDI: Keyboard (MIDI input, moved from Audio) · Control surface, then Mapped controls; New
+songs has one untitled group. `SettingsSheet::segments(section)`, `segmentOf(row)`, `sectionOf(row)` say it to a test.
+Test: `solaris_app_ui` — Settings (R-SET-6)'s test asserts the segments, MIDI input's page, and that a title takes
+room between Driver and Sample rate. Shots `settings-open`, `settings-midi` looked at.
+
+### DR-REC-3 An input line (R-REC-3, 2026-12-21)
+`input add [--name][--device][--mono]` (`ServiceInput.cpp`, `case K::InputAdd`): `port add <name> --dir in` (the name
+made unique by a number), `strip add --kind audio --name <name>` with its `input` that port, and a plain lane of that
+name — by those commands' own rules, one edit; `--device` is `settings set port.<name>=<device>:0` after it (the
+machine's). Prints the strip, then `made: port …, lane …`. `strip delete` takes the lane (plain, of its name, nothing
+drawn on it) and the port (no other strip's input) with an audio line that has an input. The browser's Instruments tab
+lists "Audio Input" after the instruments (`Browser.cpp`, kind `input`); placed (`ProjectScreen::place`) it is `input
+add`. The line's menu → Input… → "Device of <port>…" (`MixerDock::deviceItems`): the machine's inputs, asked for when
+the menu opens (`onDevices` → `devices list`). Model: `ports[].device`, `ports[].deviceLabel` (`ServiceModel.cpp`: the
+port's own device, else the settings' input / output; the label the device's name, "System default" for none).
+Tests: `solaris_service` "an input line (R-REC-3)…"; `solaris_app_ui` "an input line from the browser…".
+
+### DR-REC-4 R records (R-REC-4, 2026-12-21)
+Keymap action `transport.record`, default `R` (`Keymap.cpp`); the App sends `transport stop` when recording, else
+`transport record` (`App.cpp`). `transport record` with nothing armed arms the song's first audio strip that has an
+input (`ServiceTransport.cpp`, by `strip arm`'s own rules) before the session-grid rule and the "arm a strip first"
+refusal; begun while the song plays it restarts the player where the song was heard and counts no bars in unless
+`--count-in` is given. A take of a line with no clip yet lands on the EMPTY plain lane that carries the line's name
+(`ServiceEdit.cpp`, `laneFor`) — the one `input add` made — and after that on the lane its clips are on. The file is
+`<song folder>/Recordings/<line> <n>.wav` (R-REC-1, unchanged). Tests: as DR-REC-3 (armed by the record, the clip's
+lane, `at ≥ 1` when begun at beat 1 while playing with the count-in set to 2 bars; the R key in the window).
+
+### DR-DEV-10 An output from the mixer (R-DEV-10, 2026-12-21)
+`output add [--name][--device][--from <ch|master>][--mono]` (`ServiceInput.cpp`, `case K::OutputAdd`): an output port
+("Out", numbered when taken); `--from <ch>` sets that strip's out to it (a VCA refused), `--from master` appends it to
+the header's `masterOut` (the first command that changes it); `--device` as `input add`'s. The master's Out is a
+control (`MixerDock::hit`, `outRect("master")`): its label names the device of the one port it feeds (several: the
+ports), its menu and every strip's Out menu have "Device of <port>…" for each port the line feeds and "New Output…"
+(the default device, then the machine's outputs — each one `output add --from <id> [--device <d>]`).
+Tests: `solaris_service` (alone, from a strip on a device, from the master, undo, refusal); `solaris_app_ui` (the
+master's menu puts Main on a device — the model's port follows; a strip's menu makes and feeds an output).

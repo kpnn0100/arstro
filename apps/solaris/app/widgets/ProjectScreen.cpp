@@ -94,6 +94,7 @@ namespace solaris_ui
             if (onRename) onRename(cur, world, std::move(done));
         };
         mDock->onCommand = [this](const std::string &l) { return onCommand ? onCommand(l) : false; };
+        mDock->onDevices = [this] { return onDevices ? onDevices() : std::vector<solaris::DeviceInfo>{}; };
         mDock->onMenu = [this](std::vector<cosmo_v2::ContextMenu::Item> items, Point world) { if (onMenu) onMenu(std::move(items), world); };
         mDock->onRename = [this](const std::string &cur, Point world, std::function<void(const std::string &)> done) {
             if (onRename) onRename(cur, world, std::move(done));
@@ -157,6 +158,7 @@ namespace solaris_ui
         // onto another instrument's TRACK a sample or a new instrument cannot play through it: a new lane too (R-LANE-3)
         const bool track = row < mTimeline->rowCount() && !mTimeline->rowTrack(row).empty();
         const std::string onLane = lane.empty() || track ? std::string(" --lane new") : " --lane " + q(lane);
+        if (it.kind == "input") return onCommand("input add"); // R-REC-3: a port, its line, its lane — ONE line
         if (it.kind == "audio") return onCommand("clip add --src " + q(it.value) + " --at " + beats(beat) + onLane);
         if (it.kind == "midi") // R-MIDI-1: a .mid is a pattern — on a track it plays through it, anywhere else a new Pulsar's
             return onCommand("pattern import " + q(it.value) + (track ? " --lane " + q(lane) : std::string(" --instrument pulsar")) + " --at " + beats(beat));

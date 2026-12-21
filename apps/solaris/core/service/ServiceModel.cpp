@@ -501,7 +501,16 @@ namespace solaris
             const auto tm = tempoMapOf(p);
             for (const auto &t : p.tempos) mModel.tempos.push_back(TempoModel{t.id, t.at, t.bpm, t.ramp, tm.sampleAt(t.at) / p.header.sampleRate});
         }
-        for (const auto &po : p.ports) mModel.ports.push_back(PortModel{po.id, po.name, po.dir, po.channels});
+        for (const auto &po : p.ports)
+        {
+            // R-DEV-10: where this machine puts it — its own device, else the default output / input of the settings
+            std::string dev = mSettings.portDevice(po.name);
+            if (dev.empty()) dev = po.dir == "in" ? mSettings.input : mSettings.output;
+            std::string label = dev.empty() ? std::string("System default") : dev;
+            for (const auto &d : mDevices)
+                if (d.id == dev && !d.name.empty()) label = d.name;
+            mModel.ports.push_back(PortModel{po.id, po.name, po.dir, po.channels, dev, label});
+        }
         mModel.matrix.columns = matrixColumnsOf(p); // R-MIX-9: the same columns `matrix print` prints
 
         // formulas and automation (R-AUTO-9), every one checked, the inert ones saying why

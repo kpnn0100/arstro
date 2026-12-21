@@ -381,7 +381,7 @@ namespace solaris
         case K::DevicesList: case K::Browse: case K::RecentsRemove:
             ok = machineCommand(c, err);
             break;
-        case K::MidiDevices: case K::StripArm: case K::PortAdd:
+        case K::MidiDevices: case K::StripArm: case K::PortAdd: case K::InputAdd: case K::OutputAdd:
             ok = inputCommand(c, err);
             break;
         case K::AssistStart: case K::AssistSend: case K::AssistStop: case K::AssistAgents:

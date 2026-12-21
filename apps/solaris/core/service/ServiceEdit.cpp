@@ -344,13 +344,31 @@ namespace solaris
             for (const auto &sd : p.sends)
                 if (sd.to == id) { err = sd.id + " sends to " + id + " — delete it first"; return false; }
             const bool withClips = c.has("with-clips");
+            // R-REC-3: an input line — its own lane and (when no other line records it) its input port go with it
+            const bool inputLine = p.strip(id)->kind == "audio" && !p.strip(id)->input.empty();
+            const std::string goneName = inputLine ? p.strip(id)->name : std::string(), gonePort = inputLine ? p.strip(id)->input : std::string();
             int clips = 0, slots = 0;
             for (const auto &cl : p.clips) clips += cl.track == id ? 1 : 0;
             for (const auto &sl : p.slots) slots += sl.strip == id ? 1 : 0; // R-LAUNCH-1: its cells in the grid count as its clips
             if (clips && !withClips) { err = std::to_string(clips) + " clip(s) play through " + id + " — move them, or add --with-clips"; return false; }
             if (slots && !withClips) { err = std::to_string(slots) + " slot(s) of the session grid play through " + id + " — add --with-clips"; return false; }
+            // R-MIX-24: the patterns only it played go with its clips (a pattern another strip's clip or slot plays stays)
+            std::set<std::string> played;
+            for (const auto &cl : p.clips)
+                if (cl.track == id && !cl.pattern.empty()) played.insert(cl.pattern);
+            for (const auto &sl : p.slots)
+                if (sl.strip == id && !sl.pattern.empty()) played.insert(sl.pattern);
             p.clips.erase(std::remove_if(p.clips.begin(), p.clips.end(), [&](const Clip &x) { return x.track == id; }), p.clips.end());
             p.slots.erase(std::remove_if(p.slots.begin(), p.slots.end(), [&](const Slot &x) { return x.strip == id; }), p.slots.end()); // R-LAUNCH-1: its cells
+            for (const std::string &pt : played)
+            {
+                bool used = false;
+                for (const auto &cl : p.clips) used |= cl.pattern == pt;
+                for (const auto &sl : p.slots) used |= sl.pattern == pt;
+                if (used) continue;
+                p.patterns.erase(std::remove_if(p.patterns.begin(), p.patterns.end(), [&](const Pattern &x) { return x.id == pt; }), p.patterns.end());
+                changed("pattern.deleted", pt);
+            }
             {
                 // its formulas go with it: the strip's, its sends', its devices' (R-AUTO-1)
                 std::set<std::string> nodes = {id};
@@ -364,14 +382,45 @@ namespace solaris
             p.racks.erase(std::remove_if(p.racks.begin(), p.racks.end(), [&](const Rack &x) { return x.track == id; }), p.racks.end());
             for (auto &o : p.strips)
                 if (o.vca == id) { o.vca.clear(); changed("strip.changed", o.id); } // R-MIX-19: a VCA gone — its members their own again
-            for (auto &l : p.lanes)
-                if (l.track == id)
+            {
+                // R-MIX-24 (AMENDS R-LANE-3): its tracks go with it — a deleted instrument leaves no row behind. A track
+                // that still shows another strip's clips stays, a plain lane now, keeping the name it showed.
+                std::vector<std::string> gone;
+                for (auto &l : p.lanes)
                 {
-                    // R-LANE-3: its tracks become plain lanes, keeping the name they showed
+                    // R-REC-3: an input line's own lane — plain, of its name — goes with it when nothing is drawn on it
+                    if (l.track.empty() && l.automation.empty() && !goneName.empty() && l.name == goneName)
+                    {
+                        bool drawn = false;
+                        for (const auto &cl : p.clips) drawn |= cl.lane == l.id;
+                        if (!drawn) gone.push_back(l.id);
+                        continue;
+                    }
+                    if (l.track != id) continue;
+                    bool drawn = false;
+                    for (const auto &cl : p.clips) drawn |= cl.lane == l.id;
+                    if (!drawn) { gone.push_back(l.id); continue; }
                     l.name = laneTitle(p, l);
                     l.track.clear();
                     changed("lane.changed", l.id);
                 }
+                for (const std::string &ln : gone)
+                {
+                    p.lanes.erase(std::remove_if(p.lanes.begin(), p.lanes.end(), [&](const Lane &x) { return x.id == ln; }), p.lanes.end());
+                    changed("lane.deleted", ln);
+                }
+                if (!gone.empty()) gatherLaneGroups(p); // R-ARR-3: a group left with no lane goes
+            }
+            if (!gonePort.empty())
+            {
+                bool used = false;
+                for (const auto &o : p.strips) used |= o.id != id && o.input == gonePort;
+                if (!used)
+                {
+                    p.ports.erase(std::remove_if(p.ports.begin(), p.ports.end(), [&](const Port &x) { return x.id == gonePort; }), p.ports.end());
+                    changed("port.deleted", gonePort);
+                }
+            }
             p.strips.erase(std::remove_if(p.strips.begin(), p.strips.end(), [&](const Strip &x) { return x.id == id; }), p.strips.end());
             changed("strip.deleted", id);
             return true;
@@ -675,6 +724,16 @@ namespace solaris
             }
             for (auto it = p.clips.rbegin(); it != p.clips.rend(); ++it)
                 if (it->track == track && !it->lane.empty() && p.lane(it->lane)) return it->lane;
+            // R-REC-4: a line with no clip yet lands on the EMPTY plain lane that carries its name (an input line's own,
+            // made with it by `input add`) before a new one is made
+            if (s)
+                for (const auto &l : p.lanes)
+                {
+                    if (l.name != s->name || !l.track.empty() || !l.automation.empty()) continue;
+                    bool drawn = false;
+                    for (const auto &cl : p.clips) drawn |= cl.lane == l.id;
+                    if (!drawn) return l.id;
+                }
             return newLane(name, track);
         };
         // R-AUTO-14: an automation clip goes on a plain lane or its automation's track; nothing else goes on that track

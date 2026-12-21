@@ -829,3 +829,18 @@
 "string" = "dây";
 "L" = "L";
 "R" = "R";
+
+# ── Settings in segments (R-SET-7) ───────────────────────────────────────────────────────────────────────────────────
+"Devices" = "Thiết bị";
+"Engine" = "Bộ máy";
+"Recording" = "Thu âm";
+"Preview" = "Nghe thử";
+"Language & display" = "Ngôn ngữ & hiển thị";
+"Files" = "Tệp";
+
+# ── Input lines and outputs (R-REC-3, R-DEV-10) ──────────────────────────────────────────────────────────────────────
+"Audio Input" = "Ngõ vào âm thanh";
+"records a device" = "thu từ một thiết bị";
+"Device of {1}…" = "Thiết bị của {1}…";
+"New Output…" = "Ngõ ra mới…";
+"On the Default Device" = "Trên thiết bị mặc định";

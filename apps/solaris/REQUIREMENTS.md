@@ -600,7 +600,8 @@ audio devices so the user can take advantage of their devices."*
   keyboard shortcut is an ACTION with its keys — in areas: Transport (play/stop back to the cue, stop here,
   to the start), Song (save, undo, redo, settings), Lanes (delete, duplicate and copy the selected clip, paste it — R-CLIP-10; **AMENDED (R-CLIP-11), 2026-10-19:** the
   selection, one clip or several), Piano roll
-  (select all, deselect, delete, duplicate, copy, paste, up, down, octave up and down, left, right). The
+  (select all, deselect, delete, duplicate, copy, paste, up, down, octave up and down, left, right). (**AMENDED
+  (R-REC-4), 2026-12-21:** Transport has Record too, default key R.) The
   sheet's **Keyboard** section lists them, each with its keys: a key clicked listens for the next ("Press a
   key…" — Escape cancels, Backspace removes it), "+" adds one, Reset gives the defaults back. Each change is
   `settings set key.<action>=<keys>` — a comma list of combos (`Ctrl+Shift+Z, Ctrl+Y`), `none`, or `default`;
@@ -609,6 +610,15 @@ audio devices so the user can take advantage of their devices."*
   (R-SET-2), persisted; the model publishes every action with its label, keys and defaults, so any front end
   resolves a key the same way.
 
+- **R-SET-7 A page in segments** ✅ (DR-SET-7) (user request, 2026-12-21: *"reorganize the setting, so it have segment to look
+  at, user can locate setting item quickly"*). Each page's settings are gathered under small titled segments, a rule
+  between them, so the eye lands on a group before a row: **Audio** — Devices (Output, Input, Driver) · Engine (Sample
+  rate, Buffer, CPU limit, Engine threads) · Ports; **Playback** — Metronome (Metronome, Click level) · Recording
+  (Count-in, Record quantize) · Preview (Preview level); **Interface** — Language & display (Language, UI scale, High
+  contrast, Reduced motion) · Files (Autosave); **MIDI** — Keyboard (MIDI input — moved here from Audio, where it was
+  the one MIDI setting among audio ones) · Control surface (Control surface, Surface port) · Mapped controls. No
+  setting is added or removed and every one is still its `settings set` line; a segment title is a word of the
+  window's (R-ACCESS-2). (**AMENDS R-SET-3/R-SET-5's lists**: MIDI input is on the MIDI page.)
 ## R-HOME — Home — ✅ IMPLEMENTED (DR-HOME-1, DR-UI-1)
 
 - **R-HOME-1 Like Interstellar's and Cosmo's.** Recent projects as cards, newest first: name,
@@ -1178,6 +1188,18 @@ a process is the host's (law 12).
   every xrun counted and published (R-DEV-5). (Built 2026-10-16, the OUTPUT — DR-DEV-9; the input lands with the
   recording task N16; a failed PipeWire is said once and not retried until the driver is set again. Owed: a live
   check on a PipeWire server.)
+- **R-DEV-10 An output, added and pointed at a device from the mixer** ✅ (DR-DEV-10) (user request, 2026-12-21: *"need to have
+  output device so that user can send sound to, default is master out to default audio out device"*). The default is
+  as it was and is now SEEN: the master feeds the port "Main", which plays on the machine's output (the default device
+  unless Settings names one), and the master's Out label says that device (fed to several ports, it names the ports).
+  Every Out menu (a strip's, and the master's — its Out is a control now) ends with **New Output…**: the default
+  device or one of this machine's outputs, each ONE line, `output add [--name <text>] [--device <device>] [--from
+  <ch|master>] [--mono]` — an output port (R-DEV-3; "Out", then "Out 2" …), on `--device` for this machine (`settings
+  set port.<name>=<device>:0`'s effect — the machine's, so an undo keeps it), fed by `--from` when given (a strip
+  routed to it; the master feeding it too). For each port the line feeds the menu has **Device of <port>…**: the
+  machine's outputs as they are connected now, one picked ONE `settings set port.<name>=<device>:0` line ("System
+  default" takes the port's own device away). The model says where each port plays: `ports[].device`,
+  `ports[].deviceLabel`, resolved by the service.
 - **R-MIDI-2 A MIDI keyboard** (R-EDM-10): MIDI input devices listed (`midi devices`) and enabled in Settings
   (ALSA sequencer, in the host); notes played sound through the ARMED instrument strip at once (`strip arm <ch>`),
   sustain pedal honoured; `transport record` with a strip armed records them into a new note clip at the play
@@ -1276,6 +1298,27 @@ a process is the host's (law 12).
   <n> [--from <b> --to <b>]` (the whole clip without a range) is ONE edit — the range overwrites what it covers. A
   comped clip plays each range from its take, crossfaded 5 ms at each seam so a cut never clicks; a render of it is as
   pure as any. A recording with no loop is one take, as before.)
+- **R-REC-3 An input, added like an instrument** ✅ (DR-REC-3) (user request, 2026-12-21: *"need feature to add input as an
+  instrument, so that user can select audio in device"*). The browser's Instruments tab lists **Audio Input** with the
+  instruments; dropped on the lanes or double-clicked it is ONE line, `input add [--name <text>] [--device <device>]
+  [--mono]`: an input port of its own (R-DEV-3 — named as the line: "Audio In", "Audio In 2" …), an audio line that
+  listens to it, and a plain lane of that name for what it records — one undo. Which device it hears is the machine's
+  (`ports[].device`, `ports[].deviceLabel`; "System default" until chosen): the line's menu, **Input… → Device of
+  <port>…**, lists the machine's capture devices as they are connected now, one picked ONE `settings set
+  port.<name>=<device>:0` line (the machine's, never the song's — law 7). `--device` does that with the add. Deleted
+  (R-MIX-24), the line takes its lane (when nothing else is drawn on it) and its port (when no other line records it)
+  with it. (**As built, 2026-12-21:** the device is read in that menu and in the model, not drawn on the strip — the
+  strip has no room for a device's name; say if it should be.)
+- **R-REC-4 R records** ✅ (DR-REC-4) (user request, 2026-12-21: *"when hit R, turn on recording"*; *"recording when playing mean
+  record the audio at input instrument above in the same line, save the file in temp folder at project place"*). The
+  action `transport.record` (R-SET-4) — default key **R** — starts a recording, and pressed again (or Space) lands it.
+  With nothing armed, `transport record` arms for that take the first input line of the song (an audio strip with an
+  input; R-REC-3) — the user need not arm; with no input line and nothing armed it is refused, saying how to add one.
+  Pressed while the song plays, recording begins where the song is (no bars counted in unless `--count-in` asks). The take is a clip **on the input's own lane**
+  (the lane its clips are on, else the lane `input add` made for it), where recording began (R-REC-1's alignment
+  kept). The file is written beside the song, in `<song folder>/Recordings/` as R-REC-1 says. (**OPEN — asked of the
+  user:** they said "temp folder"; a take is the song's audio, not a temporary file, so the folder keeps its name
+  until they say otherwise.)
 - **R-EDIT-1 Audio editing on the lanes** (R-EDM-12): `clip split <ac> --at <b>`; a clip's fades and gain dragged
   on the clip (its corners and a gain line; `set <ac>.fadeIn/.fadeOut/.gain` exist); overlapping clips on a lane
   crossfade by their fades; `set <ac>.reverse=on`; `clip consolidate <ac>…` (bounce in place to one audio clip);
@@ -1594,6 +1637,13 @@ a process is the host's (law 12).
   if solo is turned on, deselect solo on all track"*): a right-click on any strip's S — the dock's or a track header's
   (R-LANE-4) — while any strip is soloed sends ONE `set <a>.solo=false <b>.solo=false …` line, so it is one undo step;
   with nothing soloed it opens the strip's menu as before (R-MIX-22 / R-LANE-3).
+- **R-MIX-24 A deleted instrument leaves nothing behind** ✅ (DR-MIX-24) (user request, 2026-12-21: *"when delete an
+  instrument, it still there"*). `strip delete <ch> --with-clips` — the window's Delete Instrument — takes with the
+  strip, in the one edit: its clips and slots (as before), **its tracks** (every lane that was its track and shows no
+  other clip — it used to stay as an empty row named after the instrument, which is what the user saw) and **the
+  patterns only it played** (a pattern another strip's clip or slot still plays stays). Undo brings all of it back.
+  A track that still shows something else's clip stays, a plain lane keeping the name it showed. (**AMENDS R-LANE-3**,
+  which said a deleted instrument's tracks become plain lanes.)
 - **R-VER build** (R-VER-1…4): versions of a song — built (N37, DR-VER-1).
 - **R-COLLECT-1 Collect and save**: `project collect` copies every file the song uses into its folder and rewrites
   the paths; a relink window for missing files (`clip relink <ac> <file>`, or a folder searched).
