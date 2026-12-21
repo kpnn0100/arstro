@@ -399,6 +399,18 @@ namespace solaris_ui
         return screen == "home" ? mHome->opacity.value() : mProject->opacity.value();
     }
 
+    int App::dropFiles(const std::vector<std::string> &paths, double x, double y)
+    {
+        // R-BROWSE-5: only a song takes a sample, and never from under a sheet that holds the input
+        if (paths.empty()) return 0;
+        if (mScreen != "project") { showToast(say("Open or start a song first, then drop audio on it")); return 0; }
+        if (mConfirm->isOpen() || mSettings->isOpen() || mExport->isOpen() || mRelink->isOpen()) return 0;
+        std::vector<std::string> refused;
+        const int n = mProject->dropFiles(paths, artboard::Point{x, y}, &refused);
+        if (!refused.empty() && n == 0) showToast(say("Not an audio or MIDI file: {1}", refused.front()));
+        return n;
+    }
+
     void App::showToast(const std::string &text, ToastKind kind)
     {
         // words (`say`) or the service's line; a setter has no clock — the next frame starts it, and one that replaces a

@@ -98,6 +98,11 @@ namespace solaris_ui
         double ghostAmount() const { return mGhost.value(); }
 
         void advance(double nowMs) override;
+        /** R-BROWSE-5: files dropped from OUTSIDE the app at `world` — each audio file (and each .mid) one `clip add` /
+         *  `pattern import` line, as the browser's own drop: on the lanes at the pointer's beat (the first on the lane
+         *  under it, the others each a new lane), anywhere else at the playhead on a new lane. Returns how many it
+         *  took; `refused` gets the names it could not use. */
+        int dropFiles(const std::vector<std::string> &paths, const artboard::Point &world, std::vector<std::string> *refused = nullptr);
 
     protected:
         void onPaint(artboard::IRenderTarget &t) const override;

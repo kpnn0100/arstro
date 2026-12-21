@@ -151,6 +151,33 @@ namespace solaris_ui
         return row >= 0;
     }
 
+    int ProjectScreen::dropFiles(const std::vector<std::string> &paths, const Point &world, std::vector<std::string> *refused)
+    {
+        // R-BROWSE-5: what the machine's file manager lets go over the window. The kinds are the browser's (host/Machine.cpp)
+        static const char *const kAudio[] = {".wav", ".flac", ".mp3", ".ogg", ".oga", ".opus", ".aif", ".aiff", ".m4a", ".aac", ".wv"};
+        double beat = 0.0;
+        int row = 0;
+        const bool lanes = overLanes(world, beat, row);
+        if (!lanes) { beat = std::floor(mPosition * 4.0) / 4.0; row = mTimeline->rowCount(); } // as a double-click in the browser
+        int taken = 0;
+        for (const std::string &path : paths)
+        {
+            std::string ext;
+            const size_t dot = path.find_last_of("./\\");
+            if (dot != std::string::npos && path[dot] == '.') ext = path.substr(dot);
+            for (char &c : ext) c = (char)std::tolower((unsigned char)c);
+            Browser::Item it;
+            it.value = path;
+            for (const char *a : kAudio)
+                if (ext == a) it.kind = "audio";
+            if (ext == ".mid" || ext == ".midi") it.kind = "midi";
+            const bool ok = !it.kind.empty() && place(it, beat, taken == 0 ? row : mTimeline->rowCount());
+            if (ok) ++taken;
+            else if (refused) refused->push_back(path.substr(path.find_last_of("/\\") == std::string::npos ? 0 : path.find_last_of("/\\") + 1));
+        }
+        return taken;
+    }
+
     bool ProjectScreen::place(const Browser::Item &it, double beat, int row)
     {
         if (!onCommand) return false;

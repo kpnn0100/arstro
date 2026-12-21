@@ -667,6 +667,15 @@ audio devices so the user can take advantage of their devices."*
 
 ---
 
+- **R-BROWSE-5 Files dropped from outside the app** ✅ (DR-BROWSE-5) (user request, 2026-12-21: *"drag and drop audio (wav,
+  mp3) directly into timeline should auto create an sample channel"*). Audio files dragged from the machine's file
+  manager and let go over the window become clips exactly as the browser's own drop (R-BROWSE-3, R-MIX-2): **each
+  file ONE `clip add --src` line** — its own sample strip (the same file again reuses its strip), a clip at the
+  pointer's beat on the lane under it; a second file of the same drop gets its own lane; over an instrument's track or
+  below the last lane, a new lane; let go anywhere else in the song view, at the playhead on a new lane. A `.mid` is
+  `pattern import`. A file that is neither is refused in words; with no song open nothing is made and the app says so.
+  The kinds are the browser's (wav, flac, mp3, ogg, oga, opus, aif, aiff, m4a, aac, wv). No hint follows the pointer
+  while the files are still held (the browser's own drag has one) — open.
 ## R-HIST — the history is a tree, as cosmo's (user request, 2026-10-16: *"need to have tree history like cosmo"*) — ✅ IMPLEMENTED (1, 2, 4 DR-HIST-1; 3 DR-HIST-2)
 
 Cosmo keeps an image's edits as a branching tree (cosmo DR-HIST-1…3): undo walks to the parent, an edit made

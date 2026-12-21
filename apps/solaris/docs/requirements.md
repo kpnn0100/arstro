@@ -5076,6 +5076,16 @@ hammers and dampers move, eased; a key pressed previews its note and its string 
 one line; the sheet slides, holds all groups, takes what is under it, shuts; the menu; frames looked at) and plugin
 `test_grands_editor_is_its_face`.
 
+### DR-BROWSE-5 Files dropped from outside (R-BROWSE-5, 2026-12-21)
+
+`linux_main.cpp`: the drawing area is a drop site for `text/uri-list` (`gtk_drag_dest_add_uri_targets`); on
+"drag-data-received" each URI becomes a path and `App::dropFiles(paths, x, y)` is called. `App::dropFiles`
+(`app/App.cpp`) refuses on Home and under a sheet, then `ProjectScreen::dropFiles` (`app/widgets/ProjectScreen.cpp`)
+names each file's kind by its extension (any case) and calls the browser's own `place(item, beat, row)` — `overLanes`
+for the beat and the row, else the playhead and a new lane; the first file on the row under the pointer, the rest each
+below the last lane. Test: UI `test_files_dropped_from_outside_become_sample_strips` (seen red with the extension's
+case not folded). The GTK signal itself has not been exercised by a real drag (`:1` is the user's desktop).
+
 ### DR-FX-23 Aether, the device (R-FX-23, 2026-12-21)
 
 `instrument/aether/device/AetherDevice.cpp` (`instrument::aether()`): `mode`, then the gate's eight; readings

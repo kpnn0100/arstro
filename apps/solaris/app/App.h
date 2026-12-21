@@ -87,6 +87,9 @@ namespace solaris_ui
         bool needsRedraw(double nowMs) const;
 
         void pointer(int kind, double x, double y, int button, double timeMs, bool alt = false, bool shift = false, bool ctrl = false);
+        /** R-BROWSE-5: files let go over the window at (x, y) by the machine's file manager — audio becomes a clip on
+         *  its own sample strip, where it was dropped. Returns how many were taken. */
+        int dropFiles(const std::vector<std::string> &paths, double x, double y);
         /** The wheel: `notches` up (+) or down (−); Shift scrolls sideways — and a sideways scroll (a tilted wheel,
          *  a touchpad) arrives as Shift (D-5). */
         void wheel(double x, double y, double notches, bool ctrl = false, bool shift = false, bool alt = false);

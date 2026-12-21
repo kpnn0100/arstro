@@ -17,6 +17,10 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-21 (files dropped from outside).** `[x]` audio (and .mid) dragged from the file manager onto the window: one
+`clip add --src` a file, its own sample strip, at the pointer's beat (R-BROWSE-5). `[!]` the GTK drop signal was not
+tried with a real drag; no hint follows the pointer while the files are held.
+
 **2026-12-21 (Aether, item 1 of 12: the Gate).** `[x]` the instrument folder, the chain and its two modes (Realtime 0,
 Full 48 ms — compensated), the Gate (REQ-aether-15, measured), the Rack face at 960 × 432 with ten tiles "soon"
 (R-UI-39), "+ Effect" › Aether (R-FX-23), `ArstroAether.vst3`. `[!]` unseen and unheard by the user; no live window, no

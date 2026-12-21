@@ -479,6 +479,23 @@ int main(int argc, char **argv)
     g_signal_connect(a->area, "scroll-event", G_CALLBACK(onScroll), a);
     g_signal_connect(a->area, "size-allocate", G_CALLBACK(onSizeAllocate), a);
     g_signal_connect(a->area, "key-press-event", G_CALLBACK(onKey), a);
+    // R-BROWSE-5: files dragged in from the file manager — where they are let go is where their clips land
+    gtk_drag_dest_set(a->area, GTK_DEST_DEFAULT_ALL, nullptr, 0, GDK_ACTION_COPY);
+    gtk_drag_dest_add_uri_targets(a->area);
+    g_signal_connect(a->area, "drag-data-received",
+                     G_CALLBACK(+[](GtkWidget *w, GdkDragContext *ctx, gint x, gint y, GtkSelectionData *data, guint, guint time, gpointer user) {
+                         auto *h = static_cast<Host *>(user);
+                         std::vector<std::string> paths;
+                         if (gchar **uris = gtk_selection_data_get_uris(data))
+                         {
+                             for (gchar **u = uris; *u; ++u)
+                                 if (gchar *f = g_filename_from_uri(*u, nullptr, nullptr)) { paths.emplace_back(f); g_free(f); }
+                             g_strfreev(uris);
+                         }
+                         const int n = h->app->dropFiles(paths, x, y);
+                         gtk_drag_finish(ctx, n > 0, FALSE, time);
+                         gtk_widget_queue_draw(w);
+                     }), a);
     gtk_container_add(GTK_CONTAINER(a->window), a->area);
 
     std::string song, controlPath; // solaris [--control <socket>] [song.slp]

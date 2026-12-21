@@ -725,6 +725,53 @@ static void test_grands_window_is_its_face()
     pass("Grand (R-UI-38): its window its face, Night — the keys over six dials, no readings band; a dial dragged is `set` lines, a double-click its default; the strike point moves the hammers and the pedal lifts the dampers, eased; a key pressed is a note preview and its string burns; a microphone dragged is its two values in one line; Details slides a sheet of every value over the right, takes what is under it, and shuts");
 }
 
+static void test_files_dropped_from_outside_become_sample_strips()
+{
+    // R-BROWSE-5 (user request 2026-12-21: "drag and drop audio (wav, mp3) directly into timeline should auto create an
+    // sample channel"): files the machine's file manager lets go over the lanes — each audio file ONE `clip add --src`
+    // line: its own sample strip, a clip at the pointer's beat; a second file its own lane; over an instrument's track a
+    // new lane (it cannot play through it); a file that is no sound is refused in words; on Home nothing is made
+    sltest::Rig r("ui-filedrop", 1440, 900);
+    assert(r.app->dropFiles({"/music/Samples/808 kick.wav"}, 700.0, 400.0) == 0 && r.sent.empty()); // no song: nothing
+    r.cmd("project new " + r.song("Drop") + ".slp --bpm 120");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    const double x4 = world(tl, artboard::Rect{tl.beatToX(4.0), 0, 0, 0}).x + 2.0;
+    const double y0 = world(tl, artboard::Rect{0, Timeline::kRulerH + 20.0, 0, 0}).y;
+    // a .wav and an .MP3 together at beat 4: two lines, two strips, two lanes, both at beat 4
+    assert(r.app->dropFiles({"/music/Samples/808 kick.wav", "/music/Samples/vox take.MP3"}, x4, y0) == 2);
+    r.settle();
+    assert(sentLine(r, "clip add --src \"/music/Samples/808 kick.wav\" --at 4 --lane new"));
+    assert(sentLine(r, "clip add --src \"/music/Samples/vox take.MP3\" --at 4 --lane new"));
+    {
+        const auto &m = r.svc->model();
+        int samples = 0;
+        for (const auto &s : m.strips) samples += s.kind == "audio" ? 1 : 0;
+        assert(m.clips.size() == 2 && m.clips[0].at == 4.0 && m.clips[1].at == 4.0 && samples == 2 && m.lanes.size() == 2);
+        assert(m.clips[0].lane != m.clips[1].lane);
+    }
+    // the same file again, onto its own lane at beat 8: the same strip (R-MIX-2), that lane
+    const std::string lane0 = tl.rowLane(0);
+    const double x8 = world(tl, artboard::Rect{tl.beatToX(8.0), 0, 0, 0}).x + 2.0;
+    assert(r.app->dropFiles({"/music/Samples/808 kick.wav"}, x8, y0) == 1);
+    r.settle();
+    assert(sentLine(r, "clip add --src \"/music/Samples/808 kick.wav\" --at 8 --lane " + lane0));
+    {
+        const auto &m = r.svc->model();
+        int samples = 0;
+        for (const auto &s : m.strips) samples += s.kind == "audio" ? 1 : 0;
+        assert(m.clips.size() == 3 && samples == 2 && m.lanes.size() == 2);
+    }
+    // a file that is no sound: nothing sent, said in words; away from the lanes (the song bar): at the playhead, a new lane
+    const size_t n0 = r.sent.size();
+    assert(r.app->dropFiles({"/home/me/notes.txt"}, x4, y0) == 0 && r.sent.size() == n0);
+    assert(r.app->dropFiles({"/music/Samples/clap.wav"}, 700.0, 10.0) == 1); // over the song bar
+    r.settle();
+    assert(sentLine(r, "clip add --src /music/Samples/clap.wav --at 0 --lane new"));
+    r.write(r.dir + "/filedrop.png");
+    pass("Files dropped from outside (R-BROWSE-5): each audio file one `clip add --src` — its own sample strip, a clip at the pointer's beat, a second file its own lane; the same file again reuses its strip; a file that is no sound sends nothing; off the lanes it lands at the playhead; with no song nothing is made");
+}
+
 static void test_aethers_window_is_its_rack()
 {
     // R-UI-39 (user, 2026-12-21: "option A good but box will not work … make big, medium, small knob and slider"; "implement
@@ -10366,6 +10413,7 @@ int main(int argc, char **argv)
     RUN(test_entangles_window_is_its_face);
     RUN(test_venturis_window_is_its_face);
     RUN(test_aethers_window_is_its_rack);
+    RUN(test_files_dropped_from_outside_become_sample_strips);
     RUN(test_grands_window_is_its_face);
     RUN(test_zoom_stays_at_the_pointer_and_has_no_floor);
     RUN(test_the_view_slides_at_the_edge);
