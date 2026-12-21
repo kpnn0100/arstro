@@ -4,7 +4,7 @@ Source: user request, 2026-12-21 — *"now make me Arstro Aether / this will be 
 - de es / - pitch correction / - eq / - compressor / - chorus / - harmony (like pitch correction but in send) / - delay /
 - reverb / add more if needed / propose the design first, give me 5 option"*.
 
-**State: designing.** The current round is [`design-options-3.html`](design-options-3.html) (a sketch — no sound); rounds 1–2 were [`design-options.html`](design-options.html). Nothing is
+**State: designing — face A (Rack) chosen; awaiting the word to build.** The current round is [`design-options-4.html`](design-options-4.html) (a sketch — no sound); rounds 1–2 were [`design-options.html`](design-options.html). Nothing is
 built, and nothing is to be built, until the user picks a face. The lines below are a DRAFT, to be fixed with that choice.
 
 - **REQ-aether-1** **One device for a voice.** "Aether by arstro" (type `aether`, an Effect): everything between the
@@ -51,6 +51,17 @@ Fourth request, 2026-12-21 — *"try to fill the UI of each item, so that it don
 is overlapped (the text send) fix that"*: REQ-aether-10 made exact — **a module's controls share its whole panel**,
 whatever their number (and Harmony's eight voice places are always drawn, the free ones as "+ Add voice"); no label may
 touch another.
+
+Fifth request, 2026-12-21 — *"option A good but box will not work, every knob don't have to be same size, make big,
+medium, small knob and slider for more diversity and use correctly, some important knob need to be bigger than other,
+you decide"*. **The user chose face A, the Rack.** Round 4 is [`design-options-4.html`](design-options-4.html).
+
+- **REQ-aether-13** **The face is the Rack**: the modules as one coloured row in chain order, the selected module's
+  controls in the panel below.
+- **REQ-aether-14** **Controls by importance and by kind**, no equal boxes: a module's one or two main controls are big
+  knobs, the next medium, set-once ones small; an amount from nothing to all is a slider; a level is a fader (the EQ's
+  gains, each module's Amount / Send at the right edge); a choice of a few is a row of buttons; an on/off is a switch.
+  Which is which, per module: `LAY` in the page (the user: "you decide").
 
 Open, on the page: which additions stay; a "Live" low-latency mode for singing through it; a fixed or a draggable order;
 one device or a rack of small ones.
