@@ -10,7 +10,7 @@ def _peak_db(seg):
 def check_aether_gate(binpath):
     """REQ-aether-15, (AE-1b, c) and (AE-0b): silence, a 1 kHz sine at −20 dBFS, at −60, at −20 again through Aether's
     defaults (threshold −45 dB, range −24 dB, amount 0.6). Measured HERE: the loud parts pass; the quiet one settles
-    range x amount = 14.4 dB lower; and Full comes out 48 ms after Realtime, the same otherwise."""
+    range x amount = 14.4 dB lower; Realtime comes out 10 ms late (AE-0b: Tune's delay) and Full 48 ms."""
     got = {}
     for mode in (0, 1):
         out = os.path.join(tempfile.gettempdir(), f"arstro_aether_{mode}.wav")
@@ -20,7 +20,7 @@ def check_aether_gate(binpath):
         got[mode], _ = read_wav_channels(out)
     q, late = SR // 4, int(round(0.048 * SR))
     notes = []
-    for mode, d in ((0, 0), (1, late)):
+    for mode, d in ((0, int(round(0.010 * SR))), (1, late)):
         L = got[mode]
         loud = _peak_db(L[d + 2 * q:d + 3 * q - 100])
         quiet = _peak_db(L[d + 6 * q:d + 7 * q - 480])  # not its last 10 ms: in Full the gate opens 3 ms before the next phrase
@@ -36,4 +36,33 @@ def check_aether_gate(binpath):
     return "; ".join(notes)
 
 
-CHECKS = [("Aether: the gate passes the loud, lowers the quiet by range x amount; Full is 48 ms late (REQ-aether-15)", check_aether_gate)]
+def check_aether_tune(binpath):
+    """REQ-aether-18, (AE-2b, d, e): a voice-like A4 sung 45 cents flat through Aether (Tune's amount 1, the gate off),
+    its pitch read HERE by autocorrelation over the last second: on 440 Hz within 5 cents, in both modes; and with Tune
+    off it stays where it was sung."""
+    want = {0: 440.0 * 2 ** (-45 / 1200), 1: 440.0, 2: 440.0}
+    notes = []
+    for arg, f in want.items():
+        out = os.path.join(tempfile.gettempdir(), f"arstro_aether_tune_{arg}.wav")
+        r = subprocess.run([binpath, "aether-tune", out, str(arg)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Failure(f"render 'aether-tune' failed:\n{r.stderr}")
+        L, _ = read_wav_channels(out)
+        x = L[-SR:]
+        # the period by autocorrelation near the expected one, refined by a parabola
+        def ac(lag):
+            return sum(x[i] * x[i + lag] for i in range(0, 16384))
+        base = int(round(SR / f))
+        best = max(range(base - 6, base + 7), key=ac)
+        a, b, c = ac(best - 1), ac(best), ac(best + 1)
+        period = best + 0.5 * (a - c) / (a - 2 * b + c)
+        got = SR / period
+        off = 1200 * math.log2(got / f)
+        if abs(off) > 5.0:
+            raise Failure(f"arg {arg}: the note came out at {got:.2f} Hz, {off:+.1f} cents from {f:.2f}")
+        notes.append(f"{('off', 'Realtime', 'Full')[arg]}: {got:.2f} Hz ({off:+.1f} ct)")
+    return "; ".join(notes)
+
+
+CHECKS = [("Aether: the gate passes the loud, lowers the quiet by range x amount; 10 ms / 48 ms late (REQ-aether-15)", check_aether_gate),
+          ("Aether: Tune pulls a flat A4 onto 440 Hz in both modes, and leaves it alone when off (REQ-aether-18)", check_aether_tune)]

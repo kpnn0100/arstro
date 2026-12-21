@@ -22,14 +22,16 @@ namespace arstro
     {
         mP = p;
         mGate.setParams(p.gate, p.full);
-        // (AE-0b) Full: the chain is late by the budget whatever its modules use of it
-        mLatency = p.full ? (int)std::llround(kFullBudgetMs * 0.001 * mRate) : 0;
-        mPadDelay = std::max(0, mLatency - mGate.delay());
+        mTune.setParams(p.tune, p.full);
+        // (AE-0b) the chain is late by the mode's budget whatever its modules use of it
+        mLatency = (int)std::llround((p.full ? kFullBudgetMs : kRealtimeBudgetMs) * 0.001 * mRate);
+        mPadDelay = std::max(0, mLatency - mGate.delay() - mTune.delay());
     }
 
     void Aether::reset()
     {
         mGate.reset();
+        mTune.reset();
         mPadL.clear();
         mPadR.clear();
     }
@@ -38,6 +40,7 @@ namespace arstro
     {
         ensureRate();
         mGate.process(left, right);
+        mTune.process(left, right);
         if (mPadDelay > 0) { left = mPadL.process(left, mPadDelay); right = mPadR.process(right, mPadDelay); }
     }
 }

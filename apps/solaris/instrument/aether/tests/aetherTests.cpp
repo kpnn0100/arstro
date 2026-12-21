@@ -3,6 +3,7 @@
 #include "synth_dsp.h"
 #include "device/Device.h"
 #include "../dsp/Aether.h"
+#include "meter/Yin.h"
 #include <atomic>
 #include <cmath>
 #include <vector>
@@ -12,6 +13,7 @@ extern std::atomic<bool> gCounting;
 
 using namespace arstro;
 using aether::Gate;
+using aether::Tune;
 
 namespace
 {
@@ -163,14 +165,18 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
     Aether a;
     Aether::Params p;
     p.gate.on = false;
+    p.tune.on = false;
     a.setParams(p);
     bool exact = true;
+    std::vector<Sample> xs(4800), ys(4800);
     for (int i = 0; i < 4800; ++i)
     {
         const Sample x = 0.001 * std::sin(i * 0.05), y = 0.3 * std::sin(i * 0.02);
+        xs[(size_t)i] = x; ys[(size_t)i] = y;
         Sample l = x, r = y;
         a.process(l, r);
-        exact = exact && l == x && r == y;
+        // everything off: the same samples, the mode's 10 ms later (AE-0b)
+        exact = exact && (i < 480 ? l == 0.0 && r == 0.0 : l == xs[(size_t)(i - 480)] && r == ys[(size_t)(i - 480)]);
     }
     CHECK(exact);
     gAllocs = 0;
@@ -185,6 +191,13 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
             p.gate.lookaheadMs = (i / 4800 % 4) * 3.0;
             p.gate.thresholdDb = -60.0 + (i / 4800 % 6) * 10.0;
             p.gate.attackMs = (i / 4800 % 3) ? 0.1 : 50.0;
+            p.tune.on = i / 4800 % 7 != 0;
+            p.tune.range = i / 4800 % 4;
+            p.tune.scale = i / 4800 % 10;
+            p.tune.key = i / 4800 % 12;
+            p.tune.transpose = (i / 4800 % 5) - 2.0;
+            p.tune.keepFormant = i / 4800 % 2 == 0;
+            p.tune.tracking = i / 4800 % 2;
             a.setParams(p);
         }
         Sample l = 0.9 * std::sin(i * 0.05) * (i / 2400 % 2), r = l;
@@ -195,7 +208,199 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
     CHECK(finite && gAllocs.load() == 0);
 }
 
-// REQ-aether-9 (AE-0b): Realtime is not late; Full is late by the budget — exactly, whatever the gate's look-ahead
+namespace
+{
+    /** A voice-like tone: harmonics of f0 under a resonance at 1 kHz; `vibrato` cents at 5.5 Hz. */
+    std::vector<double> sung(double f0, int n, double vibrato = 0.0)
+    {
+        std::vector<double> x((size_t)n);
+        double ph = 0.0;
+        for (int i = 0; i < n; ++i)
+        {
+            const double f = f0 * std::pow(2.0, vibrato / 1200.0 * std::sin(2.0 * M_PI * 5.5 * i / kFs));
+            ph += 2.0 * M_PI * f / kFs;
+            double v = 0.0;
+            for (int k = 1; k * f0 < 6000.0; ++k)
+            {
+                const double d = (k * f0 - 1000.0) / 250.0;
+                v += (0.15 + std::exp(-0.5 * d * d)) / k * std::sin(k * ph + 0.3 * k);
+            }
+            x[(size_t)i] = 0.2 * v;
+        }
+        return x;
+    }
+    std::vector<double> through(Tune &t, const std::vector<double> &x)
+    {
+        std::vector<double> y(x.size());
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            Sample l = x[i], r = x[i];
+            t.process(l, r);
+            y[i] = l;
+        }
+        return y;
+    }
+    double hz(const std::vector<double> &x, int from)
+    {
+        Yin y(8192);
+        const double p = y.period(x.data() + from, kFs, 60.0, 1200.0, 0.15);
+        return p > 0.0 ? kFs / p : 0.0;
+    }
+    double cents(double f, double ref) { return 1200.0 * std::log2(f / ref); }
+    /** How far the pitch of x[from …) wanders, cents peak to peak, read every 512 samples over 1024. */
+    double wander(const std::vector<double> &x, int from)
+    {
+        Yin y(1024);
+        double lo = 1e9, hi = -1e9;
+        for (int at = from; at + 1024 <= (int)x.size(); at += 512)
+        {
+            const double p = y.period(x.data() + at, kFs, 150.0, 1200.0, 0.2);
+            if (p <= 0.0) continue;
+            const double c = 1200.0 * std::log2(kFs / p / 440.0);
+            lo = std::min(lo, c);
+            hi = std::max(hi, c);
+        }
+        return hi - lo;
+    }
+}
+
+// REQ-aether-18 (AE-2b): the scales, and the nearest note of one
+TEST(Aether_tune_scales_and_the_nearest_note)
+{
+    CHECK(Tune::scaleMask(Tune::Major, nullptr) == 0xAB5 && Tune::scaleMask(Tune::Chromatic, nullptr) == 0xFFF);
+    int count[Tune::kScales] = {7, 7, 7, 7, 7, 5, 5, 6, 12, 1};
+    for (int s = 0; s < Tune::kScales; ++s)
+    {
+        const unsigned m = Tune::scaleMask(s, nullptr);
+        int n = 0;
+        for (int i = 0; i < 12; ++i) n += (m >> i) & 1u;
+        CHECK(n == count[s] && (m & 1u));
+    }
+    bool custom[12] = {false, false, false, false, false, false, false, true, false, false, false, false}; // the key and its fifth
+    CHECK(Tune::scaleMask(Tune::Custom, custom) == 0x081);
+    CHECK(Tune::nearest(61.3, 0, 0xAB5) == 62 && Tune::nearest(60.7, 0, 0xAB5) == 60); // C sharp in C major: to C or to D
+    CHECK(Tune::nearest(66.0, 0, 0xAB5) == 65 || Tune::nearest(66.0, 0, 0xAB5) == 67);
+    CHECK(Tune::nearest(61.0, 1, 0xAB5) == 61);  // in C sharp major it is the key
+    CHECK(Tune::nearest(69.0, 0, 0x081) == 67);  // only C and G: A goes to G
+}
+
+// (AE-2): a flat note lands on its note; a C sharp in C major goes to D; a custom scale is honoured; transpose; reference
+TEST(Aether_tune_pulls_a_note_onto_the_scale)
+{
+    configure48();
+    for (bool full : {false, true})
+    {
+        Tune t;
+        Tune::Params p;
+        p.amount = 1.0;
+        t.setParams(p, full);
+        CHECK(t.delay() == (full ? 1440 : 480));
+        const auto y = through(t, sung(440.0 * std::pow(2.0, -45.0 / 1200.0), 72000)); // A4, 2.6 % flat
+        CHECK(std::fabs(cents(hz(y, 40000), 440.0)) < 5.0);
+        CHECK(std::fabs(t.pitch() - (69.0 - 0.45)) < 0.05 && t.target() == 69.0 && t.confidence() > 0.8);
+    }
+    {
+        Tune t;
+        Tune::Params p;
+        p.amount = 1.0;
+        t.setParams(p, false);
+        const auto y = through(t, sung(277.18 * std::pow(2.0, 20.0 / 1200.0), 72000)); // C sharp 4 and a little: D is nearer
+        CHECK(std::fabs(cents(hz(y, 40000), 293.66)) < 5.0);
+        p.amount = 0.5; // half of the way
+        t.setParams(p, false);
+        t.reset();
+        const auto h = through(t, sung(440.0 * std::pow(2.0, -40.0 / 1200.0), 72000));
+        CHECK(std::fabs(cents(hz(h, 40000), 440.0) - -20.0) < 5.0);
+    }
+    {
+        Tune t;
+        Tune::Params p;
+        p.amount = 1.0;
+        p.scale = Tune::Custom;
+        for (int i = 1; i < 12; ++i) p.note[i] = i == 7; // C and G alone
+        t.setParams(p, false);
+        const auto y = through(t, sung(440.0, 72000));
+        CHECK(std::fabs(cents(hz(y, 40000), 392.0)) < 5.0);
+    }
+    {
+        Tune t;
+        Tune::Params p;
+        p.amount = 1.0;
+        p.transpose = 7.0;
+        p.fineCents = 25.0;
+        t.setParams(p, false);
+        const auto y = through(t, sung(220.0, 72000));
+        CHECK(std::fabs(cents(hz(y, 40000), 220.0 * std::pow(2.0, 7.25 / 12.0))) < 5.0);
+        // tuned to A = 432: a 432 Hz note is in tune and stays; at 440 it is 32 cents flat and is pulled up
+        p.transpose = p.fineCents = 0.0;
+        p.referenceHz = 432.0;
+        t.setParams(p, false);
+        t.reset();
+        CHECK(std::fabs(cents(hz(through(t, sung(432.0, 72000)), 40000), 432.0)) < 3.0);
+        p.referenceHz = 440.0;
+        t.setParams(p, false);
+        t.reset();
+        CHECK(std::fabs(cents(hz(through(t, sung(432.0, 72000)), 40000), 440.0)) < 5.0);
+    }
+}
+
+// (AE-2c): Keep vibrato — none of it kept, the note is held still; all of it kept, it still moves
+TEST(Aether_tune_keeps_or_flattens_vibrato)
+{
+    configure48();
+    const auto x = sung(440.0, 96000, 40.0); // 80 cents peak to peak
+    CHECK(wander(x, 30000) > 60.0);
+    for (int how = 0; how < 3; ++how) // Realtime (auto), Realtime with the voice said to be high, Full
+    {
+        Tune t;
+        Tune::Params p;
+        p.amount = 1.0;
+        p.humanize = 0.0;
+        p.speedMs = 10.0;
+        p.range = how == 1 ? 3 : 0;
+        p.vibrato = 0.0;
+        t.setParams(p, how == 2);
+        const double flat = wander(through(t, x), 30000);
+        p.vibrato = 100.0;
+        t.setParams(p, how == 2);
+        t.reset();
+        const double kept = wander(through(t, x), 30000);
+        CHECK(flat < 30.0 && kept > 55.0 && kept > 2.0 * flat);
+    }
+}
+
+// off, or nothing to do: the same samples, the mode's delay later; an "s" (noise) passes as it is
+TEST(Aether_tune_off_is_exact_and_noise_passes)
+{
+    configure48();
+    const auto x = sung(430.0, 24000);
+    for (int how = 0; how < 2; ++how)
+    {
+        Tune t;
+        Tune::Params p;
+        p.on = how == 0 ? false : true;
+        p.amount = how == 0 ? 1.0 : 0.0;
+        t.setParams(p, false);
+        const auto y = through(t, x);
+        bool exact = true;
+        for (int i = 480; i < 24000; ++i) exact = exact && y[(size_t)i] == (double)(Sample)x[(size_t)(i - 480)];
+        CHECK(exact);
+    }
+    Tune t;
+    Tune::Params p;
+    p.amount = 1.0;
+    p.transpose = 5.0; // even transposed: what has no pitch is not moved
+    t.setParams(p, false);
+    std::vector<double> n(48000);
+    unsigned s = 4242;
+    for (auto &v : n) { s = s * 1664525u + 1013904223u; v = ((s >> 8) / 8388608.0 - 1.0) * 0.2; }
+    const auto y = through(t, n);
+    double err = 0.0, sig = 0.0;
+    for (int i = 4800; i < 48000; ++i) { const double d = y[(size_t)i] - n[(size_t)(i - 480)]; err += d * d; sig += n[(size_t)(i - 480)] * n[(size_t)(i - 480)]; }
+    CHECK(10.0 * std::log10(err / sig + 1e-30) < -20.0);
+}
+
+// REQ-aether-9 (AE-0b): Realtime is late by 10 ms (Tune's), Full by the budget — exactly, whatever the gate's look-ahead
 TEST(Aether_modes_latency)
 {
     configure48();
@@ -209,10 +414,10 @@ TEST(Aether_modes_latency)
             p.gate.thresholdDb = -80.0; // open: the impulse passes
             p.full = false;
             a.setParams(p);
-            CHECK(a.latency() == 0);
+            CHECK(a.latency() == 480);
             p.full = true;
             a.setParams(p);
-            CHECK(a.latency() == 2304 && Aether::latencyMs(true) == 48.0 && Aether::latencyMs(false) == 0.0);
+            CHECK(a.latency() == 2304 && Aether::latencyMs(true) == 48.0 && Aether::latencyMs(false) == 10.0);
             int at = -1;
             for (int i = 0; i < 4800; ++i)
             {
@@ -232,15 +437,20 @@ TEST(Aether_as_a_device)
     CHECK(t != nullptr && t->kind == DeviceKind::Effect && t->label == "Aether");
     // parameters are only ever APPENDED: these places are a host's ids
     const char *order[] = {"mode", "gate.on", "gate.amount", "gate.threshold", "gate.range", "gate.attack", "gate.hold", "gate.release", "gate.lookahead"};
-    CHECK(t->params.size() >= 9);
+    CHECK(t->params.size() >= 34);
     for (int i = 0; i < 9; ++i) CHECK(t->params[(size_t)i].name == order[i]);
+    const char *tune[] = {"tune.on", "tune.amount", "tune.key", "tune.scale", "tune.note1", "tune.note2", "tune.note3", "tune.note4", "tune.note5", "tune.note6",
+                          "tune.note7", "tune.note8", "tune.note9", "tune.note10", "tune.note11", "tune.speed", "tune.humanize", "tune.vibrato", "tune.transpose",
+                          "tune.fine", "tune.reference", "tune.range", "tune.formant", "tune.formantshift", "tune.tracking"};
+    for (int i = 0; i < 25; ++i) CHECK(t->params[(size_t)(9 + i)].name == tune[i]);
+    CHECK(t->readings.size() >= 5 && t->readings[2].name == "tune.pitch" && t->readings[3].name == "tune.target" && t->readings[4].name == "tune.confidence");
     CHECK(t->readings.size() >= 2 && t->readings[0].name == "gate.level" && t->readings[1].name == "gate.gain");
     auto run = [&](int block, bool full) {
         auto d = DeviceRegistry::create("aether");
         d->setParam("mode", full ? 1.0 : 0.0);
         d->setParam("gate.threshold", -30.0);
         d->setParam("gate.hold", 5.0);
-        CHECK(d->latency() == (full ? 2304 : 0));
+        CHECK(d->latency() == (full ? 2304 : 480));
         std::vector<Sample> L(19200), R(19200);
         for (int i = 0; i < 19200; ++i)
         {

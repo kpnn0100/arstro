@@ -192,12 +192,47 @@ static void renderAether(double mode, std::vector<double> &L, std::vector<double
     AudioConfig::instance().setChannelCount(2);
     auto d = DeviceRegistry::create("aether");
     d->setParam("mode", mode);
+    d->setParam("tune.on", 0.0); // the gate alone: Tune would pull the sine onto a note
     const size_t q = kSampleRate / 4;
     std::vector<Sample> l(9 * q), r;
     for (size_t i = 0; i < l.size(); ++i)
     {
         const double db = i < q ? -200.0 : i < 3 * q ? -20.0 : i < 7 * q ? -60.0 : -20.0;
         l[i] = std::pow(10.0, db / 20.0) * std::sin(2.0 * M_PI * 1000.0 * (double)i / kSampleRate);
+    }
+    r = l;
+    for (size_t pos = 0; pos < l.size(); pos += 128)
+    {
+        const int n = (int)std::min<size_t>(128, l.size() - pos);
+        Sample *io[2] = {l.data() + pos, r.data() + pos};
+        d->process(io, 2, n);
+    }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+
+// REQ-aether-18: Tune, measured — a voice-like A4 sung 45 cents flat, 3 s, through "aether" with the gate off and Tune's
+// amount 1; `how` 0 Tune off, 1 Realtime, 2 Full
+static void renderAetherTune(double how, std::vector<double> &L, std::vector<double> &R)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("aether");
+    d->setParam("gate.on", 0.0);
+    d->setParam("tune.on", how >= 0.5 ? 1.0 : 0.0);
+    d->setParam("tune.amount", 1.0);
+    d->setParam("mode", how >= 1.5 ? 1.0 : 0.0);
+    const double f0 = 440.0 * std::pow(2.0, -45.0 / 1200.0);
+    std::vector<Sample> l(3 * kSampleRate), r;
+    for (size_t i = 0; i < l.size(); ++i)
+    {
+        double v = 0.0;
+        for (int k = 1; k * f0 < 6000.0; ++k)
+        {
+            const double g = (k * f0 - 1000.0) / 250.0;
+            v += (0.15 + std::exp(-0.5 * g * g)) / k * std::sin(2.0 * M_PI * k * f0 * (double)i / kSampleRate + 0.3 * k);
+        }
+        l[i] = 0.2 * v;
     }
     r = l;
     for (size_t pos = 0; pos < l.size(); pos += 128)
@@ -258,7 +293,7 @@ int main(int argc, char **argv)
     }
     const std::string scenario = argv[1], out = argv[2];
     const double arg = argc > 3 ? std::atof(argv[3]) : 0.0;
-    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether")
+    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune")
     {
         std::vector<double> L, R;
         if (scenario == "prism") renderPrism(arg, L, R);
@@ -266,6 +301,7 @@ int main(int argc, char **argv)
         else if (scenario == "venturi") renderVenturi(arg, L, R);
         else if (scenario == "grand") renderGrand(arg, L, R);
         else if (scenario == "aether") renderAether(arg, L, R);
+        else if (scenario == "aether-tune") renderAetherTune(arg, L, R);
         else renderEntangle(arg, L, R);
         writeWavStereo16(out, L, R, kSampleRate);
         return 0;

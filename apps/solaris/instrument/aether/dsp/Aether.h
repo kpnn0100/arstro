@@ -6,12 +6,14 @@
  *      x → Gate → [Tune → De-ess → EQ → Compress → Warmth] → v ;  sends [Chorus, Harmony, Delay, Reverb] ; [Output]
  *  (the bracketed ones are not built yet and are absent from the chain).
  *
- *  Two modes (REQ-aether-9): Realtime — nothing looks ahead, nothing is delayed that need not be; Full — every module may
+ *  Two modes (REQ-aether-9): Realtime — nothing looks ahead; the only delay is what Tune needs to cut a period of the
+ *  voice (10 ms), spent whether Tune is on or not so that switching it never moves the voice in time; Full — every module may
  *  look ahead inside ONE fixed budget (`kFullBudgetMs`), and the whole chain is always late by exactly that budget, so a
  *  host compensates one number that only the mode changes.
  */
 #pragma once
 #include "Gate.h"
+#include "Tune.h"
 
 namespace arstro
 {
@@ -22,19 +24,21 @@ namespace arstro
         {
             bool full = false; // the mode: Realtime (false) or Full
             aether::Gate::Params gate;
+            aether::Tune::Params tune;
         };
-        static constexpr Sample kFullBudgetMs = 48.0;
+        static constexpr Sample kFullBudgetMs = 48.0, kRealtimeBudgetMs = 10.0; // Realtime: Tune's delay, nothing else
 
         Aether();
         void setParams(const Params &p);
         const Params &params() const { return mP; }
         void process(Sample &left, Sample &right);
         void reset();
-        /** Samples the output lags the input: 0 in Realtime (so far), the budget in Full. */
+        /** Samples the output lags the input: the mode's budget. */
         int latency() const { return mLatency; }
         /** The same in ms at any rate — what a face writes beside the mode. */
-        static Sample latencyMs(bool full) { return full ? kFullBudgetMs : 0.0; }
+        static Sample latencyMs(bool full) { return full ? kFullBudgetMs : kRealtimeBudgetMs; }
         const aether::Gate &gate() const { return mGate; }
+        const aether::Tune &tune() const { return mTune; }
 
     private:
         void ensureRate();
@@ -42,6 +46,7 @@ namespace arstro
         Sample mRate = 0.0;
         int mLatency = 0, mPadDelay = 0;
         aether::Gate mGate;
+        aether::Tune mTune;
         aether::Lag mPadL, mPadR; // Full: what the modules did not use of the budget
     };
 }

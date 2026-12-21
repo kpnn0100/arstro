@@ -1442,7 +1442,7 @@ Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), neve
 
 ### `aether` — Aether (effect)
 
-A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases.
+A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, and Tune, which pulls each note onto a key's scale.
 
 | parameter | range | default |
 |---|---|---|
@@ -1455,5 +1455,30 @@ A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and
 | `gate.hold` | 0.0 … 500.0 ms | 60.0 ms |
 | `gate.release` | 10.0 … 1000.0 ms | 150.0 ms |
 | `gate.lookahead` | 0.0 … 10.0 ms | 3.0 ms |
+| `tune.on` | off · on | on |
+| `tune.amount` | 0.0 … 1.0 | 0.7 |
+| `tune.key` | C · C# · D · D# · E · F · F# · G · G# · A · A# · B | C |
+| `tune.scale` | major · minor · harmonic minor · dorian · mixolydian · major pentatonic · minor pentatonic · blues · chromatic · custom | major |
+| `tune.note1` | off · on | off |
+| `tune.note2` | off · on | on |
+| `tune.note3` | off · on | off |
+| `tune.note4` | off · on | on |
+| `tune.note5` | off · on | on |
+| `tune.note6` | off · on | off |
+| `tune.note7` | off · on | on |
+| `tune.note8` | off · on | off |
+| `tune.note9` | off · on | on |
+| `tune.note10` | off · on | off |
+| `tune.note11` | off · on | on |
+| `tune.speed` | 0.0 … 400.0 ms | 25.0 ms |
+| `tune.humanize` | 0.0 … 100.0 % | 20.0 % |
+| `tune.vibrato` | 0.0 … 100.0 % | 70.0 % |
+| `tune.transpose` | -12.0 … 12.0 st | 0.0 st |
+| `tune.fine` | -100.0 … 100.0 ct | 0.0 ct |
+| `tune.reference` | 425.0 … 455.0 Hz | 440.0 Hz |
+| `tune.range` | auto · low · middle · high | auto |
+| `tune.formant` | off · keep | keep |
+| `tune.formantshift` | -12.0 … 12.0 st | 0.0 st |
+| `tune.tracking` | fast · fine | fine |
 
-Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB)
+Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB) · `tune.pitch` (MIDI) · `tune.target` (MIDI) · `tune.confidence`

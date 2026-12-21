@@ -2466,8 +2466,10 @@ a process is the host's (law 12).
 - **R-FX-23 Aether, the vocal chain** ✅ the device, its first module (DR-FX-23) (user request, 2026-12-21: *"now make me
   Arstro Aether / this will be a filter use for vocal"*; then *"implement gate"*). "+ Effect" offers **Aether** (type
   `aether`, `instrument/aether/`): one device for a voice, built a module at a time (REQ-aether-15…; skill
-  `arstro.solaris.aether.continue`). Its `mode` is Realtime (no added delay) or Full (one fixed delay, 48 ms, which
-  Solaris compensates as any device's latency — R-MIX-17). Built so far: the Gate.
+  `arstro.solaris.aether.continue`). Its `mode` is Realtime (one fixed 10 ms — **AMENDED (Tune, 2026-12-21): it was no
+  delay; pitch correction needs 10 ms and a mode's delay may not depend on which modules are on**) or Full (one fixed
+  delay, 48 ms); Solaris compensates either as any device's latency — R-MIX-17. Built so far: the Gate, Tune (pitch
+  correction: key, scale, custom notes — REQ-aether-18; the user: *"ok, next implement tune"*).
 - **R-UI-39 Aether's face, the Rack** ✅ so far (DR-UI-39) (the user, 2026-12-21, choosing face A of round 3: *"option A
   good but box will not work, every knob don't have to be same size, make big, medium, small knob and slider for more
   diversity and use correctly, some important knob need to be bigger than other, you decide"*; before it: *"make it
@@ -2476,6 +2478,9 @@ a process is the host's (law 12).
   and "soon"; the chosen module's panel — picture, controls sized by importance, its Amount fader. A drag sends at
   most one `set` a frame and stays where it is let go; a control that works only in Full is dim in Realtime and takes
   no drag; a double-click is the default; the right button the parameter's menu. The same face in its plugin.
+  **Added with Tune (2026-12-21):** a tile clicked shows that module's panel, fading in; the bar's right end reads the
+  key and scale; a choice is a stepper (◀ value ▶), a row of buttons or a switch; Tune's twelve notes are keys — a click
+  makes the scale the user's own in one edit.
 - **R-UI-30 An instrument is arstro's, and lives in one folder** ✅ (DR-UI-30) (user request, 2026-12-04: *"why true
   position and prism have name pulsar, it should belong to arstro … put all instrument and effect inside solaris folder
   under sub folder name instrument"*). **Its name:** our device's window is titled `<Label> by arstro — on <strip>` and

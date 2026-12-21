@@ -14257,7 +14257,7 @@
       "type": "aether",
       "label": "Aether",
       "kind": "effect",
-      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases.",
+      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, and Tune, which pulls each note onto a key's scale.",
       "params": [
         {
           "name": "mode",
@@ -14348,6 +14348,276 @@
           "default": 3.0,
           "integer": false,
           "log": false
+        },
+        {
+          "name": "tune.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "tune.amount",
+          "label": "Amount",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.7,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "tune.key",
+          "label": "Key",
+          "unit": "",
+          "choices": [
+            "C",
+            "C#",
+            "D",
+            "D#",
+            "E",
+            "F",
+            "F#",
+            "G",
+            "G#",
+            "A",
+            "A#",
+            "B"
+          ],
+          "default": "C"
+        },
+        {
+          "name": "tune.scale",
+          "label": "Scale",
+          "unit": "",
+          "choices": [
+            "major",
+            "minor",
+            "harmonic minor",
+            "dorian",
+            "mixolydian",
+            "major pentatonic",
+            "minor pentatonic",
+            "blues",
+            "chromatic",
+            "custom"
+          ],
+          "default": "major"
+        },
+        {
+          "name": "tune.note1",
+          "label": "Note +1",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "tune.note2",
+          "label": "Note +2",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "tune.note3",
+          "label": "Note +3",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "tune.note4",
+          "label": "Note +4",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "tune.note5",
+          "label": "Note +5",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "tune.note6",
+          "label": "Note +6",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "tune.note7",
+          "label": "Note +7",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "tune.note8",
+          "label": "Note +8",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "tune.note9",
+          "label": "Note +9",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "tune.note10",
+          "label": "Note +10",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "tune.note11",
+          "label": "Note +11",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "tune.speed",
+          "label": "Retune speed",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 400.0,
+          "default": 25.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "tune.humanize",
+          "label": "Humanize",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 20.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "tune.vibrato",
+          "label": "Keep vibrato",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 70.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "tune.transpose",
+          "label": "Transpose",
+          "unit": "st",
+          "min": -12.0,
+          "max": 12.0,
+          "default": 0.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "tune.fine",
+          "label": "Fine tune",
+          "unit": "ct",
+          "min": -100.0,
+          "max": 100.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "tune.reference",
+          "label": "Reference A",
+          "unit": "Hz",
+          "min": 425.0,
+          "max": 455.0,
+          "default": 440.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "tune.range",
+          "label": "Voice",
+          "unit": "",
+          "choices": [
+            "auto",
+            "low",
+            "middle",
+            "high"
+          ],
+          "default": "auto"
+        },
+        {
+          "name": "tune.formant",
+          "label": "Keep formant",
+          "unit": "",
+          "choices": [
+            "off",
+            "keep"
+          ],
+          "default": "keep"
+        },
+        {
+          "name": "tune.formantshift",
+          "label": "Formant shift",
+          "unit": "st",
+          "min": -12.0,
+          "max": 12.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "tune.tracking",
+          "label": "Tracking",
+          "unit": "",
+          "choices": [
+            "fast",
+            "fine"
+          ],
+          "default": "fine"
         }
       ],
       "readings": [
@@ -14360,6 +14630,21 @@
           "name": "gate.gain",
           "label": "Gate gain",
           "unit": "dB"
+        },
+        {
+          "name": "tune.pitch",
+          "label": "Sung note",
+          "unit": "MIDI"
+        },
+        {
+          "name": "tune.target",
+          "label": "Aimed note",
+          "unit": "MIDI"
+        },
+        {
+          "name": "tune.confidence",
+          "label": "Pitch confidence",
+          "unit": ""
         }
       ]
     }

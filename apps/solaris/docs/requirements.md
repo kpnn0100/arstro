@@ -5088,12 +5088,16 @@ case not folded). The GTK signal itself has not been exercised by a real drag (`
 
 ### DR-FX-23 Aether, the device (R-FX-23, 2026-12-21)
 
-`instrument/aether/device/AetherDevice.cpp` (`instrument::aether()`): `mode`, then the gate's eight; readings
-`gate.level`, `gate.gain`; `latency()` = `Aether::latency()` — 0 in Realtime, `kFullBudgetMs` (48 ms) in Full
-(`dsp/Aether.cpp` `setParams`: the pad is the budget less the gate's look-ahead). The gate: `dsp/Gate.cpp` (AE-1a…d).
+`instrument/aether/device/AetherDevice.cpp` (`instrument::aether()`): `mode`, the gate's eight, then Tune's 25
+(`tune.on` … `tune.tracking`); readings `gate.level`, `gate.gain`, `tune.pitch`, `tune.target`, `tune.confidence`;
+`latency()` = `Aether::latency()` — `kRealtimeBudgetMs` (10 ms) in Realtime, `kFullBudgetMs` (48 ms) in Full
+(`dsp/Aether.cpp` `setParams`: the pad is the budget less the gate's look-ahead and Tune's delay). Tune: `dsp/Tune.cpp`
+(AE-2a…f) over the DSP library's `PitchTracker` and `Psola`; seen end to end — a voice-like A4 45 cents flat renders at
+440.00 Hz in both modes, C♯+20 ct goes to D in C major, Tune off is the dry render sample for sample. The gate: `dsp/Gate.cpp` (AE-1a…d).
 A `set dv.mode=…` changes the latency and Solaris re-plans its compensation (`core/service/ServiceTransport.cpp`,
 R-MIX-17) — seen end to end: a voice-like file rendered in Realtime and in Full is identical inside a phrase, and
-the gaps fall 13 dB at the defaults with the threshold at −35. Tests: `instrument_aether` (seven: the levels, the two
+the gaps fall 13 dB at the defaults with the threshold at −35. Tests: `instrument_aether` (eleven; Tune's four: scales and the nearest note, a note pulled onto the scale, vibrato kept or
+flattened, off exact and noise passing; the gate's seven: the levels, the two
 time constants, hold and hysteresis, look-ahead only in Full, off bit-exact and no allocation, each mode's latency to
 the sample, the device whatever the block size), `instrument_integration` (the gate against AE-1c; Full 48 ms late),
 `vst3_equivalence` (the plugin IS the device), `vst3_validate_aether`.
@@ -5101,8 +5105,11 @@ the sample, the device whatever the block size), `instrument_integration` (the g
 ### DR-UI-39 Aether's face (R-UI-39, 2026-12-21)
 
 `instrument/aether/face/AetherEditor.{h,cpp}` behind `AetherAccess`. ONE hit list (`layout()`: the mode's two, eleven
-tiles, the on/off, then the panel's controls — `Kind` Knob with a size, Slider, Fader) read by the painting and the
-gestures; `controlRect(param)`, `tileRect`, `modeRect`, `powerRect`, `pictureRect` for a test. Values through eased
+tiles, the on/off, then the CHOSEN module's controls — `Kind` Knob with a size, Slider, Fader, Stepper, Chip, Seg,
+Switch; `select()` lays it out again and fades the panel in, `panelIn()`) read by the painting and the gestures;
+`controlRect(param)`, `segRect(param, choice)`, `chipRect(semitone)`, `tileRect`, `modeRect`, `powerRect`,
+`pictureRect` for a test; a segment's, a chip's and a switch's lit state eased (`lit(param, index)`). Tune's picture
+keeps 60 readings of `tune.pitch` / `tune.target`; its bar text is `scaleText()`. Values through eased
 copies (`mShown`), the mode's highlight and the on/off eased (`modeAt`, `powerLit`), a Full-only control at
 `fullOnlyLit()`; a drag's edits queue and `flush()` from `advance` every 33 ms and on release, where the eased copy is
 SET to the hand's value. The gate's picture keeps 60 readings, one every 50 ms; a stopped song's reading (exactly 0)

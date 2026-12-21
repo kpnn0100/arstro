@@ -9,9 +9,11 @@ never copied). One module at a time (skill `arstro.solaris.aether.continue`); th
 
 - **(AE-0a)** `x → Gate → Tune → De-ess → EQ → Compress → Warmth → v`; `bus = v + Chorus(v)·sendC + Harmony(v)·sendH`;
   `out = Output(bus + Delay(bus)·sendD + Reverb(bus)·sendR)`. A module that is off passes its input unchanged; a module
-  not built yet is absent. **Built so far: Gate.**
-- **(AE-0b)** Modes. Realtime: no module delays the sound it need not; `latency = Σ unavoidable` (0 with the gate alone).
-  Full: `latency = B = 48 ms · fs`, fixed. Each module may delay the sound by its own look-ahead `dᵢ`, `Σ dᵢ ≤ B`, and a
+  not built yet is absent. **Built so far: Gate, Tune.**
+- **(AE-0b)** Modes. `latency` depends on the mode ONLY, never on which modules are on (a host plans its compensation
+  once). Realtime: `latency = B_r = 10 ms · fs` — what Tune's grains need (AE-2f), spent whether Tune is on or not
+  (**AMENDED 2026-12-21 with Tune: it was 0 with the gate alone**). Full: `latency = B = 48 ms · fs`, fixed. In both the
+  pad is the budget less what the modules use. Each module may delay the sound by its own look-ahead `dᵢ`, `Σ dᵢ ≤ B`, and a
   pad delays what is left: `pad = B − Σ dᵢ`. So only the mode changes the latency a host compensates.
 
 ### (AE-1) Gate — `dsp/Gate`
@@ -27,3 +29,35 @@ never copied). One module at a time (skill `arstro.solaris.aether.continue`); th
 - **(AE-1d) Look-ahead (Full only).** The sound is delayed `d = lookahead·fs` samples; the detector reads it undelayed,
   so the gate starts to open `d` samples before the phrase reaches its output. Realtime: `d = 0`.
 - Off: the sound passes untouched (bit for bit in Realtime; delayed by the budget, unchanged, in Full).
+
+### (AE-2) Tune — `dsp/Tune`
+
+The shifting is the library's `Psola` (its README PS1…PS6), one a channel, steered together; the pitch is the library's
+`PitchTracker` (PT1, PT2) on the mono sum. Every `hop` samples (256; 128 with Tracking `fine` in Full) the control below
+runs once.
+
+- **(AE-2a) The sung note.** With `P` the period read and `A` the reference: `m = 69 + 12·log2(fs / P / A)` (MIDI, so
+  the reference moves every note with it). **Window by the voice:** `low` 2048 samples (60–350 Hz), `middle` 1024
+  (100–600 Hz), `high` 512 (190–1200 Hz). `auto`: all three listen; the longest names the note `f`, and the SHORTEST
+  that can read it is believed — the short one from 260 Hz up (it keeps it down to 225 Hz), the middle one from 135 Hz
+  (down to 118 Hz), else the long one. `fine` (Full): the long window at half the hop.
+- **(AE-2a′) Carried forward.** A reading is the pitch at its window's middle, `W/2` ago, while the grain being laid
+  is the sound `d` ago (`d` = Tune's delay). Where the window is the longer, the reading is moved along its own slope:
+  `lead = max(0, W/2 + hop/2 − d)/fs`, `slope ← slope + (Δm/Δt − slope)/2` (0 after a jump of half a semitone or more —
+  a new note, not a slope), `m ← m + clamp(slope·lead, ±0.5)`.
+- **(AE-2b) The aim.** Scale mask `M` (bit `i` = `i` semitones above the key; the key's own always in; `custom` = the
+  eleven switches): `aim = argmin_k |k − m|` over the notes `k` with `M[(k − key) mod 12]`. It **stays**: the held aim is
+  kept while `|m − held| < |m − aim| + 0.15` semitones — a note sung on a boundary does not flutter between two.
+- **(AE-2c) The note under the vibrato.** `slow ← slow + (m − slow)(1 − e^(−2π·2 Hz·Δt))`; `fast = m − slow`. A new
+  note (the aim changed, or voice after silence) starts `slow = m`.
+- **(AE-2d) The glide.** `want = aim − slow`; `glide ← want + (glide − want)·e^(−Δt/τ)`,
+  `τ = speed + humanize·1.5 ms·min(1, age/0.3 s)` — a long note is pulled more gently, a short one at `speed`.
+- **(AE-2e) The shift**, semitones: `s = amount·(glide − (1 − vibrato/100)·fast) + transpose + fine/100`; pitch ratio
+  `2^(s/12)`. Formant ratio (Psola PS5): `2^(formantshift/12)` with Keep formant, else the pitch ratio times it (the
+  formants move with the pitch, as a tape would).
+- **(AE-2f) Its delay and when it does nothing.** Tune delays the voice `d` = 10 ms in Realtime, 30 ms in Full (a
+  grain needs its future half). Unvoiced (no period: an "s", a breath, silence) the shifters pass the delayed sound
+  unchanged. Off, or with amount, transpose, fine and formant shift all 0, the output is the input `d` late, bit for
+  bit (a plain delay line beside the shifters, which keep listening so that switching on has a past to cut from).
+- **Readings:** `tune.pitch` = `m` as read (0 = no pitch), `tune.target` = the aim, `tune.confidence` = the tracker's
+  clarity.

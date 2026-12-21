@@ -5,7 +5,8 @@ Source: user request, 2026-12-21 — *"now make me Arstro Aether / this will be 
 - reverb / add more if needed / propose the design first, give me 5 option"*.
 
 **State: building, one module at a time** (skill `arstro.solaris.aether.continue` holds what is left). Built: the
-foundation and the **Gate** (REQ-aether-15…17, 2026-12-21) — awaiting the user's check. The face is the Rack of
+foundation and the **Gate** (REQ-aether-15…17, 2026-12-21; accepted by the user the same day: *"ok, next implement tune"*)
+and **Tune** (REQ-aether-18, 2026-12-21) — awaiting the user's check. The face is the Rack of
 [`design-options-4.html`](design-options-4.html); rounds 1–3 ([`design-options.html`](design-options.html),
 [`design-options-3.html`](design-options-3.html)) are history. REQ-aether-1…14 are the design; a line is "as built" only
 where it says so.
@@ -83,7 +84,10 @@ then *"implement gate"*. Built, module by module; each waits for the user's word
   Claude's addition to the user's list — theirs to keep or drop.)
 - **REQ-aether-16** **The device, its two modes, its plugin** — AS BUILT. Type `aether`, an Effect, "Aether by arstro";
   `mode` (realtime | full) first, then each module's parameters `<module>.<control>`, only ever APPENDED as modules
-  arrive. **Realtime adds no delay** (with the gate alone: 0 samples). **Full is late by one fixed budget, 48 ms**
+  arrive. **Realtime is late by 10 ms** (`Aether::kRealtimeBudgetMs`) — **AMENDED (Tune, 2026-12-21): it was 0 with the
+  gate alone.** Tune's grains need 10 ms, and a mode's delay may not depend on which modules are on (a host plans its
+  compensation once), so Realtime costs 10 ms even with Tune off. Open with the user: 0 ms while Tune is off instead.
+  **Full is late by one fixed budget, 48 ms**
   (`Aether::kFullBudgetMs`; AE-0b) whatever the modules use of it, reported as the device's latency — Solaris
   compensates it (a render in Full lines up with one in Realtime to the sample). `ArstroAether.vst3`, category
   Fx|Vocals, ids A2452B34-A82E40B9-9404CE75-E4F63A5A / 186219B7-4FD04726-877BF67D-F8417888 (FROZEN).
@@ -93,4 +97,32 @@ then *"implement gate"*. Built, module by module; each waits for the user's word
   row never changes. The Gate's panel as `LAY.gate`: its picture (the level's history against the threshold, from the
   readings while the song plays; an example phrase when there is nothing to read), "Opens at" — Threshold the BIG
   knob, Look-ahead a slider (dim and "Full only" in Realtime); "Envelope" — Attack, Hold, Release medium knobs, Range
-  a slider; Amount the fader at the right edge. Not built yet: the key and scale in the bar (Tune's).
+  a slider; Amount the fader at the right edge. The bar's right end reads Tune's key and scale (REQ-aether-18).
+- **REQ-aether-18** **Tune** — AS BUILT 2026-12-21 (the user: *"pitch correction"*; *"tune need to select key and scale
+  type"*; *"ok, next implement tune"*). Sound: `dsp/Tune` (math AE-2) over the DSP library's new `PitchTracker` and
+  `Psola` (REQ-pitchtracker-1, REQ-fx-psola-1).
+  - **Parameters** (appended, indices 9…33): `tune.on`, `tune.amount` (0.7), `tune.key` (C…B), `tune.scale` (major,
+    minor, harmonic minor, dorian, mixolydian, major pentatonic, minor pentatonic, blues, chromatic, custom),
+    `tune.note1…note11` (the custom scale's notes above the key; the key's own is always in), `tune.speed` (0…400 ms,
+    25), `tune.humanize` (20 %), `tune.vibrato` (keep 70 %), `tune.transpose` (±12 st), `tune.fine` (±100 ct),
+    `tune.reference` (425…455 Hz), `tune.range` (auto, low, middle, high), `tune.formant` (keep, on),
+    `tune.formantshift` (±12 st), `tune.tracking` (fast, fine — Full only). Readings `tune.pitch`, `tune.target`,
+    `tune.confidence`.
+  - **Measured** (synthetic voice-like tones; no real voice, not judged by ear). Unit: A4 sung 45 cents flat lands
+    within 5 cents of 440 Hz in both modes; C♯+20 ct in C major goes to D; a custom scale, transpose and the reference
+    are honoured; vibrato of ±35 ct is flattened to under 30 ct of swing with Keep vibrato 0 and kept (over 55) at 100;
+    off is the input delayed, bit for bit; noise passes. End to end through `solaris-cc` (amount 1, keep vibrato 0):
+    428.70 Hz → 440.00 Hz in Realtime and in Full; C♯4+20 ct (280.38 Hz) → 293.66 Hz (D4); vibrato ±32.8 ct → ±9.4
+    (Realtime), ±8.3 (Full); the "s" burst unchanged; Tune off = the dry render, sample for sample. At the default
+    amount 0.7 the 45 cents become 13.6 (30 % of the error is left, as amount says).
+  - **Honest about time.** Realtime adds 10 ms (REQ-aether-16). On top of that, a NEW note is read only once the
+    tracker's window holds enough of it: about 11 ms for a high voice (512 samples), 21 ms middle, 43 ms low — until
+    then the note passes as sung. The ~10 ms target of REQ-aether-9 therefore holds for the delay, not for how soon a
+    low note is corrected.
+  - **Face** (`LAY.pitch`): picture — the scale's notes as lines, the sung line pale and the corrected line in Tune's
+    hue (an example when there is no pitch to read). "Key and scale": key and scale each stepped ◀ ▶ (the page drew
+    drop-downs — steppers need no list over the face), the twelve notes as keys named from the key (a click makes the
+    scale `custom` in ONE edit; the key's own cannot be taken out), Voice a row of four. "Correction": Amount and
+    Retune speed BIG, Humanize and Keep vibrato sliders. "Pitch and formant": Transpose, Fine tune medium; Ref A,
+    Formant small; Keep formant a switch; Tracking a row, "Full only" in Realtime. No fader (Amount is a knob). The
+    tile reads key + scale; so does the bar.

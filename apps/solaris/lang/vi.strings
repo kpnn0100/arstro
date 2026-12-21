@@ -877,3 +877,17 @@
 "Closes the microphone between phrases" = "Đóng micro giữa các câu hát";
 "Open or start a song first, then drop audio on it" = "Hãy mở hoặc tạo một bài trước, rồi thả âm thanh vào";
 "Not an audio or MIDI file: {1}" = "Không phải tệp âm thanh hay MIDI: {1}";
+"Pulls each note onto the scale" = "Kéo từng nốt về đúng âm giai";
+"Key and scale" = "Giọng và âm giai";
+"Correction" = "Chỉnh sửa";
+"Pitch and formant" = "Cao độ và formant";
+"Voice" = "Giọng hát";
+"Retune speed" = "Tốc độ chỉnh";
+"Humanize" = "Tự nhiên hoá";
+"Keep vibrato" = "Giữ rung giọng";
+"Transpose" = "Dịch giọng";
+"Fine tune" = "Tinh chỉnh";
+"Ref A" = "La chuẩn";
+"Formant" = "Formant";
+"Keep formant" = "Giữ formant";
+"Tracking" = "Dò cao độ";

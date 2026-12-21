@@ -13,8 +13,11 @@
  *             importance and kind — a BIG knob for what matters most, medium knobs for the next, sliders for amounts that
  *             run from nothing to all, a fader at the right edge for its Amount / Send.
  *
- *  Built so far: the Gate (REQ-aether-15). Its picture: the level's recent history as bars against the threshold's line —
- *  from the device's readings while it runs; an example phrase, dim, when there is nothing to read.
+ *  Built so far: the Gate (REQ-aether-15) — its picture the level's recent history as bars against the threshold's line;
+ *  and Tune (REQ-aether-18) — its picture the sung line and the corrected line over the scale's notes; its panel the key
+ *  and the scale (each stepped ◀ ▶), the scale's twelve notes as keys (a click makes the scale your own), the voice's
+ *  range, Amount and Retune speed BIG, Humanize and Keep vibrato as sliders, the small ones at the right. Pictures read
+ *  the device's readings while it runs; an example, dim, when there is nothing to read.
  *
  *  A drag: the control follows the pointer; its `set` goes out at most once a frame, the newest only, and on release.
  *  A double-click: the default. The right button: the parameter's menu. A control that only works in Full is dim in
@@ -51,13 +54,13 @@ namespace solaris_ui
         static constexpr double kWidth = 960.0, kHeight = 432.0;
         static constexpr int kModules = 11;
         enum Module { Gate = 0, Tune, DeEss, Eq, Compress, Warmth, Chorus, Harmony, Delay, Reverb, Output };
-        enum class Kind { Mode, Tile, Power, Knob, Slider, Fader };
+        enum class Kind { Mode, Tile, Power, Knob, Slider, Fader, Stepper, Chip, Seg, Switch };
         struct Hit
         {
             Kind kind;
             artboard::Rect rect;
             std::string param;  // Mode: "mode"; Tile: none; Power: "<module>.on"
-            int index = 0;      // Mode: which; Tile: the module
+            int index = 0;      // Mode: which; Tile: the module; Seg: the choice; Chip: semitones above the key
             int size = 0;       // Knob: 2 big, 1 medium, 0 small
             const char *label = "";
             bool fullOnly = false;
@@ -71,14 +74,19 @@ namespace solaris_ui
         artboard::Rect tileRect(int module) const;
         artboard::Rect powerRect() const;           // the chosen module's on/off
         artboard::Rect pictureRect() const;
-        artboard::Rect controlRect(const std::string &param) const; // a knob's, a slider's, the fader's
+        artboard::Rect controlRect(const std::string &param) const; // a knob's, a slider's, the fader's, a stepper's, a switch's
+        artboard::Rect segRect(const std::string &param, int choice) const;
+        artboard::Rect chipRect(int semitone) const;  // Tune's notes, 0 the key's own
+        double lit(const std::string &param, int index) const; // LIVE: a segment's, a chip's ("tune.chip"), a switch's (index 0)
+        std::string scaleText() const;                // the bar's: "C major"
         const std::vector<Hit> &hits() const { return mHits; }
         static bool built(int module);
         static const char *moduleLabel(int module);
         int selected() const { return mSelected; }
         double shown(const std::string &param) const;        // LIVE
         double modeAt() const { return mMode.value(); }      // LIVE: 0 Realtime … 1 Full
-        double powerLit() const { return mPower.value(); }   // LIVE
+        double panelIn() const { return mPanel.value(); }                  // LIVE: 0 … 1 as a chosen module's panel fades in
+        double powerLit() const { return mOn[(size_t)mSelected].value(); } // LIVE: the chosen module's
         double fullOnlyLit() const { return 0.35 + 0.65 * mMode.value(); } // LIVE
         std::string latencyText() const;
 
@@ -103,7 +111,12 @@ namespace solaris_ui
         int hitAt(const artboard::Point &p) const;
         bool locked(const Hit &h) const; // Full only, in Realtime
         void flush();
+        void select(int module, double nowMs);
+        unsigned scaleMask() const; // Tune's notes now, bit i = i semitones above the key
+        int litGoal(const Hit &h) const;
         void paintGatePicture(artboard::IRenderTarget &t, const artboard::Rect &r, int bars, double alpha) const;
+        void paintTunePicture(artboard::IRenderTarget &t, const artboard::Rect &r, int points, double alpha, bool lines) const;
+        struct Group { const char *title; artboard::Rect rect; };
 
         AetherAccess &mAccess;
         std::vector<Hit> mHits;
@@ -112,8 +125,14 @@ namespace solaris_ui
         std::map<std::string, double> mQueue;  // edits waiting for the frame
         double mLastSendMs = -1e9, mNowMs = 0.0;
         cosmo_v2::HoverFade mHover;
-        artboard::AnimatedProperty mMode{0.0}, mPower{1.0};
-        int mModeGoal = -1, mPowerGoal = -1;
+        std::vector<Group> mGroups;
+        int mFirstControl = 0;
+        std::vector<artboard::AnimatedProperty> mLit; // a hit each: a segment, a chip, a switch — lit or not, eased
+        std::vector<int> mLitGoal;
+        artboard::AnimatedProperty mMode{0.0}, mPanel{1.0}; // the mode's highlight; the panel fading in when chosen
+        std::array<artboard::AnimatedProperty, kModules> mOn{};
+        std::array<int, kModules> mOnGoal{};
+        int mModeGoal = -1;
         bool mPlaced = false;
         int mSelected = Gate;
         int mHeld = -1;
@@ -124,6 +143,11 @@ namespace solaris_ui
         int mHistory = 0;
         bool mHasReading = false;
         double mLastHistoryMs = -1e9, mScroll = 0.0;
+        // Tune's: the sung note and the aimed one, MIDI (0 = no pitch)
+        std::array<float, kHistory> mSung{}, mAim{};
+        int mTuneHistory = 0;
+        bool mHasPitch = false;
+        double mLastTuneMs = -1e9;
     };
 }
 }

@@ -605,6 +605,19 @@ namespace
         const artboard::Rect s = e->powerRect();
         r.click(ox + s.x + 0.5 * s.w, oy + s.y + 0.5 * s.h);
         assert(r.access.value(on) == 0.0);
+        // Tune (REQ-aether-18): its tile, then the key stepped on and a note key clicked — the host's edits: the key, and
+        // the scale become custom with that note in it
+        const artboard::Rect tt = e->tileRect(AetherEditor::Tune);
+        r.click(ox + tt.x + 0.5 * tt.w, oy + tt.y + 0.5 * tt.h);
+        r.settle();
+        assert(e->selected() == AetherEditor::Tune);
+        const artboard::Rect ky = e->controlRect("tune.key"), c1 = e->chipRect(1);
+        r.click(ox + ky.right() - 10.0, oy + ky.y + 0.5 * ky.h);
+        r.settle();
+        assert(r.access.value(t.paramIndex("tune.key")) == 1.0);
+        r.click(ox + c1.x + 0.5 * c1.w, oy + c1.y + 0.5 * c1.h);
+        r.settle();
+        assert(r.access.value(t.paramIndex("tune.scale")) == 9.0 && r.access.value(t.paramIndex("tune.note1")) == 1.0 && r.access.value(t.paramIndex("tune.note2")) == 1.0);
         pass("Aether's plugin editor is the Rack, one size; the big knob, the mode and the on/off switch are the host's edits of their parameters (R-UI-39)");
     }
 

@@ -21,6 +21,13 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 `clip add --src` a file, its own sample strip, at the pointer's beat (R-BROWSE-5). `[!]` the GTK drop signal was not
 tried with a real drag; no hint follows the pointer while the files are held.
 
+**2026-12-21 (Aether, item 2 of 12: Tune).** `[x]` the Gate accepted by the user ("ok, next implement tune"). `[x]` Tune
+(REQ-aether-18): the DSP library's `PitchTracker` + `Psola` (REQ-pitchtracker-1, REQ-fx-psola-1), `dsp/Tune`, 25
+parameters, its panel on the Rack (steppers, note keys, button rows, a switch), measured end to end (45 cents flat →
+440.00 Hz; C♯+20 → D; vibrato ±33 → ±9 ct). Decision: Realtime is now a flat 10 ms (was 0) — latency by mode only.
+`[!]` unheard and unseen by the user; no real voice; a new low note is read only after ~43 ms. NEXT for Aether is the
+user's word on Tune, then De-ess — `arstro.solaris.aether.continue`.
+
 **2026-12-21 (Aether, item 1 of 12: the Gate).** `[x]` the instrument folder, the chain and its two modes (Realtime 0,
 Full 48 ms — compensated), the Gate (REQ-aether-15, measured), the Rack face at 960 × 432 with ten tiles "soon"
 (R-UI-39), "+ Effect" › Aether (R-FX-23), `ArstroAether.vst3`. `[!]` unseen and unheard by the user; no live window, no

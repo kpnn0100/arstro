@@ -813,7 +813,7 @@ static void test_aethers_window_is_its_rack()
     const artboard::Rect thr = e->controlRect("gate.threshold"), att = e->controlRect("gate.attack"), amt = e->controlRect("gate.amount");
     assert(thr.w > att.w && amt.right() <= AetherEditor::kWidth && amt.h > amt.w && e->controlRect("gate.range").w > 3.0 * e->controlRect("gate.range").h);
     for (const auto &h : e->hits()) assert(h.rect.x >= 0.0 && h.rect.right() <= AetherEditor::kWidth && h.rect.bottom() <= AetherEditor::kHeight);
-    assert(AetherEditor::built(AetherEditor::Gate) && e->selected() == AetherEditor::Gate && e->latencyText() == "0 ms");
+    assert(AetherEditor::built(AetherEditor::Gate) && e->selected() == AetherEditor::Gate && e->latencyText() == "10 ms" && e->scaleText() == "C major");
     r.write(r.dir + "/aether.png");
     // a tile not built yet takes no click: the Gate stays chosen, nothing is sent
     size_t n0 = r.sent.size();
@@ -889,6 +889,98 @@ static void test_aethers_window_is_its_rack()
     assert(r.app->menu().isOpen() && automation);
     r.click(5.0, 890.0);
     r.settle();
+    // ── Tune (REQ-aether-18, user 2026-12-21: "tune need to select key and scale type"; "ok, next implement tune") ──
+    // its tile chosen: the panel is Tune's, fading in; nothing is sent
+    n0 = r.sent.size();
+    r.click(world(*e, e->tileRect(AetherEditor::Tune)));
+    r.frame();
+    assert(e->selected() == AetherEditor::Tune && r.sent.size() == n0 && e->panelIn() < 1.0);
+    r.settle();
+    assert(e->panelIn() == 1.0 && e->controlRect("gate.threshold").w == 0.0);
+    // sizes by importance: Amount and Retune speed big, Transpose medium, Ref A small; twelve notes in a row; no empty edge
+    const artboard::Rect ta = e->controlRect("tune.amount"), tt = e->controlRect("tune.transpose"), tf = e->controlRect("tune.reference");
+    assert(ta.w > tt.w && tt.h > tf.h && e->chipRect(11).right() > e->chipRect(0).right() && e->chipRect(0).y == e->chipRect(11).y);
+    double right = 0.0;
+    for (const auto &h : e->hits())
+    {
+        assert(h.rect.x >= 0.0 && h.rect.right() <= AetherEditor::kWidth && h.rect.bottom() <= AetherEditor::kHeight);
+        right = std::max(right, h.rect.right());
+    }
+    assert(right > AetherEditor::kWidth - 40.0);
+    // C major lit: C D E F G A B in, the five others out
+    for (int i = 0; i < 12; ++i) assert(e->lit("tune.chip", i) == ((0xAB5 >> i) & 1 ? 1.0 : 0.0));
+    r.write(r.dir + "/aether-tune.png");
+    // the key stepped on (the right half): C → C#, one `set`; back (the left half) wraps B ← C
+    const artboard::Rect ky = world(*e, e->controlRect("tune.key"));
+    r.click(ky.right() - 10.0, cy(ky));
+    r.settle();
+    assert(r.sent.back() == "set " + dv + ".tune.key=1" && e->scaleText() == "C# major");
+    r.click(ky.x + 10.0, cy(ky));
+    r.settle();
+    r.click(ky.x + 10.0, cy(ky));
+    r.settle();
+    assert(get("tune.key") == 11.0 && e->scaleText() == "B major");
+    r.cmd("set " + dv + ".tune.key=0");
+    // the scale stepped on: minor; its notes re-light, eased
+    const artboard::Rect sc = world(*e, e->controlRect("tune.scale"));
+    r.click(sc.right() - 10.0, cy(sc));
+    r.frame();
+    r.frame();
+    assert(get("tune.scale") == 1.0 && e->lit("tune.chip", 3) > 0.0 && e->lit("tune.chip", 3) < 1.0);
+    r.settle();
+    assert(e->scaleText() == "C minor" && e->lit("tune.chip", 3) == 1.0 && e->lit("tune.chip", 4) == 0.0);
+    // a note clicked: the scale becomes the user's own — minor's notes with E added — in ONE line
+    n0 = r.sent.size();
+    r.click(world(*e, e->chipRect(4)));
+    r.settle();
+    assert(r.sent.size() == n0 + 1 && contains(r.sent.back(), ".tune.scale=9") && contains(r.sent.back(), ".tune.note4=1") && contains(r.sent.back(), ".tune.note3=1"));
+    assert(get("tune.scale") == 9.0 && get("tune.note4") == 1.0 && get("tune.note3") == 1.0 && get("tune.note1") == 0.0 && e->lit("tune.chip", 4) == 1.0 && e->scaleText() == "C custom");
+    // the key's own note cannot be taken out
+    n0 = r.sent.size();
+    r.click(world(*e, e->chipRect(0)));
+    r.settle();
+    assert(r.sent.size() == n0);
+    r.write(r.dir + "/aether-tune-custom.png");
+    // Voice: a row of four, one `set`, lit eased; Keep formant a switch; Tracking is Full only (we are in Full: it takes)
+    r.click(world(*e, e->segRect("tune.range", 3)));
+    r.frame();
+    r.frame();
+    assert(get("tune.range") == 3.0 && e->lit("tune.range", 3) > 0.0 && e->lit("tune.range", 3) < 1.0);
+    r.settle();
+    assert(e->lit("tune.range", 3) == 1.0 && e->lit("tune.range", 0) == 0.0);
+    r.click(world(*e, e->controlRect("tune.formant")));
+    r.settle();
+    assert(get("tune.formant") == 0.0 && e->lit("tune.formant", 0) == 0.0);
+    r.click(world(*e, e->segRect("tune.tracking", 0)));
+    r.settle();
+    assert(get("tune.tracking") == 0.0);
+    r.click(world(*e, e->modeRect(0)));
+    r.settle();
+    n0 = r.sent.size();
+    r.click(world(*e, e->segRect("tune.tracking", 1)));
+    r.settle();
+    assert(r.sent.size() == n0 && get("tune.tracking") == 0.0 && e->latencyText() == "10 ms");
+    // Amount, the big knob, dragged up: more, and it stays; Keep vibrato, a slider, dragged left: less
+    const artboard::Rect tk = world(*e, ta);
+    r.drag(cx(tk), tk.y + 53.0, cx(tk), tk.y + 13.0, 6);
+    const artboard::Rect vb = world(*e, e->controlRect("tune.vibrato"));
+    r.drag(vb.x + 0.7 * vb.w, vb.y + 26.0, vb.x + 0.7 * vb.w - 90.0, vb.y + 26.0, 4);
+    r.settle();
+    assert(get("tune.amount") > 0.7 && std::fabs(e->shown("tune.amount") - get("tune.amount")) < 1e-9 && get("tune.vibrato") < 70.0);
+    // Tune's own switch: off, eased — the Gate's stays on
+    r.click(world(*e, e->powerRect()));
+    r.frame();
+    r.frame();
+    assert(get("tune.on") == 0.0 && get("gate.on") == 1.0 && e->powerLit() > 0.0 && e->powerLit() < 1.0);
+    r.settle();
+    r.click(world(*e, e->powerRect()));
+    r.settle();
+    r.write(r.dir + "/aether-tune-realtime.png");
+    // back to the Gate: its panel again
+    r.click(world(*e, e->tileRect(AetherEditor::Gate)));
+    r.settle();
+    assert(e->selected() == AetherEditor::Gate && e->controlRect("gate.threshold").w > 0.0 && e->controlRect("tune.amount").w == 0.0);
+    pass("Aether's Tune (REQ-aether-18): its tile opens its panel, fading; key and scale stepped, wrapping; the notes light with the scale, eased; a note clicked is a custom scale in one line; the key's own stays; Voice, Keep formant, Tracking (Full only); the big knob and a slider; its own switch");
     pass("Aether (R-UI-39): its window the Rack, one size, no readings band; eleven tiles, the unbuilt take no click; the big knob dragged is `set` lines (one a frame at most) and stays put; a shell's value eases; Look-ahead is Full only; Full is one `set`, the delay reads 48 ms; a slider, the fader, the on/off switch, a double-click, the menu");
 }
 

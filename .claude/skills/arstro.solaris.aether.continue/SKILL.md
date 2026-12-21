@@ -34,8 +34,8 @@ States: 📋 to do · 🔨 building · 🧪 built — awaiting the user's check 
 
 | # | item | state | commit | the user's words / notes |
 |---|---|---|---|---|
-| 1 | **Gate** + the foundation (folder, device, chain, Rack face shell, mode switch, Solaris, VST3, tests, skill) | 🧪 2026-12-21 | (the commit "aether: the Gate…") | built and measured; unseen, unheard. Ask: does the Gate stay (my addition)? |
-| 2 | **Tune** (pitch correction; key, scale, custom notes) — needs a pitch shifter block in the DSP library first | 📋 | | |
+| 1 | **Gate** + the foundation (folder, device, chain, Rack face shell, mode switch, Solaris, VST3, tests, skill) | ✅ 2026-12-21 | 472fefb | the user: *"ok, next implement tune"* (the question whether the Gate stays was not answered apart from that ok) |
+| 2 | **Tune** (pitch correction; key, scale, custom notes) — on the DSP library's new `PitchTracker` + `Psola` | 🧪 2026-12-21 | (the commit "aether: Tune…") | built and measured; unseen, unheard, no real voice. Open: Realtime is a flat 10 ms now (was 0) — offered "0 ms while Tune is off"; key and scale are steppers, not drop-downs |
 | 3 | **De-ess** | 📋 | | |
 | 4 | **EQ** | 📋 | | |
 | 5 | **Compress** | 📋 | | |
@@ -93,8 +93,10 @@ Add `aether` to `ARSTRO_INSTRUMENTS` (`apps/solaris/instrument/CMakeLists.txt`) 
   `out = Output(bus + Delay(bus)·sendD + Reverb(bus)·sendR)`. (Delay and Reverb hearing the harmonies is MY decision —
   say so at item 9.) A module that is off passes its input untouched (bit-exact); a send that is off adds nothing.
   Unbuilt modules are simply absent from the chain until their item.
-- **The two modes** (REQ-aether-9). `latency()` depends on `mode` ONLY — Realtime: the sum of what cannot be avoided
-  (target ≤ ~10 ms, measured, never promised); Full: a FIXED budget (start 48 ms; every look-ahead and analysis window
+- **The two modes** (REQ-aether-9). `latency()` depends on `mode` ONLY — Realtime: a FIXED 10 ms
+  (`Aether::kRealtimeBudgetMs`, all of it Tune's since item 2 — a later module may add NOTHING to it: no look-ahead in
+  Realtime); Full: a FIXED budget (Tune uses 30 ms of it, the gate's look-ahead up to 10 — what is left is 8 ms: a
+  module that needs more must raise `kFullBudgetMs` and say so) (start 48 ms; every look-ahead and analysis window
   fits inside it, the dry path is delayed to match). Solaris reads latency when it builds the engine
   (`SolarisService::latencyOf`, `core/service/ServiceTransport.cpp:108`): at item 1 check that `set dv_n.mode=full`
   rebuilds (not a live update); if it does not, make `mode` a rebuild parameter — a Solaris change with its R- line.
@@ -104,7 +106,7 @@ Add `aether` to `ARSTRO_INSTRUMENTS` (`apps/solaris/instrument/CMakeLists.txt`) 
   `tune.pitch`, `tune.target`, …); the face keeps its own short history of them for a moving trace. A picture with no
   reading draws from the parameter values (curves) as the page does.
 - **Nothing allocates after warm-up; the same samples whatever the block size** (128 vs 77) — tests for both, always.
-- **The face** — one fixed size, **960 × 432** (the page's rows add up to that; 426 was a miscount). HOW IT GROWS: in `face/AetherEditor.cpp` set the module's `kBuilt`, add its parameters to `kAll`, lay its panel out in `layout()` per selected module (today the Gate's is the only one — make `layout()` switch on `mSelected` and call it when a tile is clicked), give it a picture and a tile readout, a head line, and `valueText` cases. Top bar: Realtime / Full, the latency in ms (from the
+- **The face** — one fixed size, **960 × 432** (the page's rows add up to that; 426 was a miscount). HOW IT GROWS (as done for Tune): in `face/AetherEditor.cpp` set the module's `kBuilt`, `kOn`, `kAmount`, `kAbout`, add its numeric parameters to `kAll`, add its branch to `layout()` (groups into `mGroups`, hits of kind Knob / Slider / Fader / Stepper / Chip / Seg / Switch — all already drawn and handled), give it a picture (`paint<Module>Picture`, called for the tile and the panel) and a tile readout, and `valueText` cases; new words into `lang/vi.strings`. The UI test `test_aethers_window_is_its_rack` grows a section a module. Top bar: Realtime / Full, the latency in ms (from the
   device), Tune's key + scale. The tile row shows all eleven modules from item 1: built ones live; the ones not built
   yet dim with "soon", not clickable (the layout never changes). Below: the selected module's panel laid out from
   `LAY`, its picture at left, its Amount / Send fader at right. Hues in `apps/solaris/app/Theme.h`, namespace

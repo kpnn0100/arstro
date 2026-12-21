@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 namespace arstro
 {
@@ -27,9 +28,15 @@ namespace solaris_ui
 
         const char *const kLabels[AetherEditor::kModules] = {N_("Gate"), N_("Tune"), N_("De-ess"), N_("EQ"), N_("Compress"), N_("Warmth"),
                                                               N_("Chorus"), N_("Harmony"), N_("Delay"), N_("Reverb"), N_("Output")};
-        const bool kBuilt[AetherEditor::kModules] = {true, false, false, false, false, false, false, false, false, false, false};
+        const bool kBuilt[AetherEditor::kModules] = {true, true, false, false, false, false, false, false, false, false, false};
         const bool kSend[AetherEditor::kModules] = {false, false, false, false, false, false, true, true, true, true, false};
-        const char *const kAll[] = {"mode", "gate.on", "gate.amount", "gate.threshold", "gate.range", "gate.attack", "gate.hold", "gate.release", "gate.lookahead"};
+        const char *const kAll[] = {"mode", "gate.on", "gate.amount", "gate.threshold", "gate.range", "gate.attack", "gate.hold", "gate.release", "gate.lookahead",
+                                    "tune.on", "tune.amount", "tune.speed", "tune.humanize", "tune.vibrato", "tune.transpose", "tune.fine", "tune.reference", "tune.formantshift"};
+        const char *const kOn[AetherEditor::kModules] = {"gate.on", "tune.on", "", "", "", "", "", "", "", "", ""};
+        const char *const kAmount[AetherEditor::kModules] = {"gate.amount", "tune.amount", "", "", "", "", "", "", "", "", ""};
+        const char *const kAbout[AetherEditor::kModules] = {N_("Closes the microphone between phrases"), N_("Pulls each note onto the scale"), "", "", "", "", "", "", "", "", ""};
+        const char *const kNotes[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+        const unsigned kScaleMasks[10] = {0xAB5, 0x5AD, 0x9AD, 0x6AD, 0x6B5, 0x295, 0x4A9, 0x4E9, 0xFFF, 0x001}; // dsp/Tune.cpp's (AE-2b)
 
         Color fade(Color c, double a) { c.a *= a; return c; }
         void text(IRenderTarget &t, const std::string &s, double x, double cy, double px, const char *font, const Color &c, double track = 0.0)
@@ -52,8 +59,14 @@ namespace solaris_ui
         std::string valueText(const std::string &p, double v)
         {
             char s[32];
-            if (p == "gate.amount") std::snprintf(s, sizeof s, "%.0f %%", v * 100.0);
-            else if (p == "gate.attack" || p == "gate.hold" || p == "gate.release" || p == "gate.lookahead")
+            const char *sign = v < -0.004 ? "\xE2\x88\x92" : v > 0.004 ? "+" : "";
+            if (p == "gate.amount" || p == "tune.amount") std::snprintf(s, sizeof s, "%.0f %%", v * 100.0);
+            else if (p == "tune.humanize" || p == "tune.vibrato") std::snprintf(s, sizeof s, "%.0f %%", v);
+            else if (p == "tune.transpose") std::snprintf(s, sizeof s, "%s%.0f st", sign, std::fabs(v));
+            else if (p == "tune.formantshift") std::snprintf(s, sizeof s, "%s%.1f st", sign, std::fabs(v));
+            else if (p == "tune.fine") std::snprintf(s, sizeof s, "%s%.0f ct", sign, std::fabs(v));
+            else if (p == "tune.reference") std::snprintf(s, sizeof s, "%.1f Hz", v);
+            else if (p == "gate.attack" || p == "gate.hold" || p == "gate.release" || p == "gate.lookahead" || p == "tune.speed")
                 std::snprintf(s, sizeof s, v < 10.0 ? "%.1f ms" : "%.0f ms", v);
             else std::snprintf(s, sizeof s, "%s%.1f dB", v < -0.04 ? "\xE2\x88\x92" : v > 0.04 ? "+" : "", std::fabs(v));
             return s;
@@ -81,7 +94,25 @@ namespace solaris_ui
             t.strokePath();
         }
         double knobRadius(int size) { return size == 2 ? 40.0 : size == 1 ? 26.0 : 16.0; }
-        Rect sliderTrack(const Rect &r) { return Rect{r.x + 2.0, r.y + 30.0, r.w - 4.0, 4.0}; }
+        Rect sliderTrack(const Rect &r) { return Rect{r.x + 2.0, r.y + std::min(30.0, r.h - 8.0), r.w - 4.0, 4.0}; }
+        /** An example to show when there is no pitch to read: a line sung a little off two notes, and wavering. */
+        double exampleSung(int i, int n)
+        {
+            const double x = (double)i / std::max(1, n - 1);
+            const double note = x < 0.48 ? 69.0 : 72.0;
+            const double slide = x < 0.48 ? -0.45 * std::exp(-x * 9.0) : -0.6 * std::exp(-(x - 0.48) * 9.0);
+            return note + slide - 0.28 + 0.16 * std::sin(i * 0.9);
+        }
+        void triangle(IRenderTarget &t, double cx, double cy, double s, bool left, const Color &c)
+        {
+            t.setFill(c);
+            t.beginPath();
+            t.moveTo(cx + (left ? -s : s), cy);
+            t.lineTo(cx + (left ? s : -s) * 0.6, cy - s);
+            t.lineTo(cx + (left ? s : -s) * 0.6, cy + s);
+            t.closePath();
+            t.fillPath();
+        }
         Rect faderTrack(const Rect &r) { return Rect{r.x + 0.5 * r.w - 2.0, r.y + 34.0, 4.0, r.h - 34.0 - 34.0}; }
     }
 
@@ -93,6 +124,7 @@ namespace solaris_ui
         width.set(kWidth);
         height.set(kHeight);
         for (const char *p : kAll) mShown[p];
+        mOnGoal.fill(-1);
         layout();
     }
 
@@ -136,28 +168,114 @@ namespace solaris_ui
     Rect AetherEditor::controlRect(const std::string &param) const
     {
         for (const Hit &h : mHits)
-            if (h.param == param && (h.kind == Kind::Knob || h.kind == Kind::Slider || h.kind == Kind::Fader)) return h.rect;
+            if (h.param == param && (h.kind == Kind::Knob || h.kind == Kind::Slider || h.kind == Kind::Fader || h.kind == Kind::Stepper || h.kind == Kind::Switch)) return h.rect;
         return Rect{0, 0, 0, 0};
+    }
+    Rect AetherEditor::segRect(const std::string &param, int choice) const
+    {
+        for (const Hit &h : mHits)
+            if (h.kind == Kind::Seg && h.param == param && h.index == choice) return h.rect;
+        return Rect{0, 0, 0, 0};
+    }
+    Rect AetherEditor::chipRect(int semitone) const
+    {
+        for (const Hit &h : mHits)
+            if (h.kind == Kind::Chip && h.index == semitone) return h.rect;
+        return Rect{0, 0, 0, 0};
+    }
+    double AetherEditor::lit(const std::string &param, int index) const
+    {
+        for (size_t i = 0; i < mHits.size() && i < mLit.size(); ++i)
+            if (mHits[i].param == param && mHits[i].index == index && (mHits[i].kind == Kind::Seg || mHits[i].kind == Kind::Chip || mHits[i].kind == Kind::Switch))
+                return mLit[i].value();
+        return 0.0;
+    }
+    unsigned AetherEditor::scaleMask() const
+    {
+        const int scale = std::clamp((int)std::lround(mAccess.value("tune.scale")), 0, 9);
+        if (scale != 9) return kScaleMasks[scale];
+        unsigned m = 1u;
+        for (int i = 1; i < 12; ++i)
+            if (mAccess.value("tune.note" + std::to_string(i)) >= 0.5) m |= 1u << i;
+        return m;
+    }
+    std::string AetherEditor::scaleText() const
+    {
+        const ParamSpec *sc = spec("tune.scale");
+        const int key = std::clamp((int)std::lround(mAccess.value("tune.key")), 0, 11), scale = (int)std::lround(mAccess.value("tune.scale"));
+        return std::string(kNotes[key]) + " " + (sc && scale >= 0 && scale < (int)sc->choices.size() ? sc->choices[(size_t)scale] : std::string());
+    }
+    int AetherEditor::litGoal(const Hit &h) const
+    {
+        if (h.kind == Kind::Seg) return (int)std::lround(mAccess.value(h.param)) == h.index ? 1 : 0;
+        if (h.kind == Kind::Chip) return (scaleMask() >> h.index) & 1u ? 1 : 0;
+        if (h.kind == Kind::Switch) return mAccess.value(h.param) >= 0.5 ? 1 : 0;
+        return 0;
+    }
+    void AetherEditor::select(int module, double nowMs)
+    {
+        if (!built(module) || module == mSelected) return;
+        mSelected = module;
+        layout();
+        mPanel.set(0.0); // the new panel fades in
+        mPanel.animateTo(1.0, motion::kCrossFadeMs, Easing::EaseOutCubic, nowMs);
     }
     void AetherEditor::layout()
     {
         mHits.clear();
+        mGroups.clear();
         for (int i = 0; i < 2; ++i) mHits.push_back(Hit{Kind::Mode, modeRect(i), "mode", i, 0, i == 0 ? N_("Realtime") : N_("Full"), false});
         for (int m = 0; m < kModules; ++m) mHits.push_back(Hit{Kind::Tile, tileRect(m), std::string(), m, 0, kLabels[m], false});
-        // the chosen module's panel — the Gate (design-options-4.html LAY.gate): "Opens at" 1.1, "Envelope" 1.9, its Amount
-        const double y = kBodyY + 4.0, h = 250.0 - 12.0;
-        const double x0 = kPad + kPictureW + kGroupGap, x1 = kWidth - kPad - kFaderW - kGroupGap;
-        const double w1 = std::floor((x1 - x0 - kGroupGap) * 1.1 / 3.0), w2 = x1 - x0 - kGroupGap - w1;
-        const Rect g1{x0, y, w1, h}, g2{x0 + w1 + kGroupGap, y, w2, h}, gf{kWidth - kPad - kFaderW, y, kFaderW, h};
-        mHits.push_back(Hit{Kind::Power, powerRect(), "gate.on", 0, 0, "", false});
-        mHits.push_back(Hit{Kind::Knob, Rect{g1.x + 8.0, g1.y + 26.0, g1.w - 16.0, 140.0}, "gate.threshold", 0, 2, N_("Threshold"), false});
-        mHits.push_back(Hit{Kind::Slider, Rect{g1.x + 14.0, g1.y + 178.0, g1.w - 28.0, 48.0}, "gate.lookahead", 0, 0, N_("Look-ahead"), true});
-        const char *const knobs[3] = {"gate.attack", "gate.hold", "gate.release"};
-        const char *const names[3] = {N_("Attack"), N_("Hold"), N_("Release")};
-        const double kw = (g2.w - 16.0) / 3.0;
-        for (int i = 0; i < 3; ++i) mHits.push_back(Hit{Kind::Knob, Rect{g2.x + 8.0 + i * kw, g2.y + 26.0, kw, 140.0}, knobs[i], 0, 1, names[i], false});
-        mHits.push_back(Hit{Kind::Slider, Rect{g2.x + 14.0, g2.y + 178.0, g2.w - 28.0, 48.0}, "gate.range", 0, 0, N_("Range"), false});
-        mHits.push_back(Hit{Kind::Fader, gf, "gate.amount", 0, 0, N_("Amount"), false});
+        mHits.push_back(Hit{Kind::Power, powerRect(), kOn[mSelected], 0, 0, "", false});
+        mFirstControl = (int)mHits.size();
+        const double y = kBodyY + 4.0, h = 250.0 - 12.0, x0 = kPad + kPictureW + kGroupGap;
+        if (mSelected == Gate)
+        {
+            // design-options-4.html LAY.gate: "Opens at" 1.1, "Envelope" 1.9, its Amount at the right edge
+            const double x1 = kWidth - kPad - kFaderW - kGroupGap;
+            const double w1 = std::floor((x1 - x0 - kGroupGap) * 1.1 / 3.0), w2 = x1 - x0 - kGroupGap - w1;
+            const Rect g1{x0, y, w1, h}, g2{x0 + w1 + kGroupGap, y, w2, h}, gf{kWidth - kPad - kFaderW, y, kFaderW, h};
+            mGroups = {{N_("Opens at"), g1}, {N_("Envelope"), g2}, {"", gf}};
+            mHits.push_back(Hit{Kind::Knob, Rect{g1.x + 8.0, g1.y + 26.0, g1.w - 16.0, 140.0}, "gate.threshold", 0, 2, N_("Threshold"), false});
+            mHits.push_back(Hit{Kind::Slider, Rect{g1.x + 14.0, g1.y + 178.0, g1.w - 28.0, 48.0}, "gate.lookahead", 0, 0, N_("Look-ahead"), true});
+            const char *const knobs[3] = {"gate.attack", "gate.hold", "gate.release"};
+            const char *const names[3] = {N_("Attack"), N_("Hold"), N_("Release")};
+            const double kw = (g2.w - 16.0) / 3.0;
+            for (int i = 0; i < 3; ++i) mHits.push_back(Hit{Kind::Knob, Rect{g2.x + 8.0 + i * kw, g2.y + 26.0, kw, 140.0}, knobs[i], 0, 1, names[i], false});
+            mHits.push_back(Hit{Kind::Slider, Rect{g2.x + 14.0, g2.y + 178.0, g2.w - 28.0, 48.0}, "gate.range", 0, 0, N_("Range"), false});
+            mHits.push_back(Hit{Kind::Fader, gf, "gate.amount", 0, 0, N_("Amount"), false});
+        }
+        else if (mSelected == Tune)
+        {
+            // LAY.pitch: "Key and scale" 2.3, "Correction" 1.9, "Pitch and formant" 1.4 — no fader: Amount is a big knob
+            const double x1 = kWidth - kPad, all = x1 - x0 - 2.0 * kGroupGap;
+            const double w1 = std::floor(all * 2.3 / 5.6), w2 = std::floor(all * 1.9 / 5.6), w3 = all - w1 - w2;
+            const Rect g1{x0, y, w1, h}, g2{x0 + w1 + kGroupGap, y, w2, h}, g3{x0 + w1 + w2 + 2.0 * kGroupGap, y, w3, h};
+            mGroups = {{N_("Key and scale"), g1}, {N_("Correction"), g2}, {N_("Pitch and formant"), g3}};
+            mHits.push_back(Hit{Kind::Stepper, Rect{g1.x + 10.0, g1.y + 28.0, 84.0, 32.0}, "tune.key", 0, 0, "", false});
+            mHits.push_back(Hit{Kind::Stepper, Rect{g1.x + 100.0, g1.y + 28.0, g1.w - 110.0, 32.0}, "tune.scale", 0, 0, "", false});
+            const double cw = (g1.w - 20.0 - 11.0 * 3.0) / 12.0;
+            for (int i = 0; i < 12; ++i) mHits.push_back(Hit{Kind::Chip, Rect{g1.x + 10.0 + i * (cw + 3.0), g1.y + 72.0, cw, 84.0}, "tune.chip", i, 0, "", false});
+            const double sw = (g1.w - 20.0) / 4.0;
+            for (int i = 0; i < 4; ++i) mHits.push_back(Hit{Kind::Seg, Rect{g1.x + 10.0 + i * sw, g1.y + 190.0, sw, 36.0}, "tune.range", i, 0, N_("Voice"), false});
+            const double kw = (g2.w - 16.0) / 2.0;
+            mHits.push_back(Hit{Kind::Knob, Rect{g2.x + 8.0, g2.y + 22.0, kw, 140.0}, "tune.amount", 0, 2, N_("Amount"), false});
+            mHits.push_back(Hit{Kind::Knob, Rect{g2.x + 8.0 + kw, g2.y + 22.0, kw, 140.0}, "tune.speed", 0, 2, N_("Retune speed"), false});
+            mHits.push_back(Hit{Kind::Slider, Rect{g2.x + 14.0, g2.y + 166.0, g2.w - 28.0, 32.0}, "tune.humanize", 0, 0, N_("Humanize"), false});
+            mHits.push_back(Hit{Kind::Slider, Rect{g2.x + 14.0, g2.y + 201.0, g2.w - 28.0, 32.0}, "tune.vibrato", 0, 0, N_("Keep vibrato"), false});
+            const double mw = (g3.w - 12.0) / 2.0;
+            mHits.push_back(Hit{Kind::Knob, Rect{g3.x + 6.0, g3.y + 22.0, mw, 90.0}, "tune.transpose", 0, 1, N_("Transpose"), false});
+            mHits.push_back(Hit{Kind::Knob, Rect{g3.x + 6.0 + mw, g3.y + 22.0, mw, 90.0}, "tune.fine", 0, 1, N_("Fine tune"), false});
+            mHits.push_back(Hit{Kind::Knob, Rect{g3.x + 6.0, g3.y + 112.0, mw, 68.0}, "tune.reference", 0, 0, N_("Ref A"), false});
+            mHits.push_back(Hit{Kind::Knob, Rect{g3.x + 6.0 + mw, g3.y + 112.0, mw, 68.0}, "tune.formantshift", 0, 0, N_("Formant"), false});
+            mHits.push_back(Hit{Kind::Switch, Rect{g3.x + 10.0, g3.y + 183.0, g3.w - 20.0, 22.0}, "tune.formant", 0, 0, N_("Keep formant"), false});
+            // its name sits to the left of the row, inside the group (no room over it)
+            const double tx = g3.x + 10.0 + 58.0, tw = (g3.right() - 10.0 - tx) / 2.0;
+            for (int i = 0; i < 2; ++i) mHits.push_back(Hit{Kind::Seg, Rect{tx + i * tw, g3.y + 209.0, tw, 24.0}, "tune.tracking", i, 0, N_("Tracking"), true});
+        }
+        mLit.assign(mHits.size(), AnimatedProperty{0.0});
+        mLitGoal.assign(mHits.size(), 0);
+        for (size_t i = 0; i < mHits.size(); ++i) { mLitGoal[i] = litGoal(mHits[i]); mLit[i].set(mLitGoal[i]); }
     }
     int AetherEditor::hitAt(const Point &p) const
     {
@@ -194,21 +312,50 @@ namespace solaris_ui
             }
             s.v.update(nowMs);
         }
-        const int mode = mAccess.value("mode") >= 0.5 ? 1 : 0, on = mAccess.value("gate.on") >= 0.5 ? 1 : 0;
+        const int mode = mAccess.value("mode") >= 0.5 ? 1 : 0;
         if (mode != mModeGoal)
         {
             if (!mPlaced) mMode.set(mode);
             else mMode.animateTo(mode, motion::kSlideMs, Easing::EaseOutCubic, nowMs);
             mModeGoal = mode;
         }
-        if (on != mPowerGoal)
-        {
-            if (!mPlaced) mPower.set(on);
-            else mPower.animateTo(on, motion::kSlideMs, Easing::EaseOutCubic, nowMs);
-            mPowerGoal = on;
-        }
         mMode.update(nowMs);
-        mPower.update(nowMs);
+        mPanel.update(nowMs);
+        for (int m = 0; m < kModules; ++m)
+        {
+            if (!kBuilt[m]) continue;
+            const int on = mAccess.value(kOn[m]) >= 0.5 ? 1 : 0;
+            if (on != mOnGoal[(size_t)m])
+            {
+                if (!mPlaced) mOn[(size_t)m].set(on);
+                else mOn[(size_t)m].animateTo(on, motion::kSlideMs, Easing::EaseOutCubic, nowMs);
+                mOnGoal[(size_t)m] = on;
+            }
+            mOn[(size_t)m].update(nowMs);
+        }
+        for (size_t i = (size_t)mFirstControl; i < mHits.size(); ++i)
+        {
+            const int goal = litGoal(mHits[i]);
+            if (goal != mLitGoal[i]) { mLit[i].animateTo(goal, motion::kSlideMs, Easing::EaseOutCubic, nowMs); mLitGoal[i] = goal; }
+            mLit[i].update(nowMs);
+        }
+        // Tune's readings, likewise: the sung note and the aimed one (0 = no pitch; a stopped song reads 0 too)
+        double sung = 0.0, aim = 0.0;
+        if (mAccess.reading("tune.pitch", sung) && mAccess.reading("tune.target", aim) && nowMs - mLastTuneMs >= kHistoryMs)
+        {
+            if (mTuneHistory == kHistory)
+            {
+                std::copy(mSung.begin() + 1, mSung.end(), mSung.begin());
+                std::copy(mAim.begin() + 1, mAim.end(), mAim.begin());
+                --mTuneHistory;
+            }
+            mSung[(size_t)mTuneHistory] = (float)sung;
+            mAim[(size_t)mTuneHistory] = (float)aim;
+            ++mTuneHistory;
+            mLastTuneMs = nowMs;
+        }
+        mHasPitch = false;
+        for (int i = 0; i < mTuneHistory; ++i) mHasPitch = mHasPitch || mSung[(size_t)i] > 1.0;
         // the gate's readings, remembered every 50 ms; the picture slides between two of them
         double level = -120.0, gain = 0.0;
         // a stopped song's reading is exactly 0: nothing to read (a detector's own silence is −120)
@@ -237,13 +384,16 @@ namespace solaris_ui
     // ── gestures ──
     bool AetherEditor::handleGesture(const Gesture &g, const Point &local)
     {
+        auto dead = [&](int h) {
+            const Hit &hit = mHits[(size_t)h];
+            return (hit.kind == Kind::Tile && !built(hit.index)) || locked(hit) || (hit.kind == Kind::Chip && hit.index == 0);
+        };
         switch (g.type)
         {
         case Gesture::Type::Move:
         {
             const int h = hitAt(local);
-            const bool dead = h >= 0 && ((mHits[(size_t)h].kind == Kind::Tile && !built(mHits[(size_t)h].index)) || locked(mHits[(size_t)h]));
-            mHover.setHovered(dead ? -1 : h);
+            mHover.setHovered(h >= 0 && dead(h) ? -1 : h);
             return true;
         }
         case Gesture::Type::Down:
@@ -290,19 +440,48 @@ namespace solaris_ui
         case Gesture::Type::DoubleClick:
         {
             const int h = hitAt(local);
-            if (h < 0) return true;
-            const Hit &hit = mHits[(size_t)h];
-            if (hit.kind == Kind::Mode) { if ((mAccess.value("mode") >= 0.5 ? 1 : 0) != hit.index) mAccess.set({{"mode", (double)hit.index}}); }
-            else if (hit.kind == Kind::Tile) { if (built(hit.index)) mSelected = hit.index; }
-            else if (hit.kind == Kind::Power) mAccess.set({{hit.param, mAccess.value(hit.param) >= 0.5 ? 0.0 : 1.0}});
-            else if (g.type == Gesture::Type::DoubleClick && !locked(hit))
-                if (const ParamSpec *s = spec(hit.param)) mAccess.set({{hit.param, s->def}}); // its default
+            if (h < 0 || dead(h)) return true;
+            const Hit hit = mHits[(size_t)h]; // a copy: choosing a tile lays the list out again
+            switch (hit.kind)
+            {
+            case Kind::Mode:
+                if ((mAccess.value("mode") >= 0.5 ? 1 : 0) != hit.index) mAccess.set({{"mode", (double)hit.index}});
+                break;
+            case Kind::Tile: select(hit.index, mNowMs); break;
+            case Kind::Power:
+            case Kind::Switch: mAccess.set({{hit.param, mAccess.value(hit.param) >= 0.5 ? 0.0 : 1.0}}); break;
+            case Kind::Seg:
+                if ((int)std::lround(mAccess.value(hit.param)) != hit.index) mAccess.set({{hit.param, (double)hit.index}});
+                break;
+            case Kind::Stepper:
+                if (const ParamSpec *sp = spec(hit.param))
+                {
+                    // the left half steps back, the right half on; round the end
+                    const int n = (int)sp->choices.size(), cur = (int)std::lround(mAccess.value(hit.param));
+                    const int next = ((cur + (local.x < hit.rect.x + 0.5 * hit.rect.w ? -1 : 1)) % n + n) % n;
+                    mAccess.set({{hit.param, (double)next}});
+                }
+                break;
+            case Kind::Chip:
+            {
+                // a note clicked: the scale becomes the user's own — the notes shown, this one turned — in ONE edit
+                const unsigned mask = scaleMask() ^ (1u << hit.index);
+                std::vector<std::pair<std::string, double>> v{{"tune.scale", 9.0}};
+                for (int i = 1; i < 12; ++i) v.emplace_back("tune.note" + std::to_string(i), (mask >> i) & 1u ? 1.0 : 0.0);
+                mAccess.set(v);
+                break;
+            }
+            default:
+                if (g.type == Gesture::Type::DoubleClick)
+                    if (const ParamSpec *sp = spec(hit.param)) mAccess.set({{hit.param, sp->def}}); // its default
+                break;
+            }
             return true;
         }
         case Gesture::Type::RightClick:
         {
             const int h = hitAt(local);
-            if (h >= 0 && !mHits[(size_t)h].param.empty()) mAccess.menu(mHits[(size_t)h].param, g.pos);
+            if (h >= 0 && !mHits[(size_t)h].param.empty() && mHits[(size_t)h].kind != Kind::Chip) mAccess.menu(mHits[(size_t)h].param, g.pos);
             return true;
         }
         default:
@@ -350,10 +529,66 @@ namespace solaris_ui
         t.strokePath();
     }
 
+    void AetherEditor::paintTunePicture(IRenderTarget &t, const Rect &r, int points, double alpha, bool lines) const
+    {
+        // the sung line (pale) and the line after Tune (the hue) over the scale's notes, seven semitones of them
+        const Color hue = aether::hue(Tune);
+        const int key = std::clamp((int)std::lround(mAccess.value("tune.key")), 0, 11);
+        const unsigned mask = scaleMask();
+        const double amount = std::clamp(live("tune.amount"), 0.0, 1.0);
+        const bool has = mHasPitch;
+        auto sungAt = [&](int i) { return has ? (i + mTuneHistory - points >= 0 ? (double)mSung[(size_t)(i + mTuneHistory - points)] : 0.0) : exampleSung(i, points); };
+        auto aimAt = [&](int i) -> double {
+            if (has) return i + mTuneHistory - points >= 0 ? (double)mAim[(size_t)(i + mTuneHistory - points)] : 0.0;
+            // the example's aim: the scale's nearest note, as the engine would choose
+            const double m = exampleSung(i, points);
+            int best = (int)std::lround(m);
+            double d = 1e9;
+            for (int k = (int)std::lround(m) - 6; k <= (int)std::lround(m) + 6; ++k)
+                if ((mask >> (((k - key) % 12 + 12) % 12)) & 1u)
+                    if (std::fabs(k - m) < d - 1e-9) { d = std::fabs(k - m); best = k; }
+            return best;
+        };
+        // the window: centred on the last note sung
+        double centre = 70.5;
+        if (has)
+            for (int i = points - 1; i >= 0; --i)
+                if (sungAt(i) > 1.0) { centre = std::round(sungAt(i)); break; }
+        const double span = 7.0, lo = centre - 0.5 * span;
+        auto Y = [&](double m) { return r.bottom() - (m - lo) / span * r.h; };
+        const double a = alpha * (has ? 1.0 : 0.6);
+        if (lines)
+            for (int k = (int)std::ceil(lo); k <= (int)std::floor(lo + span); ++k)
+            {
+                const int rel = ((k - key) % 12 + 12) % 12;
+                const bool in = (mask >> rel) & 1u;
+                drawRoundedRect(t, Rect{r.x, std::round(Y(k)), r.w, 1.0}, 0.0, Paint::filled(in ? aether::a(hue, (rel == 0 ? 0.55 : 0.28) * alpha) : palette::whiteAlpha(0.04 * alpha)));
+                if (in) text(t, kNotes[((k % 12) + 12) % 12], r.x + 2.0, Y(k) - 6.0, 7.5, font::mono(), aether::a(hue, 0.6 * alpha));
+            }
+        auto X = [&](int i) { return r.x + (r.w - 1.0) * i / std::max(1, points - 1); };
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            t.setStroke(pass == 0 ? aether::a(aether::thumb(), 0.45 * a) : aether::a(hue, a), pass == 0 ? 1.0 : 2.0);
+            t.beginPath();
+            bool pen = false;
+            for (int i = 0; i < points; ++i)
+            {
+                const double sv = sungAt(i), av = aimAt(i);
+                if (sv <= 1.0) { pen = false; continue; } // no pitch: the line is lifted
+                const double m = pass == 0 ? sv : sv + amount * (av - sv);
+                const double yy = std::clamp(Y(m), r.y, r.bottom());
+                if (!pen) t.moveTo(X(i), yy);
+                else t.lineTo(X(i), yy);
+                pen = true;
+            }
+            t.strokePath();
+        }
+    }
+
     void AetherEditor::onPaint(IRenderTarget &t) const
     {
         drawRoundedRect(t, Rect{0, 0, kWidth, kHeight}, 0.0, Paint::filled(palette::card()));
-        // ── the bar: the name, the mode, what it costs ──
+        // ── the bar: the name, the mode, what it costs; the key and scale ──
         caps(t, tr(N_("Aether")), kPad + 2.0, 0.5 * kBarH, palette::foreground(), 0, 10.0);
         {
             const Rect a = modeRect(0), b = modeRect(1);
@@ -369,6 +604,9 @@ namespace solaris_ui
                         lerpColor(palette::mutedForeground(), aether::ink(), lit));
             }
             text(t, latencyText(), b.right() + 14.0, 0.5 * kBarH, 10.0, font::mono(), palette::mutedForeground());
+            const std::string ks = scaleText();
+            text(t, ks, kWidth - kPad - 2.0 - t.measureText(ks, 10.5, font::sansSemiBold()), 0.5 * kBarH, 10.5, font::sansSemiBold(),
+                 aether::a(aether::hue(Tune), 0.45 + 0.55 * mOn[Tune].value()));
         }
         drawRoundedRect(t, Rect{0, kBarH - 1.0, kWidth, 1.0}, 0.0, Paint::filled(palette::border()));
         // ── the tiles: the chain, a hue a module ──
@@ -387,19 +625,22 @@ namespace solaris_ui
                 if (kSend[m]) caps(t, tr(N_("Send")), r.right() - 7.0, r.bottom() - 10.0, aether::a(hue, 0.35), 2, 7.0);
                 continue;
             }
-            const double on = mPower.value();
+            const double on = mOn[(size_t)m].value();
             drawCircle(t, r.right() - 11.0, r.y + 13.0, 3.0, Paint::filled(lerpColor(aether::track(), hue, on)));
-            paintGatePicture(t, Rect{r.x + 8.0, r.y + 25.0, r.w - 16.0, 32.0}, 16, 0.35 + 0.65 * on);
-            text(t, valueText("gate.threshold", live("gate.threshold")), r.x + 8.0, r.y + 70.0, 10.0, font::mono(), palette::foreground());
+            const Rect pic{r.x + 8.0, r.y + 25.0, r.w - 16.0, 32.0};
+            std::string readout;
+            if (m == Gate) { paintGatePicture(t, pic, 16, 0.35 + 0.65 * on); readout = valueText("gate.threshold", live("gate.threshold")); }
+            else { paintTunePicture(t, pic, 24, 0.35 + 0.65 * on, false); readout = scaleText(); }
+            text(t, textfit::ellipsize(t, readout, r.w - 14.0, 10.0, font::mono()), r.x + 8.0, r.y + 70.0, 10.0, font::mono(), palette::foreground());
             const Rect bar{r.x + 8.0, r.y + 83.0, r.w - 16.0, 3.0};
             drawRoundedRect(t, bar, radius::pill(), Paint::filled(aether::track()));
-            const double am = std::clamp(live("gate.amount"), 0.0, 1.0);
+            const double am = std::clamp(live(kAmount[m]), 0.0, 1.0);
             if (am * bar.w > 0.5) drawRoundedRect(t, Rect{bar.x, bar.y, am * bar.w, bar.h}, radius::pill(), Paint::filled(hue));
         }
         drawRoundedRect(t, Rect{0, kBarH + kTilesH - 1.0, kWidth, 1.0}, 0.0, Paint::filled(palette::border()));
         // ── the chosen module: its head ──
         const Color hue = aether::hue(mSelected);
-        const double headY = kBarH + kTilesH, on = mPower.value();
+        const double headY = kBarH + kTilesH, on = mOn[(size_t)mSelected].value(), in = mPanel.value();
         drawRoundedRect(t, Rect{0, headY, kWidth, kHeadH}, 0.0, Paint::filled(aether::a(hue, 0.07)));
         drawRoundedRect(t, Rect{kPad, headY + 9.0, 3.0, 18.0}, radius::pill(), Paint::filled(hue));
         text(t, tr(kLabels[mSelected]), kPad + 12.0, headY + 0.5 * kHeadH, 14.0, font::sansSemiBold(), hue);
@@ -409,54 +650,48 @@ namespace solaris_ui
             drawRoundedRect(t, p, radius::pill(), Paint::filled(lerpColor(aether::track(), hue, on)));
             if (mHover.amount(id) > 0.001) drawRoundedRect(t, p, radius::pill(), Paint::filled(palette::whiteAlpha(0.10 * mHover.amount(id))));
             drawCircle(t, p.x + 9.0 + (p.w - 18.0) * on, p.y + 0.5 * p.h, 6.0, Paint::filled(lerpColor(aether::thumb(), aether::ink(), on)));
-            text(t, tr(N_("Closes the microphone between phrases")), p.right() + 14.0, headY + 0.5 * kHeadH, 11.0, font::sans(), palette::mutedForeground());
+            text(t, tr(kAbout[mSelected]), p.right() + 14.0, headY + 0.5 * kHeadH, 11.0, font::sans(), fade(palette::mutedForeground(), in));
         }
         // ── its picture ──
-        const double dim = 0.4 + 0.6 * on;
+        const double dim = (0.4 + 0.6 * on) * in;
         drawRoundedRect(t, Rect{kPad, kBodyY + 4.0, kPictureW, 250.0 - 12.0}, radius::control(), Paint::filled(aether::well()));
-        paintGatePicture(t, pictureRect(), kHistory - 1, dim);
+        if (mSelected == Gate) paintGatePicture(t, pictureRect(), kHistory - 1, dim);
+        else paintTunePicture(t, pictureRect(), kHistory, dim, true);
         // ── its controls: groups by what they do, sizes by what matters ──
-        struct Group { const char *title; int first, last; };
-        const int base = 2 + kModules + 1; // the first control's place in the list
-        const Group groups[3] = {{N_("Opens at"), base, base + 1}, {N_("Envelope"), base + 2, base + 5}, {"", base + 6, base + 6}};
-        for (const Group &gr : groups)
+        for (const Group &gr : mGroups)
         {
-            Rect u = mHits[(size_t)gr.first].rect;
-            for (int i = gr.first; i <= gr.last; ++i)
-            {
-                const Rect &q = mHits[(size_t)i].rect;
-                const double x0 = std::min(u.x, q.x), x1 = std::max(u.right(), q.right());
-                u.x = x0; u.w = x1 - x0;
-            }
-            const bool fader = gr.title[0] == 0;
-            const Rect box = fader ? u : Rect{u.x - (gr.first == base ? 8.0 : 8.0), kBodyY + 4.0, u.w + 16.0, 250.0 - 12.0};
-            drawRoundedRect(t, box, radius::control(), Paint::filled(palette::whiteAlpha(0.03)));
-            if (!fader) caps(t, tr(gr.title), box.x + 10.0, box.y + 13.0, aether::a(hue, 0.85));
+            drawRoundedRect(t, gr.rect, radius::control(), Paint::filled(palette::whiteAlpha(0.03)));
+            if (gr.title[0]) caps(t, tr(gr.title), gr.rect.x + 10.0, gr.rect.y + 13.0, aether::a(hue, 0.85 * in));
         }
-        for (size_t i = (size_t)base; i < mHits.size(); ++i)
+        const ParamSpec *keySpec = spec("tune.key");
+        const int key = std::clamp((int)std::lround(mAccess.value("tune.key")), 0, 11);
+        (void)keySpec;
+        for (size_t i = (size_t)mFirstControl; i < mHits.size(); ++i)
         {
             const Hit &h = mHits[i];
             const Rect &r = h.rect;
-            const bool lock = h.fullOnly;
-            const double a = dim * (lock ? fullOnlyLit() : 1.0);
+            const double a = dim * (h.fullOnly ? fullOnlyLit() : 1.0);
             const double hv = locked(h) ? 0.0 : std::max(mHover.amount((int)i), mHeld == (int)i ? 1.0 : 0.0);
-            const double n = norm(h.param, live(h.param));
-            const std::string value = lock && mMode.value() < 0.5 ? tr(N_("Full only")) : valueText(h.param, live(h.param));
+            const double lit = i < mLit.size() ? mLit[i].value() : 0.0;
+            const bool numeric = h.kind == Kind::Knob || h.kind == Kind::Slider || h.kind == Kind::Fader;
+            const double n = numeric ? norm(h.param, live(h.param)) : 0.0;
+            const std::string value = !numeric ? std::string() : h.fullOnly && mMode.value() < 0.5 ? tr(N_("Full only")) : valueText(h.param, live(h.param));
             if (h.kind == Kind::Knob)
             {
-                const double rad = knobRadius(h.size), cx = r.x + 0.5 * r.w, cy = r.y + 53.0;
-                const double w = h.size == 2 ? 6.0 : 4.0, ang = kArcFrom + (kArcTo - kArcFrom) * n;
-                if (hv > 0.001) drawCircle(t, cx, cy, rad + 8.0, Paint::filled(palette::whiteAlpha(0.05 * hv)));
+                const double rad = knobRadius(h.size), cx = r.x + 0.5 * r.w, cy = r.y + 0.5 * (r.h - (2.0 * rad + 34.0)) + rad;
+                const double w = h.size == 2 ? 6.0 : h.size == 1 ? 4.0 : 3.0, ang = kArcFrom + (kArcTo - kArcFrom) * n;
+                if (hv > 0.001) drawCircle(t, cx, cy, rad + 6.0, Paint::filled(palette::whiteAlpha(0.05 * hv)));
                 drawCircle(t, cx, cy, rad - w - 3.0, Paint::filled(palette::whiteAlpha(0.05)));
                 arc(t, cx, cy, rad, kArcFrom, kArcTo, aether::track(), w);
                 arc(t, cx, cy, rad, kArcFrom, ang, aether::a(hue, a), w);
+                const double inner = std::max(3.0, rad - w - 14.0), outer = rad - w - 4.0;
                 t.setStroke(aether::a(aether::thumb(), a), h.size == 2 ? 3.0 : 2.0);
                 t.beginPath();
-                t.moveTo(cx + (rad - w - 14.0 > 4.0 ? rad - w - 14.0 : 4.0) * std::cos(ang), cy + (rad - w - 14.0 > 4.0 ? rad - w - 14.0 : 4.0) * std::sin(ang));
-                t.lineTo(cx + (rad - w - 5.0) * std::cos(ang), cy + (rad - w - 5.0) * std::sin(ang));
+                t.moveTo(cx + inner * std::cos(ang), cy + inner * std::sin(ang));
+                t.lineTo(cx + outer * std::cos(ang), cy + outer * std::sin(ang));
                 t.strokePath();
-                caps(t, tr(h.label), cx, cy + rad + 16.0, fade(palette::mutedForeground(), a), 1, h.size == 2 ? 9.0 : 8.0);
-                centred(t, value, cx, cy + rad + 31.0, h.size == 2 ? 13.0 : 10.5, font::mono(), fade(palette::foreground(), a));
+                caps(t, tr(h.label), cx, cy + rad + 14.0, fade(palette::mutedForeground(), a), 1, h.size == 2 ? 9.0 : h.size == 1 ? 8.0 : 7.5);
+                centred(t, value, cx, cy + rad + (h.size == 2 ? 30.0 : 27.0), h.size == 2 ? 13.0 : h.size == 1 ? 10.5 : 9.5, font::mono(), fade(palette::foreground(), a));
             }
             else if (h.kind == Kind::Slider)
             {
@@ -472,13 +707,66 @@ namespace solaris_ui
             else if (h.kind == Kind::Fader)
             {
                 const Rect f = faderTrack(r);
-                caps(t, tr(h.label), r.x + 0.5 * r.w, r.y + 13.0, aether::a(hue, 0.85), 1);
+                caps(t, tr(h.label), r.x + 0.5 * r.w, r.y + 13.0, aether::a(hue, 0.85 * in), 1);
                 drawRoundedRect(t, f, radius::pill(), Paint::filled(aether::track()));
                 const double fy = f.bottom() - n * f.h;
                 if (f.bottom() - fy > 0.5) drawRoundedRect(t, Rect{f.x, fy, f.w, f.bottom() - fy}, radius::pill(), Paint::filled(aether::a(hue, a)));
                 if (hv > 0.001) drawRoundedRect(t, Rect{f.x - 16.0, fy - 9.0, 36.0, 18.0}, radius::control(), Paint::filled(palette::whiteAlpha(0.10 * hv)));
                 drawRoundedRect(t, Rect{f.x - 12.0, fy - 5.0, 28.0, 10.0}, radius::hairline(), Paint::filled(aether::a(aether::thumb(), a)));
                 centred(t, value, r.x + 0.5 * r.w, r.bottom() - 15.0, 10.5, font::mono(), fade(palette::foreground(), a));
+            }
+            else if (h.kind == Kind::Stepper)
+            {
+                // ◀ the choice ▶ — drawn: the font has no arrows
+                const ParamSpec *sp = spec(h.param);
+                const int cur = (int)std::lround(mAccess.value(h.param));
+                const std::string word = sp && cur >= 0 && cur < (int)sp->choices.size() ? sp->choices[(size_t)cur] : std::string();
+                drawRoundedRect(t, r, radius::control(), Paint::filled(aether::a(hue, (0.14 + 0.06 * hv) * in)));
+                triangle(t, r.x + 11.0, r.y + 0.5 * r.h, 4.0, true, aether::a(hue, a));
+                triangle(t, r.right() - 11.0, r.y + 0.5 * r.h, 4.0, false, aether::a(hue, a));
+                centred(t, textfit::ellipsize(t, word, r.w - 40.0, 12.0, font::sansSemiBold()), r.x + 0.5 * r.w, r.y + 0.5 * r.h, 12.0, font::sansSemiBold(), fade(palette::foreground(), a));
+            }
+            else if (h.kind == Kind::Chip)
+            {
+                // a note of the scale: a key, lit when it is in; the key's own cannot be taken out
+                const bool root = h.index == 0;
+                drawRoundedRect(t, r, radius::hairline(), Paint::filled(lerpColor(aether::track(), aether::a(hue, root ? 1.0 : 0.8), lit)));
+                if (hv > 0.001) drawRoundedRect(t, r, radius::hairline(), Paint::filled(palette::whiteAlpha(0.12 * hv)));
+                const char *name = kNotes[(key + h.index) % 12];
+                centred(t, name, r.x + 0.5 * r.w, r.bottom() - 12.0, std::strlen(name) > 1 ? 7.5 : 9.0, font::sansSemiBold(),
+                        fade(lerpColor(palette::mutedForeground(), aether::ink(), lit), a / std::max(0.01, dim) * (0.4 + 0.6 * in)));
+                if (root) drawCircle(t, r.x + 0.5 * r.w, r.y + 9.0, 2.0, Paint::filled(aether::a(aether::ink(), in)));
+            }
+            else if (h.kind == Kind::Seg)
+            {
+                const ParamSpec *sp = spec(h.param);
+                const double asleep = h.fullOnly ? 1.0 - std::clamp((fullOnlyLit() - 0.35) / 0.65, 0.0, 1.0) : 0.0; // 1 in Realtime
+                if (h.index == 0)
+                {
+                    // the row's ground; its name over it, or to its left when the row is a short one
+                    Rect all = r;
+                    for (const Hit &o : mHits)
+                        if (o.kind == Kind::Seg && o.param == h.param) all.w = std::max(all.w, o.rect.right() - all.x);
+                    drawRoundedRect(t, all, radius::control(), Paint::filled(palette::segmentedBg()));
+                    if (h.fullOnly) caps(t, tr(h.label), all.x - 58.0, all.y + 0.5 * all.h, fade(palette::mutedForeground(), a), 0, 7.5);
+                    else caps(t, tr(h.label), all.x + 2.0, all.y - 10.0, fade(palette::mutedForeground(), a));
+                    // asleep, the row says why in place of its choices
+                    if (asleep > 0.001) centred(t, tr(N_("Full only")), all.x + 0.5 * all.w, all.y + 0.5 * all.h, 9.5, font::mono(), fade(palette::mutedForeground(), asleep * in));
+                }
+                const Rect q{r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0};
+                const double awake = 1.0 - asleep;
+                if (lit * awake > 0.001) drawRoundedRect(t, q, radius::hairline(), Paint::filled(aether::a(hue, lit * awake * dim)));
+                if (hv > 0.001) drawRoundedRect(t, q, radius::hairline(), Paint::filled(palette::whiteAlpha(0.08 * hv * (1.0 - lit))));
+                const std::string word = sp && h.index < (int)sp->choices.size() ? sp->choices[(size_t)h.index] : std::string();
+                if (awake > 0.001) centred(t, word, r.x + 0.5 * r.w, r.y + 0.5 * r.h, 10.0, font::sansSemiBold(), fade(lerpColor(palette::mutedForeground(), aether::ink(), lit), awake * dim));
+            }
+            else if (h.kind == Kind::Switch)
+            {
+                const Rect p{r.right() - 32.0, r.y + 0.5 * (r.h - 18.0), 32.0, 18.0};
+                if (hv > 0.001) drawRoundedRect(t, r, radius::control(), Paint::filled(palette::whiteAlpha(0.05 * hv)));
+                caps(t, tr(h.label), r.x + 2.0, r.y + 0.5 * r.h, fade(palette::mutedForeground(), a));
+                drawRoundedRect(t, p, radius::pill(), Paint::filled(lerpColor(aether::track(), aether::a(hue, a), lit)));
+                drawCircle(t, p.x + 9.0 + (p.w - 18.0) * lit, p.y + 0.5 * p.h, 6.0, Paint::filled(lerpColor(aether::thumb(), aether::ink(), lit)));
             }
         }
     }
