@@ -352,7 +352,10 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
   that strip (re-routes it).
 - **R-LANE-3 An instrument track** (user request, 2026-10-09, third brief: *"user can create midi track
   and put in an instrument track, so they can loop that midi in the track or move to another"*; the user
-  chose "a track owns its instrument"): a lane may name ONE instrument strip as its own
+  chose "a track owns its instrument"): (**AMENDED (R-REC-3, 2026-12-21):** an AUDIO line may own a track too — an
+  input line's lane is its track, so its takes land on it and its header arms it and picks its device; an audio clip
+  placed or moved onto an audio line's track plays through that line, and a note clip is refused there. The user: "the
+  recording must be in audio line that it record, not create new line".) A lane may name ONE instrument strip as its own
   (`<lane>.strip`); it is then that instrument's track and a note clip on it plays through it. Placed
   there, a clip plays through it; moved there (`clip move --lane`), it is re-routed in the same command,
   and the output says so; told to play through another instrument (`clip move --strip`), it moves to
@@ -382,6 +385,11 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
 - **R-LANE-5 A track's header opens its instrument** ✅ (DR-LANE-5) (user request, 2026-12-03: *"when click to instrument list on
   the left of the timeline, show the instrument panel"*): a click on an instrument track's header (not its M, S or arm) opens
   that strip's instrument window, or brings it forward — as the mixer card's generator chip does. The view's; no line.
+- **R-LANE-9 A track renamed renames its strip** ✅ (DR-LANE-9) (user request, 2026-12-21: *"should be able to
+  rename the instrument and it sync to source"*). A track's header menu begins with **Rename…**: ONE line, `set
+  <lane>.name=<text>`. On a track that line renames the STRIP (the mixer's card, the timeline's header and every list
+  say the same name); on a plain lane it names the lane. `set <ch>.name=` lets go of any name a track of it was given
+  before, so the two never differ. An empty name is refused.
 - **R-LANE-8 A track's header focuses its strip in the mixer** (DR-LANE-8) (user request, 2026-12-07: *"when click an
   instrument, focus to that instrument sources in mixer"*): the same click as R-LANE-5 (any track with a strip) also brings
   its strip into view in the dock — the dock opened if folded, its mixer's page shown, the card scrolled into view (eased)
@@ -1307,13 +1315,25 @@ a process is the host's (law 12).
   <port>…**, lists the machine's capture devices as they are connected now, one picked ONE `settings set
   port.<name>=<device>:0` line (the machine's, never the song's — law 7). `--device` does that with the add. Deleted
   (R-MIX-24), the line takes its lane (when nothing else is drawn on it) and its port (when no other line records it)
-  with it. (**As built, 2026-12-21:** the device is read in that menu and in the model, not drawn on the strip — the
-  strip has no room for a device's name; say if it should be.)
+  with it. **AMENDED (the user, 2026-12-21: "too hard to use, and also i don't see the delete button for audio in,
+  should have combo box select for audio in the timeline"):** the line's lane is its TRACK (R-LANE-3 amended): the
+  header shows the line's name, its arm ring, and a **combo of the device it hears** across its second line (its list:
+  the machine's inputs as connected now; one picked ONE `settings set port.<name>=…` line; System default takes the
+  port's own device away); the header's menu has Rename… (R-LANE-9), Input Device…, **Delete Input** (`strip delete
+  --with-clips`). An input track's M and S are the mixer's (the header's width goes to the device's name). "Audio
+  Input" is also in the mixer's + Strip menu. A song made before keeps working: at open the plain lane named as an
+  input line, holding only what it plays, becomes its track.
 - **R-REC-4 R records** ✅ (DR-REC-4) (user request, 2026-12-21: *"when hit R, turn on recording"*; *"recording when playing mean
   record the audio at input instrument above in the same line, save the file in temp folder at project place"*). The
   action `transport.record` (R-SET-4) — default key **R** — starts a recording, and pressed again (or Space) lands it.
   With nothing armed, `transport record` arms for that take the first input line of the song (an audio strip with an
   input; R-REC-3) — the user need not arm; with no input line and nothing armed it is refused, saying how to add one.
+  **AMENDED (the user, 2026-12-21: "need to have way to select instrument so that system know which R trigger
+  which"):** clicking a track's header CHOOSES the line R records (its header lit, eased — the view's, not the song's);
+  R then sends `transport record --strip <ch>`, which arms that line (an instrument: its keyboard; an input line: its
+  input) and records it. With no track chosen R records the armed line, else the first input line. **The take is the
+  input before the line's effects and fader** (the user: "make sure the recording is pre effect") — measured: a 0.5
+  tone recorded through an effect and −60 dB on the line is 0.5000 in the file.
   Pressed while the song plays, recording begins where the song is (no bars counted in unless `--count-in` asks). The take is a clip **on the input's own lane**
   (the lane its clips are on, else the lane `input add` made for it), where recording began (R-REC-1's alignment
   kept). The file is written beside the song, in `<song folder>/Recordings/` as R-REC-1 says. (**OPEN — asked of the
@@ -1637,6 +1657,11 @@ a process is the host's (law 12).
   if solo is turned on, deselect solo on all track"*): a right-click on any strip's S — the dock's or a track header's
   (R-LANE-4) — while any strip is soloed sends ONE `set <a>.solo=false <b>.solo=false …` line, so it is one undo step;
   with nothing soloed it opens the strip's menu as before (R-MIX-22 / R-LANE-3).
+- **R-MIX-25 A device's own menu in the mixer** ✅ (DR-MIX-25) (user request, 2026-12-21: *"need to be able to delete
+  the old plugin that is not available too"*). A device chip right-clicked opens its menu: Open (or **Try Loading
+  Again** — `device reload` — when its plugin is offline), Bypass / Turn On, **Remove Effect** (`device remove`); an
+  instrument's first device — one this build no longer knows included — offers **Delete Instrument** (`strip delete
+  --with-clips`). Each ONE line; a plugin that is offline, or a type no longer in this build, is removed as any other.
 - **R-MIX-24 A deleted instrument leaves nothing behind** ✅ (DR-MIX-24) (user request, 2026-12-21: *"when delete an
   instrument, it still there"*). `strip delete <ch> --with-clips` — the window's Delete Instrument — takes with the
   strip, in the one edit: its clips and slots (as before), **its tracks** (every lane that was its track and shows no

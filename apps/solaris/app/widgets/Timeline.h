@@ -132,6 +132,13 @@ namespace solaris_ui
         double trackAmount(const std::string &lane) const;
         /** R-MIDI-2: an instrument track's arm button (local; a click is `strip arm`), and how lit it is (LIVE). */
         artboard::Rect armRect(int row) const;
+        /** R-REC-3: an input line's track — its device combo under its name (empty on any other row). */
+        artboard::Rect deviceRect(int row) const;
+        bool rowIsAudioTrack(int row) const { return row >= 0 && row < (int)mRows.size() && !mRows[(size_t)row].port.empty(); }
+        void openDevices(int row, artboard::Point world);
+        /** R-REC-4: the line the user chose by clicking a track's header (R records it); "" none. Eased in its header. */
+        const std::string &chosenStrip() const { return mChosen; }
+        double chosenAmount(const std::string &strip) const;
         double armAmount(const std::string &strip) const;
         /** R-UI-16: the empty song's "Add an instrument" button (local; as last drawn — its width is measured in the
          *  paint), how much of the empty state shows (LIVE), and the menu it opens — the registry's instruments, each ONE
@@ -221,6 +228,7 @@ namespace solaris_ui
         std::function<void(const std::string &au)> onOpenAutomation;     // an automation row double-clicked: its window (R-AUTO-11)
         std::function<void(const std::string &strip)> onOpenStrip;        // R-LANE-5: an instrument track's header clicked: its instrument's window
         std::function<void(const std::string &strip)> onFocusStrip;       // R-LANE-8: a track's header clicked: its strip shown in the dock
+        std::function<std::vector<solaris::DeviceInfo>()> onDevices;      // R-REC-3: the machine's audio devices, as connected now
         /** R-UI-34: a file's waveform peaks (the host's — the service's filePeaks); asked a few files a frame, kept. */
         std::function<bool(const std::string &src, std::shared_ptr<const std::vector<float>> &peaks, double &perSecond)> filePeaks;
         double waveAmount(const std::string &src) const; // R-UI-34: a file's waveform, faded in as it arrives (LIVE; 0 none)
@@ -335,6 +343,7 @@ namespace solaris_ui
             int colour = -1;
             std::string automation;       // an automation row: its id
             std::string strip, sub;       // R-LANE-3: an instrument's track — whose, and the instrument named under it
+            std::string port, device;     // R-REC-3: an input line's track — its input port's name, and the device it hears (as shown)
             std::string group, groupName; // R-ARR-3: the lane group it is in, or (folded) the group it IS
             std::string takeClip;         // R-REC-2: a take's row — whose clip, and which take (1-based)
             int take = 0;
@@ -493,6 +502,10 @@ namespace solaris_ui
         interstellar_v1::AnimatedRows<Row> mRowMotion; // what is drawn: eased, ghosts fading
         std::vector<ClipView> mClips;
         struct StripRef { std::string id, name, kind; };
+        std::string mChosen;                          // R-REC-4: the line R records
+        std::map<std::string, artboard::AnimatedProperty> mChosenLive; // its header's highlight, eased per strip
+        std::map<std::string, double> mChosenWant;
+        std::map<std::string, std::string> mPortOwnDevice;             // port name → the device the machine's settings give it ("" none)
         std::vector<StripRef> mStrips;                // what a clip may play through (its menu, R-MIX-14)
         std::vector<ClipLive> mLive;                  // by clip id, ghosts included
         std::map<std::string, Stripe> mStripes;       // by row key

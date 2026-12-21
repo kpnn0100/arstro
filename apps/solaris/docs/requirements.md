@@ -5182,9 +5182,13 @@ room between Driver and Sample rate. Shots `settings-open`, `settings-midi` look
 ### DR-REC-3 An input line (R-REC-3, 2026-12-21)
 `input add [--name][--device][--mono]` (`ServiceInput.cpp`, `case K::InputAdd`): `port add <name> --dir in` (the name
 made unique by a number), `strip add --kind audio --name <name>` with its `input` that port, and a plain lane of that
-name — by those commands' own rules, one edit; `--device` is `settings set port.<name>=<device>:0` after it (the
-machine's). Prints the strip, then `made: port …, lane …`. `strip delete` takes the lane (plain, of its name, nothing
-drawn on it) and the port (no other strip's input) with an audio line that has an input. The browser's Instruments tab
+name as its TRACK (`lane.track` = the line — R-LANE-3 amended; `Project.cpp`'s validator allows an audio line's
+track; `clip add --src --lane <its track>` plays through it, a note clip is refused there; `clip move` likewise) — by
+those commands' own rules, one edit; `--device` is `settings set port.<name>=<device>:0` after it (the
+machine's). Prints the strip, then `made: port …, lane …`. `strip delete` takes its track (as any track, R-MIX-24) and the port (no other strip's input). At open
+(`adoptTracks`) an input line with no track adopts the plain lane of its name that holds only its clips. Timeline: the
+track's header draws the device combo across its second line (`Timeline::deviceRect`; its list `openDevices`, the
+machine's inputs via `onDevices`), its menu Rename…, Input Device…, Delete Input; its M and S are left to the mixer. The browser's Instruments tab
 lists "Audio Input" after the instruments (`Browser.cpp`, kind `input`); placed (`ProjectScreen::place`) it is `input
 add`. The line's menu → Input… → "Device of <port>…" (`MixerDock::deviceItems`): the machine's inputs, asked for when
 the menu opens (`onDevices` → `devices list`). Model: `ports[].device`, `ports[].deviceLabel` (`ServiceModel.cpp`: the
@@ -5196,8 +5200,11 @@ Keymap action `transport.record`, default `R` (`Keymap.cpp`); the App sends `tra
 `transport record` (`App.cpp`). `transport record` with nothing armed arms the song's first audio strip that has an
 input (`ServiceTransport.cpp`, by `strip arm`'s own rules) before the session-grid rule and the "arm a strip first"
 refusal; begun while the song plays it restarts the player where the song was heard and counts no bars in unless
-`--count-in` is given. A take of a line with no clip yet lands on the EMPTY plain lane that carries the line's name
-(`ServiceEdit.cpp`, `laneFor`) — the one `input add` made — and after that on the lane its clips are on. The file is
+`--count-in` is given. A take lands on the line's TRACK (`ServiceEdit.cpp`, `laneFor`: an audio strip's own track first). `transport record
+--strip <ch>` arms that line first by `strip arm`'s rules; the App sends it for the track chosen in the timeline
+(`Timeline::chosenStrip`, set by a header click, its highlight eased — `chosenAmount`), else plain `transport record`.
+The take is `Player::input`'s capture buffer, read before the engine runs the strip — pre-effect, pre-fader (test: a
+0.5 tone through `venturi` and −60 dB is 0.5000 in the file). The file is
 `<song folder>/Recordings/<line> <n>.wav` (R-REC-1, unchanged). Tests: as DR-REC-3 (armed by the record, the clip's
 lane, `at ≥ 1` when begun at beat 1 while playing with the count-in set to 2 bars; the R key in the window).
 
@@ -5210,3 +5217,19 @@ ports), its menu and every strip's Out menu have "Device of <port>…" for each 
 (the default device, then the machine's outputs — each one `output add --from <id> [--device <d>]`).
 Tests: `solaris_service` (alone, from a strip on a device, from the master, undo, refusal); `solaris_app_ui` (the
 master's menu puts Main on a device — the model's port follows; a strip's menu makes and feeds an output).
+
+### DR-LANE-9 A track renamed renames its strip (R-LANE-9, 2026-12-21)
+`setAddress` (`SolarisService.cpp`): `<lane>.name` on a lane with a `track` sets the strip's name and clears every own
+name of that strip's tracks (`strip.changed`); on a plain lane, the lane's name. `<ch>.name` clears the own names of
+its tracks (`lane.changed` each). Empty refused. The timeline header's menu begins with Rename… (`Timeline.cpp`, the
+header's right-click: cosmo's rename field, then `set <ln>.name=<text>`). Tests: `solaris_service` "an input line…"
+(renamed from the track; the strip, the track and `ownName` agree; empty refused); `solaris_app_ui` "an input line from
+the browser…" (Rename… typed, the strip and the lane named Vocal).
+
+### DR-MIX-25 A device's own menu in the mixer (R-MIX-25, 2026-12-21)
+`MixerDock.cpp`, the right-click: on a chip that shows a device (not "+ Effect", not "+N"), a menu — Open / Try
+Loading Again (`device reload`, offline), Bypass / Turn On (`set <dv>.bypass=`), Remove Effect (`device remove`); an
+instrument's device, or the first device of an instrument strip whatever its type, Delete Instrument (`strip delete
+<ch> --with-clips`). The service removes a device whose type this build lacks (`known: false`) as any other — seen
+from a shell on a song whose `#aeffect type=oldverb`. Test: `solaris_app_ui` "an input line from the browser…" (an
+effect's chip, right-clicked, Remove Effect — the rack empty). Not tested in a window: an offline plugin's chip.

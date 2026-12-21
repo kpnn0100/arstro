@@ -1433,7 +1433,8 @@ namespace solaris_ui
         std::vector<cosmo_v2::ContextMenu::Item> items = {
             {say("Audio line"), [this, mx] { send("strip add --kind audio --mixer " + mx); }},
             {say("Bus"), [this, mx] { send("strip add --kind bus --mixer " + mx); }},
-            {say("VCA"), [this, mx] { send("strip add --kind vca --mixer " + mx); }}}; // R-MIX-19: a fader for others
+            {say("VCA"), [this, mx] { send("strip add --kind vca --mixer " + mx); }},     // R-MIX-19: a fader for others
+            {say("Audio Input"), [this] { send("input add"); }}};                       // R-REC-3: an input, its line and its track — ONE line
         for (const auto &t : mModel.deviceTypes)
             if (t.kind == "instrument")
             {
@@ -1778,6 +1779,32 @@ namespace solaris_ui
                 for (const auto &s : mModel.strips)
                     if (s.solo) line += " " + s.id + ".solo=false";
                 if (!line.empty()) { send("set" + line); return true; }
+            }
+            if (h.part == Part::Chip && onMenu)
+            {
+                // R-MIX-25 (user request 2026-12-21: "need to be able to delete the old plugin that is not available too"):
+                // a device's own menu — opened, bypassed, or gone, ONE line each; an offline plugin's too (it is in the
+                // song, whatever this machine has)
+                const auto *devs = h.id == "master" ? &mModel.masterDevices : (strip(h.id) ? &strip(h.id)->devices : nullptr);
+                const RackView rv = devs ? rackOf(*devs) : RackView{};
+                if (devs && !rv.isAdd(h.index) && !rv.isMore(h.index) && rv.device(h.index) >= 0)
+                {
+                    const solaris::DeviceModel &d = (*devs)[(size_t)rv.device(h.index)];
+                    const std::string dv = d.id, owner = h.id;
+                    std::vector<cosmo_v2::ContextMenu::Item> items;
+                    if (!d.offline) items.push_back({say("Open"), [this, dv] { if (onOpenDevice) onOpenDevice(dv); }});
+                    else items.push_back({say("Try Loading Again"), [this, dv] { send("device reload " + dv); }});
+                    const auto *os = strip(owner); // an instrument's first device — even one this build no longer knows
+                    if (d.instrument || (os && os->kind == "instrument" && rv.device(h.index) == 0))
+                        items.push_back({say("Delete Instrument"), [this, owner] { send("strip delete " + owner + " --with-clips"); }});
+                    else
+                    {
+                        items.push_back({d.bypass ? say("Turn On") : say("Bypass"), [this, dv, b = d.bypass] { send("set " + dv + ".bypass=" + (b ? "false" : "true")); }});
+                        items.push_back({say("Remove Effect"), [this, dv] { send("device remove " + dv); }});
+                    }
+                    onMenu(std::move(items), g.pos);
+                    return true;
+                }
             }
             if (h.part == Part::Tab && h.index < (int)mMixers.size() && onMenu)
             {

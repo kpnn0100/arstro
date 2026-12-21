@@ -502,6 +502,14 @@ namespace solaris
             // R-MIDI-2: a play that keeps the armed strip's keyboard — landed at `transport stop`
             if (!requireOpen(err)) return false;
             if (mRecording) { err = "already recording — `transport stop` lands the take"; return false; }
+            // R-REC-4: the line asked for is armed (by `strip arm`'s rules) — the track the user chose
+            if (c.has("strip") && c.flag("strip") != mArmed)
+            {
+                Command arm;
+                arm.kind = K::StripArm;
+                arm.args = {c.flag("strip")};
+                if (!inputCommand(arm, err)) return false;
+            }
             // R-REC-4: with nothing armed, the song's first input line is armed — one key records
             if (mArmed.empty())
                 for (const auto &st : mProject.strips)

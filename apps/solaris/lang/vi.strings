@@ -844,3 +844,13 @@
 "Device of {1}…" = "Thiết bị của {1}…";
 "New Output…" = "Ngõ ra mới…";
 "On the Default Device" = "Trên thiết bị mặc định";
+
+# ── An input's track, a device's menu (R-REC-3, R-LANE-9, R-MIX-25) ───────────────────────────────────────────────────
+"Input Device…" = "Thiết bị ngõ vào…";
+"Delete Input" = "Xoá ngõ vào";
+"Open" = "Mở";
+"Try Loading Again" = "Thử tải lại";
+"Bypass" = "Bỏ qua";
+"Turn On" = "Bật";
+"Remove Effect" = "Gỡ hiệu ứng";
+"{1} input device" = "Thiết bị ngõ vào của {1}";

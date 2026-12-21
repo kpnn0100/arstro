@@ -1452,7 +1452,8 @@ namespace solaris
             if (l.track.empty()) continue;
             const Strip *s = p.strip(l.track);
             if (!s) e.push_back("lane " + l.id + " is the track of `" + l.track + "`, which is no strip");
-            else if (s->kind != "instrument") e.push_back("lane " + l.id + " is the track of " + s->id + ", a " + s->kind + " strip — a track belongs to an instrument");
+            else if (s->kind != "instrument" && s->kind != "audio") // R-REC-3 (AMENDS R-LANE-3): or an audio line — an input's
+                e.push_back("lane " + l.id + " is the track of " + s->id + ", a " + s->kind + " strip — a track belongs to an instrument or an audio line");
         }
         for (const auto &c : p.clips)
         {
@@ -1479,7 +1480,8 @@ namespace solaris
             if (!c.lane.empty() && !p.lane(c.lane)) e.push_back("clip " + c.id + " is on lane `" + c.lane + "`, which does not exist");
             if (const Lane *l = c.lane.empty() ? nullptr : p.lane(c.lane); l && !l->track.empty() && l->track != c.track)
                 e.push_back((c.isAudio() ? "audio clip " : "note clip ") + c.id + " is on " + l->id + ", the track of " + l->track +
-                            " — " + (c.isAudio() ? "audio cannot play through an instrument; put it on a lane of its own" : "but plays through " + c.track) + " (R-LANE-3)");
+                            " — " + (c.isAudio() && p.strip(l->track) && p.strip(l->track)->kind == "instrument" ? "audio cannot play through an instrument; put it on a lane of its own"
+                                                                                                  : "but plays through " + c.track) + " (R-LANE-3)");
             if (c.at < 0) e.push_back("clip " + c.id + " starts before the song (at " + canonicalBeats(c.at) + ")");
             if (c.isAudio())
             {

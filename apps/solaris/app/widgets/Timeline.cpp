@@ -113,6 +113,14 @@ namespace solaris_ui
         mArmed = m.armed; // R-MIDI-2
         mStrips.clear();
         for (const auto &s : m.strips) mStrips.push_back(StripRef{s.id, s.name, s.kind});
+        {
+            bool still = false;
+            for (const auto &s : m.strips) still |= s.id == mChosen;
+            if (!still) mChosen.clear();
+        }
+        mPortOwnDevice.clear();
+        for (const auto &e : m.settings.ports)
+            if (const auto eq = e.find('='); eq != std::string::npos) mPortOwnDevice[e.substr(0, eq)] = e.substr(eq + 1, e.rfind(':') - eq - 1);
         mInstruments.clear(); // R-UI-16
         for (const auto &t : m.deviceTypes)
             if (t.kind == "instrument") mInstruments.push_back({"--instrument " + t.name, t.label});
@@ -192,8 +200,14 @@ namespace solaris_ui
                 if (r.colour < 0) r.colour = colourOf[l.strip];
                 for (const auto &st : m.strips)
                     if (st.id == l.strip)
+                    {
                         for (const auto &d : st.devices)
                             if (d.instrument && r.sub.empty()) r.sub = d.label;
+                        // R-REC-3: an input line's track shows the device it hears, in a combo
+                        if (st.kind == "audio" && !st.input.empty())
+                            for (const auto &po : m.ports)
+                                if (po.id == st.input) { r.port = po.name; r.device = po.device.empty() ? say("System default") : po.deviceLabel; }
+                    }
             }
             mRows.push_back(r);
             for (const auto &c : m.clips) // R-REC-2: a clip's takes, shown, are rows under its lane
@@ -361,7 +375,9 @@ namespace solaris_ui
                 arm.checked = mArmed == row.strip;
                 out.push_back(arm);
             }
-            if (const std::string ms = rowStrip(i); !ms.empty()) // R-LANE-4: its M and S, as toggles
+            if (rowIsAudioTrack(i)) // R-REC-3: an input's device, a combo
+                out.push_back(a11yNode("lanes." + row.key + ".device", "combo", fillIn(tr("{1} input device"), row.label), worldRect(*this, deviceRect(i)), row.device));
+            if (const std::string ms = rowStrip(i); !ms.empty() && !rowIsAudioTrack(i)) // R-LANE-4: its M and S, as toggles
             {
                 const auto st = mMuteSolo.find(ms);
                 const bool m = st != mMuteSolo.end() && st->second.first, so = st != mMuteSolo.end() && st->second.second;
@@ -383,6 +399,19 @@ namespace solaris_ui
             out.push_back(a11yNode("chords." + l.c.id, "listitem", fillIn(tr("Chord {1}"), l.c.name), worldRect(*this, Rect{x0, r.y, x1 - x0, r.h}),
                                    fillIn(tr("beats {1} to {2}"), beatText(l.c.at), beatText(l.c.at + l.c.length))));
         }
+    }
+
+    Rect Timeline::deviceRect(int i) const
+    {
+        if (i < 0 || i >= (int)mRows.size() || mRows[(size_t)i].port.empty()) return Rect{};
+        const Rect r = rowRect(i);
+        return Rect{12.0, r.y + 25.0, kHeaderW - 20.0, 15.0}; // the whole sub-line: a device's name needs it
+    }
+
+    double Timeline::chosenAmount(const std::string &strip) const
+    {
+        const auto it = mChosenLive.find(strip);
+        return it == mChosenLive.end() ? 0.0 : it->second.value();
     }
 
     Rect Timeline::armRect(int i) const
@@ -450,14 +479,14 @@ namespace solaris_ui
 
     Rect Timeline::muteRect(int i) const
     {
-        if (rowStrip(i).empty()) return Rect{};
+        if (rowStrip(i).empty() || rowIsAudioTrack(i)) return Rect{}; // an input's track: the device combo has the line (its M S are the mixer's)
         const Rect r = rowRect(i);
         return Rect{kHeaderW - 8.0 - 2.0 * kMsW - kMsGap, r.y + 26.0, kMsW, kMsH}; // under the arm ring, on the sub-line
     }
 
     Rect Timeline::soloRect(int i) const
     {
-        if (rowStrip(i).empty()) return Rect{};
+        if (rowStrip(i).empty() || rowIsAudioTrack(i)) return Rect{};
         const Rect r = rowRect(i);
         return Rect{kHeaderW - 8.0 - kMsW, r.y + 26.0, kMsW, kMsH};
     }
@@ -948,6 +977,16 @@ namespace solaris_ui
             if (mArmLast[row.strip] != want) { it->second.animateTo(want, motion::kSelectMs, Easing::EaseOutCubic, nowMs); mArmLast[row.strip] = want; }
             it->second.update(nowMs);
         }
+        // R-REC-4: the chosen line's header, lit and let go eased
+        for (const auto &row : mRows)
+        {
+            if (row.strip.empty()) continue;
+            const double want = row.strip == mChosen ? 1.0 : 0.0;
+            auto it = mChosenLive.find(row.strip);
+            if (it == mChosenLive.end()) { mChosenLive[row.strip].set(want); mChosenWant[row.strip] = want; continue; }
+            if (mChosenWant[row.strip] != want) { it->second.animateTo(want, motion::kSelectMs, Easing::EaseOutCubic, nowMs); mChosenWant[row.strip] = want; }
+            it->second.update(nowMs);
+        }
         // R-LANE-4: a strip's mute and solo lights in its header, eased on and off whoever changed them
         for (int i = 0; i < (int)mRows.size(); ++i)
         {
@@ -1232,13 +1271,29 @@ namespace solaris_ui
         }
     }
 
+    void Timeline::openDevices(int ri, Point world)
+    {
+        // R-REC-3: the machine's inputs as connected now — one picked is ONE `settings set port.<name>=…` line (the
+        // machine's, never the song's); System default takes the port's own device away
+        if (ri < 0 || ri >= (int)mRows.size() || mRows[(size_t)ri].port.empty() || !onMenu) return;
+        const std::string port = mRows[(size_t)ri].port;
+        const auto own = mPortOwnDevice.find(port);
+        const std::string now = own == mPortOwnDevice.end() ? std::string() : own->second, dot = "  \xC2\xB7 " + say("now");
+        std::vector<cosmo_v2::ContextMenu::Item> items = {{say("System default") + (now.empty() ? dot : std::string()), [this, port] { if (onCommand) onCommand("settings set " + q("port." + port + "=")); }}};
+        const std::vector<solaris::DeviceInfo> devs = onDevices ? onDevices() : std::vector<solaris::DeviceInfo>{};
+        for (const auto &d : devs)
+            if (d.dir == "in")
+                items.push_back({(d.name.empty() ? d.id : d.name) + (d.id == now ? dot : std::string()), [this, port, dev = d.id] { if (onCommand) onCommand("settings set " + q("port." + port + "=" + dev + ":0")); }});
+        onMenu(std::move(items), world);
+    }
+
     bool Timeline::newClipOn(const Point &local)
     {
         // R-CLIP-6: a one-bar MIDI clip on the instrument's track under the pointer, on the snap step — ONE
         // `clip add`, the track's instrument implied, a new empty pattern for it
         if (local.x < kHeaderW || local.y < top() || !onCommand) return false;
         const int ri = rowAt(local.y);
-        if (ri < 0 || ri >= (int)mRows.size() || mRows[(size_t)ri].strip.empty()) return false;
+        if (ri < 0 || ri >= (int)mRows.size() || mRows[(size_t)ri].strip.empty() || !mRows[(size_t)ri].port.empty()) return false; // R-REC-3: an input's track holds audio
         onCommand("clip add --lane " + q(mRows[(size_t)ri].lane) + " --at " + beats(snap(xToBeat(local.x))) + " --length " + beats((double)mBeatsPerBar));
         return true;
     }
@@ -1616,11 +1671,18 @@ namespace solaris_ui
                 // R-LANE-5 (user request 2026-12-03: "when click to instrument list on the left of the timeline, show the
                 // instrument panel"): an instrument track's header — its instrument's window, opened or brought forward
                 const int ri = rowAt(local.y);
+                if (ri >= 0 && ri < (int)mRows.size() && deviceRect(ri).contains(local))
+                {
+                    openDevices(ri, g.pos);
+                    return true;
+                }
+                if (ri >= 0 && ri < (int)mRows.size() && !mRows[(size_t)ri].strip.empty() && !mRows[(size_t)ri].folded)
+                    mChosen = mRows[(size_t)ri].strip; // R-REC-4: the line R records — the user's choice, not the song's
                 if (ri >= 0 && ri < (int)mRows.size() && !mRows[(size_t)ri].folded)
                 {
                     // R-LANE-8: any track with a strip — its strip shown in the mixer
                     if (const std::string s = rowStrip(ri); !s.empty() && onFocusStrip) onFocusStrip(s);
-                    if (!mRows[(size_t)ri].strip.empty() && onOpenStrip) onOpenStrip(mRows[(size_t)ri].strip);
+                    if (!mRows[(size_t)ri].strip.empty() && mRows[(size_t)ri].port.empty() && onOpenStrip) onOpenStrip(mRows[(size_t)ri].strip); // an input has no window
                 }
                 return true;
             }
@@ -1717,6 +1779,15 @@ namespace solaris_ui
                         items.push_back({say("Ungroup"), [this, lg] { if (onCommand) onCommand("lane ungroup " + lg); }});
                     }
                 }
+                if (au.empty())
+                {
+                    // R-LANE-9 (user request 2026-12-21: "should be able to rename the instrument and it sync to source"): a
+                    // track's name IS its strip's — ONE line, the mixer shows it too; a plain lane's its own
+                    const std::string cur = mRows[(size_t)ri].label;
+                    items.insert(items.begin(), {say("Rename\xE2\x80\xA6"), [this, ln, cur, world] {
+                                                     if (onRename) onRename(cur, world, [this, ln](const std::string &n) { if (onCommand && !n.empty()) onCommand("set " + ln + ".name=" + q(n)); });
+                                                 }});
+                }
                 items.push_back({say("Copy ID"), [this, ln, au] { if (onCopy) onCopy(au.empty() ? ln : au); }}); // R-UI-11: the id its header shows
                 if (!owner.empty() && au.empty())
                 {
@@ -1725,8 +1796,16 @@ namespace solaris_ui
                     items.push_back(cosmo_v2::ContextMenu::Item::sep());
                     // R-LANE-7 (user request 2026-12-03: "need option to duplicate instrument"): a second one like it —
                     // its rack and every value, a track of its own under this one — ONE line
-                    items.push_back({say("Duplicate Instrument"), [this, owner] { if (onCommand) onCommand("strip duplicate " + owner); }});
-                    items.push_back({say("Delete Instrument"), [this, owner] { if (onCommand) onCommand("strip delete " + owner + " --with-clips"); }});
+                    if (mRows[(size_t)ri].port.empty())
+                    {
+                        items.push_back({say("Duplicate Instrument"), [this, owner] { if (onCommand) onCommand("strip duplicate " + owner); }});
+                        items.push_back({say("Delete Instrument"), [this, owner] { if (onCommand) onCommand("strip delete " + owner + " --with-clips"); }});
+                    }
+                    else // R-REC-3: an input line — its device here too, and gone with its takes in ONE line
+                    {
+                        items.push_back({say("Input Device\xE2\x80\xA6"), [this, ri, world] { openDevices(ri, world); }});
+                        items.push_back({say("Delete Input"), [this, owner] { if (onCommand) onCommand("strip delete " + owner + " --with-clips"); }});
+                    }
                 }
                 onMenu(std::move(items), world);
                 return true;
@@ -1737,7 +1816,7 @@ namespace solaris_ui
             {
                 // an instrument's track, where no clip is: New MIDI Clip there (R-CLIP-6)
                 const int ri = rowAt(local.y);
-                if (ri >= 0 && ri < (int)mRows.size() && !mRows[(size_t)ri].strip.empty())
+                if (ri >= 0 && ri < (int)mRows.size() && !mRows[(size_t)ri].strip.empty() && mRows[(size_t)ri].port.empty())
                 {
                     const Point here = local, world = g.pos;
                     onMenu({{say("New MIDI Clip"), [this, here] { newClipOn(here); }}}, world);
@@ -2151,6 +2230,9 @@ namespace solaris_ui
                 t.beginPath(); t.moveTo(0, r.bottom() - 0.5); t.lineTo(W, r.bottom() - 0.5); t.strokePath();
                 continue;
             }
+            if (!d.strip.empty())
+                if (const double ch = chosenAmount(d.strip); ch > 0.001) // R-REC-4: the line R records — its header lit
+                    drawRoundedRect(t, Rect{0.0, r.y, kHeaderW - 1.0, r.h - 1.0}, 0.0, Paint::filled(fade(palette::secondary(), a * ch)));
             const bool own = d.lane.empty() && !d.folded;
             const double nameW = d.strip.empty() ? kHeaderW - 20.0 : kHeaderW - 40.0; // a track keeps room for its arm button
             drawNameWithId(t, d.label, d.folded ? d.group : own ? row.key.substr(row.key.find(':') + 1) : d.lane, 12.0, textfit::baseline(r.y + 16.0, 11.0), nameW,
@@ -2180,7 +2262,7 @@ namespace solaris_ui
             int rowIndex = -1;
             for (int k = 0; k < (int)mRows.size(); ++k)
                 if (mRows[(size_t)k].key == row.key) rowIndex = k;
-            const std::string msId = rowStrip(rowIndex);
+            const std::string msId = rowIsAudioTrack(rowIndex) ? std::string() : rowStrip(rowIndex);
             const double subW = msId.empty() ? kHeaderW - 20.0 : kHeaderW - 24.0 - 2.0 * kMsW - kMsGap - 8.0; // the sub-line gives the buttons room
             if (!msId.empty())
             {
@@ -2203,6 +2285,17 @@ namespace solaris_ui
             {
                 t.setFill(fade(palette::mutedForeground(), a));
                 t.drawText(textfit::ellipsize(t, tr("a group, folded"), kHeaderW - 20.0, 9.0, font::sans()), 12.0, textfit::baseline(r.y + 31.0, 9.0), 9.0, font::sans());
+            }
+            else if (!d.port.empty())
+            {
+                // R-REC-3: an input's track — the device it hears, a combo (its list: the machine's inputs)
+                const Rect cb{12.0, r.y + 25.0, kHeaderW - 20.0, 15.0};
+                drawRoundedRect(t, cb, radius::control(), Paint::filled(fade(palette::input(), a)));
+                t.setFill(fade(palette::secondaryForeground(), a));
+                t.drawText(textfit::ellipsize(t, d.device, cb.w - 18.0, 9.0, font::sans()), cb.x + 5.0, textfit::baseline(cb.y + cb.h * 0.5, 9.0), 9.0, font::sans());
+                const double vx = cb.right() - 8.0, vy = cb.y + cb.h * 0.5; // the chevron, drawn (the font has none)
+                t.setFill(fade(palette::mutedForeground(), a));
+                t.beginPath(); t.moveTo(vx - 3.0, vy - 1.5); t.lineTo(vx + 3.0, vy - 1.5); t.lineTo(vx, vy + 2.0); t.closePath(); t.fillPath();
             }
             else if (const auto tk = mTracks.find(d.lane); tk != mTracks.end() && tk->second.amt.value() > 0.001 && !tk->second.sub.empty())
             {

@@ -346,7 +346,7 @@ namespace solaris
             const bool withClips = c.has("with-clips");
             // R-REC-3: an input line — its own lane and (when no other line records it) its input port go with it
             const bool inputLine = p.strip(id)->kind == "audio" && !p.strip(id)->input.empty();
-            const std::string goneName = inputLine ? p.strip(id)->name : std::string(), gonePort = inputLine ? p.strip(id)->input : std::string();
+            const std::string gonePort = inputLine ? p.strip(id)->input : std::string();
             int clips = 0, slots = 0;
             for (const auto &cl : p.clips) clips += cl.track == id ? 1 : 0;
             for (const auto &sl : p.slots) slots += sl.strip == id ? 1 : 0; // R-LAUNCH-1: its cells in the grid count as its clips
@@ -388,14 +388,6 @@ namespace solaris
                 std::vector<std::string> gone;
                 for (auto &l : p.lanes)
                 {
-                    // R-REC-3: an input line's own lane — plain, of its name — goes with it when nothing is drawn on it
-                    if (l.track.empty() && l.automation.empty() && !goneName.empty() && l.name == goneName)
-                    {
-                        bool drawn = false;
-                        for (const auto &cl : p.clips) drawn |= cl.lane == l.id;
-                        if (!drawn) gone.push_back(l.id);
-                        continue;
-                    }
                     if (l.track != id) continue;
                     bool drawn = false;
                     for (const auto &cl : p.clips) drawn |= cl.lane == l.id;
@@ -690,7 +682,7 @@ namespace solaris
             Lane l;
             l.id = p.nextId("ln");
             const Strip *s = owner.empty() ? nullptr : p.strip(owner);
-            if (s && s->kind == "instrument") l.track = owner;
+            if (s && (s->kind == "instrument" || (s->kind == "audio" && !s->input.empty()))) l.track = owner; // R-REC-3: an input line's track
             else l.name = name;
             l.order = nextOrder(orders);
             p.lanes.push_back(l);
@@ -713,6 +705,10 @@ namespace solaris
             if (c.flag("lane") == "new") return newLane(name, track);
             if (c.has("lane")) return c.flag("lane");
             const Strip *s = p.strip(track);
+            // R-REC-4: an audio line with a track of its own (an input's) — what it records lands there
+            if (s && s->kind == "audio")
+                for (auto it = p.lanes.rbegin(); it != p.lanes.rend(); ++it)
+                    if (it->track == track) return it->id;
             if (s && s->kind == "instrument")
             {
                 for (const auto &l : p.lanes)
@@ -724,16 +720,6 @@ namespace solaris
             }
             for (auto it = p.clips.rbegin(); it != p.clips.rend(); ++it)
                 if (it->track == track && !it->lane.empty() && p.lane(it->lane)) return it->lane;
-            // R-REC-4: a line with no clip yet lands on the EMPTY plain lane that carries its name (an input line's own,
-            // made with it by `input add`) before a new one is made
-            if (s)
-                for (const auto &l : p.lanes)
-                {
-                    if (l.name != s->name || !l.track.empty() || !l.automation.empty()) continue;
-                    bool drawn = false;
-                    for (const auto &cl : p.clips) drawn |= cl.lane == l.id;
-                    if (!drawn) return l.id;
-                }
             return newLane(name, track);
         };
         // R-AUTO-14: an automation clip goes on a plain lane or its automation's track; nothing else goes on that track
@@ -815,7 +801,10 @@ namespace solaris
             };
             if (!owner.empty())
             {
-                if (c.has("src")) { err = trackName(c.flag("lane"), owner) + ", an instrument — an audio clip needs a lane of its own (R-LANE-3)"; return false; }
+                const Strip *os = p.strip(owner);
+                const bool audioTrack = os && os->kind == "audio";
+                if (c.has("src") && !audioTrack) { err = trackName(c.flag("lane"), owner) + ", an instrument — an audio clip needs a lane of its own (R-LANE-3)"; return false; }
+                if (!c.has("src") && audioTrack && !c.has("instrument") && !c.has("plugin")) { err = trackName(c.flag("lane"), owner) + ", an audio line — a note clip needs an instrument's track (R-LANE-3)"; return false; }
                 if (c.has("instrument") || c.has("plugin")) { err = trackName(c.flag("lane"), owner) + " — a new instrument gets its own track: give --lane new (R-LANE-3)"; return false; }
                 if (c.has("strip") && c.flag("strip") != owner)
                 {
@@ -861,6 +850,7 @@ namespace solaris
                     if (!s) { err = "no strip `" + c.flag("strip") + "`"; return false; }
                     cl.track = s->id;
                 }
+                else if (!owner.empty()) cl.track = owner; // R-REC-3: dropped on an audio line's track, it plays through that line
                 else
                 {
                     for (const auto &o : p.clips)
@@ -1019,7 +1009,13 @@ namespace solaris
                 // R-LANE-3: on an instrument's track a clip plays through that instrument
                 const Strip *o = p.strip(owner);
                 const std::string what = lane + " is the track of " + owner + (o ? " (" + o->name + ")" : std::string());
-                if (cl->isAudio()) { err = cl->id + " is audio — " + what + ", an instrument; audio needs a lane of its own (R-LANE-3)"; return false; }
+                const bool audioTrack = o && o->kind == "audio"; // R-REC-3: an audio line's track takes audio, re-routed to it
+                if (cl->isAudio() != audioTrack)
+                {
+                    err = cl->isAudio() ? cl->id + " is audio — " + what + ", an instrument; audio needs a lane of its own or an audio line's track (R-LANE-3)"
+                                        : cl->id + " is a note clip — " + what + ", an audio line; notes need an instrument's track (R-LANE-3)";
+                    return false;
+                }
                 if (c.has("lane") && c.has("strip") && strip != owner)
                 {
                     err = what + " — a clip on it plays through " + owner + "; give --lane or --strip, not both (R-LANE-3)";

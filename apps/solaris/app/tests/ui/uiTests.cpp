@@ -430,8 +430,8 @@ static void test_a_lane_is_an_instruments_track()
     const artboard::Rect head = world(tl, artboard::Rect{0, tl.rowRect(2).y, Timeline::kHeaderW, tl.rowRect(2).h});
     r.click(cx(head), cy(head), 2);
     r.settle();
-    assert(menu.isOpen() && menu.item(0).label.rfind("Track of", 0) == 0 && menu.item(menu.itemCount() - 1).label == "Copy ID");
-    r.click(menu.itemRect(0));
+    assert(menu.isOpen() && menu.item(0).label == "Rename\xE2\x80\xA6" && menu.item(1).label.rfind("Track of", 0) == 0 && menu.item(menu.itemCount() - 1).label == "Copy ID"); // R-LANE-9 first
+    r.click(menu.itemRect(1));
     r.settle();
     int bass = -1;
     for (int i = 0; i < menu.itemCount(); ++i)
@@ -6054,10 +6054,54 @@ static void test_an_input_line_from_the_browser_and_one_key_records()
     r.cmd("set " + in + ".monitor=off");
     r.settle();
     r.write(r.dir + "/input-line.png");
-    // R: record — nothing was armed
+    auto &tl = ps.timeline();
+    int ri = -1;
+    for (int i = 0; i < tl.rowCount(); ++i) if (tl.rowLane(i) == lane) ri = i;
+    assert(ri >= 0 && tl.rowTrack(ri) == in);                // R-REC-3: the input's lane is its TRACK
+    // its device, a combo on the track's header: the machine's INPUTS, one picked ONE settings line
+    const artboard::Rect dc = world(tl, tl.deviceRect(ri));
+    assert(dc.w > 0 && tl.armRect(ri).w > 0);
+    r.click(dc);
+    r.settle();
+    assert(menu.isOpen() && menuItem(r, "System default  \xC2\xB7 now") >= 0 && menuItem(r, "Brio 100 Mono") >= 0 && menuItem(r, "Scarlett 2i2 USB") < 0);
+    r.click(menu.itemRect(menuItem(r, "Brio 100 Mono")));
+    r.settle();
+    assert(sentLine(r, "settings set \"port.Audio In=usb_mic:0\""));
+    for (const auto &po : r.svc->model().ports) if (po.name == "Audio In") assert(po.device == "usb_mic" && po.deviceLabel == "Brio 100 Mono");
+    // R-LANE-9: renamed from its track, the line is renamed — the mixer says the same
+    const artboard::Rect head = world(tl, tl.rowRect(ri));
+    r.click(head.x + 40.0, head.y + 12.0, 2);
+    r.settle();
+    assert(menuItem(r, "Rename\xE2\x80\xA6") == 0 && menuItem(r, "Delete Input") >= 0 && menuItem(r, "Input Device\xE2\x80\xA6") >= 0 && menuItem(r, "Delete Instrument") < 0);
+    r.click(menu.itemRect(menuItem(r, "Rename\xE2\x80\xA6")));
+    r.settle();
+    assert(menu.isRenaming());
+    {
+        artboard::KeyEvent typed;
+        typed.type = artboard::KeyEvent::Type::Text;
+        typed.text = "Vocal";
+        r.app->key(typed);
+    }
+    r.key(13);
+    r.settle();
+    assert(sentLine(r, "set " + lane + ".name=Vocal"));
+    for (const auto &x : r.svc->model().strips) if (x.id == in) assert(x.name == "Vocal");
+    for (const auto &l : r.svc->model().lanes) if (l.id == lane) assert(l.name == "Vocal");
+    // R-REC-4: a track's header clicked is the line R records — lit, eased
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
+    r.settle();
+    r.click(head.x + 40.0, head.y + 12.0);
+    r.frame();
+    r.frame();
+    const double lit = tl.chosenAmount(in);
+    assert(tl.chosenStrip() == in && lit > 0.0 && lit < 1.0); // caught mid-way
+    r.settle();
+    assert(tl.chosenAmount(in) == 1.0);
+    r.write(r.dir + "/input-chosen.png");
+    // R: record the chosen line — nothing was armed
     assert(r.svc->model().armed.empty());
     r.key('R');
-    assert(sentLine(r, "transport record") && r.svc->model().transport.recording && r.svc->model().armed == in);
+    assert(sentLine(r, "transport record --strip " + in) && r.svc->model().transport.recording && r.svc->model().armed == in);
     for (int i = 0; i < 40; ++i) r.frame();
     r.write(r.dir + "/input-recording.png");
     r.key('R');
@@ -6081,7 +6125,8 @@ static void test_an_input_line_from_the_browser_and_one_key_records()
     r.settle();
     bool onUsb = false;
     for (const auto &po : r.svc->model().ports) onUsb |= po.name == "Main" && po.device == "usb_interface" && po.deviceLabel == "Scarlett 2i2 USB";
-    assert(onUsb && r.svc->model().settings.ports.size() == 1 && r.svc->model().settings.ports[0] == "Main=usb_interface:0");
+    const auto &sp = r.svc->model().settings.ports;
+    assert(onUsb && std::find(sp.begin(), sp.end(), std::string("Main=usb_interface:0")) != sp.end());
     r.write(r.dir + "/master-out-device.png");
     // a strip's Out: a new output on a device, made and fed in ONE line
     r.click(world(d, d.outRect(in)));
@@ -6104,15 +6149,24 @@ static void test_an_input_line_from_the_browser_and_one_key_records()
     assert(menuItem(r, "Device of Audio In\xE2\x80\xA6") >= 0);
     r.click(menu.itemRect(menuItem(r, "Device of Audio In\xE2\x80\xA6")));
     r.settle();
-    assert(menuItem(r, "Brio 100 Mono") >= 0 && menuItem(r, "Scarlett 2i2 USB") < 0); // inputs only
-    r.click(menu.itemRect(menuItem(r, "Brio 100 Mono")));
+    assert(menuItem(r, "Brio 100 Mono  \xC2\xB7 now") >= 0 && menuItem(r, "Scarlett 2i2 USB") < 0); // inputs only, the track's choice shown
+    r.click(menu.itemRect(menuItem(r, "System default")));
     r.settle();
-    bool onMic = false;
-    for (const auto &po : r.svc->model().ports) onMic |= po.name == "Audio In" && po.device == "usb_mic";
-    assert(onMic);
+    bool deflt = false;
+    for (const auto &po : r.svc->model().ports) deflt |= po.name == "Audio In" && po.device.empty() && po.deviceLabel == "System default";
+    assert(deflt);
+    // R-MIX-25: a device's chip, right-clicked — its own menu; Remove Effect is ONE line
+    r.cmd("device add " + in + " --type venturi");
+    r.settle();
+    r.click(world(d, d.chipRect(in, 0)), 2);
+    r.settle();
+    assert(menuItem(r, "Open") >= 0 && menuItem(r, "Bypass") >= 0 && menuItem(r, "Remove Effect") >= 0);
+    r.click(menu.itemRect(menuItem(r, "Remove Effect")));
+    r.settle();
+    for (const auto &x : r.svc->model().strips) if (x.id == in) assert(x.devices.empty());
     r.settle();
     r.write(r.dir + "/input-line-end.png");
-    pass("an input line from the browser (R-REC-3): Audio Input placed = `input add`; R records with nothing armed and R again lands the take on its lane (R-REC-4); the master's Out opens its port's device, a strip's Out makes a new output, the line's Input… picks its device (R-DEV-10)");
+    pass("an input line from the browser (R-REC-3): Audio Input placed = `input add`, its lane its TRACK — a device combo on the header (inputs only, ONE settings line), Rename… renames the line (R-LANE-9), Delete Input; a header clicked is the line R records, lit eased, and R again lands the take on its track (R-REC-4); a chip's menu removes an effect (R-MIX-25); the master's Out opens its port's device, a strip's Out makes a new output, the line's Input… picks its device (R-DEV-10)");
 }
 
 static void test_recording_audio_from_the_window()

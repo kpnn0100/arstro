@@ -94,6 +94,7 @@ namespace solaris_ui
             if (onRename) onRename(cur, world, std::move(done));
         };
         mDock->onCommand = [this](const std::string &l) { return onCommand ? onCommand(l) : false; };
+        mTimeline->onDevices = [this] { return onDevices ? onDevices() : std::vector<solaris::DeviceInfo>{}; }; // R-REC-3
         mDock->onDevices = [this] { return onDevices ? onDevices() : std::vector<solaris::DeviceInfo>{}; };
         mDock->onMenu = [this](std::vector<cosmo_v2::ContextMenu::Item> items, Point world) { if (onMenu) onMenu(std::move(items), world); };
         mDock->onRename = [this](const std::string &cur, Point world, std::function<void(const std::string &)> done) {
@@ -156,7 +157,8 @@ namespace solaris_ui
         const std::string lane = row < mTimeline->rowCount() ? mTimeline->rowLane(row) : std::string();
         // below the last lane: a NEW lane, said explicitly — with no --lane a clip joins its strip's lane (R-SVC-8);
         // onto another instrument's TRACK a sample or a new instrument cannot play through it: a new lane too (R-LANE-3)
-        const bool track = row < mTimeline->rowCount() && !mTimeline->rowTrack(row).empty();
+        // R-REC-3: an audio line's track takes a sample — it plays through that line
+        const bool track = row < mTimeline->rowCount() && !mTimeline->rowTrack(row).empty() && !(it.kind == "audio" && mTimeline->rowIsAudioTrack(row));
         const std::string onLane = lane.empty() || track ? std::string(" --lane new") : " --lane " + q(lane);
         if (it.kind == "input") return onCommand("input add"); // R-REC-3: a port, its line, its lane — ONE line
         if (it.kind == "audio") return onCommand("clip add --src " + q(it.value) + " --at " + beats(beat) + onLane);

@@ -1205,7 +1205,17 @@ namespace solaris_ui
             return dispatch("transport play");
         }
         // R-REC-4: one key records — the armed line, else the song's first input line; again lands the take
-        if (id == "transport.record") return dispatch(m.transport.recording ? "transport stop" : "transport record");
+        if (id == "transport.record")
+        {
+            if (m.transport.recording) return dispatch("transport stop");
+            // the track the user chose (clicked) when it can record — an instrument or an input line; else the armed
+            // line, else the first input line (the service's rule)
+            const std::string ch = mProject->timeline().chosenStrip();
+            for (const auto &s : m.strips)
+                if (s.id == ch && (s.kind == "instrument" || (s.kind == "audio" && !s.input.empty())))
+                    return dispatch("transport record --strip " + ch);
+            return dispatch("transport record");
+        }
         if (id == "transport.toStart") return dispatch("transport seek 0");
         if (id == "song.save") return dispatch("project save");
         if (id == "song.undo") return dispatch("undo");

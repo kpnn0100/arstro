@@ -17,6 +17,13 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-21 (the input, made easy).** `[x]` an input line's lane is its TRACK (R-LANE-3 amended): the take lands on
+it, its header has the arm ring, a device combo, Rename…, Delete Input (R-REC-3). `[x]` a header clicked chooses the
+line R records — `transport record --strip` (R-REC-4). `[x]` the take is pre-effect, pre-fader — measured. `[x]` a
+track renamed renames its strip (R-LANE-9). `[x]` a device chip's menu removes any device, an offline or unknown one
+too (R-MIX-25). `[!]` the offline plugin's chip was not tried in a window (the service removes an unknown type — seen
+from a shell); no real microphone; unseen by the user. OPEN still: "temp folder" for takes.
+
 **2026-12-21 (the user's six items).** `[x]` a deleted instrument leaves nothing behind (R-MIX-24: its tracks and the
 patterns only it played go with it — the user: "when delete an instrument, it still there"). `[x]` Settings in titled
 segments, MIDI input on the MIDI page (R-SET-7). `[x]` an input as an instrument: `input add`, "Audio Input" in the

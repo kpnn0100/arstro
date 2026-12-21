@@ -56,6 +56,12 @@ helpers it borrows.
 | Settings › Plugins › Scan now | the label cross-fades to "Scanning…"; once drawn whole, `plugins scan`; the line under says what it found and could not read (R-VST-12) |
 | Song bar › Home | `project close` — behind cosmo's ConfirmDialog when unsaved (Save → `project save` then close) |
 | Song bar › Play/Stop, Space | `transport play` / `transport stop --return` — back where the time bar was put (R-TIME-7) |
+| Lanes › a track's header, clicked | the line R records (lit, eased) — then R is `transport record --strip <ch>` (R-REC-4) |
+| Lanes › an input's track › the device combo | `settings set "port.<name>=<device>:0"` / `settings set "port.<name>="` (R-REC-3) |
+| Lanes › a header's menu › Rename… | `set <ln>.name=<text>` — on a track, the strip is renamed (R-LANE-9) |
+| Lanes › an input's track's menu › Delete Input | `strip delete <ch> --with-clips` (R-REC-3) |
+| Mixer › a device chip, right-clicked › Open / Try Loading Again / Bypass / Remove Effect / Delete Instrument | its window / `device reload <dv>` / `set <dv>.bypass=…` / `device remove <dv>` / `strip delete <ch> --with-clips` (R-MIX-25) |
+| Mixer › + Strip › Audio Input | `input add` (R-REC-3) |
 | R (keymap `transport.record`) | `transport record` — with nothing armed the first input line is armed by it; recording: `transport stop`, the take lands on the line's lane (R-REC-4) |
 | Browser › Instruments › Audio Input (double-click, or dropped on the lanes) | `input add` — a port, an audio line, its lane (R-REC-3) |
 | Mixer › a strip's Out › New Output… › (the default device / a device) | `output add --from <ch> [--device <device>]` (R-DEV-10) |

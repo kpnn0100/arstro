@@ -553,9 +553,9 @@ namespace solaris
                 p.strip(ch)->input = port;
                 std::vector<int> orders;
                 for (const auto &l : p.lanes) orders.push_back(l.order);
-                Lane l; // a plain lane of its name: its takes land there (`clip add`'s rule for a line with no clip yet)
+                Lane l; // R-REC-3: the line's TRACK — its name the line's, its takes land there, its header arms and picks the device
                 l.id = p.nextId("ln");
-                l.name = name;
+                l.track = ch;
                 l.order = orders.empty() ? 0 : *std::max_element(orders.begin(), orders.end()) + 1;
                 p.lanes.push_back(l);
                 changed("lane.added", l.id);

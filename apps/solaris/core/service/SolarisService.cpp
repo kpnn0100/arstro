@@ -80,6 +80,26 @@ namespace solaris
         // made with (its strip's, or its instrument's label) shows the strip's name from now on (D-2's lane half)
         void adoptTracks(Project &p, std::vector<std::string> &notes)
         {
+            // R-REC-3: an input line from before its lane was its track — the plain lane of its name, holding only what it
+            // plays, becomes its track
+            for (const auto &st : p.strips)
+            {
+                if (st.kind != "audio" || st.input.empty()) continue;
+                bool has = false;
+                for (const auto &l : p.lanes) has |= l.track == st.id;
+                if (has) continue;
+                for (auto &l : p.lanes)
+                {
+                    if (!l.track.empty() || !l.automation.empty() || l.name != st.name) continue;
+                    bool only = true;
+                    for (const auto &c : p.clips) only &= c.lane != l.id || c.track == st.id;
+                    if (!only) continue;
+                    l.track = st.id;
+                    l.name.clear();
+                    notes.push_back("lane " + l.id + " became the track of " + st.id + " (" + st.name + "), the input line it records (R-REC-3)");
+                    break;
+                }
+            }
             if (p.header.tracks) return;
             p.header.tracks = true;
             for (auto &l : p.lanes)
@@ -1424,7 +1444,16 @@ namespace solaris
         if (Strip *s = p.strip(id))
         {
             static const std::vector<std::string> fields = {"name", "gain", "pan", "mute", "solo", "colour", "input", "monitor", "vca", "phase", "width", "soloSafe"};
-            if (f == "name") { s->name = value; stored = value; return true; }
+            if (f == "name")
+            {
+                // R-LANE-9: its tracks show the name — one given them before is let go, so the two never differ
+                if (value.empty()) { err = "a name cannot be empty"; return false; }
+                s->name = value;
+                for (auto &l : p.lanes)
+                    if (l.track == s->id && !l.name.empty()) { l.name.clear(); changed("lane.changed", l.id); }
+                stored = value;
+                return true;
+            }
             if (f == "vca") // R-MIX-19: the VCA it follows — a strip of kind vca, by id or name — or none
             {
                 if (value == "none" || value.empty()) { s->vca.clear(); stored = "none"; return true; }
@@ -1572,7 +1601,21 @@ namespace solaris
         }
         if (Lane *l = p.lane(id))
         {
-            if (f == "name") { l->name = value; stored = value; return true; }
+            if (f == "name")
+            {
+                // R-LANE-9: a track's name IS its strip's — renamed here, the strip is renamed (the mixer shows it too)
+                if (Strip *s = l->track.empty() ? nullptr : p.strip(l->track))
+                {
+                    if (value.empty()) { err = "a name cannot be empty"; return false; }
+                    s->name = value;
+                    for (auto &o : p.lanes)
+                        if (o.track == s->id) o.name.clear();
+                    changed("strip.changed", s->id);
+                }
+                else l->name = value;
+                stored = value;
+                return true;
+            }
             if (f == "colour") { if (!number(value, x, err) || !inRange(x, -1, 15, "colour", err)) return false; l->colour = (int)x; stored = std::to_string((int)x); return true; }
             if (f == "strip")
             {
@@ -1587,7 +1630,7 @@ namespace solaris
                 }
                 const Strip *s = p.strip(value);
                 if (!s) { err = "no strip `" + value + "` (or `none`)"; return false; }
-                if (s->kind != "instrument") { err = value + " is a " + s->kind + " strip — a track belongs to an instrument (R-LANE-3)"; return false; }
+                if (s->kind != "instrument" && s->kind != "audio") { err = value + " is a " + s->kind + " strip — a track belongs to an instrument or an audio line (R-LANE-3)"; return false; }
                 for (const auto &cl : p.clips)
                     if (cl.lane == l->id && cl.track != value)
                     {

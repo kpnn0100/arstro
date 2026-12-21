@@ -3346,11 +3346,18 @@ static void test_an_input_line_an_output_and_one_key_to_record()
     assert(strip(in) && strip(in)->kind == "audio" && strip(in)->name == "Audio In" && strip(in)->input == "prt_2");
     assert(port("prt_2") && port("prt_2")->dir == "in" && port("prt_2")->channels == 2 && port("prt_2")->name == "Audio In");
     assert(port("prt_2")->device.empty() && port("prt_2")->deviceLabel == "System default"); // R-DEV-10: the default input
-    assert(lane("ln_2") && lane("ln_2")->name == "Audio In" && lane("ln_2")->strip.empty());
+    assert(lane("ln_2") && lane("ln_2")->name == "Audio In" && lane("ln_2")->strip == in); // its TRACK (R-REC-3)
     r.ok("undo");                                            // ONE step takes all three
     assert(!strip(in) && !port("prt_2") && !lane("ln_2"));
     r.ok("redo");
     assert(strip(in) && port("prt_2") && lane("ln_2"));
+    // R-LANE-9: renamed from its track, the line is renamed — the mixer and the track say the same
+    r.ok("set ln_2.name=Vocal");
+    assert(strip(in)->name == "Vocal" && lane("ln_2")->name == "Vocal" && !lane("ln_2")->ownName);
+    r.ok("set " + in + ".name=\"Audio In\"");
+    assert(lane("ln_2")->name == "Audio In");
+    assert(contains(r.no("set ln_2.name="), "empty"));
+    assert(contains(r.no("clip add --lane ln_2 --at 0"), "an audio line"));  // notes need an instrument's track
     // a second one: the next name; --device is the machine's, --mono one channel
     const std::string mic = firstLine(r.ok("input add --device usb_mic --mono"));
     assert(strip(mic)->name == "Audio In 2" && port(strip(mic)->input)->channels == 1 && port(strip(mic)->input)->device == "usb_mic");
@@ -3358,8 +3365,12 @@ static void test_an_input_line_an_output_and_one_key_to_record()
     r.ok("settings set \"port.Audio In 2=\"");               // back to the default: the model says so
     assert(port(strip(mic)->input)->device.empty() && r.svc.model().settings.ports.empty());
     assert(contains(r.no("input add --from ch_2"), "from"));
-    // R-REC-4: nothing armed — record arms the first input line, and the take lands on ITS lane
+    // R-REC-4: nothing armed — record arms the first input line, and the take lands on ITS lane. The take is the
+    // input BEFORE the line's effects and fader: an effect and −60 dB on it change nothing in the file
     r.ok("set " + in + ".monitor=off");
+    r.ok("device add " + in + " --type venturi");
+    r.ok("set " + in + ".gain=-60");
+    r.fake.inMode = "tone";                                  // the input: a 1 kHz sine at 0.5
     assert(r.svc.model().armed.empty());
     r.ok("transport record --from 0 --count-in 0");
     assert(r.svc.model().armed == in && r.svc.model().transport.recording);
@@ -3368,6 +3379,16 @@ static void test_an_input_line_an_output_and_one_key_to_record()
     const std::string c1 = firstLine(landed);
     assert(contains(landed, "into Recordings/Audio In 1.wav") && r.clip(c1) && r.clip(c1)->track == in && r.clip(c1)->lane == "ln_2");
     assert(lane("ln_2") && r.svc.model().lanes.size() == 3); // no lane was made for it
+    {
+        // pre-effect: what the fake capture gave, sample for sample (its first frames, as written)
+        const std::string folder = song.substr(0, song.find_last_of('/'));
+        const auto &tk = r.fake.written[folder + "/Recordings/Audio In 1.wav"];
+        float peak = 0.0f;
+        for (float v : tk[0]) peak = std::max(peak, std::fabs(v));
+        std::printf("    the take's peak through an effect and -60 dB: %.4f\n", peak);
+        assert(peak > 0.49f && peak < 0.51f); // as it came in — −60 dB would leave 0.0005
+    }
+    r.ok("set " + in + ".gain=0");
     // begun while the song plays: from where the song is, no bars counted in
     r.ok("settings set countIn=2");
     r.ok("transport play --from 0");
@@ -3380,6 +3401,16 @@ static void test_an_input_line_an_output_and_one_key_to_record()
     const std::string c2 = firstLine(r.ok("transport stop"));
     assert(r.clip(c2) && r.clip(c2)->at >= 1.0 && r.clip(c2)->lane == "ln_2" && r.clip(c2)->track == in);
     r.ok("settings set countIn=0");
+    // --strip: the line the user chose is armed and recorded; an instrument with no input of its own is the keyboard's
+    r.ok("strip arm none");
+    r.ok("transport record --strip " + mic + " --from 0 --count-in 0");
+    assert(r.svc.model().armed == mic && r.svc.model().transport.recording);
+    waitFrames(r, r.fake.capture->frames.load() + 24000);
+    const std::string c3 = firstLine(r.ok("transport stop"));
+    assert(r.clip(c3) && r.clip(c3)->track == mic && lane(r.clip(c3)->lane) && r.clip(c3)->lane != "ln_2");
+    for (const auto &l : r.svc.model().lanes) if (l.id == r.clip(c3)->lane) assert(l.strip == mic);
+    assert(contains(r.no("transport record --strip ch_99"), "no strip"));
+    r.ok("strip arm none");
     // R-DEV-10: an output — alone, fed by a strip on a device, fed by the master too
     assert(firstLine(r.ok("output add")) == "prt_4" && port("prt_4")->name == "Out" && port("prt_4")->dir == "out");
     const std::string ph = firstLine(r.ok("output add --name Phones --device usb_interface --from ch_2"));
@@ -7471,7 +7502,11 @@ static void test_instrument_tracks()
     // a lane made a track, and plain again (keeping the name it showed)
     assert(r.ok("lane add --strip ch_2") == "ln_5\n" && lane("ln_5")->name == "Bass" && lane("ln_5")->strip == "ch_2");
     assert(contains(r.no("set ln_3.strip=ch_2"), "ln_3 holds ac_5, which is audio"));
-    assert(contains(r.no("set ln_4.strip=ch_4"), "a track belongs to an instrument"));
+    {
+        const std::string why = r.no("set ln_4.strip=ch_4");
+        std::printf("    ln_4 → ch_4: %s\n", why.c_str());
+        assert(contains(why, "a track belongs to an instrument or an audio line") || contains(why, "ln_4 holds ac_1")); // R-REC-3 amends R-LANE-3
+    }
     assert(contains(r.no("set ln_4.strip=ch_9"), "no strip `ch_9`"));
     r.ok("set ln_4.strip=ch_2");
     assert(lane("ln_4")->strip == "ch_2" && lane("ln_4")->name == "Ideas" && lane("ln_4")->ownName);
