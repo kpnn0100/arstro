@@ -976,6 +976,68 @@ static void test_aethers_window_is_its_rack()
     r.click(world(*e, e->powerRect()));
     r.settle();
     r.write(r.dir + "/aether-tune-realtime.png");
+    // ── De-ess (REQ-aether-19) ── its tile opens its panel, fading; nothing sent; Frequency is the big one
+    n0 = r.sent.size();
+    r.click(world(*e, e->tileRect(AetherEditor::DeEss)));
+    r.frame();
+    assert(e->selected() == AetherEditor::DeEss && r.sent.size() == n0 && e->panelIn() < 1.0);
+    r.settle();
+    const artboard::Rect df = e->controlRect("deess.frequency"), dt = e->controlRect("deess.threshold"), da = e->controlRect("deess.amount");
+    assert(df.h > dt.h && da.h > da.w && da.right() > AetherEditor::kWidth - 40.0 && e->controlRect("tune.amount").w == 0.0);
+    for (const auto &h : e->hits()) assert(h.rect.x >= 0.0 && h.rect.right() <= AetherEditor::kWidth && h.rect.bottom() <= AetherEditor::kHeight);
+    r.write(r.dir + "/aether-deess-realtime.png");
+    // Look-ahead asleep in Realtime, awake in Full
+    const artboard::Rect dl = world(*e, e->controlRect("deess.lookahead"));
+    r.drag(dl.x + 60.0, dl.y + 32.0, dl.x + 160.0, dl.y + 32.0, 4);
+    r.settle();
+    assert(r.sent.size() == n0 && get("deess.lookahead") == 2.0);
+    r.click(world(*e, e->modeRect(1)));
+    r.settle();
+    r.drag(dl.x + 60.0, dl.y + 32.0, dl.x + 160.0, dl.y + 32.0, 4);
+    r.settle();
+    assert(get("deess.lookahead") > 2.0);
+    // the big knob dragged up: a higher band, staying where it was let go; the wide band and Listen, each ONE `set`, eased
+    const artboard::Rect dk = world(*e, df);
+    r.drag(cx(dk), dk.y + 53.0, cx(dk), dk.y + 23.0, 6);
+    r.settle();
+    assert(get("deess.frequency") > 7500.0 && std::fabs(e->shown("deess.frequency") - get("deess.frequency")) < 1e-9);
+    r.click(world(*e, e->segRect("deess.band", 1)));
+    r.frame();
+    r.frame();
+    assert(r.sent.back() == "set " + dv + ".deess.band=1" && e->lit("deess.band", 1) > 0.0 && e->lit("deess.band", 1) < 1.0);
+    r.settle();
+    r.write(r.dir + "/aether-deess-wide.png");
+    r.click(world(*e, e->segRect("deess.band", 0)));
+    r.click(world(*e, e->controlRect("deess.listen")));
+    r.frame();
+    r.frame();
+    assert(get("deess.listen") == 1.0 && e->lit("deess.listen", 0) > 0.0 && e->lit("deess.listen", 0) < 1.0);
+    r.settle();
+    r.click(world(*e, e->controlRect("deess.listen")));
+    r.settle();
+    assert(get("deess.listen") == 0.0 && get("deess.band") == 0.0);
+    r.write(r.dir + "/aether-deess-full.png");
+    // its own switch; the others keep theirs
+    r.click(world(*e, e->powerRect()));
+    r.settle();
+    assert(get("deess.on") == 0.0 && get("tune.on") == 1.0 && get("gate.on") == 1.0);
+    r.click(world(*e, e->powerRect()));
+    r.settle();
+    // the song playing: the picture's cut is what the device takes away now, eased; stopped, the example again
+    r.cmd("note add pt_1 --pitch 84 --at 0 --length 4");
+    r.cmd("set " + dv + ".deess.threshold=-60 " + dv + ".deess.frequency=3000 " + dv + ".tune.on=0");
+    assert(e->deessCut() == 0.0);
+    r.cmd("transport play --from 0");
+    for (int i = 0; i < 80 && (e->deessCut() < 4.0 || e->deessLevel() < -50.0); ++i) { r.cmd("wait 0.02"); r.frame(); }
+    std::printf("    De-ess playing: the band at %.1f dB, %.1f dB taken away\n", e->deessLevel(), e->deessCut());
+    assert(e->deessCut() >= 4.0 && e->deessCut() <= 4.8 + 1e-9 && e->deessLevel() >= -50.0); // range 8 × amount 0.6 at most
+    r.write(r.dir + "/aether-deess-live.png");
+    r.cmd("transport stop");
+    r.settle();
+    assert(e->deessCut() == 0.0 && e->deessLevel() == -60.0);
+    pass("Aether's De-ess (REQ-aether-19): its tile opens its panel; Frequency the big knob; split / wide, Listen, its own switch, eased; Look-ahead Full only; playing, the picture's cut is the device's");
+    r.click(world(*e, e->modeRect(0)));
+    r.settle();
     // back to the Gate: its panel again
     r.click(world(*e, e->tileRect(AetherEditor::Gate)));
     r.settle();

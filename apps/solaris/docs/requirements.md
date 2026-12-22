@@ -5097,14 +5097,16 @@ case not folded). The GTK signal itself has not been exercised by a real drag (`
 ### DR-FX-23 Aether, the device (R-FX-23, 2026-12-21)
 
 `instrument/aether/device/AetherDevice.cpp` (`instrument::aether()`): `mode`, the gate's eight, then Tune's 25
-(`tune.on` … `tune.tracking`); readings `gate.level`, `gate.gain`, `tune.pitch`, `tune.target`, `tune.confidence`;
-`latency()` = `Aether::latency()` — `kRealtimeBudgetMs` (10 ms) in Realtime, `kFullBudgetMs` (48 ms) in Full
-(`dsp/Aether.cpp` `setParams`: the pad is the budget less the gate's look-ahead and Tune's delay). Tune: `dsp/Tune.cpp`
+(`tune.on` … `tune.tracking`), then De-ess's 8 (`deess.on` … `deess.lookahead`); readings `gate.level`, `gate.gain`, `tune.pitch`, `tune.target`, `tune.confidence`,
+`deess.level`, `deess.reduction`; `latency()` = `Aether::latency()` — `kRealtimeBudgetMs` (10 ms) in Realtime, `kFullBudgetMs` (48 ms) in Full
+(`dsp/Aether.cpp` `setParams`: the pad is the budget less the gate's look-ahead, Tune's delay and De-ess's look-ahead). De-ess: `dsp/DeEss.cpp`
+(AE-3a…d); seen end to end — at the defaults an "s" falls 4.4 dB, the vowels 0.00, off is the dry render. Tune: `dsp/Tune.cpp`
 (AE-2a…f) over the DSP library's `PitchTracker` and `Psola`; seen end to end — a voice-like A4 45 cents flat renders at
 440.00 Hz in both modes, C♯+20 ct goes to D in C major, Tune off is the dry render sample for sample. The gate: `dsp/Gate.cpp` (AE-1a…d).
 A `set dv.mode=…` changes the latency and Solaris re-plans its compensation (`core/service/ServiceTransport.cpp`,
 R-MIX-17) — seen end to end: a voice-like file rendered in Realtime and in Full is identical inside a phrase, and
-the gaps fall 13 dB at the defaults with the threshold at −35. Tests: `instrument_aether` (eleven; Tune's four: scales and the nearest note, a note pulled onto the scale, vibrato kept or
+the gaps fall 13 dB at the defaults with the threshold at −35. Tests: `instrument_aether` (fifteen; De-ess's four: an "s" lowered and a low note not,
+the reduction's law, idle and off bit-exact, Listen and look-ahead; Tune's four: scales and the nearest note, a note pulled onto the scale, vibrato kept or
 flattened, off exact and noise passing; the gate's seven: the levels, the two
 time constants, hold and hysteresis, look-ahead only in Full, off bit-exact and no allocation, each mode's latency to
 the sample, the device whatever the block size), `instrument_integration` (the gate against AE-1c; Full 48 ms late),
@@ -5117,7 +5119,8 @@ tiles, the on/off, then the CHOSEN module's controls — `Kind` Knob with a size
 Switch; `select()` lays it out again and fades the panel in, `panelIn()`) read by the painting and the gestures;
 `controlRect(param)`, `segRect(param, choice)`, `chipRect(semitone)`, `tileRect`, `modeRect`, `powerRect`,
 `pictureRect` for a test; a segment's, a chip's and a switch's lit state eased (`lit(param, index)`). Tune's picture
-keeps 60 readings of `tune.pitch` / `tune.target`; its bar text is `scaleText()`. Values through eased
+keeps 60 readings of `tune.pitch` / `tune.target`; its bar text is `scaleText()`. De-ess's draws
+the engine's `DeEss::splitGainDb` over an example spectrum, `deessCut()` deep (the reading, eased) while the song plays. Values through eased
 copies (`mShown`), the mode's highlight and the on/off eased (`modeAt`, `powerLit`), a Full-only control at
 `fullOnlyLit()`; a drag's edits queue and `flush()` from `advance` every 33 ms and on release, where the eased copy is
 SET to the hand's value. The gate's picture keeps 60 readings, one every 50 ms; a stopped song's reading (exactly 0)

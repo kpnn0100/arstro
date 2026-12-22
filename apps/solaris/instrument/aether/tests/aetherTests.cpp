@@ -1,4 +1,4 @@
-// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate.
+// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess.
 #include "MiniTest.h"
 #include "synth_dsp.h"
 #include "device/Device.h"
@@ -14,6 +14,7 @@ extern std::atomic<bool> gCounting;
 using namespace arstro;
 using aether::Gate;
 using aether::Tune;
+using aether::DeEss;
 
 namespace
 {
@@ -166,6 +167,7 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
     Aether::Params p;
     p.gate.on = false;
     p.tune.on = false;
+    p.deess.on = false;
     a.setParams(p);
     bool exact = true;
     std::vector<Sample> xs(4800), ys(4800);
@@ -198,6 +200,12 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
             p.tune.transpose = (i / 4800 % 5) - 2.0;
             p.tune.keepFormant = i / 4800 % 2 == 0;
             p.tune.tracking = i / 4800 % 2;
+            p.deess.on = i / 4800 % 3 != 0;
+            p.deess.wide = i / 4800 % 4 == 1;
+            p.deess.listen = i / 4800 % 6 == 5;
+            p.deess.thresholdDb = -60.0;
+            p.deess.frequencyHz = 3000.0 + 900.0 * (i / 4800 % 10);
+            p.deess.lookaheadMs = i / 4800 % 6;
             a.setParams(p);
         }
         Sample l = 0.9 * std::sin(i * 0.05) * (i / 2400 % 2), r = l;
@@ -429,6 +437,151 @@ TEST(Aether_modes_latency)
         }
 }
 
+namespace
+{
+    double sine(long long i, double hz, double levelDb) { return std::pow(10.0, levelDb / 20.0) * std::sin(2.0 * M_PI * hz * (double)i / kFs); }
+    /** A signal `x(i)` through `d` for `n` samples: the level in and out (dB, RMS over the second half). */
+    template <class F> std::pair<double, double> through(DeEss &d, F x, int n)
+    {
+        double in = 0.0, out = 0.0;
+        for (int i = 0; i < n; ++i)
+        {
+            Sample l = x(i), r = l;
+            const double was = l;
+            d.process(l, r);
+            if (i >= n / 2) { in += was * was; out += l * l; }
+        }
+        return {10.0 * std::log10(2.0 * in / (n / 2)), 10.0 * std::log10(2.0 * out / (n / 2))};
+    }
+    /** An "s": noise between 6 and 9 kHz (many sines, fixed phases), at `levelDb` RMS as `through` counts it. */
+    std::vector<double> ess(int n, double levelDb)
+    {
+        std::vector<double> x((size_t)n, 0.0);
+        unsigned seed = 7;
+        const int lines = 120;
+        for (int k = 0; k < lines; ++k)
+        {
+            seed = seed * 1103515245u + 12345u;
+            const double hz = 6000.0 + 3000.0 * (k + 0.5) / lines + 7.0 * ((seed >> 16) % 3), ph = 2.0 * M_PI * ((seed >> 16) & 1023) / 1024.0;
+            for (int i = 0; i < n; ++i) x[(size_t)i] += std::sin(2.0 * M_PI * hz * i / kFs + ph);
+        }
+        const double g = std::pow(10.0, levelDb / 20.0) / std::sqrt((double)lines);
+        for (double &v : x) v *= g;
+        return x;
+    }
+}
+
+// REQ-aether-19 (AE-3b, c): an "s" is lowered by `range`; a low note just as loud is not touched; amount is its share
+TEST(Aether_deess_lowers_an_s_and_leaves_a_low_note)
+{
+    configure48();
+    const auto s = ess(48000, -10.0);
+    for (bool wide : {false, true})
+        for (bool full : {false, true})
+        {
+            DeEss d;
+            DeEss::Params p;
+            p.amount = 1.0; p.wide = wide;
+            d.setParams(p, full);
+            const auto got = through(d, [&](int i) { return s[(size_t)i]; }, 48000);
+            CHECK(std::fabs(got.first - -10.0) < 0.5);
+            CHECK(std::fabs((got.first - got.second) - 8.0) < 1.0);
+            CHECK(std::fabs(d.reductionDb() - 8.0) < 1e-9 && d.levelDb() > -28.0);
+            DeEss low;
+            low.setParams(p, full);
+            const auto note = through(low, [&](int i) { return sine(i, 300.0, -10.0); }, 48000);
+            CHECK(std::fabs(note.first - note.second) < 0.1);
+        }
+    // a tone at the band's middle: exactly range × amount, split or wide
+    for (double amount : {0.0, 0.5, 1.0})
+    {
+        DeEss d;
+        DeEss::Params p;
+        p.amount = amount; p.rangeDb = 12.0;
+        d.setParams(p, false);
+        const auto got = through(d, [&](int i) { return sine(i, 7000.0, -10.0); }, 48000);
+        CHECK(std::fabs((got.first - got.second) - 12.0 * amount) < 0.1);
+    }
+}
+
+// (AE-3b): the reduction follows what is over the threshold, softly at the knee, up to `range`
+TEST(Aether_deess_reduction_is_what_is_over)
+{
+    DeEss::Params p;
+    p.amount = 1.0;
+    CHECK(DeEss::reductionFor(p, -30.0) == 0.0);
+    CHECK(std::fabs(DeEss::reductionFor(p, -28.0) - 0.375) < 1e-9); // the knee's middle: 1.5² / 6
+    CHECK(std::fabs(DeEss::reductionFor(p, -23.0) - 5.0) < 1e-9);
+    CHECK(DeEss::reductionFor(p, -10.0) == 8.0);
+    p.amount = 0.5;
+    CHECK(DeEss::reductionFor(p, -10.0) == 4.0);
+}
+
+// (AE-3c): with nothing over, the sound itself — bit for bit, split or wide, at every frequency; off likewise, however loud
+TEST(Aether_deess_is_the_sound_itself_when_idle_or_off)
+{
+    configure48();
+    for (int how = 0; how < 3; ++how)
+    {
+        DeEss d;
+        DeEss::Params p;
+        p.on = how != 2; p.wide = how == 1; p.listen = how == 2;
+        d.setParams(p, false);
+        bool same = true;
+        for (double hz : {20.0, 200.0, 2000.0, 7000.0, 20000.0})
+            for (int i = 0; i < 9600; ++i)
+            {
+                const Sample x = sine(i, hz, how == 2 ? -3.0 : -45.0);
+                Sample l = x, r = x;
+                d.process(l, r);
+                same = same && l == x && r == x;
+            }
+        CHECK(same);
+    }
+    // while it works, the split band's response is the curve the face draws
+    for (double hz : {1000.0, 5000.0, 7000.0, 10000.0})
+    {
+        DeEss d;
+        DeEss::Params p;
+        p.amount = 1.0; p.thresholdDb = -60.0;
+        d.setParams(p, false);
+        const auto got = through(d, [&](int i) { return sine(i, hz, -6.0); }, 48000);
+        CHECK(std::fabs((got.second - got.first) - DeEss::splitGainDb(std::tan(M_PI * hz / kFs) / std::tan(M_PI * 7000.0 / kFs), 1.0, 8.0)) < 0.1);
+    }
+}
+
+// Listen: only the band; REQ-aether-9 (AE-3d): in Full the start of an "s" is down when it arrives, in Realtime it is not
+TEST(Aether_deess_listens_and_looks_ahead_only_in_Full)
+{
+    configure48();
+    DeEss d;
+    DeEss::Params p;
+    p.listen = true;
+    d.setParams(p, false);
+    const auto mid = through(d, [&](int i) { return sine(i, 7000.0, -10.0); }, 24000);
+    const auto low = through(d, [&](int i) { return sine(i, 300.0, -10.0); }, 24000);
+    CHECK(std::fabs(mid.first - mid.second) < 0.1 && std::fabs((low.first - low.second) - 25.0) < 0.1); // |H| at 300 Hz, Q 0.707 about 7 kHz, both warped (S1): d = 0.707 · 25.1
+    auto firstMs = [](bool full, int &delay) {
+        DeEss e;
+        DeEss::Params q;
+        q.amount = 1.0; q.wide = true; q.rangeDb = 12.0; q.lookaheadMs = 5.0;
+        e.setParams(q, full);
+        delay = e.delay();
+        double peak = 0.0;
+        for (int i = 0; i < 4800 + delay + 24; ++i)
+        {
+            Sample l = i < 4800 ? 0.0 : sine(i - 4800, 7000.0, -10.0), r = l;
+            e.process(l, r);
+            if (i >= 4800 + delay) peak = std::max(peak, std::fabs(l)); // its first half a millisecond, as it comes out
+        }
+        return db(peak);
+    };
+    int dRt = -1, dFull = -1;
+    const double rt = firstMs(false, dRt), full = firstMs(true, dFull);
+    CHECK(dRt == 0 && dFull == 240);
+    CHECK(std::fabs(full - -22.0) < 0.2 && rt > -13.0);
+}
+
 // REQ-aether-1, -7: the device — the mode and the gate's eight; its readings; its latency; the same samples however a host cuts time
 TEST(Aether_as_a_device)
 {
@@ -443,6 +596,10 @@ TEST(Aether_as_a_device)
                           "tune.note7", "tune.note8", "tune.note9", "tune.note10", "tune.note11", "tune.speed", "tune.humanize", "tune.vibrato", "tune.transpose",
                           "tune.fine", "tune.reference", "tune.range", "tune.formant", "tune.formantshift", "tune.tracking"};
     for (int i = 0; i < 25; ++i) CHECK(t->params[(size_t)(9 + i)].name == tune[i]);
+    const char *deess[] = {"deess.on", "deess.amount", "deess.frequency", "deess.threshold", "deess.range", "deess.band", "deess.listen", "deess.lookahead"};
+    CHECK(t->params.size() >= 42);
+    for (int i = 0; i < 8; ++i) CHECK(t->params[(size_t)(34 + i)].name == deess[i]);
+    CHECK(t->readings.size() >= 7 && t->readings[5].name == "deess.level" && t->readings[6].name == "deess.reduction");
     CHECK(t->readings.size() >= 5 && t->readings[2].name == "tune.pitch" && t->readings[3].name == "tune.target" && t->readings[4].name == "tune.confidence");
     CHECK(t->readings.size() >= 2 && t->readings[0].name == "gate.level" && t->readings[1].name == "gate.gain");
     auto run = [&](int block, bool full) {
@@ -450,6 +607,7 @@ TEST(Aether_as_a_device)
         d->setParam("mode", full ? 1.0 : 0.0);
         d->setParam("gate.threshold", -30.0);
         d->setParam("gate.hold", 5.0);
+        d->setParam("deess.threshold", -60.0); // low enough that it works on this signal
         CHECK(d->latency() == (full ? 2304 : 480));
         std::vector<Sample> L(19200), R(19200);
         for (int i = 0; i < 19200; ++i)

@@ -64,5 +64,25 @@ def check_aether_tune(binpath):
     return "; ".join(notes)
 
 
+def check_aether_deess(binpath):
+    """REQ-aether-19, (AE-3b, c): 300 Hz then 7 kHz, both at -10 dBFS, De-ess's amount 1, threshold -28, range 8. RMS read
+    HERE: the 300 Hz passes; the 7 kHz loses the whole range, 8 dB, split and wide; off, it passes."""
+    notes = []
+    def rms(seg):
+        return 20 * math.log10(math.sqrt(2 * sum(v * v for v in seg) / len(seg)))
+    for arg, cut in ((0, 0.0), (1, 8.0), (2, 8.0)):
+        out = os.path.join(tempfile.gettempdir(), f"arstro_aether_deess_{arg}.wav")
+        r = subprocess.run([binpath, "aether-deess", out, str(arg)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Failure(f"render 'aether-deess' failed:\n{r.stderr}")
+        L, _ = read_wav_channels(out)
+        low, high = rms(L[SR // 2:SR // 2 + SR // 4]), rms(L[SR + SR // 2:SR + SR // 2 + SR // 4])
+        if abs(low + 10.0) > 0.1 or abs(high + 10.0 + cut) > 0.2:
+            raise Failure(f"arg {arg}: 300 Hz at {low:+.2f} dB, 7 kHz at {high:+.2f}; expected -10 and {-10 - cut}")
+        notes.append(f"{('off', 'split', 'wide')[arg]}: 300 Hz {low:+.2f}, 7 kHz {high:+.2f} dB")
+    return "; ".join(notes)
+
+
 CHECKS = [("Aether: the gate passes the loud, lowers the quiet by range x amount; 10 ms / 48 ms late (REQ-aether-15)", check_aether_gate),
-          ("Aether: Tune pulls a flat A4 onto 440 Hz in both modes, and leaves it alone when off (REQ-aether-18)", check_aether_tune)]
+          ("Aether: Tune pulls a flat A4 onto 440 Hz in both modes, and leaves it alone when off (REQ-aether-18)", check_aether_tune),
+          ("Aether: De-ess takes its range off 7 kHz and nothing off 300 Hz (REQ-aether-19)", check_aether_deess)]

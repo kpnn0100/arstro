@@ -618,6 +618,14 @@ namespace
         r.click(ox + c1.x + 0.5 * c1.w, oy + c1.y + 0.5 * c1.h);
         r.settle();
         assert(r.access.value(t.paramIndex("tune.scale")) == 9.0 && r.access.value(t.paramIndex("tune.note1")) == 1.0 && r.access.value(t.paramIndex("tune.note2")) == 1.0);
+        // De-ess (REQ-aether-19): its tile, then the wide band
+        const artboard::Rect et = e->tileRect(AetherEditor::DeEss);
+        r.click(ox + et.x + 0.5 * et.w, oy + et.y + 0.5 * et.h);
+        r.settle();
+        const artboard::Rect bw = e->segRect("deess.band", 1);
+        r.click(ox + bw.x + 0.5 * bw.w, oy + bw.y + 0.5 * bw.h);
+        r.settle();
+        assert(e->selected() == AetherEditor::DeEss && r.access.value(t.paramIndex("deess.band")) == 1.0);
         pass("Aether's plugin editor is the Rack, one size; the big knob, the mode and the on/off switch are the host's edits of their parameters (R-UI-39)");
     }
 

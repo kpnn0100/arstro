@@ -1442,7 +1442,7 @@ Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), neve
 
 ### `aether` — Aether (effect)
 
-A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, and Tune, which pulls each note onto a key's scale.
+A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, and De-ess, which turns "s" and "sh" down.
 
 | parameter | range | default |
 |---|---|---|
@@ -1480,5 +1480,13 @@ A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and
 | `tune.formant` | off · keep | keep |
 | `tune.formantshift` | -12.0 … 12.0 st | 0.0 st |
 | `tune.tracking` | fast · fine | fine |
+| `deess.on` | off · on | on |
+| `deess.amount` | 0.0 … 1.0 | 0.6 |
+| `deess.frequency` | 3000.0 … 12000.0 Hz | 7000.0 Hz |
+| `deess.threshold` | -60.0 … 0.0 dB | -28.0 dB |
+| `deess.range` | 0.0 … 24.0 dB | 8.0 dB |
+| `deess.band` | split · wide | split |
+| `deess.listen` | off · on | off |
+| `deess.lookahead` | 0.0 … 5.0 ms | 2.0 ms |
 
-Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB) · `tune.pitch` (MIDI) · `tune.target` (MIDI) · `tune.confidence`
+Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB) · `tune.pitch` (MIDI) · `tune.target` (MIDI) · `tune.confidence` · `deess.level` (dB) · `deess.reduction` (dB)

@@ -3,7 +3,7 @@
  *  (2026-12-21): "now make me Arstro Aether / this will be a filter use for vocal".
  *
  *  The chain (dsp/README.md AE-0), built a module at a time:
- *      x → Gate → [Tune → De-ess → EQ → Compress → Warmth] → v ;  sends [Chorus, Harmony, Delay, Reverb] ; [Output]
+ *      x → Gate → Tune → De-ess → [EQ → Compress → Warmth] → v ;  sends [Chorus, Harmony, Delay, Reverb] ; [Output]
  *  (the bracketed ones are not built yet and are absent from the chain).
  *
  *  Two modes (REQ-aether-9): Realtime — nothing looks ahead; the only delay is what Tune needs to cut a period of the
@@ -12,6 +12,7 @@
  *  host compensates one number that only the mode changes.
  */
 #pragma once
+#include "DeEss.h"
 #include "Gate.h"
 #include "Tune.h"
 
@@ -25,6 +26,7 @@ namespace arstro
             bool full = false; // the mode: Realtime (false) or Full
             aether::Gate::Params gate;
             aether::Tune::Params tune;
+            aether::DeEss::Params deess;
         };
         static constexpr Sample kFullBudgetMs = 48.0, kRealtimeBudgetMs = 10.0; // Realtime: Tune's delay, nothing else
 
@@ -39,6 +41,7 @@ namespace arstro
         static Sample latencyMs(bool full) { return full ? kFullBudgetMs : kRealtimeBudgetMs; }
         const aether::Gate &gate() const { return mGate; }
         const aether::Tune &tune() const { return mTune; }
+        const aether::DeEss &deess() const { return mDeEss; }
 
     private:
         void ensureRate();
@@ -47,6 +50,7 @@ namespace arstro
         int mLatency = 0, mPadDelay = 0;
         aether::Gate mGate;
         aether::Tune mTune;
+        aether::DeEss mDeEss;
         aether::Lag mPadL, mPadR; // Full: what the modules did not use of the budget
     };
 }

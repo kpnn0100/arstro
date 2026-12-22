@@ -35,6 +35,12 @@ Windows through winmm (R-MIDI-2 amended), in the window and both command-line to
 (`solaris_midi_bytes`). Audio in on Windows checked: already whole (WASAPI capture, device list, 2026-12-13). `[!]`
 cross-built with mingw only — neither MIDI nor audio has run on a real Windows machine.
 
+**2026-12-22 (Aether, item 3 of 12: De-ess).** `[x]` Tune accepted by the user ("continue implement Aether"). `[x]` De-ess
+(REQ-aether-19): `dsp/DeEss`, 8 parameters, its panel on the Rack; measured end to end (an "s" −4.4 dB at the defaults,
+vowels 0.00, off = dry). Decision: the split cut is twice as wide as the detector — as narrow, it missed its range on a
+real width of "s" (the test caught it). `[!]` unheard and unseen by the user; no real voice. NEXT for Aether is the
+user's word on De-ess, then EQ — `arstro.solaris.aether.continue`.
+
 **2026-12-21 (Aether, item 2 of 12: Tune).** `[x]` the Gate accepted by the user ("ok, next implement tune"). `[x]` Tune
 (REQ-aether-18): the DSP library's `PitchTracker` + `Psola` (REQ-pitchtracker-1, REQ-fx-psola-1), `dsp/Tune`, 25
 parameters, its panel on the Rack (steppers, note keys, button rows, a switch), measured end to end (45 cents flat →

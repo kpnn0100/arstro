@@ -84,3 +84,4 @@ patches, sound by sound. The user chooses; this is only a suggestion.
 | 2026-12-21 | Aether: the user CHOSE face A (Rack); round 4 (`design-options-4.html`) lays each module's panel by importance — big / medium / small knobs, sliders, faders, button rows, switches — no equal boxes | 🎨 designing — face chosen, not yet told to build | (this commit) |
 | 2026-12-21 | Aether item 1 built: the folder, the chain and its modes, the Gate, the Rack face (ten tiles "soon"), "+ Effect", its VST3 | 🧪 built — the Gate awaits the user | (this commit) |
 | 2026-12-21 | Aether item 2 built: Tune (pitch correction — key, scale, custom notes; the library's PitchTracker + Psola); the Gate accepted by the user | 🧪 built — Tune awaits the user | (this commit) |
+| 2026-12-22 | Aether item 3 built: De-ess (split / wide, Listen, look-ahead in Full); Tune accepted by the user | 🧪 built — De-ess awaits the user | (this commit) |

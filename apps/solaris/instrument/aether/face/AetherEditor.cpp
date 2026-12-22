@@ -23,18 +23,19 @@ namespace solaris_ui
         constexpr double kPictureW = 260.0, kFaderW = 74.0, kGroupGap = 8.0;
         constexpr double kTurnPx = 200.0; // a knob: a drag this far is its whole range (Shift: 5× finer)
         constexpr double kArcFrom = 0.75 * kPi, kArcTo = 2.25 * kPi;
-        constexpr double kSendMs = 33.0, kHistoryMs = 50.0;
+        constexpr double kSendMs = 33.0, kHistoryMs = 50.0, kFollowMs = 40.0;
         constexpr double kFloorDb = -80.0;
 
         const char *const kLabels[AetherEditor::kModules] = {N_("Gate"), N_("Tune"), N_("De-ess"), N_("EQ"), N_("Compress"), N_("Warmth"),
                                                               N_("Chorus"), N_("Harmony"), N_("Delay"), N_("Reverb"), N_("Output")};
-        const bool kBuilt[AetherEditor::kModules] = {true, true, false, false, false, false, false, false, false, false, false};
+        const bool kBuilt[AetherEditor::kModules] = {true, true, true, false, false, false, false, false, false, false, false};
         const bool kSend[AetherEditor::kModules] = {false, false, false, false, false, false, true, true, true, true, false};
         const char *const kAll[] = {"mode", "gate.on", "gate.amount", "gate.threshold", "gate.range", "gate.attack", "gate.hold", "gate.release", "gate.lookahead",
-                                    "tune.on", "tune.amount", "tune.speed", "tune.humanize", "tune.vibrato", "tune.transpose", "tune.fine", "tune.reference", "tune.formantshift"};
-        const char *const kOn[AetherEditor::kModules] = {"gate.on", "tune.on", "", "", "", "", "", "", "", "", ""};
-        const char *const kAmount[AetherEditor::kModules] = {"gate.amount", "tune.amount", "", "", "", "", "", "", "", "", ""};
-        const char *const kAbout[AetherEditor::kModules] = {N_("Closes the microphone between phrases"), N_("Pulls each note onto the scale"), "", "", "", "", "", "", "", "", ""};
+                                    "tune.on", "tune.amount", "tune.speed", "tune.humanize", "tune.vibrato", "tune.transpose", "tune.fine", "tune.reference", "tune.formantshift",
+                                    "deess.on", "deess.amount", "deess.frequency", "deess.threshold", "deess.range", "deess.lookahead"};
+        const char *const kOn[AetherEditor::kModules] = {"gate.on", "tune.on", "deess.on", "", "", "", "", "", "", "", ""};
+        const char *const kAmount[AetherEditor::kModules] = {"gate.amount", "tune.amount", "deess.amount", "", "", "", "", "", "", "", ""};
+        const char *const kAbout[AetherEditor::kModules] = {N_("Closes the microphone between phrases"), N_("Pulls each note onto the scale"), N_("Turns \"s\" and \"sh\" down while they last"), "", "", "", "", "", "", "", ""};
         const char *const kNotes[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         const unsigned kScaleMasks[10] = {0xAB5, 0x5AD, 0x9AD, 0x6AD, 0x6B5, 0x295, 0x4A9, 0x4E9, 0xFFF, 0x001}; // dsp/Tune.cpp's (AE-2b)
 
@@ -60,13 +61,15 @@ namespace solaris_ui
         {
             char s[32];
             const char *sign = v < -0.004 ? "\xE2\x88\x92" : v > 0.004 ? "+" : "";
-            if (p == "gate.amount" || p == "tune.amount") std::snprintf(s, sizeof s, "%.0f %%", v * 100.0);
+            if (p == "gate.amount" || p == "tune.amount" || p == "deess.amount") std::snprintf(s, sizeof s, "%.0f %%", v * 100.0);
             else if (p == "tune.humanize" || p == "tune.vibrato") std::snprintf(s, sizeof s, "%.0f %%", v);
+            else if (p == "deess.frequency") std::snprintf(s, sizeof s, "%.1f kHz", v / 1000.0);
+            else if (p == "deess.range") std::snprintf(s, sizeof s, "%.1f dB", v);
             else if (p == "tune.transpose") std::snprintf(s, sizeof s, "%s%.0f st", sign, std::fabs(v));
             else if (p == "tune.formantshift") std::snprintf(s, sizeof s, "%s%.1f st", sign, std::fabs(v));
             else if (p == "tune.fine") std::snprintf(s, sizeof s, "%s%.0f ct", sign, std::fabs(v));
             else if (p == "tune.reference") std::snprintf(s, sizeof s, "%.1f Hz", v);
-            else if (p == "gate.attack" || p == "gate.hold" || p == "gate.release" || p == "gate.lookahead" || p == "tune.speed")
+            else if (p == "gate.attack" || p == "gate.hold" || p == "gate.release" || p == "gate.lookahead" || p == "tune.speed" || p == "deess.lookahead")
                 std::snprintf(s, sizeof s, v < 10.0 ? "%.1f ms" : "%.0f ms", v);
             else std::snprintf(s, sizeof s, "%s%.1f dB", v < -0.04 ? "\xE2\x88\x92" : v > 0.04 ? "+" : "", std::fabs(v));
             return s;
@@ -102,6 +105,13 @@ namespace solaris_ui
             const double note = x < 0.48 ? 69.0 : 72.0;
             const double slide = x < 0.48 ? -0.45 * std::exp(-x * 9.0) : -0.6 * std::exp(-(x - 0.48) * 9.0);
             return note + slide - 0.28 + 0.16 * std::sin(i * 0.9);
+        }
+        /** De-ess's picture: 80 Hz … 16 kHz, and an example voice over it (0 … 1) — its vowels low, its "s" near 7 kHz. */
+        double essHz(double u) { return 80.0 * std::pow(200.0, u); }
+        double exampleSpectrum(double u)
+        {
+            auto hill = [u](double at, double wide, double tall) { return tall * std::exp(-std::pow((u - at) / wide, 2.0)); };
+            return hill(0.24, 0.15, 0.78) + hill(0.53, 0.10, 0.50) + hill(0.845, 0.085, 0.80);
         }
         void triangle(IRenderTarget &t, double cx, double cy, double s, bool left, const Color &c)
         {
@@ -273,6 +283,23 @@ namespace solaris_ui
             const double tx = g3.x + 10.0 + 58.0, tw = (g3.right() - 10.0 - tx) / 2.0;
             for (int i = 0; i < 2; ++i) mHits.push_back(Hit{Kind::Seg, Rect{tx + i * tw, g3.y + 209.0, tw, 24.0}, "tune.tracking", i, 0, N_("Tracking"), true});
         }
+        else if (mSelected == DeEss)
+        {
+            // LAY.deess: "Where" 1.2, "How much" 1.8, its Amount at the right edge
+            const double x1 = kWidth - kPad - kFaderW - kGroupGap;
+            const double w1 = std::floor((x1 - x0 - kGroupGap) * 1.2 / 3.0), w2 = x1 - x0 - kGroupGap - w1;
+            const Rect g1{x0, y, w1, h}, g2{x0 + w1 + kGroupGap, y, w2, h}, gf{kWidth - kPad - kFaderW, y, kFaderW, h};
+            mGroups = {{N_("Where"), g1}, {N_("How much"), g2}, {"", gf}};
+            mHits.push_back(Hit{Kind::Knob, Rect{g1.x + 8.0, g1.y + 26.0, g1.w - 16.0, 140.0}, "deess.frequency", 0, 2, N_("Frequency"), false});
+            const double sw = (g1.w - 28.0) / 2.0;
+            for (int i = 0; i < 2; ++i) mHits.push_back(Hit{Kind::Seg, Rect{g1.x + 14.0 + i * sw, g1.y + 190.0, sw, 36.0}, "deess.band", i, 0, N_("Band"), false});
+            const double kw = (g2.w - 16.0) / 2.0;
+            mHits.push_back(Hit{Kind::Knob, Rect{g2.x + 8.0, g2.y + 26.0, kw, 106.0}, "deess.threshold", 0, 1, N_("Threshold"), false});
+            mHits.push_back(Hit{Kind::Knob, Rect{g2.x + 8.0 + kw, g2.y + 26.0, kw, 106.0}, "deess.range", 0, 1, N_("Range"), false});
+            mHits.push_back(Hit{Kind::Slider, Rect{g2.x + 14.0, g2.y + 142.0, g2.w - 28.0, 44.0}, "deess.lookahead", 0, 0, N_("Look-ahead"), true});
+            mHits.push_back(Hit{Kind::Switch, Rect{g2.x + 14.0, g2.y + 196.0, g2.w - 28.0, 28.0}, "deess.listen", 0, 0, N_("Listen"), false});
+            mHits.push_back(Hit{Kind::Fader, gf, "deess.amount", 0, 0, N_("Amount"), false});
+        }
         mLit.assign(mHits.size(), AnimatedProperty{0.0});
         mLitGoal.assign(mHits.size(), 0);
         for (size_t i = 0; i < mHits.size(); ++i) { mLitGoal[i] = litGoal(mHits[i]); mLit[i].set(mLitGoal[i]); }
@@ -297,6 +324,7 @@ namespace solaris_ui
     void AetherEditor::advance(double nowMs)
     {
         Segment::advance(nowMs);
+        const double dt = nowMs - mNowMs;
         mNowMs = nowMs;
         if (!mQueue.empty() && nowMs - mLastSendMs >= kSendMs) flush(); // a drag's edits: the newest, once a frame
         for (auto &kv : mShown)
@@ -356,6 +384,16 @@ namespace solaris_ui
         }
         mHasPitch = false;
         for (int i = 0; i < mTuneHistory; ++i) mHasPitch = mHasPitch || mSung[(size_t)i] > 1.0;
+        // De-ess's readings: the band's level and the cut, eased to each new one (a stopped song's level is exactly 0)
+        double ess = 0.0, cut = 0.0;
+        mHasEss = mAccess.reading("deess.level", ess) && mAccess.reading("deess.reduction", cut) && ess != 0.0;
+        if (!mHasEss) cut = 0.0;
+        ess = mHasEss ? std::clamp(ess, -60.0, 0.0) : -60.0; // the meter's own range
+        const double toward = 1.0 - std::exp(-std::max(0.0, dt) / kFollowMs);
+        mEssLevel += (ess - mEssLevel) * toward;
+        mEssCut += (cut - mEssCut) * toward;
+        if (std::fabs(ess - mEssLevel) < 0.01) mEssLevel = ess;
+        if (std::fabs(cut - mEssCut) < 0.01) mEssCut = cut;
         // the gate's readings, remembered every 50 ms; the picture slides between two of them
         double level = -120.0, gain = 0.0;
         // a stopped song's reading is exactly 0: nothing to read (a detector's own silence is −120)
@@ -585,6 +623,46 @@ namespace solaris_ui
         }
     }
 
+    void AetherEditor::paintDeEssPicture(IRenderTarget &t, const Rect &full, double alpha, bool meter) const
+    {
+        // an example voice's spectrum (pale) and what De-ess leaves of it (the hue): the cut is the engine's own curve
+        // (AE-3c) — as deep as it is NOW while the song plays, as deep as it may go (range × amount), dim, when it does not
+        const Color hue = aether::hue(DeEss);
+        const Rect r{full.x, full.y, full.w - (meter ? 22.0 : 0.0), full.h};
+        const double f0 = live("deess.frequency"), most = live("deess.range") * live("deess.amount");
+        const double cut = mHasEss ? mEssCut : most, a = alpha * (mHasEss ? 1.0 : 0.6), kSpanDb = 40.0;
+        const bool wide = mAccess.value("deess.band") >= 0.5;
+        // where it listens: the band's −3 dB edges, f0·(√(1 + 1/4Q²) ± 1/2Q)
+        const double half = 0.5 / arstro::aether::DeEss::kQ, mid = std::sqrt(1.0 + half * half);
+        auto X = [&](double hz) { return r.x + std::clamp(std::log(hz / 80.0) / std::log(200.0), 0.0, 1.0) * r.w; };
+        const double xa = X(f0 * (mid - half)), xb = X(f0 * (mid + half));
+        drawRoundedRect(t, Rect{xa, r.y, xb - xa, r.h}, 0.0, Paint::filled(aether::a(hue, 0.13 * alpha)));
+        const int n = meter ? 90 : 40;
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            t.setStroke(pass == 0 ? aether::a(aether::thumb(), 0.45 * a) : aether::a(hue, a), pass == 0 ? 1.0 : 2.0);
+            t.beginPath();
+            for (int i = 0; i <= n; ++i)
+            {
+                const double u = (double)i / n;
+                double v = exampleSpectrum(u);
+                if (pass == 1) v += (wide ? -cut : arstro::aether::DeEss::splitGainDb(essHz(u), f0, cut)) / kSpanDb;
+                const double x = r.x + u * r.w, y = r.bottom() - 1.0 - std::clamp(v, 0.0, 1.0) * (r.h - 3.0);
+                if (i == 0) t.moveTo(x, y);
+                else t.lineTo(x, y);
+            }
+            t.strokePath();
+        }
+        if (!meter) return;
+        // beside it, the band's level against the threshold (−60 … 0 dB): over the line, it is being turned down
+        const Rect m{full.right() - 10.0, full.y, 10.0, full.h};
+        auto Y = [&](double d) { return m.bottom() - std::clamp((d + 60.0) / 60.0, 0.0, 1.0) * m.h; };
+        drawRoundedRect(t, m, radius::hairline(), Paint::filled(aether::a(aether::track(), alpha)));
+        const double top = Y(mEssLevel);
+        if (m.bottom() - top > 0.5) drawRoundedRect(t, Rect{m.x, top, m.w, m.bottom() - top}, radius::hairline(), Paint::filled(aether::a(hue, 0.85 * alpha)));
+        drawRoundedRect(t, Rect{m.x - 4.0, std::round(Y(live("deess.threshold"))) - 1.0, m.w + 4.0, 2.0}, 0.0, Paint::filled(aether::a(aether::thumb(), alpha)));
+    }
+
     void AetherEditor::onPaint(IRenderTarget &t) const
     {
         drawRoundedRect(t, Rect{0, 0, kWidth, kHeight}, 0.0, Paint::filled(palette::card()));
@@ -630,7 +708,8 @@ namespace solaris_ui
             const Rect pic{r.x + 8.0, r.y + 25.0, r.w - 16.0, 32.0};
             std::string readout;
             if (m == Gate) { paintGatePicture(t, pic, 16, 0.35 + 0.65 * on); readout = valueText("gate.threshold", live("gate.threshold")); }
-            else { paintTunePicture(t, pic, 24, 0.35 + 0.65 * on, false); readout = scaleText(); }
+            else if (m == Tune) { paintTunePicture(t, pic, 24, 0.35 + 0.65 * on, false); readout = scaleText(); }
+            else { paintDeEssPicture(t, pic, 0.35 + 0.65 * on, false); readout = valueText("deess.frequency", live("deess.frequency")); }
             text(t, textfit::ellipsize(t, readout, r.w - 14.0, 10.0, font::mono()), r.x + 8.0, r.y + 70.0, 10.0, font::mono(), palette::foreground());
             const Rect bar{r.x + 8.0, r.y + 83.0, r.w - 16.0, 3.0};
             drawRoundedRect(t, bar, radius::pill(), Paint::filled(aether::track()));
@@ -656,7 +735,8 @@ namespace solaris_ui
         const double dim = (0.4 + 0.6 * on) * in;
         drawRoundedRect(t, Rect{kPad, kBodyY + 4.0, kPictureW, 250.0 - 12.0}, radius::control(), Paint::filled(aether::well()));
         if (mSelected == Gate) paintGatePicture(t, pictureRect(), kHistory - 1, dim);
-        else paintTunePicture(t, pictureRect(), kHistory, dim, true);
+        else if (mSelected == Tune) paintTunePicture(t, pictureRect(), kHistory, dim, true);
+        else paintDeEssPicture(t, pictureRect(), dim, true);
         // ── its controls: groups by what they do, sizes by what matters ──
         for (const Group &gr : mGroups)
         {

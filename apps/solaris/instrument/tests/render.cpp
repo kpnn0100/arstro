@@ -245,6 +245,31 @@ static void renderAetherTune(double how, std::vector<double> &L, std::vector<dou
     R.assign(r.begin(), r.end());
 }
 
+// REQ-aether-19: De-ess, measured — a sine at −10 dBFS, 1 s at 300 Hz then 1 s at 7 kHz, through "aether" with the gate
+// and Tune off and De-ess's amount 1 (threshold −28, range 8); `how` 0 off, 1 split, 2 wide
+static void renderAetherDeEss(double how, std::vector<double> &L, std::vector<double> &R)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("aether");
+    d->setParam("gate.on", 0.0);
+    d->setParam("tune.on", 0.0);
+    d->setParam("deess.on", how >= 0.5 ? 1.0 : 0.0);
+    d->setParam("deess.amount", 1.0);
+    d->setParam("deess.band", how >= 1.5 ? 1.0 : 0.0);
+    std::vector<Sample> l(2 * (size_t)kSampleRate), r;
+    for (size_t i = 0; i < l.size(); ++i)
+        l[i] = std::pow(10.0, -10.0 / 20.0) * std::sin(2.0 * M_PI * (i < (size_t)kSampleRate ? 300.0 : 7000.0) * (double)i / kSampleRate);
+    r = l;
+    for (size_t pos = 0; pos < l.size(); pos += 128)
+    {
+        Sample *io[2] = {l.data() + pos, r.data() + pos};
+        d->process(io, 2, (int)std::min<size_t>(128, l.size() - pos));
+    }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+
 // REQ-venturi-1: the static curve, measured — a sine in steps through the catalog's "venturi"
 static void renderVenturi(double ratio, std::vector<double> &L, std::vector<double> &R)
 {
@@ -293,7 +318,7 @@ int main(int argc, char **argv)
     }
     const std::string scenario = argv[1], out = argv[2];
     const double arg = argc > 3 ? std::atof(argv[3]) : 0.0;
-    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune")
+    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune" || scenario == "aether-deess")
     {
         std::vector<double> L, R;
         if (scenario == "prism") renderPrism(arg, L, R);
@@ -302,6 +327,7 @@ int main(int argc, char **argv)
         else if (scenario == "grand") renderGrand(arg, L, R);
         else if (scenario == "aether") renderAether(arg, L, R);
         else if (scenario == "aether-tune") renderAetherTune(arg, L, R);
+        else if (scenario == "aether-deess") renderAetherDeEss(arg, L, R);
         else renderEntangle(arg, L, R);
         writeWavStereo16(out, L, R, kSampleRate);
         return 0;

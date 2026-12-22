@@ -9,7 +9,7 @@ never copied). One module at a time (skill `arstro.solaris.aether.continue`); th
 
 - **(AE-0a)** `x → Gate → Tune → De-ess → EQ → Compress → Warmth → v`; `bus = v + Chorus(v)·sendC + Harmony(v)·sendH`;
   `out = Output(bus + Delay(bus)·sendD + Reverb(bus)·sendR)`. A module that is off passes its input unchanged; a module
-  not built yet is absent. **Built so far: Gate, Tune.**
+  not built yet is absent. **Built so far: Gate, Tune, De-ess.**
 - **(AE-0b)** Modes. `latency` depends on the mode ONLY, never on which modules are on (a host plans its compensation
   once). Realtime: `latency = B_r = 10 ms · fs` — what Tune's grains need (AE-2f), spent whether Tune is on or not
   (**AMENDED 2026-12-21 with Tune: it was 0 with the gate alone**). Full: `latency = B = 48 ms · fs`, fixed. In both the
@@ -61,3 +61,22 @@ runs once.
   bit (a plain delay line beside the shifters, which keep listening so that switching on has a past to cut from).
 - **Readings:** `tune.pitch` = `m` as read (0 = no pitch), `tune.target` = the aim, `tune.confidence` = the tracker's
   clarity.
+
+### (AE-3) De-ess — `dsp/DeEss`
+
+The bands are the library's `StateVariableFilter` (S2…S5) as a band-pass scaled to 1 at its middle:
+`H_Q(f) = 1 / (1 + j·Q·(f/f₀ − f₀/f))`, `f₀ = frequency` (its own warping near the top, S1).
+
+- **(AE-3a) What it hears.** `e = max(|H_1.4·L|, |H_1.4·R|)`, followed by a pole of 1 ms going up and 40 ms coming down:
+  `env ← e + (env − e)·a`. `level = 20·log10(env)`. One detector for both channels: the image does not move.
+- **(AE-3b) How much.** With `o = level − threshold` and a knee of `k = 3 dB`: `r = 0` for `o ≤ −k/2`,
+  `(o + k/2)² / 2k` inside the knee, `o` above it; the reduction is `R = amount · min(r, range)` dB — whatever is over
+  the threshold comes back down to it, up to `range`. `g = 10^(−R/20)`.
+- **(AE-3c) `split`.** `y = x − (1 − g)·H_c(x)`, `Q_c = 0.707`: at `f₀` the gain is `g`, and away from it
+  `|y/x|² = (g² + d²)/(1 + d²)`, `d = Q_c·(f/f₀ − f₀/f)` — what the face draws (`splitGainDb`). While `R = 0` it is `x` itself,
+  bit for bit: no crossover, nothing to sum. The cut is twice as wide as what is heard: an "s" is some 4 kHz wide, and
+  with `Q_c = 1.4` a noise from 6 to 9 kHz lost well under the 8 dB asked (found by the test). A deep `range` is still reached only
+  near `f₀`. **`wide`:** `y = g·x`. **Listen:** `y = H_c(x)`, the band that `split` lowers, unreduced.
+- **(AE-3d) Look-ahead (Full only).** The sound waits `d = lookahead·fs`, its own `H_c` is run on the sound that waited, and
+  the detector is not delayed. Realtime: `d = 0`, so an "s" is caught within about a millisecond of its start, not before it.
+- **Off:** the sound itself, bit for bit. **Readings:** `deess.level` (dBFS of the band), `deess.reduction` (`R`, dB ≥ 0).

@@ -2492,7 +2492,8 @@ a process is the host's (law 12).
   `arstro.solaris.aether.continue`). Its `mode` is Realtime (one fixed 10 ms — **AMENDED (Tune, 2026-12-21): it was no
   delay; pitch correction needs 10 ms and a mode's delay may not depend on which modules are on**) or Full (one fixed
   delay, 48 ms); Solaris compensates either as any device's latency — R-MIX-17. Built so far: the Gate, Tune (pitch
-  correction: key, scale, custom notes — REQ-aether-18; the user: *"ok, next implement tune"*).
+  correction: key, scale, custom notes — REQ-aether-18; the user: *"ok, next implement tune"*), De-ess (an "s" turned down while it lasts — REQ-aether-19, 2026-12-22; the user:
+  *"continue implement Aether"*).
 - **R-UI-39 Aether's face, the Rack** ✅ so far (DR-UI-39) (the user, 2026-12-21, choosing face A of round 3: *"option A
   good but box will not work, every knob don't have to be same size, make big, medium, small knob and slider for more
   diversity and use correctly, some important knob need to be bigger than other, you decide"*; before it: *"make it

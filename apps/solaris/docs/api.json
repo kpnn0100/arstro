@@ -14257,7 +14257,7 @@
       "type": "aether",
       "label": "Aether",
       "kind": "effect",
-      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, and Tune, which pulls each note onto a key's scale.",
+      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, and De-ess, which turns \"s\" and \"sh\" down.",
       "params": [
         {
           "name": "mode",
@@ -14618,6 +14618,86 @@
             "fine"
           ],
           "default": "fine"
+        },
+        {
+          "name": "deess.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "deess.amount",
+          "label": "Amount",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.6,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "deess.frequency",
+          "label": "Frequency",
+          "unit": "Hz",
+          "min": 3000.0,
+          "max": 12000.0,
+          "default": 7000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "deess.threshold",
+          "label": "Threshold",
+          "unit": "dB",
+          "min": -60.0,
+          "max": 0.0,
+          "default": -28.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "deess.range",
+          "label": "Range",
+          "unit": "dB",
+          "min": 0.0,
+          "max": 24.0,
+          "default": 8.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "deess.band",
+          "label": "Band",
+          "unit": "",
+          "choices": [
+            "split",
+            "wide"
+          ],
+          "default": "split"
+        },
+        {
+          "name": "deess.listen",
+          "label": "Listen",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "deess.lookahead",
+          "label": "Look-ahead",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 5.0,
+          "default": 2.0,
+          "integer": false,
+          "log": false
         }
       ],
       "readings": [
@@ -14645,6 +14725,16 @@
           "name": "tune.confidence",
           "label": "Pitch confidence",
           "unit": ""
+        },
+        {
+          "name": "deess.level",
+          "label": "Sibilance level",
+          "unit": "dB"
+        },
+        {
+          "name": "deess.reduction",
+          "label": "Sibilance reduction",
+          "unit": "dB"
         }
       ]
     }

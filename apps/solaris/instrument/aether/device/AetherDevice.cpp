@@ -3,7 +3,7 @@
  *  (a host stores a parameter by its place — never insert, never reorder). Names `<module>.<control>`; a module's
  *  `on` and `amount` first. The catalog offers it by calling arstro::instrument::aether().
  *
- *  Built so far: the mode, the Gate and Tune.
+ *  Built so far: the mode, the Gate, Tune and De-ess.
  */
 #include "device/Device.h"
 #include "device/DeviceKit.h"
@@ -44,7 +44,9 @@ namespace arstro
                 case 1: return mChain.gate().gainDb();
                 case 2: return mChain.tune().pitch();
                 case 3: return mChain.tune().target();
-                default: return mChain.tune().confidence();
+                case 4: return mChain.tune().confidence();
+                case 5: return mChain.deess().levelDb();
+                default: return mChain.deess().reductionDb();
                 }
             }
 
@@ -77,6 +79,14 @@ namespace arstro
                 case 31: p.tune.keepFormant = v >= 0.5; break;
                 case 32: p.tune.formantShift = v; break;
                 case 33: p.tune.tracking = (int)std::lround(v); break;
+                case 34: p.deess.on = v >= 0.5; break;
+                case 35: p.deess.amount = v; break;
+                case 36: p.deess.frequencyHz = v; break;
+                case 37: p.deess.thresholdDb = v; break;
+                case 38: p.deess.rangeDb = v; break;
+                case 39: p.deess.wide = v >= 0.5; break;
+                case 40: p.deess.listen = v >= 0.5; break;
+                case 41: p.deess.lookaheadMs = v; break;
                 default:
                     if (i >= 13 && i <= 23) { p.tune.note[i - 12] = v >= 0.5; break; } // the custom scale's notes 1 … 11
                     return;
@@ -97,7 +107,7 @@ namespace arstro
             DeviceType t;
             t.name = "aether"; t.label = "Aether"; t.kind = DeviceKind::Effect;
             t.summary = "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead "
-                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, and Tune, which pulls each note onto a key's scale.";
+                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, and De-ess, which turns \"s\" and \"sh\" down.";
             t.params = {choice("mode", "Mode", {"realtime", "full"}, 0),
                         // the Gate (REQ-aether-15)
                         choice("gate.on", "On", {"off", "on"}, 1),               num("gate.amount", "Amount", "", 0, 1, 0.6),
@@ -117,9 +127,16 @@ namespace arstro
                                   choice("tune.range", "Voice", {"auto", "low", "middle", "high"}, 0), choice("tune.formant", "Keep formant", {"off", "keep"}, 1),
                                   num("tune.formantshift", "Formant shift", "st", -12, 12, 0), choice("tune.tracking", "Tracking", {"fast", "fine"}, 1)})
                 t.params.push_back(p);
-            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}};
+            // De-ess (REQ-aether-19) — 34 … 41
+            for (const auto &p : {choice("deess.on", "On", {"off", "on"}, 1), num("deess.amount", "Amount", "", 0, 1, 0.6),
+                                  num("deess.frequency", "Frequency", "Hz", 3000, 12000, 7000, true), num("deess.threshold", "Threshold", "dB", -60, 0, -28),
+                                  num("deess.range", "Range", "dB", 0, 24, 8), choice("deess.band", "Band", {"split", "wide"}, 0),
+                                  choice("deess.listen", "Listen", {"off", "on"}, 0), num("deess.lookahead", "Look-ahead", "ms", 0, 5, 2)})
+                t.params.push_back(p);
+            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}};
             t.readings = {{"gate.level", "Gate level", "dB"}, {"gate.gain", "Gate gain", "dB"},
-                          {"tune.pitch", "Sung note", "MIDI"}, {"tune.target", "Aimed note", "MIDI"}, {"tune.confidence", "Pitch confidence", ""}};
+                          {"tune.pitch", "Sung note", "MIDI"}, {"tune.target", "Aimed note", "MIDI"}, {"tune.confidence", "Pitch confidence", ""},
+                          {"deess.level", "Sibilance level", "dB"}, {"deess.reduction", "Sibilance reduction", "dB"}};
             t.create = [](const DeviceType &self) -> std::unique_ptr<Device> { return std::make_unique<AetherDevice>(self); };
             return t;
         }

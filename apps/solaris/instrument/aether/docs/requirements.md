@@ -6,7 +6,8 @@ Source: user request, 2026-12-21 — *"now make me Arstro Aether / this will be 
 
 **State: building, one module at a time** (skill `arstro.solaris.aether.continue` holds what is left). Built: the
 foundation and the **Gate** (REQ-aether-15…17, 2026-12-21; accepted by the user the same day: *"ok, next implement tune"*)
-and **Tune** (REQ-aether-18, 2026-12-21) — awaiting the user's check. The face is the Rack of
+**Tune** (REQ-aether-18, 2026-12-21; accepted 2026-12-22: *"continue implement Aether"*) and **De-ess** (REQ-aether-19,
+2026-12-22) — awaiting the user's check. The face is the Rack of
 [`design-options-4.html`](design-options-4.html); rounds 1–3 ([`design-options.html`](design-options.html),
 [`design-options-3.html`](design-options-3.html)) are history. REQ-aether-1…14 are the design; a line is "as built" only
 where it says so.
@@ -126,3 +127,22 @@ then *"implement gate"*. Built, module by module; each waits for the user's word
     Retune speed BIG, Humanize and Keep vibrato sliders. "Pitch and formant": Transpose, Fine tune medium; Ref A,
     Formant small; Keep formant a switch; Tracking a row, "Full only" in Realtime. No fader (Amount is a knob). The
     tile reads key + scale; so does the bar.
+- **REQ-aether-19** **De-ess** — AS BUILT 2026-12-22 (the user: *"de es"*; *"continue implement Aether"*). Sound:
+  `dsp/DeEss` (math AE-3) on the DSP library's `StateVariableFilter`.
+  - **Parameters** (appended, indices 34…41): `deess.on` (on), `deess.amount` (0.6), `deess.frequency` (3…12 kHz, 7),
+    `deess.threshold` (−60…0 dB, −28), `deess.range` (0…24 dB, 8), `deess.band` (split, wide), `deess.listen` (off),
+    `deess.lookahead` (0…5 ms, 2 — Full only). Readings `deess.level`, `deess.reduction`. It adds nothing to either
+    mode's delay.
+  - **Measured** (synthetic sounds; no real voice, not judged by ear). Unit: noise from 6 to 9 kHz at −10 dBFS loses the
+    8 dB range within 1 dB, split and wide, in both modes; 300 Hz just as loud moves under 0.1 dB; a 7 kHz tone loses
+    exactly range × amount; nothing over = the sound bit for bit; the split band's response is AE-3c's curve. End to end through
+    `solaris-cc` (a sung-like tone with noise bursts for "s"; gate and Tune off): at the defaults the "s" falls 4.4 dB and
+    the vowels 0.00; amount 1 with range 12: 9.9 dB; its first 5–15 ms fall 6.7 of 7.1 dB in Full (amount 1, range 8);
+    off = the dry render, sample for sample.
+  - **Known limits.** The threshold is a fixed level, so a quieter singer needs it lower. `split` reaches a deep
+    range only near its frequency.
+  - **Face** (`LAY.deess`): picture — an example voice's spectrum (pale) and what is left of it (the hue): the cut is the
+    engine's own curve, as deep as the device takes away while the song plays, as deep as it may go when it does not; the band
+    listened to shaded; beside it, ADDED to the page, the band's level against the threshold. "Where": Frequency BIG,
+    Band a row of two. "How much": Threshold, Range medium, Look-ahead a slider ("Full only" in Realtime), Listen a
+    switch. Amount the fader. The tile reads the frequency.
