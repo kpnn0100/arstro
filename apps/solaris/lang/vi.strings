@@ -934,6 +934,17 @@
 "14th" = "q.14";
 "2 octaves" = "2 quãng 8";
 "Timing" = "Lệch nhịp";
+"Echoes in the song's time" = "Tiếng vọng theo nhịp bài";
+"Repeats" = "Lặp lại";
+"Tempo sync" = "Theo nhịp bài";
+"Free time" = "Thời gian tự do";
+"Feedback" = "Hồi tiếp";
+"Ping-pong" = "Trái phải";
+"Duck" = "Nhường giọng";
+"A room around it" = "Một căn phòng quanh giọng";
+"Space" = "Không gian";
+"Left" = "Trái";
+"Right" = "Phải";
 "Delay time" = "Độ trễ";
 "Body" = "Độ dày";
 "Presence" = "Độ rõ";

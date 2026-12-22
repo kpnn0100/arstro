@@ -11,8 +11,9 @@ foundation and the **Gate** (REQ-aether-15…17, 2026-12-21; accepted by the use
 2026-12-22; accepted the same day: *"continue implement compression Aether"*) **Compress** (REQ-aether-21, 2026-12-22;
 accepted the same day: *"continue implement warmth Aether"*) **Warmth** (REQ-aether-22,
 2026-12-22; accepted the same day: *"continue implement chorus Aether"*) **Chorus** (REQ-aether-23, 2026-12-22;
-accepted the same day: *"continue implement Harmony Aether"*) and **Harmony** (REQ-aether-24, 2026-12-22) — awaiting the
-user's check. The face is the Rack of
+accepted the same day: *"continue implement Harmony Aether"*) **Harmony** (REQ-aether-24, 2026-12-22; accepted
+the same day: *"continue implement both delay and reverb Aether"*), **Delay** and **Reverb** (REQ-aether-25, -26, 2026-12-22) —
+awaiting the user's check. The face is the Rack of
 [`design-options-4.html`](design-options-4.html); rounds 1–3 ([`design-options.html`](design-options.html),
 [`design-options-3.html`](design-options-3.html)) are history. REQ-aether-1…14 are the design; a line is "as built" only
 where it says so.
@@ -225,9 +226,29 @@ then *"implement gate"*. Built, module by module; each waits for the user's word
     below, an octave and doubled, both modes: 0.04 cents off at most; the whole chain with Tune off (integration) and on (below). Behind the singer: 10 ms in Realtime, 0 in Full (14 with
     the budget all but spent). Level and pan as set. A vibrato of 80 cents: 7 left at humanize 0, all of it at 100 %. Changed
     while singing: no click. End to end at the defaults +0.3 dB; off = the dry render, sample for sample. 4 … 6 % of a core.
-  - **Decided here.** Off until asked for (as the page has it). `muted` beside `off`, so a silent voice stays in the list. Two
+  - **Decided here.** Off until asked for (the page draws every module on; this is Claude's decision). `muted` beside `off`, so a silent voice stays in the list. Two
     octaves is the furthest.
   - **Face** (`LAY.harmony`): the picture (the voice white, each other above or below it where it stands) over the shared controls, small;
     eight places: a voice's row — dot, interval ◀ ▶ (or dragged), level, pan, detune, × — or "+ Add voice". Adding turns
     Harmony on; × moves the later ones up; each ONE edit. The page's drop-down is the stepper; its second "+ Add voice"
     button at the top is left out (every free place is one).
+- **REQ-aether-25** **Delay**, a send — AS BUILT 2026-12-22 (*"continue implement both delay and reverb Aether"*). Sound: `dsp/Echo` (AE-9).
+  - **Parameters** (appended, 127…137): `delay.on` (off), `delay.send` (0…1, 0.35), `delay.sync` (on), `delay.note` (1/16, 1/8, 1/8 dot,
+    1/4, 1/4 dot, 1/2; 1/8 dot), `delay.time` (20…2000 ms, 375), `delay.feedback` (0…95 %, 45), `delay.pingpong` (on), `delay.width`
+    (0…100 %, 80), `delay.lowcut` (20…1000 Hz, 250), `delay.highcut` (1…18 kHz, 6k), `delay.duck` (0…24 dB, 6). The tempo is the song's
+    (`Device::setTransport`), the host's in the plugin.
+  - **Measured** (clicks and tones; not judged by ear): every note at 97, 120 and 174 bpm to the sample; six echoes within 0.001 dB of the
+    feedback; ping-pong a side each; duck as set; off bit-exact; every change while it sounds without a click. 0.4 % of a core.
+  - **Face** (`LAY.delay`): the voice white, its echoes as late and as loud as they are, over a bar of four (two seconds when free),
+    left over the line and right under it; the notes in two rows of three; the time that does not count is dimmed. Dragging Free time turns
+    Tempo sync off, clicking a note turns it on, each in the same edit.
+- **REQ-aether-26** **Reverb**, a send — AS BUILT 2026-12-22 (the same words). Sound: `dsp/Room` over Entangle's network (AE-10).
+  - **Parameters** (appended, 138…148): `reverb.on` (off), `reverb.send` (0…1, 0.5), `reverb.type` (plate, room, hall, chamber),
+    `reverb.size` (0…100 %, 55), `reverb.decay` (0.2…10 s, 2.2), `reverb.predelay` (0…200 ms, 30), `reverb.lowcut` (20…1000 Hz, 220),
+    `reverb.highcut` (1…18 kHz, 8k), `reverb.width` (0…100 %, 100), `reverb.duck` (0…24 dB, 3), `reverb.quality` (normal, high; high; Full).
+  - **Measured** (noise and tones; not judged by ear): 1.5 s asked, 1.44…1.58 s rung by the four types, normal and high; the
+    pre-delay to the sample; duck as set; off bit-exact; changes while it sounds without a click. End to end on the synthetic voice at the defaults
+    17.6 dB under the voice. 2.3 % of a core, 4.8 % with `high`.
+  - **Face** (`LAY.reverb`): the voice white, then the tail dying as long as it rings, its highs sooner, over five seconds.
+- **Decided for both** (Claude's; the user to say): they hear the harmonies and the chorus, not each other; the duck listens to the voice alone;
+  the Send is on the way in, so a word can be thrown; off until asked for (the page draws them on), so a song made before them is as it was.

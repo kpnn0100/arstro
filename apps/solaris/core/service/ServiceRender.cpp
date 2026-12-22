@@ -6,7 +6,7 @@
 // that rate (its devices built at it, its samples decoded at it — no resampler); --normalize gains
 // every file alike to a loudness, held under --ceiling dBTP; integer depths are TPDF-dithered (the
 // DSP library's Dither, seeded per file). The tail runs past the song's end until the master falls below −90 dBFS
-// for a whole block, or 10 s. The render starts at its first beat EXACTLY (R-MIX-17): the engine's
+// for a whole block and stays there 6 s (a late echo comes back; the file still ends at that block), or 10 s. The render starts at its first beat EXACTLY (R-MIX-17): the engine's
 // output lags the song by its latency (a master limiter's lookahead), so that many samples more are
 // rendered at the end and dropped at the start — a stem by its own strip's latency.
 #include "Compile.h"
@@ -219,6 +219,8 @@ namespace solaris
         const long long end = to >= 0 ? beatsToSamples(rated, to) : std::max(start, cr.graph.end);
         const long long tailCap = to >= 0 ? 0 : 10LL * rate; // an explicit --to is exact: no tail
         const float floor = (float)std::pow(10.0, -90.0 / 20.0);
+        const long long wait = 6LL * rate; // the longest a delay keeps quiet between two echoes (Aether's Echo::kMostMs)
+        long long quiet = -1;               // where the master went quiet past the end; -1: it sounds
 
         eng.seek(start);
         const long long lag = eng.outputLatency(); // R-MIX-17: rendered past the end, trimmed from the start
@@ -266,8 +268,13 @@ namespace solaris
             pos += n;
             if (pos <= endLate) tell("render", 0.9 * (double)(pos - start) / (double)std::max(1LL, endLate - start));
             else tell("render", 0.9 + 0.02 * std::min(1.0, (double)(pos - endLate) / (double)std::max(1LL, tailCap)));
-            // (R-RENDER-3) past the end: stop at the first block the master spends below −90 dBFS
-            if (!inSong && eng.masterMeter().peak[0] < floor && eng.masterMeter().peak[1] < floor) break;
+            // (R-RENDER-3) past the end: the file stops at the first block the master spends below −90 dBFS, once nothing came after it
+            if (!inSong)
+            {
+                if (eng.masterMeter().peak[0] >= floor || eng.masterMeter().peak[1] >= floor) quiet = -1;
+                else if (quiet < 0) quiet = pos;
+                if (quiet >= 0 && pos - quiet >= wait) break;
+            }
         }
         // R-VST-6: a plugin that was not playing is in the file as silence (an instrument) or dry (an effect) — said
         for (const auto &pl : plugins)
@@ -275,7 +282,7 @@ namespace solaris
                 emit(Event(Event::Kind::Info).with("text", "render: " + pl.first + " (" + pl.second->type.label + ") was offline — " + pl.second->why() +
                                                                (pl.second->instrument ? "; it is silent in the file" : "; its input passes dry in the file")));
         // R-MIX-17: each file from the song's `start` — the master and the ports `lag` late, a stem its strip's
-        const size_t len = master[0].size() - (size_t)lag;
+        const size_t len = (size_t)((quiet >= 0 ? quiet : pos) - start - lag);
         auto trim = [len](std::vector<float> &ch, long long late) {
             std::vector<float> t(len, 0.0f);
             for (size_t i = 0; i < len && (size_t)late + i < ch.size(); ++i) t[i] = ch[(size_t)late + i];

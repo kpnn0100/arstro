@@ -35,6 +35,13 @@ Windows through winmm (R-MIDI-2 amended), in the window and both command-line to
 (`solaris_midi_bytes`). Audio in on Windows checked: already whole (WASAPI capture, device list, 2026-12-13). `[!]`
 cross-built with mingw only — neither MIDI nor audio has run on a real Windows machine.
 
+**2026-12-22 (Aether, items 9 and 10 of 12: Delay and Reverb).** `[x]` Harmony accepted by the user ("continue implement both
+delay and reverb Aether" — two items in one run at their word). `[x]` Delay (REQ-aether-25): `dsp/Echo`, in the song's time or free, 11
+parameters. `[x]` Reverb (REQ-aether-26): `dsp/Room` over Entangle's network, four types, 11 parameters. `[x]` found on the way: an export ended at
+the first silence after the song, so a slow echo's return was lost — R-RENDER-3 amended, the file waits 6 s and still ends where the sound does; songs
+without such echoes keep their bytes. `[!]` unheard and unseen by the user; no real voice. NEXT for Aether is the user's word on both, then
+Output (a limiter block in the DSP library first) — `arstro.solaris.aether.continue`.
+
 **2026-12-22 (Aether, item 8 of 12: Harmony).** `[x]` Chorus accepted by the user ("continue implement Harmony Aether"). `[x]`
 Harmony (REQ-aether-24): `dsp/Harmony`, up to eight voices at intervals of Tune's key and scale, 48 parameters, a list on the
 Rack to add, mute and remove them; measured end to end. `[x]` the ear taken out of Tune into `dsp/Ear`, Tune's sound the

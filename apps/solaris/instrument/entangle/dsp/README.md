@@ -28,7 +28,7 @@ its parts are the library's.
 (E10) RT60(f) = mean over the lines of 60 · L_i/fs / −(20·log10 G_i + |S_low,i(f)|dB + |S_high,i(f)|dB)
       — from the loops' own filters, so the face draws what is heard                               (`rt60At`)
 (E11) wet_L = early_L + 0.35 · Σ_{i even} f_i,  wet_R = early_R + 0.35 · Σ_{i odd} f_i   (0.35 empirical: the tail's
-      level against the early reflections)
+      level against the early reflections; early_L, early_R × `early`, 1 but for Aether's Reverb)
 (E12) M = (wet_L + wet_R)/2, S = (wet_L − wet_R)/2 · width;  then a Butterworth high-pass at low cut and low-pass at
       high cut (12 dB/oct) on M + S and M − S;  out = dry · in + wet · that
 ```

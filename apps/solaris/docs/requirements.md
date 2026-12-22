@@ -275,7 +275,8 @@ the model) — `--count N` makes N, end to end, one edit (DR-SVC-8); `clip uniqu
 compile → build the engine → one pass capturing the master bus (the mixdown, `--out`), any `--stems` (strips'
 post-fader outputs, `<out>.<ch>.<ext>`; `all` = every strip) and with `--ports` every output port
 (`<out>.<port>.<ext>`); `--from`/`--to` in beats (an explicit `--to` is exact). With no `--to` the tail runs past the
-song's end until the first block the master spends below −90 dBFS, capped at 10 s. Every file starts at `--from`
+song's end until the first block the master spends below −90 dBFS with nothing over it for 6 s after (a slow echo's silence;
+those seconds are not in the file), capped at 10 s. Every file starts at `--from`
 EXACTLY (R-MIX-17): the engine's `outputLatency()` more is rendered at the end and dropped at the start — the
 mixdown and the ports by it, a stem by its own strip's latency (`trim`). The format, rate, depth, dither and
 loudness are DR-EXPORT-1's. The host writes the files (`writeWav`, `host/AudioFiles.cpp:117`; `writeAudio`, `:160`)
@@ -5099,10 +5100,11 @@ case not folded). The GTK signal itself has not been exercised by a real drag (`
 `instrument/aether/device/AetherDevice.cpp` (`instrument::aether()`): `mode`, the gate's eight, then Tune's 25
 (`tune.on` … `tune.tracking`), then De-ess's 8 (`deess.on` … `deess.lookahead`), the EQ's 11 (`eq.on` …
 `eq.linear`), Compress's 11 (`comp.on` … `comp.lookahead`), Warmth's 7
-(`warm.on` … `warm.oversampling`), Chorus's 8 (`chorus.on` … `chorus.lowcut`), Harmony's 48 (`harmony.on` … `harmony.v8.detune`); readings `gate.level`, `gate.gain`, `tune.pitch`, `tune.target`, `tune.confidence`,
+(`warm.on` … `warm.oversampling`), Chorus's 8 (`chorus.on` … `chorus.lowcut`), Harmony's 48 (`harmony.on` … `harmony.v8.detune`), Delay's 11 (`delay.on` … `delay.duck`), Reverb's 11 (`reverb.on` … `reverb.quality`); readings `gate.level`, `gate.gain`, `tune.pitch`, `tune.target`, `tune.confidence`,
 `deess.level`, `deess.reduction`; `latency()` = `Aether::latency()` — `kRealtimeBudgetMs` (10 ms) in Realtime, `kFullBudgetMs` (120 ms) in Full
 (`dsp/Aether.cpp` `setParams`: the pad is the budget less the gate's look-ahead, Tune's delay, De-ess's look-ahead, the EQ's kernel, Compress's look-ahead and Warmth's oversampling).
-Harmony: `dsp/Harmony.cpp` (AE-8a…f), fed from before the pad, its ear `dsp/Ear.cpp` (Tune's too). Chorus: `dsp/Chorus.cpp` (AE-7a…e), added to the voice after the pad. Warmth: `dsp/Warmth.cpp` (AE-6a…e) in the library's `Oversampler` (REQ-resample-4). Compress:
+Delay: `dsp/Echo.cpp` (AE-9a…f), its tempo by `AetherDevice::setTransport`. Reverb: `dsp/Room.cpp` (AE-10a…d) over
+Entangle. Both hear the bus after Harmony, not each other. Harmony: `dsp/Harmony.cpp` (AE-8a…f), fed from before the pad, its ear `dsp/Ear.cpp` (Tune's too). Chorus: `dsp/Chorus.cpp` (AE-7a…e), added to the voice after the pad. Warmth: `dsp/Warmth.cpp` (AE-6a…e) in the library's `Oversampler` (REQ-resample-4). Compress:
 `dsp/Compress.cpp` (AE-5a…f) over `Venturi`; readings `comp.level`, `comp.reduction`. The EQ: `dsp/Eq.cpp`
 (AE-4a…d) over two `Prism`s. De-ess: `dsp/DeEss.cpp`
 (AE-3a…d); seen end to end — at the defaults an "s" falls 4.4 dB, the vowels 0.00, off is the dry render. Tune: `dsp/Tune.cpp`
@@ -5110,7 +5112,7 @@ Harmony: `dsp/Harmony.cpp` (AE-8a…f), fed from before the pad, its ear `dsp/Ea
 440.00 Hz in both modes, C♯+20 ct goes to D in C major, Tune off is the dry render sample for sample. The gate: `dsp/Gate.cpp` (AE-1a…d).
 A `set dv.mode=…` changes the latency and Solaris re-plans its compensation (`core/service/ServiceTransport.cpp`,
 R-MIX-17) — seen end to end: a voice-like file rendered in Realtime and in Full is identical inside a phrase, and
-the gaps fall 13 dB at the defaults with the threshold at −35. Tests: `instrument_aether` (thirty-five; Harmony's four: the scale's steps,
+the gaps fall 13 dB at the defaults with the threshold at −35. Tests: `instrument_aether` (thirty-nine; Delay's two and Reverb's two: time, repeats, ring, pre-delay, duck, throws, no clicks; Harmony's four: the scale's steps,
 its notes, level place and time, off bit-exact and joined; Chorus's three: its swing and pitch limit,
 places, level and low cut, off bit-exact and joined; Warmth's five: colour and level,
 folding back, dry and shaped together, tone, off bit-exact and joined; Compress's five: the curve, makeup and mix, its times
@@ -5135,7 +5137,7 @@ draws `Eq::responseDb` (`eqCurveDb`); a fader whose range crosses 0 is filled fr
 `Compress::curveDb` (`compCurveDb`), a dot at the level heard and a bar of the reduction, both followed.
 Warmth's draws `Warmth::curve` (`warmCurve`), scaled to its frame.
 Chorus's draws `Chorus::delayMs` (`chorusDelayMs`) and `Chorus::place`.
-Harmony's list: `placeRect`, `voicePart`, `addVoice`, `removeVoice`, `paintVoice` — a place fades between free and taken. Values through eased
+Harmony's list: `placeRect`, `voicePart`, `addVoice`, `removeVoice`, `paintVoice` — a place fades between free and taken. Delay's and Reverb's pictures: `echoAt`, `tailAt`; the unused time dimmed by `timeLit`. Values through eased
 copies (`mShown`), the mode's highlight and the on/off eased (`modeAt`, `powerLit`), a Full-only control at
 `fullOnlyLit()`; a drag's edits queue and `flush()` from `advance` every 33 ms and on release, where the eased copy is
 SET to the hand's value. The gate's picture keeps 60 readings, one every 50 ms; a stopped song's reading (exactly 0)

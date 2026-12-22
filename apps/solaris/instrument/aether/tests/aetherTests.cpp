@@ -1,4 +1,4 @@
-// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess, (AE-4) EQ, (AE-5) Compress, (AE-6) Warmth, (AE-7) Chorus, (AE-8) Harmony.
+// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess, (AE-4) EQ, (AE-5) Compress, (AE-6) Warmth, (AE-7) Chorus, (AE-8) Harmony, (AE-9) Delay, (AE-10) Reverb.
 #include "MiniTest.h"
 #include "synth_dsp.h"
 #include "device/Device.h"
@@ -227,6 +227,18 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
             p.warm.type = i / 4800 % 3;
             p.warm.oversampling = i / 9600 % 3;
             p.warm.driveDb = i / 4800 % 13;
+            p.delay.on = i / 4800 % 4 != 1;
+            p.delay.sync = i / 4800 % 3 != 0;
+            p.delay.note = i / 4800 % 6;
+            p.delay.ms = 20.0 + 90.0 * (i / 4800 % 9);
+            p.delay.feedback = 0.95;
+            p.delay.pingpong = i / 9600 % 2 == 0;
+            p.reverb.on = i / 4800 % 7 != 3;
+            p.reverb.type = i / 4800 % 4;
+            p.reverb.size = i / 4800 % 5 / 4.0;
+            p.reverb.high = i / 4800 % 3 != 1;
+            p.reverb.predelayMs = 40.0 * (i / 4800 % 6);
+            a.setBeat(18000.0 + 500.0 * (i / 4800 % 8));
             p.harmony.on = i / 4800 % 5 != 2;
             p.harmony.timingMs = 6.0 * (i / 4800 % 11);
             for (int k = 0; k < 8; ++k) { p.harmony.voice[(size_t)k].state = (i / 4800 + k) % 3; p.harmony.voice[(size_t)k].interval = (i / 4800 * 5 + 7 * k) % 29 - 14; }
@@ -234,7 +246,7 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
         }
         Sample l = 0.9 * std::sin(i * 0.05) * (i / 2400 % 2), r = l;
         a.process(l, r);
-        finite = finite && std::isfinite(l) && std::isfinite(r) && std::fabs(l) < 4.0; // a hard-cut 382 Hz tone rings through a steep 400 Hz low cut
+        finite = finite && std::isfinite(l) && std::isfinite(r) && std::fabs(l) < 8.0; // echoes at 95 % pile up; a hard-cut 382 Hz tone rings through a steep 400 Hz low cut
     }
     gCounting = false;
     CHECK(finite && gAllocs.load() == 0);
@@ -1387,6 +1399,277 @@ TEST(Aether_harmony_off_adds_nothing_and_joins_without_a_click)
     CHECK(changed < 2.2 * calm);
 }
 
+namespace
+{
+    using arstro::aether::Duck;
+    using arstro::aether::Echo;
+    using arstro::aether::Room;
+    using Sides = std::pair<std::vector<double>, std::vector<double>>;
+    /** What a send adds, side by side. `singing`: how much the voice is taken to sing. */
+    template <class S> Sides added(S &s, const std::vector<double> &l, const std::vector<double> &r, double singing = 0.0)
+    {
+        Sides y{std::vector<double>(l.size()), std::vector<double>(l.size())};
+        for (size_t i = 0; i < l.size(); ++i)
+        {
+            Sample a = 0.0, b = 0.0;
+            s.process(l[i], r[i], singing, a, b);
+            y.first[i] = a; y.second[i] = b;
+        }
+        return y;
+    }
+    int firstHeard(const std::vector<double> &x, int from = 0)
+    {
+        for (size_t i = (size_t)from; i < x.size(); ++i)
+            if (std::fabs(x[i]) > 1e-12) return (int)i;
+        return -1;
+    }
+    double rms(const std::vector<double> &x, int from, int n) { double s = 0.0; for (int i = from; i < from + n; ++i) s += x[(size_t)i] * x[(size_t)i]; return std::sqrt(s / n); }
+    /** A 1 kHz burst of 50 ms, then nothing. */
+    std::vector<double> burst(int n)
+    {
+        std::vector<double> x((size_t)n, 0.0);
+        for (int i = 0; i < 2400 && i < n; ++i) x[(size_t)i] = 0.5 * std::sin(2.0 * M_PI * i / 48.0) * std::sin(M_PI * i / 2400.0);
+        return x;
+    }
+    double corner(const std::vector<double> &x, int from) { double m = 0.0; for (size_t i = (size_t)from + 2; i < x.size(); ++i) m = std::max(m, std::fabs(x[i] - 2.0 * x[i - 1] + x[i - 2])); return m; }
+}
+
+// REQ-aether-25 (AE-9a, b, c): an echo is a note long at the song's tempo, to the sample; each is `feedback` of the last; they cross
+TEST(Aether_delay_is_in_time_and_repeats_as_it_says)
+{
+    configure48();
+    std::vector<double> click(200000, 0.0);
+    click[0] = 1.0;
+    for (double bpm : {97.0, 120.0, 174.0})
+        for (int note = 0; note < Echo::kNotes; ++note)
+        {
+            Echo e;
+            Echo::Params p;
+            p.on = true; p.note = note; p.width = 1.0;
+            e.setParams(p);
+            e.setBeat(48000.0 * 60.0 / bpm);
+            const int late = (int)std::llround(48000.0 * 60.0 / bpm * Echo::beats(note));
+            const auto y = added(e, click, click);
+            CHECK(firstHeard(y.first) == late && firstHeard(y.second) == 2 * late); // the first at the left, the second at the right
+        }
+    Echo free;
+    Echo::Params p;
+    p.on = true; p.sync = false; p.ms = 333.0; p.pingpong = false;
+    free.setParams(p);
+    CHECK(firstHeard(added(free, click, click).first) == 15984);
+    Echo slow; // 1/2 at 15 a minute is 8 s: halved, still on the beat
+    p.sync = true; p.note = 5;
+    slow.setParams(p);
+    slow.setBeat(192000.0);
+    CHECK(slow.late() == 192000);
+    double worst = 0.0;
+    for (bool cross : {true, false})
+    {
+        Echo e;
+        p = {};
+        p.on = true; p.send = 1.0; p.sync = false; p.ms = 200.0; p.feedback = 0.6; p.pingpong = cross; p.width = 1.0; p.lowCutHz = 20.0; p.highCutHz = 18000.0;
+        e.setParams(p);
+        const auto x = burst(80000);
+        const auto y = added(e, x, x);
+        for (int k = 1; k <= 6; ++k)
+        {
+            const auto &here = cross && k % 2 == 0 ? y.second : y.first, &there = cross && k % 2 == 0 ? y.first : y.second;
+            const double want = std::pow(0.6, k - 1) * rms(x, 0, 4800);
+            worst = std::max(worst, std::fabs(db(rms(here, 9600 * k, 4800) / want)));
+            CHECK(cross ? rms(there, 9600 * k, 4800) < 1e-3 * want : std::fabs(db(rms(there, 9600 * k, 4800) / want)) < 0.1);
+        }
+    }
+    std::printf("    six echoes at 60 %%: %.3f dB off at most\n", worst);
+    CHECK(worst < 0.1);
+    // the cuts are in the loop: a tone at the high cut loses 3 dB a repeat more
+    Echo dull;
+    p = {};
+    p.on = true; p.send = 1.0; p.sync = false; p.ms = 200.0; p.feedback = 0.5; p.pingpong = false; p.highCutHz = 1000.0; p.lowCutHz = 20.0;
+    dull.setParams(p);
+    const auto x = burst(80000);
+    const auto y = added(dull, x, x).first;
+    const double third = db(rms(y, 28800, 4800) / rms(y, 19200, 4800));
+    CHECK(std::fabs(third - (-6.02 - 3.01)) < 0.3);
+}
+
+// (AE-9d, e, f): width, the duck, a throw, off, and every change while it sounds
+TEST(Aether_delay_ducks_throws_and_joins_without_a_click)
+{
+    configure48();
+    // the listener: a voice at −20 dBFS is singing, −60 is not
+    for (double level : {-20.0, -60.0})
+    {
+        Duck d;
+        d.setRate(48000.0);
+        double at = 0.0;
+        for (int i = 0; i < 48000; ++i) { const double v = std::pow(10.0, level / 20.0) * std::sin(i * 0.03); at = d.process(v, v); }
+        CHECK(level > -40.0 ? at > 0.999 : at == 0.0);
+    }
+    Echo::Params p;
+    p.on = true; p.duckDb = 12.0;
+    const auto x = sung(220.0, 96000);
+    Echo a, b;
+    a.setParams(p); b.setParams(p);
+    const auto apart = added(a, x, x, 0.0), over = added(b, x, x, 1.0);
+    CHECK(std::fabs(db(rms(over.first, 48000, 48000) / rms(apart.first, 48000, 48000)) + 12.0) < 0.01);
+    p.width = 0.0;
+    Echo m;
+    m.setParams(p);
+    const auto mono = added(m, x, x);
+    bool same = true;
+    for (size_t i = 0; i < x.size(); ++i) same = same && mono.first[i] == mono.second[i];
+    CHECK(same);
+    // off: nothing at all; a throw: the send brought down after a word, the word goes on repeating — and nothing after it
+    p = {};
+    Echo off;
+    off.setParams(p);
+    CHECK(firstHeard(added(off, x, x).first) == -1);
+    p.on = true; p.sync = false; p.ms = 250.0; p.send = 1.0; p.pingpong = false;
+    Echo t;
+    t.setParams(p);
+    auto word = burst(12000);
+    const auto thrown = added(t, word, word);
+    p.send = 0.0;
+    t.setParams(p);
+    const auto after = added(t, std::vector<double>(48000, 0.0), std::vector<double>(48000, 0.0));
+    CHECK(rms(after.first, 0, 2400) > 0.1 && rms(after.first, 12000, 2400) > 0.05);
+    CHECK(rms(added(t, x, x).first, 72000, 24000) < 1e-3);
+    // changed while it sounds
+    auto roughest = [&](bool change) {
+        Echo e;
+        Echo::Params q;
+        q.on = true; q.send = 1.0; q.sync = false; q.feedback = 0.7; q.ms = 400.0;
+        e.setBeat(12800.0); // every time a whole number of the tone's periods: echoes only ever add up, so a corner is a click
+        std::vector<double> all;
+        for (int k = 0; k < 24; ++k)
+        {
+            if (change)
+            {
+                q.ms = k == 2 ? 100.0 : 400.0; q.pingpong = k != 4; q.on = k != 6; q.feedback = k == 8 ? 0.0 : 0.7; q.width = k == 9 ? 0.0 : 0.8;
+                q.highCutHz = k == 10 ? 1500.0 : 6000.0; q.duckDb = k == 11 ? 20.0 : 6.0; q.sync = k == 12;
+            }
+            e.setParams(q);
+            const std::vector<double> part(sung(220.0, 12000));
+            const auto y = added(e, part, part, 0.5).first; // 12000 = 55 periods: the parts join
+            all.insert(all.end(), y.begin(), y.end());
+        }
+        return corner(all, 24000);
+    };
+    const double calm = roughest(false), changed = roughest(true);
+    std::printf("    changed while it sounds: the sharpest corner %.2f times an undisturbed one's\n", changed / calm);
+    CHECK(changed < 1.6 * calm);
+}
+
+// REQ-aether-26 (AE-10a, b, d): it rings as long as Decay says, whatever the type; the pre-delay to the sample; its level
+TEST(Aether_reverb_rings_as_long_as_it_says)
+{
+    configure48();
+    for (int type = 0; type < Room::kTypes; ++type)
+        for (bool high : {false, true})
+        {
+            Room r;
+            Room::Params p;
+            p.on = true; p.send = 1.0; p.type = type; p.decayS = 1.5; p.predelayMs = 0.0; p.lowCutHz = 20.0; p.highCutHz = 18000.0;
+            r.setParams(p, high);
+            std::vector<double> x(96000, 0.0);
+            unsigned s = 11;
+            for (int i = 0; i < 24000; ++i) { s = s * 1664525u + 1013904223u; x[(size_t)i] = 0.3 * ((double)s / 2147483648.0 - 1.0); }
+            auto y = added(r, x, x).first;
+            StateVariableFilter band{StateVariableFilter::BandPass, 1000.0, 0.8}; // the middle, where Decay is meant
+            for (double &v : y) v = band.tick(v, 0, 1000.0);
+            // Schroeder: the energy still to come, −5 … −25 dB of it, times three
+            std::vector<double> left(y.size() + 1, 0.0);
+            for (size_t i = y.size(); i-- > 0;) left[i] = left[i + 1] + y[i] * y[i];
+            const double from = left[24000];
+            int t5 = 0, t25 = 0;
+            for (int i = 24000; i < 96000; ++i)
+            {
+                const double d = 10.0 * std::log10(left[(size_t)i] / from + 1e-30);
+                if (!t5 && d < -5.0) t5 = i;
+                if (!t25 && d < -25.0) t25 = i;
+            }
+            const double rt = 3.0 * (t25 - t5) / 48000.0, want = Room::rt60At(p, 1000.0, 48000.0);
+            std::printf("    type %d%s: rings %.2f s, %.2f asked, %.2f by its filters\n", type, high ? ", high" : "", rt, p.decayS, want);
+            CHECK(std::fabs(rt / p.decayS - 1.0) < 0.15);
+        }
+    std::vector<double> click(12000, 0.0);
+    click[0] = 1.0;
+    int at[2];
+    for (int k = 0; k < 2; ++k)
+    {
+        Room r;
+        Room::Params p;
+        p.on = true; p.predelayMs = k ? 120.0 : 0.0;
+        r.setParams(p, false);
+        at[k] = firstHeard(added(r, click, click).first);
+    }
+    CHECK(at[1] - at[0] == 5760);
+}
+
+// (AE-10c): the duck, the width, off, a throw, and every change while it sounds; the chain's two echoes are the sum of each alone
+TEST(Aether_reverb_ducks_throws_and_joins_without_a_click)
+{
+    configure48();
+    const auto x = sung(220.0, 96000);
+    Room::Params p;
+    p.on = true; p.duckDb = 9.0;
+    Room a, b, m, off;
+    a.setParams(p, false); b.setParams(p, false);
+    CHECK(std::fabs(db(rms(added(b, x, x, 1.0).first, 48000, 48000) / rms(added(a, x, x, 0.0).first, 48000, 48000)) + 9.0) < 0.01);
+    p.width = 0.0;
+    m.setParams(p, true);
+    const auto mono = added(m, x, x);
+    bool same = true;
+    for (size_t i = 0; i < x.size(); ++i) same = same && mono.first[i] == mono.second[i];
+    CHECK(same);
+    p.on = false;
+    off.setParams(p, true);
+    CHECK(firstHeard(added(off, x, x).first) == -1);
+    auto roughest = [&](bool change) {
+        Room r;
+        Room::Params q;
+        q.on = true; q.send = 1.0;
+        std::vector<double> all;
+        for (int k = 0; k < 16; ++k)
+        {
+            if (change)
+            {
+                q.type = k == 3 ? Room::Hall : k == 4 ? Room::Small : Room::Plate; q.size = k == 5 ? 1.0 : 0.55; q.decayS = k == 6 ? 0.5 : 2.2; q.predelayMs = k == 7 ? 150.0 : 30.0;
+                q.on = k != 9; q.width = k == 11 ? 0.0 : 1.0; q.highCutHz = k == 12 ? 2000.0 : 8000.0; q.high = k != 13; q.send = k == 14 ? 0.0 : 1.0;
+            }
+            r.setParams(q, true);
+            const std::vector<double> part(sung(220.0, 12000));
+            const auto y = added(r, part, part, 0.0).first;
+            all.insert(all.end(), y.begin(), y.end());
+        }
+        return corner(all, 24000);
+    };
+    const double calm = roughest(false), changed = roughest(true);
+    std::printf("    changed while it sounds: the sharpest corner %.2f times an undisturbed one's\n", changed / calm);
+    CHECK(changed < 2.2 * calm);
+    // the chain: Delay and Reverb hear the same thing, not each other
+    std::vector<std::vector<double>> out;
+    for (int how = 0; how < 4; ++how)
+    {
+        Aether c;
+        Aether::Params q;
+        q.harmony.on = true;
+        q.delay.on = how & 1;
+        q.reverb.on = how & 2;
+        c.setParams(q);
+        std::vector<double> y;
+        for (int i = 0; i < 48000; ++i) { Sample l = x[(size_t)i], r = l; c.process(l, r); y.push_back(l); }
+        out.push_back(y);
+    }
+    double apart = 0.0, much = 0.0;
+    for (size_t i = 0; i < out[0].size(); ++i)
+    {
+        apart = std::max(apart, std::fabs(out[3][i] - out[1][i] - out[2][i] + out[0][i]));
+        much = std::max(much, std::fabs(out[3][i] - out[0][i]));
+    }
+    CHECK(apart < 1e-12 && much > 0.01);
+}
+
 TEST(Aether_as_a_device)
 {
     configure48();
@@ -1421,6 +1704,24 @@ TEST(Aether_as_a_device)
     for (int i = 0; i < 8; ++i) CHECK(t->params[(size_t)(79 + i)].name == harmony[i]);
     for (int i = 0; i < 40; ++i) CHECK(t->params[(size_t)(87 + i)].name == "harmony.v" + std::to_string(i / 5 + 1) + "." + of[i % 5]);
     CHECK(t->params[79].def == 0.0 && t->params[87].def == 1.0 && t->params[92].def == 1.0 && t->params[97].def == 0.0); // off; two voices ready
+    const char *sends[] = {"delay.on", "delay.send", "delay.sync", "delay.note", "delay.time", "delay.feedback", "delay.pingpong", "delay.width", "delay.lowcut", "delay.highcut", "delay.duck",
+                           "reverb.on", "reverb.send", "reverb.type", "reverb.size", "reverb.decay", "reverb.predelay", "reverb.lowcut", "reverb.highcut", "reverb.width", "reverb.duck", "reverb.quality"};
+    CHECK(t->params.size() >= 149);
+    for (int i = 0; i < 22; ++i) CHECK(t->params[(size_t)(127 + i)].name == sends[i]);
+    CHECK(t->params[127].def == 0.0 && t->params[138].def == 0.0); // off: a song made before them is as it was
+    {
+        // the song's tempo reaches Delay: 1/4 at 150 a minute
+        auto d = DeviceRegistry::create("aether");
+        for (const char *off : {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "warm.on", "chorus.on"}) d->setParam(off, 0.0);
+        d->setParam("delay.on", 1.0);
+        d->setParam("delay.note", 3.0);
+        d->setTransport({0, 19200.0, 0.0});
+        std::vector<Sample> l(24000, 0.0), r(24000, 0.0);
+        l[0] = r[0] = 1.0;
+        Sample *io[2] = {l.data(), r.data()};
+        d->process(io, 2, 24000);
+        CHECK(firstHeard(l) == 480 && firstHeard(l, 481) == 480 + 19200);
+    }
     CHECK(t->readings.size() >= 9 && t->readings[7].name == "comp.level" && t->readings[8].name == "comp.reduction");
     CHECK(t->readings.size() >= 7 && t->readings[5].name == "deess.level" && t->readings[6].name == "deess.reduction");
     CHECK(t->readings.size() >= 5 && t->readings[2].name == "tune.pitch" && t->readings[3].name == "tune.target" && t->readings[4].name == "tune.confidence");
@@ -1438,6 +1739,9 @@ TEST(Aether_as_a_device)
         d->setParam("chorus.voices", full ? 2.0 : 0.0);
         d->setParam("harmony.on", 1.0);
         d->setParam("harmony.v3.on", 1.0);
+        d->setParam("delay.on", 1.0);
+        d->setParam("delay.note", 0.0);
+        d->setParam("reverb.on", 1.0);
         CHECK(d->latency() == (full ? 5760 : 480));
         std::vector<Sample> L(19200), R(19200);
         for (int i = 0; i < 19200; ++i)

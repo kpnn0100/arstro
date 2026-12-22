@@ -3,7 +3,7 @@
  *  (a host stores a parameter by its place — never insert, never reorder). Names `<module>.<control>`; a module's
  *  `on` and `amount` first. The catalog offers it by calling arstro::instrument::aether().
  *
- *  Built so far: the mode, the Gate, Tune, De-ess, EQ, Compress, Warmth and two sends, Chorus and Harmony.
+ *  Built so far: the mode, the Gate, Tune, De-ess, EQ, Compress, Warmth and the sends, Chorus, Harmony, Delay and Reverb.
  */
 #include "device/Device.h"
 #include "device/DeviceKit.h"
@@ -35,6 +35,7 @@ namespace arstro
                 }
             }
             void reset() override { mChain.reset(); }
+            void setTransport(const Transport &t) override { mChain.setBeat(t.samplesPerBeat); } // Delay's notes
             int latency() const override { return mChain.latency(); }
             double reading(int i) const override
             {
@@ -134,6 +135,28 @@ namespace arstro
                 case 84: p.harmony.formantShift = v; break;
                 case 85: p.harmony.lowCutHz = v; break;
                 case 86: p.harmony.width = v / 100.0; break;
+                case 127: p.delay.on = v >= 0.5; break;
+                case 128: p.delay.send = v; break;
+                case 129: p.delay.sync = v >= 0.5; break;
+                case 130: p.delay.note = (int)std::lround(v); break;
+                case 131: p.delay.ms = v; break;
+                case 132: p.delay.feedback = v / 100.0; break;
+                case 133: p.delay.pingpong = v >= 0.5; break;
+                case 134: p.delay.width = v / 100.0; break;
+                case 135: p.delay.lowCutHz = v; break;
+                case 136: p.delay.highCutHz = v; break;
+                case 137: p.delay.duckDb = v; break;
+                case 138: p.reverb.on = v >= 0.5; break;
+                case 139: p.reverb.send = v; break;
+                case 140: p.reverb.type = (int)std::lround(v); break;
+                case 141: p.reverb.size = v / 100.0; break;
+                case 142: p.reverb.decayS = v; break;
+                case 143: p.reverb.predelayMs = v; break;
+                case 144: p.reverb.lowCutHz = v; break;
+                case 145: p.reverb.highCutHz = v; break;
+                case 146: p.reverb.width = v / 100.0; break;
+                case 147: p.reverb.duckDb = v; break;
+                case 148: p.reverb.high = v >= 0.5; break;
                 default:
                     if (i >= 87 && i < 87 + 5 * aether::Harmony::kVoices) // a voice's five
                     {
@@ -167,7 +190,7 @@ namespace arstro
             DeviceType t;
             t.name = "aether"; t.label = "Aether"; t.kind = DeviceKind::Effect;
             t.summary = "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead "
-                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, Chorus, a doubled, wider voice added beside it, and Harmony, up to eight voices at intervals of Tune's key and scale.";
+                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, Chorus, a doubled, wider voice added beside it, Harmony, up to eight voices at intervals of Tune's key and scale, Delay, echoes in the song's time, and Reverb, a plate, a room, a hall or a chamber around it all.";
             t.params = {choice("mode", "Mode", {"realtime", "full"}, 0),
                         // the Gate (REQ-aether-15)
                         choice("gate.on", "On", {"off", "on"}, 1),               num("gate.amount", "Amount", "", 0, 1, 0.6),
@@ -238,7 +261,23 @@ namespace arstro
                 t.params.push_back(num(at + "pan", is + " pan", "", -100, 100, 100.0 * h.pan));
                 t.params.push_back(num(at + "detune", is + " detune", "ct", -50, 50, h.cents));
             }
-            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}, {"comp", "Compress"}, {"warm", "Warmth"}, {"chorus", "Chorus"}, {"harmony", "Harmony"}};
+            // Delay, a send (REQ-aether-25) — 127 … 137
+            for (const auto &p : {choice("delay.on", "On", {"off", "on"}, 0), num("delay.send", "Send", "", 0, 1, 0.35),
+                                  choice("delay.sync", "Tempo sync", {"off", "on"}, 1), choice("delay.note", "Note", {"1/16", "1/8", "1/8 dot", "1/4", "1/4 dot", "1/2"}, 2),
+                                  num("delay.time", "Free time", "ms", 20, 2000, 375, true), num("delay.feedback", "Feedback", "%", 0, 95, 45),
+                                  choice("delay.pingpong", "Ping-pong", {"off", "on"}, 1), num("delay.width", "Width", "%", 0, 100, 80),
+                                  num("delay.lowcut", "Low cut", "Hz", 20, 1000, 250, true), num("delay.highcut", "High cut", "Hz", 1000, 18000, 6000, true),
+                                  num("delay.duck", "Duck", "dB", 0, 24, 6)})
+                t.params.push_back(p);
+            // Reverb, a send (REQ-aether-26) — 138 … 148
+            for (const auto &p : {choice("reverb.on", "On", {"off", "on"}, 0), num("reverb.send", "Send", "", 0, 1, 0.5),
+                                  choice("reverb.type", "Type", {"plate", "room", "hall", "chamber"}, 0), num("reverb.size", "Size", "%", 0, 100, 55),
+                                  num("reverb.decay", "Decay", "s", 0.2, 10, 2.2, true), num("reverb.predelay", "Pre-delay", "ms", 0, 200, 30),
+                                  num("reverb.lowcut", "Low cut", "Hz", 20, 1000, 220, true), num("reverb.highcut", "High cut", "Hz", 1000, 18000, 8000, true),
+                                  num("reverb.width", "Width", "%", 0, 100, 100), num("reverb.duck", "Duck", "dB", 0, 24, 3),
+                                  choice("reverb.quality", "Quality", {"normal", "high"}, 1)})
+                t.params.push_back(p);
+            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}, {"comp", "Compress"}, {"warm", "Warmth"}, {"chorus", "Chorus"}, {"harmony", "Harmony"}, {"delay", "Delay"}, {"reverb", "Reverb"}};
             t.readings = {{"gate.level", "Gate level", "dB"}, {"gate.gain", "Gate gain", "dB"},
                           {"tune.pitch", "Sung note", "MIDI"}, {"tune.target", "Aimed note", "MIDI"}, {"tune.confidence", "Pitch confidence", ""},
                           {"deess.level", "Sibilance level", "dB"}, {"deess.reduction", "Sibilance reduction", "dB"},

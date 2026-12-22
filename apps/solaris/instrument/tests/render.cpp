@@ -457,6 +457,50 @@ static void renderAetherHarmony(double arg, std::vector<double> &L, std::vector<
     R.assign(r.begin(), r.end());
 }
 
+/** Aether with every module off but one send, over `l` (both sides); the voice itself taken away again. */
+static void aetherSend(std::vector<Sample> l, bool full, const std::vector<std::pair<const char *, double>> &set, std::vector<double> &L, std::vector<double> &R)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("aether");
+    for (const char *off : {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "warm.on", "chorus.on"}) d->setParam(off, 0.0);
+    d->setParam("mode", full ? 1.0 : 0.0);
+    for (const auto &kv : set) d->setParam(kv.first, kv.second);
+    const int n = (int)l.size(), late = full ? kSampleRate * 12 / 100 : kSampleRate / 100;
+    std::vector<Sample> r = l;
+    const auto dry = l;
+    for (int at = 0; at < n; at += 128)
+    {
+        Sample *io[2] = {l.data() + at, r.data() + at};
+        d->process(io, 2, std::min(128, n - at));
+    }
+    for (int i = late; i < n; ++i) { l[(size_t)i] -= dry[(size_t)(i - late)]; r[(size_t)i] -= dry[(size_t)(i - late)]; }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+/** REQ-aether-25: Delay alone — a 1 kHz burst of 50 ms, echoed at 1/8 dotted of 120 a minute, 50 %, ping-pong. arg 0 Realtime, 1 Full. */
+static void renderAetherDelay(double arg, std::vector<double> &L, std::vector<double> &R)
+{
+    std::vector<Sample> l((size_t)(5 * kSampleRate / 2), 0.0);
+    for (int i = 0; i < kSampleRate / 20; ++i) l[(size_t)i] = 0.8 * std::sin(2.0 * M_PI * 1000.0 * i / kSampleRate) * std::sin(M_PI * i / (kSampleRate / 20));
+    aetherSend(l, arg >= 0.5, {{"delay.on", 1.0}, {"delay.send", 1.0}, {"delay.note", 2.0}, {"delay.feedback", 50.0}, {"delay.width", 100.0}, {"delay.lowcut", 20.0}, {"delay.highcut", 18000.0}, {"delay.duck", 0.0}}, L, R);
+}
+/** REQ-aether-26: Reverb alone — half a second of noise into a tail of 1 s. arg: the type; + 10 in Full, high. */
+static void renderAetherReverb(double arg, std::vector<double> &L, std::vector<double> &R)
+{
+    std::vector<Sample> l((size_t)(2 * kSampleRate), 0.0);
+    unsigned s = 3;
+    double low = 0.0;
+    for (int i = 0; i < kSampleRate / 2; ++i)
+    {
+        s = s * 1664525u + 1013904223u;
+        low += 0.15 * (0.8 * ((double)s / 2147483648.0 - 1.0) - low);
+        l[(size_t)i] = low;
+    }
+    const bool full = arg >= 9.5;
+    aetherSend(l, full, {{"reverb.on", 1.0}, {"reverb.send", 1.0}, {"reverb.type", full ? arg - 10.0 : arg}, {"reverb.decay", 1.0}, {"reverb.predelay", 0.0}, {"reverb.duck", 0.0}}, L, R);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3)
@@ -466,7 +510,7 @@ int main(int argc, char **argv)
     }
     const std::string scenario = argv[1], out = argv[2];
     const double arg = argc > 3 ? std::atof(argv[3]) : 0.0;
-    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune" || scenario == "aether-deess" || scenario == "aether-eq" || scenario == "aether-comp" || scenario == "aether-warm" || scenario == "aether-chorus" || scenario == "aether-harmony")
+    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune" || scenario == "aether-deess" || scenario == "aether-eq" || scenario == "aether-comp" || scenario == "aether-warm" || scenario == "aether-chorus" || scenario == "aether-harmony" || scenario == "aether-delay" || scenario == "aether-reverb")
     {
         std::vector<double> L, R;
         if (scenario == "prism") renderPrism(arg, L, R);
@@ -481,6 +525,8 @@ int main(int argc, char **argv)
         else if (scenario == "aether-warm") renderAetherWarm(arg, L, R);
         else if (scenario == "aether-chorus") renderAetherChorus(arg, L, R);
         else if (scenario == "aether-harmony") renderAetherHarmony(arg, L, R);
+        else if (scenario == "aether-delay") renderAetherDelay(arg, L, R);
+        else if (scenario == "aether-reverb") renderAetherReverb(arg, L, R);
         else renderEntangle(arg, L, R);
         writeWavStereo16(out, L, R, kSampleRate);
         return 0;

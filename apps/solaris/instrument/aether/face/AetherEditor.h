@@ -23,7 +23,9 @@
  *  frequency knob for each; Compress, Warmth; and Chorus (REQ-aether-23), a send — its picture how late each copy is,
  *  under the voice, over four seconds, and where each stands from left to right; and Harmony (REQ-aether-24) — its list of voices, eight places always
  *  drawn: a voice's row its dot (sings / muted), its interval (◀ ▶, or dragged), level, pan and detune, and × to take it
- *  out; a free place "+ Add voice". Pictures read
+ *  out; a free place "+ Add voice"; Delay (REQ-aether-25) — the voice
+ *  and its echoes, as late and as loud as they are, crossing the middle line as they cross sides; Reverb (REQ-aether-26) — how
+ *  its tail dies, the middle and the highs. Pictures read
  *  the device's readings while it runs; an example, dim, when there is nothing to read.
  *
  *  A drag: the control follows the pointer; its `set` goes out at most once a frame, the newest only, and on release.
@@ -101,6 +103,8 @@ namespace solaris_ui
         double powerLit() const { return mOn[(size_t)mSelected].value(); } // LIVE: the chosen module's
         double warmCurve(double x) const;   // LIVE: what Warmth makes of a sample −1 … 1, as drawn: its largest is 1
         double chorusDelayMs(int voice, double seconds) const; // LIVE: how late Chorus's copy is, as drawn
+        double echoAt(int k) const;         // LIVE: where echo k (1 …) stands across Delay's picture, 0 … 1 (4 beats, or 2 s)
+        double tailAt(double seconds, bool highs) const; // LIVE: Reverb's tail as drawn, 0 … 1
         double compCurveDb(double x) const; // LIVE: what Compress makes of a level, as drawn, dB
         double compLevel() const { return mCompLevel; } // LIVE: the level it hears, −60 … 0 dB
         double compCut() const { return mCompCut; }     // LIVE: dB it takes away
@@ -141,6 +145,9 @@ namespace solaris_ui
         void paintWarmthPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool grid) const;
         void paintChorusPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool places) const;
         void paintTunePicture(artboard::IRenderTarget &t, const artboard::Rect &r, int points, double alpha, bool lines) const;
+        double timeLit(const Hit &h) const; // Delay's note row and free time: the one that counts is lit
+        void paintDelayPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool beats) const;
+        void paintReverbPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool seconds) const;
         void paintHarmonyPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha) const;
         void paintVoice(artboard::IRenderTarget &t, int voice, double alpha) const;
         artboard::Rect voicePart(int voice, Kind part, int which = 0) const; // Mini: 0 the level, 1 the pan
@@ -167,6 +174,9 @@ namespace solaris_ui
         int mModeGoal = -1;
         std::array<artboard::AnimatedProperty, 8> mRow{}, mSings{}; // Harmony's places: taken, heard
         std::array<int, 8> mRowGoal{}, mSingsGoal{};
+        artboard::AnimatedProperty mEcho{0.1875}, mSync{1.0}, mPing{1.0}, mTail[3]; // Delay's spacing, what times it, crossing; Reverb's tail: RT60 mid, highs, height
+        double mEchoGoal = -1.0, mTailGoal[3] = {-1.0, -1.0, -1.0};
+        int mSyncGoal = -1, mPingGoal = -1;
         int mListed = 0; // the places the hits were laid out for
         bool mPlaced = false;
         int mSelected = Gate;

@@ -1602,7 +1602,16 @@ static void test_render_writes_the_mix_deterministically()
     assert(r.fake.written[dir + "/bar.wav"][0].size() == 48000 && r.fake.bits[dir + "/bar.wav"] == 32);
     assert(contains(r.no("render --out x.wav --stems ch_9"), "no strip"));
     assert(r.no("render") == "render needs --out <file>");
-    pass("render: the mixdown, stems and ports; silent before the first note, the tail to −90 dBFS, byte-identical twice (R-RENDER-1…3)");
+    // a slow echo comes back after a silence: the file waits for it, and still ends where the sound does (R-RENDER-3)
+    r.ok("device add ch_2 --type aether");
+    r.ok("set dv_2.gate.on=0 dv_2.tune.on=0 dv_2.deess.on=0 dv_2.eq.on=0 dv_2.comp.on=0 dv_2.warm.on=0 dv_2.chorus.on=0 dv_2.delay.on=1 dv_2.delay.send=1 "
+         "dv_2.delay.sync=0 dv_2.delay.time=2000 dv_2.delay.duck=0 dv_2.delay.lowcut=20 dv_2.delay.pingpong=0");
+    r.ok("render --out " + dir + "/echo.wav");
+    const auto &E = r.fake.written[dir + "/echo.wav"][0];
+    auto loudest = [&](size_t a, size_t b) { float m = 0; for (size_t i = a; i < std::min(b, E.size()); ++i) m = std::max(m, std::fabs(E[i])); return m; };
+    const float second = loudest(72480 + 2 * 96000, 72480 + 2 * 96000 + 4800); // the kick on beat 3, two echoes on: past the end
+    assert(second > 0.01f && loudest(E.size() - 9600, E.size()) > 3e-5f);
+    pass("render: the mixdown, stems and ports; silent before the first note, the tail to −90 dBFS and over a slow echo's silences, byte-identical twice (R-RENDER-1…3)");
 }
 
 static void test_the_dump_and_the_document()

@@ -1442,7 +1442,7 @@ Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), neve
 
 ### `aether` — Aether (effect)
 
-A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, Chorus, a doubled, wider voice added beside it, and Harmony, up to eight voices at intervals of Tune's key and scale.
+A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, Chorus, a doubled, wider voice added beside it, Harmony, up to eight voices at intervals of Tune's key and scale, Delay, echoes in the song's time, and Reverb, a plate, a room, a hall or a chamber around it all.
 
 | parameter | range | default |
 |---|---|---|
@@ -1573,5 +1573,27 @@ A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and
 | `harmony.v8.level` | -24.0 … 6.0 dB | -8.0 dB |
 | `harmony.v8.pan` | -100.0 … 100.0 | 45.0 |
 | `harmony.v8.detune` | -50.0 … 50.0 ct | 0.0 ct |
+| `delay.on` | off · on | off |
+| `delay.send` | 0.0 … 1.0 | 0.35 |
+| `delay.sync` | off · on | on |
+| `delay.note` | 1/16 · 1/8 · 1/8 dot · 1/4 · 1/4 dot · 1/2 | 1/8 dot |
+| `delay.time` | 20.0 … 2000.0 ms | 375.0 ms |
+| `delay.feedback` | 0.0 … 95.0 % | 45.0 % |
+| `delay.pingpong` | off · on | on |
+| `delay.width` | 0.0 … 100.0 % | 80.0 % |
+| `delay.lowcut` | 20.0 … 1000.0 Hz | 250.0 Hz |
+| `delay.highcut` | 1000.0 … 18000.0 Hz | 6000.0 Hz |
+| `delay.duck` | 0.0 … 24.0 dB | 6.0 dB |
+| `reverb.on` | off · on | off |
+| `reverb.send` | 0.0 … 1.0 | 0.5 |
+| `reverb.type` | plate · room · hall · chamber | plate |
+| `reverb.size` | 0.0 … 100.0 % | 55.0 % |
+| `reverb.decay` | 0.2 … 10.0 s | 2.2 s |
+| `reverb.predelay` | 0.0 … 200.0 ms | 30.0 ms |
+| `reverb.lowcut` | 20.0 … 1000.0 Hz | 220.0 Hz |
+| `reverb.highcut` | 1000.0 … 18000.0 Hz | 8000.0 Hz |
+| `reverb.width` | 0.0 … 100.0 % | 100.0 % |
+| `reverb.duck` | 0.0 … 24.0 dB | 3.0 dB |
+| `reverb.quality` | normal · high | high |
 
 Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB) · `tune.pitch` (MIDI) · `tune.target` (MIDI) · `tune.confidence` · `deess.level` (dB) · `deess.reduction` (dB) · `comp.level` (dB) · `comp.reduction` (dB)

@@ -99,6 +99,7 @@ namespace arstro
         p.highCutHz = std::clamp(p.highCutHz, (Sample)2000.0, (Sample)20000.0);
         p.width = std::clamp(p.width, (Sample)0.0, (Sample)1.0);
         p.modulation = std::clamp(p.modulation, (Sample)0.0, (Sample)1.0);
+        p.early = std::clamp(p.early, (Sample)0.0, (Sample)1.0);
         p.dry = std::clamp(p.dry, (Sample)0.0, (Sample)1.0);
         p.wet = std::clamp(p.wet, (Sample)0.0, (Sample)1.0);
         mP = p;
@@ -195,7 +196,7 @@ namespace arstro
             mLine[(size_t)i].write(arstroFlush(in + mOut[(size_t)i] - house));
         }
         // (E11) early + late; (E12) width by mid/side, then the cuts
-        Sample wL = eL + kLateGain * lateL, wR = eR + kLateGain * lateR;
+        Sample wL = mP.early * eL + kLateGain * lateL, wR = mP.early * eR + kLateGain * lateR;
         const Sample m = 0.5 * (wL + wR), s = 0.5 * (wL - wR) * mP.width;
         wL = mHighCut[0].run(mLowCut[0].run(m + s));
         wR = mHighCut[1].run(mLowCut[1].run(m - s));

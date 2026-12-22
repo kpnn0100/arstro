@@ -1262,6 +1262,79 @@ static void test_aethers_window_is_its_rack()
     for (int i = 0; i < 8; ++i) assert(e->rowIn(i) == 1.0);
     r.write(r.dir + "/aether-harmony-eight.png");
     pass("Aether's Harmony (REQ-aether-24): eight places, a voice's row or + Add voice; one added in one line, fading in; its interval stepped and dragged; pan under the hand; muted yet listed; removed in one edit, the later ones moving up; undo; all eight fit");
+    // ── Delay (REQ-aether-25) ── the song's time in notes, or a free one; Feedback the big knob
+    r.click(world(*e, e->tileRect(AetherEditor::Delay)));
+    r.frame();
+    assert(e->selected() == AetherEditor::Delay && e->panelIn() < 1.0);
+    r.settle();
+    inside();
+    assert(e->controlRect("delay.feedback").h > 150.0 && e->controlRect("delay.send").h > 200.0 && get("delay.on") == 0.0);
+    r.click(world(*e, e->powerRect()));
+    r.settle();
+    assert(get("delay.on") == 1.0 && std::fabs(e->echoAt(1) - 0.1875) < 1e-9 && std::fabs(e->echoAt(4) - 0.75) < 1e-9); // 1/8 dotted of a bar
+    r.write(r.dir + "/aether-delay.png");
+    // a quarter: one `set`, the echoes sliding apart
+    r.click(world(*e, e->segRect("delay.note", 3)));
+    r.frame();
+    r.frame();
+    assert(r.sent.back() == "set " + dv + ".delay.note=3" && e->echoAt(1) > 0.1875 && e->echoAt(1) < 0.25);
+    r.settle();
+    assert(std::fabs(e->echoAt(1) - 0.25) < 1e-9);
+    // the free time dragged: it is the time from then on — sync off in the same line
+    const artboard::Rect ft = world(*e, e->controlRect("delay.time"));
+    r.drag(cx(ft), ft.y + 32.0, cx(ft) + 30.0, ft.y + 32.0, 6);
+    r.settle();
+    assert(get("delay.sync") == 0.0 && get("delay.time") > 375.0 && std::fabs(e->echoAt(1) - get("delay.time") / 2000.0) < 1e-9 && e->lit("delay.sync", 0) == 0.0);
+    bool together = false;
+    for (const auto &l : r.sent) together = together || (contains(l, ".delay.sync=0") && contains(l, ".delay.time="));
+    assert(together);
+    r.click(world(*e, e->controlRect("delay.pingpong")));
+    r.settle();
+    assert(get("delay.pingpong") == 0.0);
+    r.write(r.dir + "/aether-delay-free.png");
+    // a note clicked: the song's time again, one line
+    r.click(world(*e, e->segRect("delay.note", 1)));
+    r.settle();
+    assert(r.sent.back() == "set " + dv + ".delay.sync=1 " + dv + ".delay.note=1" && get("delay.sync") == 1.0 && get("delay.note") == 1.0);
+    const artboard::Rect fk = world(*e, e->controlRect("delay.feedback"));
+    r.drag(cx(fk), fk.y + 80.0, cx(fk), fk.y + 30.0, 6);
+    r.settle();
+    assert(get("delay.feedback") > 60.0 && std::fabs(e->shown("delay.feedback") - get("delay.feedback")) < 1e-9);
+    pass("Aether's Delay (REQ-aether-25): its tile opens its panel; a note is one line, the echoes sliding to it; a free time dragged turns the sync off in the same line, a note clicked turns it on again; Ping-pong; Feedback under the hand");
+    // ── Reverb (REQ-aether-26) ── which room, how large, how long; Quality Full only
+    r.click(world(*e, e->tileRect(AetherEditor::Reverb)));
+    r.frame();
+    assert(e->selected() == AetherEditor::Reverb && e->panelIn() < 1.0);
+    r.settle();
+    inside();
+    r.click(world(*e, e->powerRect()));
+    r.settle();
+    const double at1s = e->tailAt(1.0, false);
+    assert(get("reverb.on") == 1.0 && at1s > 0.0 && e->tailAt(0.0, false) == 0.0 && e->tailAt(1.0, true) < at1s); // the highs die sooner
+    const size_t nq = r.sent.size();
+    r.click(world(*e, e->segRect("reverb.quality", 0))); // asleep in Realtime
+    r.settle();
+    assert(r.sent.size() == nq);
+    r.write(r.dir + "/aether-reverb.png");
+    r.click(world(*e, e->segRect("reverb.type", 2)));
+    r.frame();
+    r.frame();
+    assert(r.sent.back() == "set " + dv + ".reverb.type=2" && e->lit("reverb.type", 2) > 0.0 && e->lit("reverb.type", 2) < 1.0);
+    r.settle();
+    const double hall = e->tailAt(1.0, false);
+    const artboard::Rect dck = world(*e, e->controlRect("reverb.decay"));
+    r.drag(cx(dck), dck.y + 70.0, cx(dck), dck.y + 30.0, 6);
+    r.settle();
+    assert(get("reverb.decay") > 3.0 && e->tailAt(1.0, false) > 1.2 * hall);
+    r.cmd("set " + dv + ".mode=full");
+    r.settle();
+    r.click(world(*e, e->segRect("reverb.quality", 0)));
+    r.settle();
+    assert(get("reverb.quality") == 0.0);
+    r.write(r.dir + "/aether-reverb-hall.png");
+    r.cmd("set " + dv + ".mode=realtime");
+    r.settle();
+    pass("Aether's Reverb (REQ-aether-26): its tile opens its panel; the tail drawn as long as it rings, its highs shorter; the type's row; Decay under the hand; Quality Full only");
     // back to the Gate: its panel again
     r.click(world(*e, e->tileRect(AetherEditor::Gate)));
     r.settle();

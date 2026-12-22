@@ -224,6 +224,56 @@ def check_aether_harmony(binpath):
     return ", ".join(said)
 
 
+def _render(binpath, scenario, arg):
+    out = os.path.join(tempfile.gettempdir(), f"arstro_{scenario}_{arg}.wav")
+    r = subprocess.run([binpath, scenario, out, str(arg)], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise Failure(f"render '{scenario}' failed:\n{r.stderr}")
+    return read_wav_channels(out)
+
+
+def check_aether_delay(binpath):
+    """REQ-aether-25, (AE-9a, b): echo k of the burst stands k * 0.75 beats of 0.5 s on, at 0.5^(k-1), odd at the left, even at the
+    right, and nothing on the other side."""
+    worst = 0.0
+    for arg, late in ((0, SR // 100), (1, SR * 12 // 100)):
+        ch = _render(binpath, "aether-delay", arg)
+        gap, n = SR * 375 // 1000, SR // 20
+        tone = [0.8 * math.sin(2 * math.pi * 1000 * i / SR) * math.sin(math.pi * i / n) for i in range(n)]
+        power = sum(v * v for v in tone)
+        for k in range(1, 6):
+            at = late + k * gap
+            x, other = ch[(k + 1) % 2], ch[k % 2]
+            g = sum(x[at + i] * tone[i] for i in range(n)) / power
+            leak = max(abs(v) for v in other[at:at + n])
+            want = 0.5 ** (k - 1)
+            if abs(g / want - 1) > 0.01 or leak > 0.002:
+                raise Failure(f"echo {k}: {g:.4f}, {want:.4f} wanted; {leak:.4f} on the other side")
+            worst = max(worst, abs(g / want - 1))
+    return f"five echoes in both modes within {100 * worst:.2f} %"
+
+
+def check_aether_reverb(binpath):
+    """REQ-aether-26: the energy still to come after the noise stops (Schroeder), -5 to -25 dB, times three: 1 s asked. Broadband,
+    so between the lows' longer and the highs' shorter time: within 20 %."""
+    said = []
+    for arg in (0, 1, 2, 3, 10, 12):
+        x = _render(binpath, "aether-reverb", arg)[0]
+        stop = SR // 2 + (SR * 12 // 100 if arg >= 10 else SR // 100)
+        left, e = [], 0.0
+        for v in reversed(x[stop:]):
+            e += v * v
+            left.append(e)
+        left.reverse()
+        t5 = next(i for i, v in enumerate(left) if v < left[0] * 10 ** -0.5)
+        t25 = next(i for i, v in enumerate(left) if v < left[0] * 10 ** -2.5)
+        rt = 3.0 * (t25 - t5) / SR
+        if abs(rt - 1.0) > 0.2:
+            raise Failure(f"type {arg}: rings {rt:.2f} s, 1 s asked")
+        said.append(f"{rt:.2f}")
+    return "plate, room, hall, chamber, plate high, hall high: " + ", ".join(said) + " s"
+
+
 def check_aether_chorus(binpath):
     """REQ-aether-23, (AE-7a, b): how late each side's copy of a 1 kHz tone is, read from its phase, against the swing worked
     out HERE: 0.6 * min(4 ms, 0.03/(2 pi 1 Hz), 0.72 * 14 ms), one turn a second, the right half a turn on; 14 ms -/+ 20 %."""
@@ -259,4 +309,6 @@ CHECKS = [("Aether: the gate passes the loud, lowers the quiet by range x amount
           ("Aether: Compress plays its curve, amount and makeup, in both modes (REQ-aether-21)", check_aether_comp),
           ("Aether: Warmth's harmonics are its curve's, its level kept (REQ-aether-22)", check_aether_warm),
           ("Aether: Chorus's copies swing as they say, one a side (REQ-aether-23)", check_aether_chorus),
-          ("Aether: Harmony's voices are the scale's notes above and below (REQ-aether-24)", check_aether_harmony)]
+          ("Aether: Harmony's voices are the scale's notes above and below (REQ-aether-24)", check_aether_harmony),
+          ("Aether: Delay's echoes are a note apart, each as loud as it says, a side each (REQ-aether-25)", check_aether_delay),
+          ("Aether: Reverb's four rooms ring as long as Decay says (REQ-aether-26)", check_aether_reverb)]

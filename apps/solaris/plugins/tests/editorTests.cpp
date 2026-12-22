@@ -667,6 +667,21 @@ namespace
         r.settle();
         assert(e->selected() == AetherEditor::Harmony && r.access.value(t.paramIndex("harmony.v3.on")) == 1.0 &&
                r.access.value(t.paramIndex("harmony.v3.interval")) == -3.0 && r.access.value(t.paramIndex("harmony.on")) == 1.0);
+        // Delay (REQ-aether-25) and Reverb (REQ-aether-26): their tiles, a quarter note, a hall
+        const artboard::Rect dt = e->tileRect(AetherEditor::Delay);
+        r.click(ox + dt.x + 0.5 * dt.w, oy + dt.y + 0.5 * dt.h);
+        r.settle();
+        const artboard::Rect quarter = e->segRect("delay.note", 3);
+        r.click(ox + quarter.x + 0.5 * quarter.w, oy + quarter.y + 0.5 * quarter.h);
+        r.settle();
+        assert(e->selected() == AetherEditor::Delay && r.access.value(t.paramIndex("delay.note")) == 3.0);
+        const artboard::Rect vt = e->tileRect(AetherEditor::Reverb);
+        r.click(ox + vt.x + 0.5 * vt.w, oy + vt.y + 0.5 * vt.h);
+        r.settle();
+        const artboard::Rect hall = e->segRect("reverb.type", 2);
+        r.click(ox + hall.x + 0.5 * hall.w, oy + hall.y + 0.5 * hall.h);
+        r.settle();
+        assert(e->selected() == AetherEditor::Reverb && r.access.value(t.paramIndex("reverb.type")) == 2.0);
         pass("Aether's plugin editor is the Rack, one size; the big knob, the mode and the on/off switch are the host's edits of their parameters (R-UI-39)");
     }
 

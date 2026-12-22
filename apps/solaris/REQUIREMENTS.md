@@ -744,7 +744,8 @@ R-VER, applied to an arrangement:
 - **R-RENDER-2 What it writes:** the master mixdown; selected strips as stems; or one file per
   output port. WAV, 24-bit or 32-bit float, at the project rate (was SR-RENDER-1/2).
 - **R-RENDER-3 A range or the whole song**, with the tail rendered until the output falls below
-  −90 dBFS or a 10 s cap (was SR-RENDER-3/4).
+  −90 dBFS or a 10 s cap (was SR-RENDER-3/4). (**AMENDED (Aether's Delay, 2026-12-22):** and stays below it for 6 s — a slow
+  echo comes back after a silence, and an export lost it; the file still ends where the sound does.)
 - **R-RENDER-4 A render started from the window is SEEN, and its result SAID** (**AMENDED (R-FAM-6,
   2026-11-17): File › Render… is now File › Export Mix as WAV…, and the card has the family's 3 px
   sweeping progress bar.**) (UI audit from rendered
@@ -2497,7 +2498,9 @@ a process is the host's (law 12).
   Aether"*), Compress (three styles — REQ-aether-21; the user: *"continue implement compression Aether"*), Warmth
   (tape, tube, soft clip — REQ-aether-22; the user: *"continue implement warmth Aether"*), Chorus
   (the first send — REQ-aether-23; the user: *"continue implement chorus Aether"*), Harmony (up to
-  eight voices the user adds and removes — REQ-aether-24; the user: *"continue implement Harmony Aether"*).
+  eight voices the user adds and removes — REQ-aether-24; the user: *"continue implement Harmony Aether"*), Delay
+  (echoes in the song's time — REQ-aether-25) and Reverb (plate, room, hall, chamber — REQ-aether-26; the user: *"continue
+  implement both delay and reverb Aether"*).
 - **R-UI-39 Aether's face, the Rack** ✅ so far (DR-UI-39) (the user, 2026-12-21, choosing face A of round 3: *"option A
   good but box will not work, every knob don't have to be same size, make big, medium, small knob and slider for more
   diversity and use correctly, some important knob need to be bigger than other, you decide"*; before it: *"make it

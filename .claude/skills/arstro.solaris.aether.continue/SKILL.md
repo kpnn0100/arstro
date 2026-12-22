@@ -41,9 +41,9 @@ States: 📋 to do · 🔨 building · 🧪 built — awaiting the user's check 
 | 5 | **Compress** | ✅ 2026-12-22 | 4fbc985 | the user: *"continue implement warmth Aether"* (nothing said of its sound). Amount scales the makeup too (the page: the ratio alone); the live dot and the reduction bar are additions to the page |
 | 6 | **Warmth** | ✅ 2026-12-22 | bdcb68e | the user, told it was Claude's addition and could be skipped, asked for it: it stays; then *"continue implement chorus Aether"* (nothing said of its sound). Full's budget has 5.7 ms left for Output |
 | 7 | **Chorus** (send) | ✅ 2026-12-22 | e48f316 | the user: *"continue implement Harmony Aether"* (nothing said of its sound). On at 25 % by default; the pitch bend held under half a semitone (mine); the left-to-right row under the picture is an addition to the page |
-| 8 | **Harmony** (send; up to 8 voices following Tune) | 🧪 2026-12-22 | (the commit "aether: Harmony…") | built and measured; unseen, unheard, no real voice. Off by default (the page); 10 ms behind the singer in Realtime, with them in Full; follows the sung note with Tune off too; interval a stepper, not a drop-down; `muted` beside on and off |
-| 9 | **Delay** (send) | 📋 | | |
-| 10 | **Reverb** (send) | 📋 | | |
+| 8 | **Harmony** (send; up to 8 voices following Tune) | ✅ 2026-12-22 | 5f573b5 | the user: *"continue implement both delay and reverb Aether"* (nothing said of its sound). Off by default (Claude's; the page draws every module on); 10 ms behind the singer in Realtime, with them in Full; follows the sung note with Tune off too; interval a stepper, not a drop-down; `muted` beside on and off |
+| 9 | **Delay** (send) | 🧪 2026-12-22 | (the commit "aether: Delay and Reverb…") | built with item 10 at the user's word (both in one run). Built and measured; unseen, unheard, no real voice. Off by default; hears the harmonies and the chorus (asked); the Send is on the way in, so a word can be thrown; the notes in two rows |
+| 10 | **Reverb** (send) | 🧪 2026-12-22 | (the same commit) | built and measured; unseen, unheard. Entangle's network set up by type (what makes a plate or a hall is Claude's choice of numbers); Quality high = two networks, Full only; off by default |
 | 11 | **Output** (gain, limiter, width) — needs a limiter block in the DSP library first | 📋 | | |
 | 12 | **Finish**: Realtime / Full latency measured end to end, presets, the plugin's editor checked, the remaining list | 📋 | | |
 

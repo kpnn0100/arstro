@@ -354,8 +354,8 @@ int main()
         auto set = [&](const char *name, double v) { sc.values[(size_t)t.paramIndex(name)] = v; };
         set("gate.threshold", -6.0); set("gate.amount", 1.0); set("gate.hold", 5.0); set("gate.release", 40.0);
         set("deess.threshold", -60.0); set("deess.frequency", 3000.0); set("deess.amount", 1.0); // De-ess at work too
-        set("harmony.on", 1.0);
-        sc.points = {{23011, t.paramIndex("harmony.v1.level"), 0.9}, {9001, t.paramIndex("deess.frequency"), 0.4}, {12007, t.paramIndex("eq.bodygain"), 0.8}, {15013, t.paramIndex("comp.threshold"), 0.3}, {21017, t.paramIndex("warm.drive"), 0.7}, {22003, t.paramIndex("chorus.depth"), 0.9}, {6007, t.paramIndex("gate.threshold"), 0.3}, {18001, t.paramIndex("gate.range"), 0.9}};
+        set("harmony.on", 1.0); set("delay.on", 1.0); set("delay.note", 0.0); set("reverb.on", 1.0);
+        sc.points = {{8009, t.paramIndex("delay.feedback"), 0.9}, {16001, t.paramIndex("reverb.send"), 0.2}, {23011, t.paramIndex("harmony.v1.level"), 0.9}, {9001, t.paramIndex("deess.frequency"), 0.4}, {12007, t.paramIndex("eq.bodygain"), 0.8}, {15013, t.paramIndex("comp.threshold"), 0.3}, {21017, t.paramIndex("warm.drive"), 0.7}, {22003, t.paramIndex("chorus.depth"), 0.9}, {6007, t.paramIndex("gate.threshold"), 0.3}, {18001, t.paramIndex("gate.range"), 0.9}};
         scene(sc);
     }
     // Pulsar (REQ-pulsar-4): the analog voice with its whole rack switched on — a supersaw chord released into the

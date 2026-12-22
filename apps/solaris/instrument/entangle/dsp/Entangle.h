@@ -36,6 +36,7 @@ namespace arstro
             Sample modulation = 0.15;   // 0 … 1
             Sample dry = 1.0;           // 0 … 1, linear
             Sample wet = 0.3;           // 0 … 1, linear
+            Sample early = 1.0;         // 0 … 1: the early reflections' share (E11); Aether's plate has few (not a parameter here)
         };
 
         Entangle();

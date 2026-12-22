@@ -8,8 +8,8 @@ never copied). One module at a time (skill `arstro.solaris.aether.continue`); th
 ### (AE-0) The chain and its two modes
 
 - **(AE-0a)** `x → Gate → Tune → De-ess → EQ → Compress → Warmth → v`; `bus = v + Chorus(v)·sendC + Harmony(v)·sendH`;
-  `out = Output(bus + Delay(bus)·sendD + Reverb(bus)·sendR)`. A module that is off passes its input unchanged; a module
-  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ, Compress, Warmth, Chorus, Harmony.** The pad (AE-0b) stands after Warmth: the
+  `out = Output(bus + Delay(sendD·bus) + Reverb(sendR·bus))`: these two hear the harmonies and the chorus, not each other. A module that is off passes its input unchanged; a module
+  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ, Compress, Warmth, Chorus, Harmony, Delay, Reverb.** The pad (AE-0b) stands after Warmth: the
   sends hear the voice as it leaves, already late by the budget, and add nothing to that.
 - **(AE-0b)** Modes. `latency` depends on the mode ONLY, never on which modules are on (a host plans its compensation
   once). Realtime: `latency = B_r = 10 ms · fs` — what Tune's grains need (AE-2f), spent whether Tune is on or not
@@ -175,3 +175,34 @@ three `PitchTracker` windows and the reading carried forward, AE-2a, a' — Tune
 - **(AE-8e) Where, how loud.** `p = width·pan`: `L = √2·g·cos((p + 1)π/4)`, `R = √2·g·sin(…)`: in the middle at its level on both sides.
 - **(AE-8f) Out.** `out = v + o·send·HP(ΣL, ΣR)`; the low cut Q 0.707. `o`, levels, pans glide over 10 ms, lateness over 150; a voice joining is
   silent until its shifter has a past. Off, send 0 or nobody singing: `v` itself, bit for bit, and nothing is worked out.
+
+### (AE-9) Delay, a send — `dsp/Echo`, its line `dsp/Tap`, the listener `dsp/Duck`
+
+- **(AE-9a) When.** `D = round(beats(note)·samplesPerBeat)`, or `round(ms·fs/1000)`; halved while over 6 s; 120 a minute until the host
+  says. Whole samples, so a repeat of a repeat loses nothing. A new `D` is crossfaded to over 30 ms, never slid to: no echo bends in pitch.
+- **(AE-9b) The loop.** `a, b = LP(HP(lines))`, the library's `StateVariableFilter`, Q 0.707: the cuts stand inside, repeat `k` has been
+  through them `k` times. In their pass band echo `k` is `send·fb^(k−1)`.
+- **(AE-9c) What goes in.** With `c` = ping-pong, 0 … 1, and `m = (l + r)/2`: `inL = send·((1−c)l + c·m) + fb·((1−c)a + c·b)`,
+  `inR = send·(1−c)r + fb·((1−c)b + c·a)`: crossed, the first echo is at the left. `send` is on the way IN: brought down after a word, the
+  word's echoes go on (a throw).
+- **(AE-9d) Width.** `mid ± width·side` of what comes out.
+- **(AE-9e) Duck.** One listener to the voice alone (instant up, 50 ms down): `s` = 0 at −50 dBFS … 1 at −30, 10 ms up, 250 ms
+  back. What comes out is `10^(−duck·s/20)` of itself; the loop is not touched. Reverb uses the same `s`.
+- **(AE-9f) On and off** over 10 ms, going in and coming out; off it forgets (`Tap::forget` takes no time) and adds nothing, bit for bit.
+
+### (AE-10) Reverb, a send — `dsp/Room` over Entangle's network
+
+- **(AE-10a) A type** sets one `Entangle` up (its E-equations; linked, not copied), wet only:
+
+  | | size, 0 … 100 % | diffusion | bass | damping | modulation | early |
+  |---|---|---|---|---|---|---|
+  | plate | 0.15 … 0.70 | 1 | 0.9 | 9 kHz | 0.30 | 0.25 |
+  | room | 0.12 … 0.50 | 0.70 | 1 | 5 kHz | 0.05 | 1 |
+  | hall | 0.45 … 1 | 0.85 | 1.25 | 5 kHz | 0.20 | 0.60 |
+  | chamber | 0.15 … 0.65 | 0.95 | 1.1 | 6.5 kHz | 0.10 | 0.80 |
+
+  `Decay` is its RT60 in the middle. All empirical (what each kind is known for); `early` was added to Entangle for this, 1 for itself.
+- **(AE-10b) High** (Full only): a second network, every line 0.83 as long (`size' = 0.83·size − 0.085`), `(A + tB)/√(1 + t²)`; `t` glides, 100 ms.
+- **(AE-10c) Around it.** Pre-delay a `Tap` (mono, crossfaded), then the network, the two cuts, the width as AE-9d, the duck as AE-9e; `send` on the
+  way in; on and off as AE-9f.
+- **(AE-10d) Level.** ×0.316: a plate of 2.2 s at send 1 is about 8 dB under what it hears (measured on low-passed noise).

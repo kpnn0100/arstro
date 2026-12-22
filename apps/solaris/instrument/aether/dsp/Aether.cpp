@@ -15,6 +15,7 @@ namespace arstro
         const int budget = (int)std::llround(kFullBudgetMs * 0.001 * fs);
         mPadL.resize(budget);
         mPadR.resize(budget);
+        mDuck.setRate(fs);
         setParams(mP);
     }
 
@@ -32,6 +33,8 @@ namespace arstro
         mLatency = (int)std::llround((p.full ? kFullBudgetMs : kRealtimeBudgetMs) * 0.001 * mRate);
         mPadDelay = std::max(0, mLatency - mGate.delay() - mTune.delay() - mDeEss.delay() - mEq.delay() - mComp.delay() - mWarmth.delay());
         mHarmony.setParams(p.harmony, p.tune, p.full, mPadDelay);
+        mEcho.setParams(p.delay);
+        mRoom.setParams(p.reverb, p.full);
     }
 
     void Aether::reset()
@@ -44,6 +47,9 @@ namespace arstro
         mWarmth.reset();
         mChorus.reset();
         mHarmony.reset();
+        mEcho.reset();
+        mRoom.reset();
+        mDuck.reset();
         mPadL.clear();
         mPadR.clear();
     }
@@ -63,5 +69,9 @@ namespace arstro
         const Sample vl = left, vr = right;
         mChorus.process(vl, vr, left, right);
         mHarmony.process(ahead, left, right);
+        // Delay and Reverb hear all of that — the harmonies echo too — and not each other; both listen for the voice alone
+        const Sample bl = left, br = right, singing = mDuck.process(vl, vr);
+        mEcho.process(bl, br, singing, left, right);
+        mRoom.process(bl, br, singing, left, right);
     }
 }
