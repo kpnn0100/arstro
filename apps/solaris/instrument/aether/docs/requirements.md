@@ -6,8 +6,9 @@ Source: user request, 2026-12-21 — *"now make me Arstro Aether / this will be 
 
 **State: building, one module at a time** (skill `arstro.solaris.aether.continue` holds what is left). Built: the
 foundation and the **Gate** (REQ-aether-15…17, 2026-12-21; accepted by the user the same day: *"ok, next implement tune"*)
-**Tune** (REQ-aether-18, 2026-12-21; accepted 2026-12-22: *"continue implement Aether"*) and **De-ess** (REQ-aether-19,
-2026-12-22) — awaiting the user's check. The face is the Rack of
+**Tune** (REQ-aether-18, 2026-12-21; accepted 2026-12-22: *"continue implement Aether"*) **De-ess** (REQ-aether-19,
+2026-12-22; accepted the same day: *"continue implement eq Aether"*) and the **EQ** (REQ-aether-20, 2026-12-22) — awaiting
+the user's check. The face is the Rack of
 [`design-options-4.html`](design-options-4.html); rounds 1–3 ([`design-options.html`](design-options.html),
 [`design-options-3.html`](design-options-3.html)) are history. REQ-aether-1…14 are the design; a line is "as built" only
 where it says so.
@@ -88,7 +89,8 @@ then *"implement gate"*. Built, module by module; each waits for the user's word
   arrive. **Realtime is late by 10 ms** (`Aether::kRealtimeBudgetMs`) — **AMENDED (Tune, 2026-12-21): it was 0 with the
   gate alone.** Tune's grains need 10 ms, and a mode's delay may not depend on which modules are on (a host plans its
   compensation once), so Realtime costs 10 ms even with Tune off. Open with the user: 0 ms while Tune is off instead.
-  **Full is late by one fixed budget, 48 ms**
+  **Full is late by one fixed budget, 120 ms** (**AMENDED (REQ-aether-20, 2026-12-22): it was 48.** The EQ's linear phase
+  needs up to 58, and 3 were left; raised once, with 16 kept for the compressor's and the limiter's look-ahead)
   (`Aether::kFullBudgetMs`; AE-0b) whatever the modules use of it, reported as the device's latency — Solaris
   compensates it (a render in Full lines up with one in Realtime to the sample). `ArstroAether.vst3`, category
   Fx|Vocals, ids A2452B34-A82E40B9-9404CE75-E4F63A5A / 186219B7-4FD04726-877BF67D-F8417888 (FROZEN).
@@ -146,3 +148,18 @@ then *"implement gate"*. Built, module by module; each waits for the user's word
     listened to shaded; beside it, ADDED to the page, the band's level against the threshold. "Where": Frequency BIG,
     Band a row of two. "How much": Threshold, Range medium, Look-ahead a slider ("Full only" in Realtime), Listen a
     switch. Amount the fader. The tile reads the frequency.
+- **REQ-aether-20** **EQ** — AS BUILT 2026-12-22 (the user: *"eq"*; *"continue implement eq Aether"*). Sound: `dsp/Eq` (math
+  AE-4) over Prism's filters and kernel.
+  - **Parameters** (appended, indices 42…52): `eq.on` (on), `eq.amount` (1), `eq.lowcut` (20…400 Hz, 90), `eq.slope`
+    (12, 24, 48 dB; 24), `eq.body` (80…600 Hz, 220), `eq.bodygain` (±15 dB, +1.5), `eq.presence` (1…6 kHz, 3.2),
+    `eq.presencegain` (+2.5), `eq.air` (6…18 kHz, 11), `eq.airgain` (+3), `eq.linear` (off — Full only). No readings.
+  - **Measured** (tones, impulses, a synthetic voice; not judged by ear). Each bell is its gain at its frequency within
+    0.2 dB; the air shelf half of it there and all of it above; the low cut −3.0 dB at its frequency at every slope, its
+    slope within 1 dB an octave; the curve drawn is the curve played within 0.05 dB; linear phase: the impulse response
+    symmetric to 1e-9, within 0.1 dB of the curve from 220 Hz up; switching it while a tone sounds makes no step. End to end
+    through `solaris-cc` at the defaults: 220 Hz +1.51, 3.2 kHz +2.51, 11 kHz +1.69 dB, the same in Realtime and linear in
+    Full; off = the dry render, sample for sample. About 0.7 % of a core, 1.1 % linear.
+  - **Known limit.** Linear phase blurs a low cut a little (AE-4d).
+  - **Face** (`LAY.eq`): picture — the engine's own curve, 20 Hz…20 kHz by ±18 dB, its three hills marked. "Low cut":
+    Frequency medium, the slope a row, Linear phase a switch ("Full only" in Realtime). Body, Presence, Air: each a gain
+    FADER, filled from its 0 dB, over a small frequency knob. Amount the fader. The tile reads the low cut.

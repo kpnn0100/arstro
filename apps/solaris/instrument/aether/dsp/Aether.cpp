@@ -24,9 +24,10 @@ namespace arstro
         mGate.setParams(p.gate, p.full);
         mTune.setParams(p.tune, p.full);
         mDeEss.setParams(p.deess, p.full);
+        mEq.setParams(p.eq, p.full);
         // (AE-0b) the chain is late by the mode's budget whatever its modules use of it
         mLatency = (int)std::llround((p.full ? kFullBudgetMs : kRealtimeBudgetMs) * 0.001 * mRate);
-        mPadDelay = std::max(0, mLatency - mGate.delay() - mTune.delay() - mDeEss.delay());
+        mPadDelay = std::max(0, mLatency - mGate.delay() - mTune.delay() - mDeEss.delay() - mEq.delay());
     }
 
     void Aether::reset()
@@ -34,6 +35,7 @@ namespace arstro
         mGate.reset();
         mTune.reset();
         mDeEss.reset();
+        mEq.reset();
         mPadL.clear();
         mPadR.clear();
     }
@@ -44,6 +46,7 @@ namespace arstro
         mGate.process(left, right);
         mTune.process(left, right);
         mDeEss.process(left, right);
+        mEq.process(left, right);
         if (mPadDelay > 0) { left = mPadL.process(left, mPadDelay); right = mPadR.process(right, mPadDelay); }
     }
 }

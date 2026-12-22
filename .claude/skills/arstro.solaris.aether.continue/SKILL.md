@@ -36,8 +36,8 @@ States: 📋 to do · 🔨 building · 🧪 built — awaiting the user's check 
 |---|---|---|---|---|
 | 1 | **Gate** + the foundation (folder, device, chain, Rack face shell, mode switch, Solaris, VST3, tests, skill) | ✅ 2026-12-21 | 472fefb | the user: *"ok, next implement tune"* (the question whether the Gate stays was not answered apart from that ok) |
 | 2 | **Tune** (pitch correction; key, scale, custom notes) — on the DSP library's new `PitchTracker` + `Psola` | ✅ 2026-12-22 | 151d96b | the user: *"continue implement Aether"* (nothing said of its sound). Open: Realtime is a flat 10 ms now (was 0) — offered "0 ms while Tune is off"; key and scale are steppers, not drop-downs |
-| 3 | **De-ess** | 🧪 2026-12-22 | (the commit "aether: De-ess…") | built and measured; unseen, unheard, no real voice. The split cut is wider than the detector (Q 0.707 / 1.4); a level meter beside the picture is an addition to the page |
-| 4 | **EQ** | 📋 | | |
+| 3 | **De-ess** | ✅ 2026-12-22 | de9c39c | the user: *"continue implement eq Aether"* (nothing said of its sound). The split cut is wider than the detector (Q 0.707 / 1.4); a level meter beside the picture is an addition to the page |
+| 4 | **EQ** | 🧪 2026-12-22 | (the commit "aether: EQ…") | built and measured; unseen, unheard, no real voice. Full's delay raised 48 → 120 ms for the linear phase (told to the user) |
 | 5 | **Compress** | 📋 | | |
 | 6 | **Warmth** | 📋 | | |
 | 7 | **Chorus** (send) | 📋 | | |
@@ -95,8 +95,8 @@ Add `aether` to `ARSTRO_INSTRUMENTS` (`apps/solaris/instrument/CMakeLists.txt`) 
   Unbuilt modules are simply absent from the chain until their item.
 - **The two modes** (REQ-aether-9). `latency()` depends on `mode` ONLY — Realtime: a FIXED 10 ms
   (`Aether::kRealtimeBudgetMs`, all of it Tune's since item 2 — a later module may add NOTHING to it: no look-ahead in
-  Realtime); Full: a FIXED budget (Tune uses 30 ms of it, the gate's look-ahead up to 10, De-ess's up to 5 — what is left is 3 ms: a
-  module that needs more must raise `kFullBudgetMs` and say so) (start 48 ms; every look-ahead and analysis window
+  Realtime); Full: a FIXED budget, 120 ms (`kFullBudgetMs`): Tune 30, the gate's look-ahead up to 10, De-ess's up to 5, the EQ's
+  kernel up to 58.1 — 16 are kept for Compress (10), Output (5) and Warmth's oversampling (1); every look-ahead and window
   fits inside it, the dry path is delayed to match). Solaris reads latency when it builds the engine
   (`SolarisService::latencyOf`, `core/service/ServiceTransport.cpp:108`): at item 1 check that `set dv_n.mode=full`
   rebuilds (not a live update); if it does not, make `mode` a rebuild parameter — a Solaris change with its R- line.

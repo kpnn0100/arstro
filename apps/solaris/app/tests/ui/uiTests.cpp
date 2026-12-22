@@ -778,7 +778,7 @@ static void test_aethers_window_is_its_rack()
     // gate"): Aether's window is the Rack at its one size — the mode's two buttons, the eleven tiles in chain order (only
     // the Gate built: the others take no click), the Gate's panel: Threshold the BIG knob, three medium, two sliders, the
     // Amount fader. A knob dragged is `set` lines (at most one a frame) and stays where it was let go; Full is one `set`,
-    // the bar's delay reads 48 ms and Look-ahead wakes, eased; the on/off switch; a double-click the default; the menu.
+    // the bar's delay reads 120 ms and Look-ahead wakes, eased; the on/off switch; a double-click the default; the menu.
     using arstro::solaris_ui::AetherEditor;
     sltest::Rig r("ui-aether", 1440, 900);
     r.cmd("project new " + r.song("Vocal") + ".slp --bpm 120");
@@ -847,13 +847,13 @@ static void test_aethers_window_is_its_rack()
     r.drag(la.x + 20.0, la.y + 32.0, la.x + 120.0, la.y + 32.0, 4);
     r.settle();
     assert(r.sent.size() == n0 && get("gate.lookahead") == 3.0 && e->fullOnlyLit() == 0.35);
-    // Full: ONE `set`; the highlight slides, Look-ahead wakes, eased; the bar's delay is the engine's 48 ms
+    // Full: ONE `set`; the highlight slides, Look-ahead wakes, eased; the bar's delay is the engine's 120 ms
     r.click(world(*e, e->modeRect(1)));
     r.frame();
     r.frame();
     assert(get("mode") == 1.0 && r.sent.back() == "set " + dv + ".mode=1" && e->modeAt() > 0.0 && e->modeAt() < 1.0);
     r.settle();
-    assert(e->modeAt() == 1.0 && e->fullOnlyLit() == 1.0 && e->latencyText() == "48 ms");
+    assert(e->modeAt() == 1.0 && e->fullOnlyLit() == 1.0 && e->latencyText() == "120 ms");
     r.drag(la.x + 20.0, la.y + 32.0, la.x + 120.0, la.y + 32.0, 4);
     r.settle();
     assert(get("gate.lookahead") > 3.0);
@@ -1036,14 +1036,51 @@ static void test_aethers_window_is_its_rack()
     r.settle();
     assert(e->deessCut() == 0.0 && e->deessLevel() == -60.0);
     pass("Aether's De-ess (REQ-aether-19): its tile opens its panel; Frequency the big knob; split / wide, Listen, its own switch, eased; Look-ahead Full only; playing, the picture's cut is the device's");
+    // ── the EQ (REQ-aether-20) ── three gain faders over small frequency knobs, the low cut; we are in Full
+    r.click(world(*e, e->tileRect(AetherEditor::Eq)));
+    r.frame();
+    assert(e->selected() == AetherEditor::Eq && e->panelIn() < 1.0);
+    r.settle();
+    const artboard::Rect eb = e->controlRect("eq.bodygain"), ef = e->controlRect("eq.body"), ec = e->controlRect("eq.lowcut");
+    assert(eb.h > 2.0 * ef.h && eb.bottom() <= ef.y + 0.5 && ec.h > ef.h && e->controlRect("eq.airgain").x > e->controlRect("eq.presencegain").x);
+    for (const auto &h : e->hits()) assert(h.rect.x >= 0.0 && h.rect.right() <= AetherEditor::kWidth && h.rect.bottom() <= AetherEditor::kHeight);
+    // the curve drawn is the engine's: the presence's hill, −3 dB (and a little of the body's skirt) at the low cut
+    assert(std::fabs(e->eqCurveDb(3200.0) - 2.7) < 0.4 && e->eqCurveDb(90.0) < -2.0 && e->eqCurveDb(45.0) < -20.0);
+    r.write(r.dir + "/aether-eq.png");
+    // the body's gain dragged up: `set` lines, the curve follows the hand
+    const artboard::Rect ew = world(*e, eb);
+    r.drag(cx(ew), ew.y + 80.0, cx(ew), ew.y + 50.0, 6);
+    r.settle();
+    assert(get("eq.bodygain") > 5.0 && std::fabs(e->shown("eq.bodygain") - get("eq.bodygain")) < 1e-9 && e->eqCurveDb(220.0) > 5.0);
+    // a shell's value eases the curve there
+    r.cmd("set " + dv + ".eq.presencegain=-12");
+    r.frame();
+    r.frame();
+    assert(e->eqCurveDb(3200.0) < 2.0 && e->eqCurveDb(3200.0) > -11.0);
+    r.settle();
+    r.click(world(*e, e->segRect("eq.slope", 2)));
+    r.frame();
+    r.frame();
+    assert(r.sent.back() == "set " + dv + ".eq.slope=2" && e->lit("eq.slope", 2) > 0.0 && e->lit("eq.slope", 2) < 1.0);
+    r.settle();
+    r.click(world(*e, e->controlRect("eq.linear")));
+    r.settle();
+    assert(get("eq.linear") == 1.0 && e->lit("eq.linear", 0) == 1.0);
+    r.write(r.dir + "/aether-eq-full.png");
     r.click(world(*e, e->modeRect(0)));
     r.settle();
+    n0 = r.sent.size();
+    r.click(world(*e, e->controlRect("eq.linear"))); // Full only
+    r.settle();
+    assert(r.sent.size() == n0 && get("eq.linear") == 1.0);
+    r.write(r.dir + "/aether-eq-realtime.png");
+    pass("Aether's EQ (REQ-aether-20): its tile opens its panel; a gain fader over a frequency knob a hill; the curve is the engine's and follows the hand, a shell's value eased; the slope's row; Linear phase Full only");
     // back to the Gate: its panel again
     r.click(world(*e, e->tileRect(AetherEditor::Gate)));
     r.settle();
     assert(e->selected() == AetherEditor::Gate && e->controlRect("gate.threshold").w > 0.0 && e->controlRect("tune.amount").w == 0.0);
     pass("Aether's Tune (REQ-aether-18): its tile opens its panel, fading; key and scale stepped, wrapping; the notes light with the scale, eased; a note clicked is a custom scale in one line; the key's own stays; Voice, Keep formant, Tracking (Full only); the big knob and a slider; its own switch");
-    pass("Aether (R-UI-39): its window the Rack, one size, no readings band; eleven tiles, the unbuilt take no click; the big knob dragged is `set` lines (one a frame at most) and stays put; a shell's value eases; Look-ahead is Full only; Full is one `set`, the delay reads 48 ms; a slider, the fader, the on/off switch, a double-click, the menu");
+    pass("Aether (R-UI-39): its window the Rack, one size, no readings band; eleven tiles, the unbuilt take no click; the big knob dragged is `set` lines (one a frame at most) and stays put; a shell's value eases; Look-ahead is Full only; Full is one `set`, the delay reads 120 ms; a slider, the fader, the on/off switch, a double-click, the menu");
 }
 
 static void test_venturis_window_is_its_face()

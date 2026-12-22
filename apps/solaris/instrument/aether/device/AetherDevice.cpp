@@ -3,7 +3,7 @@
  *  (a host stores a parameter by its place — never insert, never reorder). Names `<module>.<control>`; a module's
  *  `on` and `amount` first. The catalog offers it by calling arstro::instrument::aether().
  *
- *  Built so far: the mode, the Gate, Tune and De-ess.
+ *  Built so far: the mode, the Gate, Tune, De-ess and EQ.
  */
 #include "device/Device.h"
 #include "device/DeviceKit.h"
@@ -87,6 +87,17 @@ namespace arstro
                 case 39: p.deess.wide = v >= 0.5; break;
                 case 40: p.deess.listen = v >= 0.5; break;
                 case 41: p.deess.lookaheadMs = v; break;
+                case 42: p.eq.on = v >= 0.5; break;
+                case 43: p.eq.amount = v; break;
+                case 44: p.eq.lowCutHz = v; break;
+                case 45: p.eq.slope = (int)std::lround(v); break;
+                case 46: p.eq.bodyHz = v; break;
+                case 47: p.eq.bodyDb = v; break;
+                case 48: p.eq.presenceHz = v; break;
+                case 49: p.eq.presenceDb = v; break;
+                case 50: p.eq.airHz = v; break;
+                case 51: p.eq.airDb = v; break;
+                case 52: p.eq.linear = v >= 0.5; break;
                 default:
                     if (i >= 13 && i <= 23) { p.tune.note[i - 12] = v >= 0.5; break; } // the custom scale's notes 1 … 11
                     return;
@@ -107,7 +118,7 @@ namespace arstro
             DeviceType t;
             t.name = "aether"; t.label = "Aether"; t.kind = DeviceKind::Effect;
             t.summary = "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead "
-                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, and De-ess, which turns \"s\" and \"sh\" down.";
+                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, and an EQ of a low cut, body, presence and air.";
             t.params = {choice("mode", "Mode", {"realtime", "full"}, 0),
                         // the Gate (REQ-aether-15)
                         choice("gate.on", "On", {"off", "on"}, 1),               num("gate.amount", "Amount", "", 0, 1, 0.6),
@@ -133,7 +144,15 @@ namespace arstro
                                   num("deess.range", "Range", "dB", 0, 24, 8), choice("deess.band", "Band", {"split", "wide"}, 0),
                                   choice("deess.listen", "Listen", {"off", "on"}, 0), num("deess.lookahead", "Look-ahead", "ms", 0, 5, 2)})
                 t.params.push_back(p);
-            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}};
+            // the EQ (REQ-aether-20) — 42 … 52
+            for (const auto &p : {choice("eq.on", "On", {"off", "on"}, 1), num("eq.amount", "Amount", "", 0, 1, 1),
+                                  num("eq.lowcut", "Low cut", "Hz", 20, 400, 90, true), choice("eq.slope", "Slope", {"12 dB", "24 dB", "48 dB"}, 1),
+                                  num("eq.body", "Body", "Hz", 80, 600, 220, true), num("eq.bodygain", "Body gain", "dB", -15, 15, 1.5),
+                                  num("eq.presence", "Presence", "Hz", 1000, 6000, 3200, true), num("eq.presencegain", "Presence gain", "dB", -15, 15, 2.5),
+                                  num("eq.air", "Air", "Hz", 6000, 18000, 11000, true), num("eq.airgain", "Air gain", "dB", -15, 15, 3),
+                                  choice("eq.linear", "Linear phase", {"off", "on"}, 0)})
+                t.params.push_back(p);
+            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}};
             t.readings = {{"gate.level", "Gate level", "dB"}, {"gate.gain", "Gate gain", "dB"},
                           {"tune.pitch", "Sung note", "MIDI"}, {"tune.target", "Aimed note", "MIDI"}, {"tune.confidence", "Pitch confidence", ""},
                           {"deess.level", "Sibilance level", "dB"}, {"deess.reduction", "Sibilance reduction", "dB"}};

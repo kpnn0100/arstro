@@ -35,6 +35,12 @@ Windows through winmm (R-MIDI-2 amended), in the window and both command-line to
 (`solaris_midi_bytes`). Audio in on Windows checked: already whole (WASAPI capture, device list, 2026-12-13). `[!]`
 cross-built with mingw only — neither MIDI nor audio has run on a real Windows machine.
 
+**2026-12-22 (Aether, item 4 of 12: EQ).** `[x]` De-ess accepted by the user ("continue implement eq Aether"). `[x]` the EQ
+(REQ-aether-20): `dsp/Eq` over Prism, 11 parameters, its panel on the Rack; measured end to end (220 Hz +1.51, 3.2 kHz
++2.51 dB at the defaults, the same linear; off = dry). Decision: Full's fixed delay is 120 ms (was 48) — a linear phase needs
+58 of it, and 16 are kept for the modules to come, so that it changes once. `[!]` unheard and unseen by the user; no real
+voice. NEXT for Aether is the user's word on the EQ, then Compress — `arstro.solaris.aether.continue`.
+
 **2026-12-22 (Aether, item 3 of 12: De-ess).** `[x]` Tune accepted by the user ("continue implement Aether"). `[x]` De-ess
 (REQ-aether-19): `dsp/DeEss`, 8 parameters, its panel on the Rack; measured end to end (an "s" −4.4 dB at the defaults,
 vowels 0.00, off = dry). Decision: the split cut is twice as wide as the detector — as narrow, it missed its range on a

@@ -1,4 +1,4 @@
-// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess.
+// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess, (AE-4) EQ.
 #include "MiniTest.h"
 #include "synth_dsp.h"
 #include "device/Device.h"
@@ -15,6 +15,7 @@ using namespace arstro;
 using aether::Gate;
 using aether::Tune;
 using aether::DeEss;
+using aether::Eq;
 
 namespace
 {
@@ -168,6 +169,7 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
     p.gate.on = false;
     p.tune.on = false;
     p.deess.on = false;
+    p.eq.on = false;
     a.setParams(p);
     bool exact = true;
     std::vector<Sample> xs(4800), ys(4800);
@@ -206,11 +208,16 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
             p.deess.thresholdDb = -60.0;
             p.deess.frequencyHz = 3000.0 + 900.0 * (i / 4800 % 10);
             p.deess.lookaheadMs = i / 4800 % 6;
+            p.eq.on = i / 4800 % 5 != 1;
+            p.eq.linear = i / 4800 % 4 > 1;
+            p.eq.slope = i / 4800 % 3;
+            p.eq.lowCutHz = 20.0 + 20.0 * (i / 4800 % 20);
+            p.eq.airDb = (i / 4800 % 7) - 3.0;
             a.setParams(p);
         }
         Sample l = 0.9 * std::sin(i * 0.05) * (i / 2400 % 2), r = l;
         a.process(l, r);
-        finite = finite && std::isfinite(l) && std::isfinite(r) && std::fabs(l) < 2.0;
+        finite = finite && std::isfinite(l) && std::isfinite(r) && std::fabs(l) < 4.0; // a hard-cut 382 Hz tone rings through a steep 400 Hz low cut
     }
     gCounting = false;
     CHECK(finite && gAllocs.load() == 0);
@@ -420,20 +427,22 @@ TEST(Aether_modes_latency)
             p.gate.on = gateOn;
             p.gate.lookaheadMs = look;
             p.gate.thresholdDb = -80.0; // open: the impulse passes
+            p.eq.on = false;            // … and as it was: the EQ would raise its first sample past the check
+            p.eq.linear = look > 0.0;
             p.full = false;
             a.setParams(p);
             CHECK(a.latency() == 480);
             p.full = true;
             a.setParams(p);
-            CHECK(a.latency() == 2304 && Aether::latencyMs(true) == 48.0 && Aether::latencyMs(false) == 10.0);
+            CHECK(a.latency() == 5760 && Aether::latencyMs(true) == 120.0 && Aether::latencyMs(false) == 10.0);
             int at = -1;
-            for (int i = 0; i < 4800; ++i)
+            for (int i = 0; i < 9600; ++i)
             {
                 Sample l = i == 0 ? 0.5 : 0.0, r = l;
                 a.process(l, r);
                 if (at < 0 && std::fabs(l) > 0.05) at = i;
             }
-            CHECK(at == 2304);
+            CHECK(at == 5760);
         }
 }
 
@@ -583,6 +592,133 @@ TEST(Aether_deess_listens_and_looks_ahead_only_in_Full)
 }
 
 // REQ-aether-1, -7: the device — the mode and the gate's eight; its readings; its latency; the same samples however a host cuts time
+namespace
+{
+    Eq::Params flatEq()
+    {
+        Eq::Params p;
+        p.bodyDb = p.presenceDb = p.airDb = 0.0;
+        p.lowCutHz = 20.0;
+        p.slope = 0;
+        return p;
+    }
+    /** What `p` does to a steady sine at `hz`, dB, played in Realtime. */
+    double plays(const Eq::Params &p, double hz)
+    {
+        Eq e;
+        e.setParams(p, false);
+        double in = 0.0, out = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            Sample l = 0.1 * std::sin(2.0 * M_PI * hz * i / kFs), r = l;
+            const double was = l;
+            e.process(l, r);
+            if (i >= 24000) { in += was * was; out += l * l; }
+        }
+        return 10.0 * std::log10(out / in);
+    }
+    /** … and in Full, linear: from its impulse response `h`. */
+    double of(const std::vector<double> &h, double hz)
+    {
+        double re = 0.0, im = 0.0;
+        for (size_t i = 0; i < h.size(); ++i) { re += h[i] * std::cos(2.0 * M_PI * hz * i / kFs); im += h[i] * std::sin(2.0 * M_PI * hz * i / kFs); }
+        return 10.0 * std::log10(re * re + im * im);
+    }
+}
+
+// REQ-aether-20 (AE-4a, b): each hill is its gain at its frequency (the shelf half of it there, all of it above); the low
+// cut is −3 dB at its frequency whatever its slope, and falls by its slope an octave; the curve drawn is what is played
+TEST(Aether_eq_gains_and_low_cut_are_what_they_say)
+{
+    configure48();
+    Eq::Params p = flatEq();
+    p.bodyDb = 9.0;
+    CHECK(std::fabs(plays(p, 220.0) - 9.0) < 0.2);
+    p = flatEq(); p.presenceDb = -12.0;
+    CHECK(std::fabs(plays(p, 3200.0) - -12.0) < 0.2);
+    p = flatEq(); p.airDb = 8.0; p.airHz = 6000.0;
+    CHECK(std::fabs(plays(p, 6000.0) - 4.0) < 0.2 && std::fabs(plays(p, 20000.0) - 8.0) < 0.2 && std::fabs(plays(p, 500.0)) < 0.1);
+    const double slope[3] = {12.0, 24.0, 48.0};
+    for (int s = 0; s < 3; ++s)
+    {
+        p = flatEq(); p.lowCutHz = 400.0; p.slope = s;
+        CHECK(std::fabs(plays(p, 400.0) - -3.01) < 0.1);
+        CHECK(std::fabs((plays(p, 200.0) - plays(p, 100.0)) - slope[s]) < 1.0);
+    }
+    p = Eq::Params();
+    for (double hz : {60.0, 90.0, 220.0, 1000.0, 3200.0, 11000.0, 18000.0}) CHECK(std::fabs(plays(p, hz) - Eq::responseDb(p, hz, kFs)) < 0.05);
+    p.amount = 0.5; p.bodyDb = 10.0; // the share of the gains
+    CHECK(std::fabs(plays(p, 220.0) - Eq::responseDb(p, 220.0, kFs)) < 0.05 && std::fabs(plays(p, 220.0) - 5.0) < 0.3);
+}
+
+// off, or with no amount: the sound itself, bit for bit — at once in Realtime, the kernel's delay later in Full
+TEST(Aether_eq_off_or_without_amount_is_the_sound_itself)
+{
+    configure48();
+    for (int how = 0; how < 8; ++how)
+    {
+        Eq e;
+        Eq::Params p;
+        p.on = how & 1; p.amount = 0.0; p.linear = how & 2;
+        e.setParams(p, how & 4);
+        const int late = how & 4 ? 2560 : 0;
+        CHECK(e.delay() == late);
+        std::vector<double> x(12000);
+        bool same = true;
+        for (int i = 0; i < 12000; ++i)
+        {
+            x[(size_t)i] = 0.7 * std::sin(i * 0.031) + 0.2 * std::sin(i * 1.7);
+            Sample l = x[(size_t)i], r = -0.3 * x[(size_t)i];
+            e.process(l, r);
+            same = same && (i < late ? l == 0.0 : l == x[(size_t)(i - late)] && r == -0.3 * x[(size_t)(i - late)]);
+        }
+        CHECK(same);
+    }
+}
+
+// (AE-4d): linear phase — the impulse response symmetric about the delay, the same curve; choosing it is a cross-fade
+TEST(Aether_eq_linear_phase_is_symmetric_and_joins_without_a_jump)
+{
+    configure48();
+    Eq e;
+    Eq::Params p;
+    p.linear = true;
+    e.setParams(p, true);
+    std::vector<double> h(6000);
+    const int first = 20000; // the kernel is full long before
+    for (int i = 0; i < first + 6000; ++i)
+    {
+        Sample l = i == first ? 1.0 : 0.0, r = l;
+        e.process(l, r);
+        if (i >= first) h[(size_t)(i - first)] = l;
+    }
+    double odd = 0.0;
+    for (int k = 1; k < 2000; ++k) odd = std::max(odd, std::fabs(h[(size_t)(2560 - k)] - h[(size_t)(2560 + k)]));
+    CHECK(odd < 1e-9 && h[2560] > 0.5);
+    for (double hz : {220.0, 1000.0, 3200.0, 11000.0}) CHECK(std::fabs(of(h, hz) - Eq::responseDb(p, hz, kFs)) < 0.1);
+    std::printf("    linear phase about the 90 Hz low cut: %+.2f dB at 90 Hz (the curve %+.2f), %+.1f at 45 Hz (%+.1f)\n", of(h, 90.0), Eq::responseDb(p, 90.0, kFs), of(h, 45.0),
+                Eq::responseDb(p, 45.0, kFs));
+    CHECK(std::fabs(of(h, 90.0) - Eq::responseDb(p, 90.0, kFs)) < 0.5);
+    // a 1 kHz sine while linear, on and off are switched: never a step larger than the sine's own (its phase barely turns there)
+    Eq s;
+    p.linear = false;
+    s.setParams(p, true);
+    double prev = 0.0, step = 0.0;
+    for (int i = 0; i < 96000; ++i)
+    {
+        if (i == 24000) { p.linear = true; s.setParams(p, true); }
+        if (i == 48000) { p.linear = false; s.setParams(p, true); }
+        if (i == 60000) { p.linear = true; s.setParams(p, true); }
+        if (i == 80000) { p.on = false; s.setParams(p, true); }
+        Sample l = 0.5 * std::sin(2.0 * M_PI * 1000.0 * i / kFs), r = l;
+        s.process(l, r);
+        if (i > 8000) step = std::max(step, std::fabs(l - prev));
+        prev = l;
+    }
+    const double own = 0.5 * std::pow(10.0, Eq::responseDb(Eq::Params(), 1000.0, kFs) / 20.0) * 2.0 * M_PI * 1000.0 / kFs;
+    CHECK(step < 1.05 * own);
+}
+
 TEST(Aether_as_a_device)
 {
     configure48();
@@ -599,6 +735,9 @@ TEST(Aether_as_a_device)
     const char *deess[] = {"deess.on", "deess.amount", "deess.frequency", "deess.threshold", "deess.range", "deess.band", "deess.listen", "deess.lookahead"};
     CHECK(t->params.size() >= 42);
     for (int i = 0; i < 8; ++i) CHECK(t->params[(size_t)(34 + i)].name == deess[i]);
+    const char *eq[] = {"eq.on", "eq.amount", "eq.lowcut", "eq.slope", "eq.body", "eq.bodygain", "eq.presence", "eq.presencegain", "eq.air", "eq.airgain", "eq.linear"};
+    CHECK(t->params.size() >= 53);
+    for (int i = 0; i < 11; ++i) CHECK(t->params[(size_t)(42 + i)].name == eq[i]);
     CHECK(t->readings.size() >= 7 && t->readings[5].name == "deess.level" && t->readings[6].name == "deess.reduction");
     CHECK(t->readings.size() >= 5 && t->readings[2].name == "tune.pitch" && t->readings[3].name == "tune.target" && t->readings[4].name == "tune.confidence");
     CHECK(t->readings.size() >= 2 && t->readings[0].name == "gate.level" && t->readings[1].name == "gate.gain");
@@ -608,7 +747,8 @@ TEST(Aether_as_a_device)
         d->setParam("gate.threshold", -30.0);
         d->setParam("gate.hold", 5.0);
         d->setParam("deess.threshold", -60.0); // low enough that it works on this signal
-        CHECK(d->latency() == (full ? 2304 : 480));
+        d->setParam("eq.linear", full ? 1.0 : 0.0);
+        CHECK(d->latency() == (full ? 5760 : 480));
         std::vector<Sample> L(19200), R(19200);
         for (int i = 0; i < 19200; ++i)
         {

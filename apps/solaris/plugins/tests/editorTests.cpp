@@ -626,6 +626,14 @@ namespace
         r.click(ox + bw.x + 0.5 * bw.w, oy + bw.y + 0.5 * bw.h);
         r.settle();
         assert(e->selected() == AetherEditor::DeEss && r.access.value(t.paramIndex("deess.band")) == 1.0);
+        // the EQ (REQ-aether-20): its tile, then the steepest low cut
+        const artboard::Rect qt = e->tileRect(AetherEditor::Eq);
+        r.click(ox + qt.x + 0.5 * qt.w, oy + qt.y + 0.5 * qt.h);
+        r.settle();
+        const artboard::Rect sl = e->segRect("eq.slope", 2);
+        r.click(ox + sl.x + 0.5 * sl.w, oy + sl.y + 0.5 * sl.h);
+        r.settle();
+        assert(e->selected() == AetherEditor::Eq && r.access.value(t.paramIndex("eq.slope")) == 2.0);
         pass("Aether's plugin editor is the Rack, one size; the big knob, the mode and the on/off switch are the host's edits of their parameters (R-UI-39)");
     }
 

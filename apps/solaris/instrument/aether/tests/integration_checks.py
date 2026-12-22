@@ -10,7 +10,7 @@ def _peak_db(seg):
 def check_aether_gate(binpath):
     """REQ-aether-15, (AE-1b, c) and (AE-0b): silence, a 1 kHz sine at −20 dBFS, at −60, at −20 again through Aether's
     defaults (threshold −45 dB, range −24 dB, amount 0.6). Measured HERE: the loud parts pass; the quiet one settles
-    range x amount = 14.4 dB lower; Realtime comes out 10 ms late (AE-0b: Tune's delay) and Full 48 ms."""
+    range x amount = 14.4 dB lower; Realtime comes out 10 ms late (AE-0b: Tune's delay) and Full 120 ms."""
     got = {}
     for mode in (0, 1):
         out = os.path.join(tempfile.gettempdir(), f"arstro_aether_{mode}.wav")
@@ -18,7 +18,7 @@ def check_aether_gate(binpath):
         if r.returncode != 0:
             raise Failure(f"render 'aether' failed:\n{r.stderr}")
         got[mode], _ = read_wav_channels(out)
-    q, late = SR // 4, int(round(0.048 * SR))
+    q, late = SR // 4, int(round(0.120 * SR))
     notes = []
     for mode, d in ((0, int(round(0.010 * SR))), (1, late)):
         L = got[mode]
@@ -83,6 +83,52 @@ def check_aether_deess(binpath):
     return "; ".join(notes)
 
 
-CHECKS = [("Aether: the gate passes the loud, lowers the quiet by range x amount; 10 ms / 48 ms late (REQ-aether-15)", check_aether_gate),
+def check_aether_eq(binpath):
+    """REQ-aether-20, (AE-4a, b): the EQ's response from its impulse, against the RBJ sections worked out HERE: low cut
+    100 Hz (24 dB: Q 0.541 and 1.307), +6 at 300 Hz (Q 0.9), -4 at 3 kHz (Q 0.8), a +5 shelf at 10 kHz. Realtime and linear."""
+    import cmath
+    def rbj(kind, f0, q, g):
+        w = 2 * math.pi * f0 / SR
+        c, al, A = math.cos(w), math.sin(w) / (2 * q), 10 ** (g / 40)
+        if kind == "hp":
+            return ((1 + c) / 2, -(1 + c), (1 + c) / 2), (1 + al, -2 * c, 1 - al)
+        if kind == "bell":
+            return (1 + al * A, -2 * c, 1 - al * A), (1 + al / A, -2 * c, 1 - al / A)
+        s = 2 * math.sqrt(A) * al
+        return ((A * ((A + 1) + (A - 1) * c + s), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - s)),
+                ((A + 1) - (A - 1) * c + s, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - s))
+    secs = [rbj("hp", 100, 0.5411961, 0), rbj("hp", 100, 1.3065630, 0), rbj("bell", 300, 0.9, 6), rbj("bell", 3000, 0.8, -4), rbj("shelf", 10000, 0.70710678, 5)]
+    def want(f):
+        z = cmath.exp(-2j * math.pi * f / SR)
+        h = 1
+        for b, a in secs:
+            h *= (b[0] + b[1] * z + b[2] * z * z) / (a[0] + a[1] * z + a[2] * z * z)
+        return 20 * math.log10(abs(h))
+    notes = []
+    for arg in (0, 1):
+        out = os.path.join(tempfile.gettempdir(), f"arstro_aether_eq_{arg}.wav")
+        r = subprocess.run([binpath, "aether-eq", out, str(arg)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Failure(f"render 'aether-eq' failed:\n{r.stderr}")
+        L, _ = read_wav_channels(out)
+        at = SR // 2
+        h = [v / 0.25 for v in L[at:at + 12000]]
+        worst = 0.0
+        for f in (100, 300, 1000, 3000, 10000, 16000):
+            z = cmath.exp(-2j * math.pi * f / SR)
+            acc, p = 0, 1
+            for v in h:
+                acc += v * p
+                p *= z
+            off = 20 * math.log10(abs(acc)) - want(f)
+            if abs(off) > (0.2 if arg == 0 or f > 100 else 0.5):
+                raise Failure(f"arg {arg}: {f} Hz is {off:+.2f} dB off (AE-4b)")
+            worst = max(worst, abs(off))
+        notes.append(f"{('Realtime', 'linear')[arg]}: within {worst:.2f} dB of the curve")
+    return "; ".join(notes)
+
+
+CHECKS = [("Aether: the gate passes the loud, lowers the quiet by range x amount; 10 ms / 120 ms late (REQ-aether-15)", check_aether_gate),
           ("Aether: Tune pulls a flat A4 onto 440 Hz in both modes, and leaves it alone when off (REQ-aether-18)", check_aether_tune),
-          ("Aether: De-ess takes its range off 7 kHz and nothing off 300 Hz (REQ-aether-19)", check_aether_deess)]
+          ("Aether: De-ess takes its range off 7 kHz and nothing off 300 Hz (REQ-aether-19)", check_aether_deess),
+          ("Aether: the EQ plays its curve, in Realtime and with linear phase (REQ-aether-20)", check_aether_eq)]

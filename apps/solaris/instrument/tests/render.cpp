@@ -192,6 +192,7 @@ static void renderAether(double mode, std::vector<double> &L, std::vector<double
     AudioConfig::instance().setChannelCount(2);
     auto d = DeviceRegistry::create("aether");
     d->setParam("mode", mode);
+    d->setParam("eq.on", 0.0);
     d->setParam("tune.on", 0.0); // the gate alone: Tune would pull the sine onto a note
     const size_t q = kSampleRate / 4;
     std::vector<Sample> l(9 * q), r;
@@ -220,6 +221,7 @@ static void renderAetherTune(double how, std::vector<double> &L, std::vector<dou
     auto d = DeviceRegistry::create("aether");
     d->setParam("gate.on", 0.0);
     d->setParam("tune.on", how >= 0.5 ? 1.0 : 0.0);
+    d->setParam("eq.on", 0.0);
     d->setParam("tune.amount", 1.0);
     d->setParam("mode", how >= 1.5 ? 1.0 : 0.0);
     const double f0 = 440.0 * std::pow(2.0, -45.0 / 1200.0);
@@ -255,11 +257,38 @@ static void renderAetherDeEss(double how, std::vector<double> &L, std::vector<do
     d->setParam("gate.on", 0.0);
     d->setParam("tune.on", 0.0);
     d->setParam("deess.on", how >= 0.5 ? 1.0 : 0.0);
+    d->setParam("eq.on", 0.0);
     d->setParam("deess.amount", 1.0);
     d->setParam("deess.band", how >= 1.5 ? 1.0 : 0.0);
     std::vector<Sample> l(2 * (size_t)kSampleRate), r;
     for (size_t i = 0; i < l.size(); ++i)
         l[i] = std::pow(10.0, -10.0 / 20.0) * std::sin(2.0 * M_PI * (i < (size_t)kSampleRate ? 300.0 : 7000.0) * (double)i / kSampleRate);
+    r = l;
+    for (size_t pos = 0; pos < l.size(); pos += 128)
+    {
+        Sample *io[2] = {l.data() + pos, r.data() + pos};
+        d->process(io, 2, (int)std::min<size_t>(128, l.size() - pos));
+    }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+
+// REQ-aether-20: the EQ, measured — an impulse of 0.25 at 0.5 s, 1 s in all, through "aether" with everything else off:
+// low cut 100 Hz at 24 dB, body +6 at 300, presence −4 at 3 kHz, air +5 at 10 kHz; `how` 0 Realtime, 1 Full with linear phase
+static void renderAetherEq(double how, std::vector<double> &L, std::vector<double> &R)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("aether");
+    for (const char *off : {"gate.on", "tune.on", "deess.on"}) d->setParam(off, 0.0);
+    d->setParam("mode", how);
+    d->setParam("eq.linear", how);
+    d->setParam("eq.lowcut", 100.0);
+    d->setParam("eq.body", 300.0); d->setParam("eq.bodygain", 6.0);
+    d->setParam("eq.presence", 3000.0); d->setParam("eq.presencegain", -4.0);
+    d->setParam("eq.air", 10000.0); d->setParam("eq.airgain", 5.0);
+    std::vector<Sample> l((size_t)kSampleRate, 0.0), r;
+    l[(size_t)kSampleRate / 2] = 0.25;
     r = l;
     for (size_t pos = 0; pos < l.size(); pos += 128)
     {
@@ -318,7 +347,7 @@ int main(int argc, char **argv)
     }
     const std::string scenario = argv[1], out = argv[2];
     const double arg = argc > 3 ? std::atof(argv[3]) : 0.0;
-    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune" || scenario == "aether-deess")
+    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune" || scenario == "aether-deess" || scenario == "aether-eq")
     {
         std::vector<double> L, R;
         if (scenario == "prism") renderPrism(arg, L, R);
@@ -328,6 +357,7 @@ int main(int argc, char **argv)
         else if (scenario == "aether") renderAether(arg, L, R);
         else if (scenario == "aether-tune") renderAetherTune(arg, L, R);
         else if (scenario == "aether-deess") renderAetherDeEss(arg, L, R);
+        else if (scenario == "aether-eq") renderAetherEq(arg, L, R);
         else renderEntangle(arg, L, R);
         writeWavStereo16(out, L, R, kSampleRate);
         return 0;

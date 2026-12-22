@@ -897,3 +897,10 @@
 "Frequency" = "Tần số";
 "Band" = "Dải";
 "Listen" = "Nghe riêng";
+"Low cut, body, presence and air" = "Cắt trầm, độ dày, độ rõ và độ thoáng";
+"Slope per octave" = "Độ dốc mỗi quãng tám";
+"Linear phase" = "Pha tuyến tính";
+"Body" = "Độ dày";
+"Presence" = "Độ rõ";
+"Air" = "Độ thoáng";
+"cut" = "cắt";

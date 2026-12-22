@@ -9,10 +9,11 @@ never copied). One module at a time (skill `arstro.solaris.aether.continue`); th
 
 - **(AE-0a)** `x → Gate → Tune → De-ess → EQ → Compress → Warmth → v`; `bus = v + Chorus(v)·sendC + Harmony(v)·sendH`;
   `out = Output(bus + Delay(bus)·sendD + Reverb(bus)·sendR)`. A module that is off passes its input unchanged; a module
-  not built yet is absent. **Built so far: Gate, Tune, De-ess.**
+  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ.**
 - **(AE-0b)** Modes. `latency` depends on the mode ONLY, never on which modules are on (a host plans its compensation
   once). Realtime: `latency = B_r = 10 ms · fs` — what Tune's grains need (AE-2f), spent whether Tune is on or not
-  (**AMENDED 2026-12-21 with Tune: it was 0 with the gate alone**). Full: `latency = B = 48 ms · fs`, fixed. In both the
+  (**AMENDED 2026-12-21 with Tune: it was 0 with the gate alone**). Full: `latency = B = 120 ms · fs`, fixed
+  (**AMENDED 2026-12-22 with the EQ: it was 48 ms**; a linear phase needs 58 of it, AE-4d). In both the
   pad is the budget less what the modules use. Each module may delay the sound by its own look-ahead `dᵢ`, `Σ dᵢ ≤ B`, and a
   pad delays what is left: `pad = B − Σ dᵢ`. So only the mode changes the latency a host compensates.
 
@@ -80,3 +81,19 @@ The bands are the library's `StateVariableFilter` (S2…S5) as a band-pass scale
 - **(AE-3d) Look-ahead (Full only).** The sound waits `d = lookahead·fs`, its own `H_c` is run on the sound that waited, and
   the detector is not delayed. Realtime: `d = 0`, so an "s" is caught within about a millisecond of its start, not before it.
 - **Off:** the sound itself, bit for bit. **Readings:** `deess.level` (dBFS of the band), `deess.reduction` (`R`, dB ≥ 0).
+
+### (AE-4) EQ — `dsp/Eq`
+
+The filters are Prism's (`instrument/prism`, linked; its biquads, their fades P5, its kernel P6…P10).
+
+- **(AE-4a) The bands.** Low cut at `f_c`: Butterworth of 2, 4 or 8 poles (12, 24, 48 dB an octave) as 1, 2 or 4 high-pass
+  sections, `Q = 1/(2·cos θ_k)`: {0.707}, {0.541, 1.307}, {0.510, 0.601, 0.900, 2.563} — so it is −3 dB at `f_c` whatever the
+  slope. Body: a bell, Q 0.9. Presence: a bell, Q 0.8. Air: a high shelf, Q 0.707 — HALF its gain at its frequency, all of it
+  above. The three gains are `amount · gain`; at `amount = 0` every band is out, the low cut too.
+- **(AE-4b) The curve.** `C(f) = Σ` the sections' (B9) in dB (`responseDb`) — what the face draws.
+- **(AE-4c)** Off, or with no amount, and once the bands have faded out (10 ms): the sound itself, bit for bit.
+- **(AE-4d) Linear phase (Full only).** The same curve through Prism's kernel, late by `N/2 + B` = 2560 samples (53.3 ms at
+  48 kHz, 58.0 at 44.1). In Full the module is ALWAYS late by that: the filters' sound `y` waits in a line, the kernel is fed
+  beside it, and once it has heard its own length the output is `y + (y_lin − y)·m`, `m` gliding over 10 ms — two aligned
+  sounds, so choosing it never jumps in time. The kernel's window blurs the curve by some 23 Hz: a 90 Hz, 24 dB low cut plays
+  −2.9 dB at 90 Hz (the curve −2.7) and −22.4 at 45 Hz (−24.0); from 200 Hz up it is within 0.1 dB.

@@ -14257,7 +14257,7 @@
       "type": "aether",
       "label": "Aether",
       "kind": "effect",
-      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, and De-ess, which turns \"s\" and \"sh\" down.",
+      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, and an EQ of a low cut, body, presence and air.",
       "params": [
         {
           "name": "mode",
@@ -14698,6 +14698,117 @@
           "default": 2.0,
           "integer": false,
           "log": false
+        },
+        {
+          "name": "eq.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "eq.amount",
+          "label": "Amount",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 1.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "eq.lowcut",
+          "label": "Low cut",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 400.0,
+          "default": 90.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "eq.slope",
+          "label": "Slope",
+          "unit": "",
+          "choices": [
+            "12 dB",
+            "24 dB",
+            "48 dB"
+          ],
+          "default": "24 dB"
+        },
+        {
+          "name": "eq.body",
+          "label": "Body",
+          "unit": "Hz",
+          "min": 80.0,
+          "max": 600.0,
+          "default": 220.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "eq.bodygain",
+          "label": "Body gain",
+          "unit": "dB",
+          "min": -15.0,
+          "max": 15.0,
+          "default": 1.5,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "eq.presence",
+          "label": "Presence",
+          "unit": "Hz",
+          "min": 1000.0,
+          "max": 6000.0,
+          "default": 3200.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "eq.presencegain",
+          "label": "Presence gain",
+          "unit": "dB",
+          "min": -15.0,
+          "max": 15.0,
+          "default": 2.5,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "eq.air",
+          "label": "Air",
+          "unit": "Hz",
+          "min": 6000.0,
+          "max": 18000.0,
+          "default": 11000.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "eq.airgain",
+          "label": "Air gain",
+          "unit": "dB",
+          "min": -15.0,
+          "max": 15.0,
+          "default": 3.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "eq.linear",
+          "label": "Linear phase",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
         }
       ],
       "readings": [

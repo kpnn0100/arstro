@@ -1442,7 +1442,7 @@ Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), neve
 
 ### `aether` — Aether (effect)
 
-A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, and De-ess, which turns "s" and "sh" down.
+A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, and an EQ of a low cut, body, presence and air.
 
 | parameter | range | default |
 |---|---|---|
@@ -1488,5 +1488,16 @@ A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and
 | `deess.band` | split · wide | split |
 | `deess.listen` | off · on | off |
 | `deess.lookahead` | 0.0 … 5.0 ms | 2.0 ms |
+| `eq.on` | off · on | on |
+| `eq.amount` | 0.0 … 1.0 | 1.0 |
+| `eq.lowcut` | 20.0 … 400.0 Hz | 90.0 Hz |
+| `eq.slope` | 12 dB · 24 dB · 48 dB | 24 dB |
+| `eq.body` | 80.0 … 600.0 Hz | 220.0 Hz |
+| `eq.bodygain` | -15.0 … 15.0 dB | 1.5 dB |
+| `eq.presence` | 1000.0 … 6000.0 Hz | 3200.0 Hz |
+| `eq.presencegain` | -15.0 … 15.0 dB | 2.5 dB |
+| `eq.air` | 6000.0 … 18000.0 Hz | 11000.0 Hz |
+| `eq.airgain` | -15.0 … 15.0 dB | 3.0 dB |
+| `eq.linear` | off · on | off |
 
 Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB) · `tune.pitch` (MIDI) · `tune.target` (MIDI) · `tune.confidence` · `deess.level` (dB) · `deess.reduction` (dB)
