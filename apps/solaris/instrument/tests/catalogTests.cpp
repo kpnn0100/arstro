@@ -183,6 +183,22 @@ TEST(Device_instruments_sound_and_stop)
     }
 }
 
+TEST(Device_no_choice_is_named_a_number)
+{
+    // `set dv.x=2` is the choice NAMED 2 if there is one, else the third: a face sends the place, so a choice named by a
+    // bare number would be another one than was clicked (Aether's chorus.voices "2", "4", "6", 2026-12-22)
+    for (const auto &t : DeviceRegistry::types())
+        for (const auto &p : t.params)
+            for (const auto &c : p.choices)
+            {
+                char *end = nullptr;
+                const double v = std::strtod(c.c_str(), &end);
+                const bool number = !c.empty() && end && *end == 0 && v >= 0.0; // "-1" is no place in a list
+                if (number) std::printf("    %s %s: \"%s\"\n", t.name.c_str(), p.name.c_str(), c.c_str());
+                CHECK(!number);
+            }
+}
+
 TEST(Device_process_does_not_allocate_once_warm)
 {
     configure();

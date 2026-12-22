@@ -3,7 +3,7 @@
  *  (a host stores a parameter by its place — never insert, never reorder). Names `<module>.<control>`; a module's
  *  `on` and `amount` first. The catalog offers it by calling arstro::instrument::aether().
  *
- *  Built so far: the mode, the Gate, Tune, De-ess, EQ, Compress and Warmth.
+ *  Built so far: the mode, the Gate, Tune, De-ess, EQ, Compress, Warmth and the first send, Chorus.
  */
 #include "device/Device.h"
 #include "device/DeviceKit.h"
@@ -30,7 +30,7 @@ namespace arstro
                 {
                     Sample l = io[0][i], r = channels > 1 ? io[1][i] : l;
                     mChain.process(l, r);
-                    io[0][i] = l;
+                    io[0][i] = channels > 1 ? l : 0.5 * (l + r); // one channel: both sides of what a send spreads
                     if (channels > 1) io[1][i] = r;
                 }
             }
@@ -118,6 +118,14 @@ namespace arstro
                 case 68: p.warm.tone = v; break;
                 case 69: p.warm.mix = v / 100.0; break;
                 case 70: p.warm.oversampling = (int)std::lround(v); break;
+                case 71: p.chorus.on = v >= 0.5; break;
+                case 72: p.chorus.send = v; break;
+                case 73: p.chorus.voices = (int)std::lround(v); break;
+                case 74: p.chorus.rateHz = v; break;
+                case 75: p.chorus.depth = v / 100.0; break;
+                case 76: p.chorus.delayMs = v; break;
+                case 77: p.chorus.width = v / 100.0; break;
+                case 78: p.chorus.lowCutHz = v; break;
                 default:
                     if (i >= 13 && i <= 23) { p.tune.note[i - 12] = v >= 0.5; break; } // the custom scale's notes 1 … 11
                     return;
@@ -138,7 +146,7 @@ namespace arstro
             DeviceType t;
             t.name = "aether"; t.label = "Aether"; t.kind = DeviceKind::Effect;
             t.summary = "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead "
-                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, and Warmth, a soft saturation.";
+                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, and Chorus, a doubled, wider voice added beside it.";
             t.params = {choice("mode", "Mode", {"realtime", "full"}, 0),
                         // the Gate (REQ-aether-15)
                         choice("gate.on", "On", {"off", "on"}, 1),               num("gate.amount", "Amount", "", 0, 1, 0.6),
@@ -186,7 +194,13 @@ namespace arstro
                                   num("warm.tone", "Tone", "%", 0, 100, 50), num("warm.mix", "Mix", "%", 0, 100, 60),
                                   choice("warm.oversampling", "Oversampling", {"2x", "4x", "8x"}, 1)})
                 t.params.push_back(p);
-            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}, {"comp", "Compress"}, {"warm", "Warmth"}};
+            // Chorus, a send (REQ-aether-23) — 71 … 78
+            for (const auto &p : {choice("chorus.on", "On", {"off", "on"}, 1), num("chorus.send", "Send", "", 0, 1, 0.25),
+                                  choice("chorus.voices", "Voices", {"2 voices", "4 voices", "6 voices"}, 0), num("chorus.rate", "Rate", "Hz", 0.05, 5, 0.6, true),
+                                  num("chorus.depth", "Depth", "%", 0, 100, 35), num("chorus.delay", "Delay time", "ms", 5, 40, 14),
+                                  num("chorus.width", "Width", "%", 0, 100, 100), num("chorus.lowcut", "Low cut", "Hz", 20, 800, 200, true)})
+                t.params.push_back(p);
+            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}, {"comp", "Compress"}, {"warm", "Warmth"}, {"chorus", "Chorus"}};
             t.readings = {{"gate.level", "Gate level", "dB"}, {"gate.gain", "Gate gain", "dB"},
                           {"tune.pitch", "Sung note", "MIDI"}, {"tune.target", "Aimed note", "MIDI"}, {"tune.confidence", "Pitch confidence", ""},
                           {"deess.level", "Sibilance level", "dB"}, {"deess.reduction", "Sibilance reduction", "dB"},

@@ -14257,7 +14257,7 @@
       "type": "aether",
       "label": "Aether",
       "kind": "effect",
-      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, and Warmth, a soft saturation.",
+      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, and Chorus, a doubled, wider voice added beside it.",
       "params": [
         {
           "name": "mode",
@@ -14992,6 +14992,87 @@
             "8x"
           ],
           "default": "4x"
+        },
+        {
+          "name": "chorus.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "chorus.send",
+          "label": "Send",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.25,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "chorus.voices",
+          "label": "Voices",
+          "unit": "",
+          "choices": [
+            "2 voices",
+            "4 voices",
+            "6 voices"
+          ],
+          "default": "2 voices"
+        },
+        {
+          "name": "chorus.rate",
+          "label": "Rate",
+          "unit": "Hz",
+          "min": 0.05,
+          "max": 5.0,
+          "default": 0.6,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "chorus.depth",
+          "label": "Depth",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 35.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "chorus.delay",
+          "label": "Delay time",
+          "unit": "ms",
+          "min": 5.0,
+          "max": 40.0,
+          "default": 14.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "chorus.width",
+          "label": "Width",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 100.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "chorus.lowcut",
+          "label": "Low cut",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 800.0,
+          "default": 200.0,
+          "integer": false,
+          "log": true
         }
       ],
       "readings": [

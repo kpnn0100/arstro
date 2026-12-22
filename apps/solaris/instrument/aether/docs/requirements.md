@@ -9,8 +9,9 @@ foundation and the **Gate** (REQ-aether-15…17, 2026-12-21; accepted by the use
 **Tune** (REQ-aether-18, 2026-12-21; accepted 2026-12-22: *"continue implement Aether"*) **De-ess** (REQ-aether-19,
 2026-12-22; accepted the same day: *"continue implement eq Aether"*) the **EQ** (REQ-aether-20,
 2026-12-22; accepted the same day: *"continue implement compression Aether"*) **Compress** (REQ-aether-21, 2026-12-22;
-accepted the same day: *"continue implement warmth Aether"*) and **Warmth** (REQ-aether-22, 2026-12-22) — awaiting the user's
-check. The face is the Rack of
+accepted the same day: *"continue implement warmth Aether"*) **Warmth** (REQ-aether-22,
+2026-12-22; accepted the same day: *"continue implement chorus Aether"*) and **Chorus** (REQ-aether-23, 2026-12-22) —
+awaiting the user's check. The face is the Rack of
 [`design-options-4.html`](design-options-4.html); rounds 1–3 ([`design-options.html`](design-options.html),
 [`design-options-3.html`](design-options-3.html)) are history. REQ-aether-1…14 are the design; a line is "as built" only
 where it says so.
@@ -197,3 +198,18 @@ then *"implement gate"*. Built, module by module; each waits for the user's word
   - **Face** (`LAY.warm`): picture — the engine's curve scaled to its frame, the bend from the straight line filled. "Drive": one
     knob, the biggest of the Rack (radius 58, for the page's `L`: it is alone in its group). "Character": Type a row, Tone and
     Mix sliders, Oversampling a row ("Full only" in Realtime). Amount the fader. The tile reads type and drive ("tape 6 dB").
+- **REQ-aether-23** **Chorus**, the first send — AS BUILT 2026-12-22 (*"continue implement chorus Aether"*). Sound: `dsp/Chorus` (math AE-7).
+  - **Parameters** (appended, indices 71…78): `chorus.on` (on), `chorus.send` (0…1, 0.25: −12 dB), `chorus.voices` (2, 4, 6 voices; 2),
+    `chorus.rate` (0.05…5 Hz, 0.6), `chorus.depth` (0…100 %, 35), `chorus.delay` (5…40 ms, 14), `chorus.width` (0…100 %, 100),
+    `chorus.lowcut` (20…800 Hz, 200). No readings. The same in Realtime and Full; no delay of the voice in either.
+  - The voices are named "2 voices" …, not "2": `set …=2` is the choice NAMED 2 before it is the third one, so the
+    button "6" gave two voices. A catalog test now refuses a choice named by a bare number (0 or more).
+  - **Measured** (tones, noise and a synthetic voice; not judged by ear). Each copy within 0.01 ms of its swing; the pitch bent 9
+    cents at the defaults, 51 at most; the copies 0.8 … 0.9 dB under the voice at send 1 with 2, 4 or 6 of them (noise, low cut
+    20 Hz); the low cut −3.0 dB at its frequency. End to end at the defaults: the voice +0.3 dB, what is added 12 dB
+    under it, folded to mono +0.1 dB. Off = the dry render, sample for sample.
+  - **Decided here.** It hears the mono sum of the voice (a voice is one thing; the copies are what is spread). The pitch
+    limit. On by default at 25 %, as the page has it.
+  - **Face** (`LAY.chorus`): picture — the voice a white line, each copy under it as late as the engine plays it, four seconds
+    across; below, where each stands from left to right (an addition to the page: Width was not in its picture). "Movement":
+    Rate and Depth, radius 58. "Voices": a row of three, Delay time medium, Low cut small, Width a slider. Send the fader.

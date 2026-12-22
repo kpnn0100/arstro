@@ -9,7 +9,8 @@ never copied). One module at a time (skill `arstro.solaris.aether.continue`); th
 
 - **(AE-0a)** `x → Gate → Tune → De-ess → EQ → Compress → Warmth → v`; `bus = v + Chorus(v)·sendC + Harmony(v)·sendH`;
   `out = Output(bus + Delay(bus)·sendD + Reverb(bus)·sendR)`. A module that is off passes its input unchanged; a module
-  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ, Compress, Warmth.**
+  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ, Compress, Warmth, Chorus.** The pad (AE-0b) stands after Warmth: the
+  sends hear the voice as it leaves, already late by the budget, and add nothing to that.
 - **(AE-0b)** Modes. `latency` depends on the mode ONLY, never on which modules are on (a host plans its compensation
   once). Realtime: `latency = B_r = 10 ms · fs` — what Tune's grains need (AE-2f), spent whether Tune is on or not
   (**AMENDED 2026-12-21 with Tune: it was 0 with the gate alone**). Full: `latency = B = 120 ms · fs`, fixed
@@ -137,3 +138,18 @@ The faster rate is the library's `Oversampler` (`src/resample`, O1…O4).
   (a bilinear one-pole's rest) times `10^(12·amount·(tone − 50)/50 / 20)`. tape: above 10 kHz, `−3·amount` dB.
 - **(AE-6e) Out.** `out = x + o·mix·(wet − x)`. `o` runs 0…1 in 5 ms; another type or rate is changed while `o = 0` and comes in once
   the filters are full. Drive, tone and mix glide over 10 ms. With `o·mix = 0` it is `x` itself, bit for bit.
+
+### (AE-7) Chorus, a send — `dsp/Chorus`
+
+`N` = 2, 4 or 6 copies of the voice's mono sum, high-passed (the library's `StateVariableFilter`, Q 0.707, `low cut`), read from one
+of the library's `Delay` lines. (Its `effects/Chorus` is one copy a side at fixed phases with the dry sound in it: not used.)
+
+- **(AE-7a) How late.** Copy `i` rests at `D·(1 + 0.2·c_i)`, `c_i = 2i/(N − 1) − 1` (−1 … 1): no two at the same distance.
+- **(AE-7b) The swing.** `d_i(t) = D·(1 + 0.2·c_i) + A·sin(2π(rate·t + i/N))`, `A = depth · min(4 ms, 0.03/(2π·rate), 0.72·D)`. A moving delay bends the
+  pitch by `|d′| ≤ 2π·rate·A`; the second term keeps that under 3 % (half a semitone) at any rate, the third keeps the
+  copy behind the voice. The phases are spread evenly, so the copies' bends cancel on average.
+- **(AE-7c) Where, how loud.** Copy `i` stands at `p = width·c_i`: `L = √(2/N)·cos((p + 1)π/4)`, `R = √(2/N)·sin(…)` — equal power, and
+  all the copies together as loud as the voice. `width` 0: the same at both sides.
+- **(AE-7d) Between two samples:** a cubic through four (Catmull-Rom); 0.5 dB lost at 10 kHz halfway between two samples, where a straight line loses 2.
+- **(AE-7e) Out.** `out = v + o·send·(L, R)`, `o` 0…1 in 10 ms. Another `N` is changed while `o = 0`. Send, width and low cut glide over
+  10 ms, delay and swing over 150 (a delay that moves is heard as pitch). `o·send = 0`: `v` itself, bit for bit.

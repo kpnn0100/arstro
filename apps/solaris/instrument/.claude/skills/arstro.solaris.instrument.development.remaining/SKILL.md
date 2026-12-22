@@ -87,4 +87,5 @@ patches, sound by sound. The user chooses; this is only a suggestion.
 | 2026-12-22 | Aether item 3 built: De-ess (split / wide, Listen, look-ahead in Full); Tune accepted by the user | 🧪 built — De-ess awaits the user | (this commit) |
 | 2026-12-22 | Aether item 4 built: the EQ (Prism's filters; low cut, body, presence, air; linear phase in Full, whose delay is now 120 ms); De-ess accepted by the user | 🧪 built — the EQ awaits the user | b46e07a |
 | 2026-12-22 | Aether item 5 built: Compress (Venturi, with clean / opto / vintage and a look-ahead in Full); the EQ accepted by the user | 🧪 built — Compress awaits the user | 4fbc985 |
-| 2026-12-22 | Aether item 6 built: Warmth (tape, tube, soft clip; oversampled in Full by the DSP library's new `Oversampler`); Compress accepted by the user | 🧪 built — Warmth awaits the user | (this commit) |
+| 2026-12-22 | Aether item 6 built: Warmth (tape, tube, soft clip; oversampled in Full by the DSP library's new `Oversampler`); Compress accepted by the user | 🧪 built — Warmth awaits the user | bdcb68e |
+| 2026-12-22 | Aether item 7 built: Chorus, the first send (2, 4 or 6 swinging copies, spread left to right); Warmth accepted by the user | 🧪 built — Chorus awaits the user | (this commit) |

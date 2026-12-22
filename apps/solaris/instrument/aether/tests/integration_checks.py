@@ -191,9 +191,39 @@ def check_aether_warm(binpath):
     return "; ".join(notes)
 
 
+
+def check_aether_chorus(binpath):
+    """REQ-aether-23, (AE-7a, b): how late each side's copy of a 1 kHz tone is, read from its phase, against the swing worked
+    out HERE: 0.6 * min(4 ms, 0.03/(2 pi 1 Hz), 0.72 * 14 ms), one turn a second, the right half a turn on; 14 ms -/+ 20 %."""
+    swing = 0.6 * min(4.0, 1000 * 0.03 / (2 * math.pi), 0.72 * 14)
+    notes = []
+    for arg, late in ((0, SR // 100), (1, SR * 12 // 100)):
+        out = os.path.join(tempfile.gettempdir(), f"arstro_aether_chorus_{arg}.wav")
+        r = subprocess.run([binpath, "aether-chorus", out, str(arg)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Failure(f"render 'aether-chorus' failed:\n{r.stderr}")
+        worst = 0.0
+        for side, x in enumerate(read_wav_channels(out)):
+            for at in range(SR, 4 * SR, SR // 16):
+                c = s = 0.0
+                for i in range(at - 48, at + 48):
+                    wet = x[i] - 0.25 * math.sin(2 * math.pi * 1000 * (i - late) / SR)
+                    c += wet * math.cos(2 * math.pi * 1000 * (i - late) / SR)
+                    s += wet * math.sin(2 * math.pi * 1000 * (i - late) / SR)
+                got = -math.atan2(c, s) / (2 * math.pi)  # turns of 1 kHz = ms, but for whole ones
+                want = 14 * (0.8, 1.2)[side] + swing * math.sin(2 * math.pi * (at / SR + 0.5 * side))
+                off = (got - want + 0.5) % 1.0 - 0.5
+                if abs(off) > 0.03:  # the 20 Hz low cut turns the tone by 0.005
+                    raise Failure(f"{('Realtime', 'Full')[arg]}, side {side}, {at / SR:.2f} s: {off:+.3f} ms off the swing (AE-7b)")
+                worst = max(worst, abs(off))
+        notes.append(f"{('Realtime', 'Full')[arg]}: within {worst:.3f} ms of the swing")
+    return "; ".join(notes)
+
+
 CHECKS = [("Aether: the gate passes the loud, lowers the quiet by range x amount; 10 ms / 120 ms late (REQ-aether-15)", check_aether_gate),
           ("Aether: Tune pulls a flat A4 onto 440 Hz in both modes, and leaves it alone when off (REQ-aether-18)", check_aether_tune),
           ("Aether: De-ess takes its range off 7 kHz and nothing off 300 Hz (REQ-aether-19)", check_aether_deess),
           ("Aether: the EQ plays its curve, in Realtime and with linear phase (REQ-aether-20)", check_aether_eq),
           ("Aether: Compress plays its curve, amount and makeup, in both modes (REQ-aether-21)", check_aether_comp),
-          ("Aether: Warmth's harmonics are its curve's, its level kept (REQ-aether-22)", check_aether_warm)]
+          ("Aether: Warmth's harmonics are its curve's, its level kept (REQ-aether-22)", check_aether_warm),
+          ("Aether: Chorus's copies swing as they say, one a side (REQ-aether-23)", check_aether_chorus)]

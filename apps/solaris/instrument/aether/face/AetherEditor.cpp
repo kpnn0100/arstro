@@ -28,17 +28,18 @@ namespace solaris_ui
 
         const char *const kLabels[AetherEditor::kModules] = {N_("Gate"), N_("Tune"), N_("De-ess"), N_("EQ"), N_("Compress"), N_("Warmth"),
                                                               N_("Chorus"), N_("Harmony"), N_("Delay"), N_("Reverb"), N_("Output")};
-        const bool kBuilt[AetherEditor::kModules] = {true, true, true, true, true, true, false, false, false, false, false};
+        const bool kBuilt[AetherEditor::kModules] = {true, true, true, true, true, true, true, false, false, false, false};
         const bool kSend[AetherEditor::kModules] = {false, false, false, false, false, false, true, true, true, true, false};
         const char *const kAll[] = {"mode", "gate.on", "gate.amount", "gate.threshold", "gate.range", "gate.attack", "gate.hold", "gate.release", "gate.lookahead",
                                     "tune.on", "tune.amount", "tune.speed", "tune.humanize", "tune.vibrato", "tune.transpose", "tune.fine", "tune.reference", "tune.formantshift",
                                     "deess.on", "deess.amount", "deess.frequency", "deess.threshold", "deess.range", "deess.lookahead",
                                     "eq.on", "eq.amount", "eq.lowcut", "eq.body", "eq.bodygain", "eq.presence", "eq.presencegain", "eq.air", "eq.airgain",
                                     "comp.on", "comp.amount", "comp.threshold", "comp.ratio", "comp.attack", "comp.release", "comp.knee", "comp.makeup", "comp.mix", "comp.lookahead",
-                                    "warm.on", "warm.amount", "warm.drive", "warm.tone", "warm.mix"};
-        const char *const kOn[AetherEditor::kModules] = {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "warm.on", "", "", "", "", ""};
-        const char *const kAmount[AetherEditor::kModules] = {"gate.amount", "tune.amount", "deess.amount", "eq.amount", "comp.amount", "warm.amount", "", "", "", "", ""};
-        const char *const kAbout[AetherEditor::kModules] = {N_("Closes the microphone between phrases"), N_("Pulls each note onto the scale"), N_("Turns \"s\" and \"sh\" down while they last"), N_("Low cut, body, presence and air"), N_("Evens loud and quiet"), N_("A soft saturation: colour, not loudness"), "", "", "", "", ""};
+                                    "warm.on", "warm.amount", "warm.drive", "warm.tone", "warm.mix",
+                                    "chorus.on", "chorus.send", "chorus.rate", "chorus.depth", "chorus.delay", "chorus.width", "chorus.lowcut"};
+        const char *const kOn[AetherEditor::kModules] = {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "warm.on", "chorus.on", "", "", "", ""};
+        const char *const kAmount[AetherEditor::kModules] = {"gate.amount", "tune.amount", "deess.amount", "eq.amount", "comp.amount", "warm.amount", "chorus.send", "", "", "", ""};
+        const char *const kAbout[AetherEditor::kModules] = {N_("Closes the microphone between phrases"), N_("Pulls each note onto the scale"), N_("Turns \"s\" and \"sh\" down while they last"), N_("Low cut, body, presence and air"), N_("Evens loud and quiet"), N_("A soft saturation: colour, not loudness"), N_("A doubled, wider voice"), "", "", "", ""};
         const char *const kNotes[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         const unsigned kScaleMasks[10] = {0xAB5, 0x5AD, 0x9AD, 0x6AD, 0x6B5, 0x295, 0x4A9, 0x4E9, 0xFFF, 0x001}; // dsp/Tune.cpp's (AE-2b)
 
@@ -64,17 +65,18 @@ namespace solaris_ui
         {
             char s[32];
             const char *sign = v < -0.004 ? "\xE2\x88\x92" : v > 0.004 ? "+" : "";
-            if (p == "gate.amount" || p == "tune.amount" || p == "deess.amount" || p == "eq.amount" || p == "comp.amount" || p == "warm.amount") std::snprintf(s, sizeof s, "%.0f %%", v * 100.0);
-            else if (p == "tune.humanize" || p == "tune.vibrato" || p == "comp.mix" || p == "warm.mix" || p == "warm.tone") std::snprintf(s, sizeof s, "%.0f %%", v);
+            if (p == "gate.amount" || p == "tune.amount" || p == "deess.amount" || p == "eq.amount" || p == "comp.amount" || p == "warm.amount" || p == "chorus.send") std::snprintf(s, sizeof s, "%.0f %%", v * 100.0);
+            else if (p == "tune.humanize" || p == "tune.vibrato" || p == "comp.mix" || p == "warm.mix" || p == "warm.tone" || p == "chorus.depth" || p == "chorus.width") std::snprintf(s, sizeof s, "%.0f %%", v);
             else if (p == "deess.frequency") std::snprintf(s, sizeof s, "%.1f kHz", v / 1000.0);
-            else if (p == "eq.lowcut" || p == "eq.body" || p == "eq.presence" || p == "eq.air") std::snprintf(s, sizeof s, v < 1000.0 ? "%.0f Hz" : "%.1f kHz", v < 1000.0 ? v : v / 1000.0);
+            else if (p == "eq.lowcut" || p == "eq.body" || p == "eq.presence" || p == "eq.air" || p == "chorus.lowcut") std::snprintf(s, sizeof s, v < 1000.0 ? "%.0f Hz" : "%.1f kHz", v < 1000.0 ? v : v / 1000.0);
+            else if (p == "chorus.rate") std::snprintf(s, sizeof s, "%.2f Hz", v);
             else if (p == "comp.ratio") std::snprintf(s, sizeof s, v < 9.95 ? "%.1f:1" : "%.0f:1", v);
             else if (p == "deess.range" || p == "comp.knee" || p == "warm.drive") std::snprintf(s, sizeof s, "%.1f dB", v);
             else if (p == "tune.transpose") std::snprintf(s, sizeof s, "%s%.0f st", sign, std::fabs(v));
             else if (p == "tune.formantshift") std::snprintf(s, sizeof s, "%s%.1f st", sign, std::fabs(v));
             else if (p == "tune.fine") std::snprintf(s, sizeof s, "%s%.0f ct", sign, std::fabs(v));
             else if (p == "tune.reference") std::snprintf(s, sizeof s, "%.1f Hz", v);
-            else if (p == "gate.attack" || p == "gate.hold" || p == "gate.release" || p == "gate.lookahead" || p == "tune.speed" || p == "deess.lookahead" || p == "comp.attack" || p == "comp.release" || p == "comp.lookahead")
+            else if (p == "gate.attack" || p == "gate.hold" || p == "gate.release" || p == "gate.lookahead" || p == "tune.speed" || p == "deess.lookahead" || p == "comp.attack" || p == "comp.release" || p == "comp.lookahead" || p == "chorus.delay")
                 std::snprintf(s, sizeof s, v < 10.0 ? "%.1f ms" : "%.0f ms", v);
             else std::snprintf(s, sizeof s, "%s%.1f dB", v < -0.04 ? "\xE2\x88\x92" : v > 0.04 ? "+" : "", std::fabs(v));
             return s;
@@ -363,6 +365,22 @@ namespace solaris_ui
             mHits.push_back(Hit{Kind::Slider, Rect{g2.x + 14.0, g2.y + 132.0, g2.w - 28.0, 42.0}, "warm.mix", 0, 0, N_("Mix"), false});
             for (int i = 0; i < 3; ++i) mHits.push_back(Hit{Kind::Seg, Rect{g2.x + 14.0 + i * sw, g2.y + 194.0, sw, 34.0}, "warm.oversampling", i, 0, N_("Oversampling"), true});
             mHits.push_back(Hit{Kind::Fader, gf, "warm.amount", 0, 0, N_("Amount"), false});
+        }
+        else if (mSelected == Chorus)
+        {
+            // LAY.chorus: "Movement" 1.5 — Rate and Depth, the two that matter, as big as they go — "Voices" 1.5, its Send at the right edge
+            const double x1 = kWidth - kPad - kFaderW - kGroupGap;
+            const double w1 = std::floor((x1 - x0 - kGroupGap) / 2.0), w2 = x1 - x0 - kGroupGap - w1;
+            const Rect g1{x0, y, w1, h}, g2{x0 + w1 + kGroupGap, y, w2, h}, gf{kWidth - kPad - kFaderW, y, kFaderW, h};
+            mGroups = {{N_("Movement"), g1}, {N_("Voices"), g2}, {"", gf}};
+            const double k1 = (g1.w - 12.0) / 2.0, k2 = (g2.w - 16.0) / 2.0, sw = (g2.w - 28.0) / 3.0;
+            mHits.push_back(Hit{Kind::Knob, Rect{g1.x + 6.0, g1.y + 26.0, k1, 200.0}, "chorus.rate", 0, 3, N_("Rate"), false});
+            mHits.push_back(Hit{Kind::Knob, Rect{g1.x + 6.0 + k1, g1.y + 26.0, k1, 200.0}, "chorus.depth", 0, 3, N_("Depth"), false});
+            for (int i = 0; i < 3; ++i) mHits.push_back(Hit{Kind::Seg, Rect{g2.x + 14.0 + i * sw, g2.y + 28.0, sw, 38.0}, "chorus.voices", i, 0, "", false}); // the group's title names it
+            mHits.push_back(Hit{Kind::Knob, Rect{g2.x + 8.0, g2.y + 76.0, k2, 100.0}, "chorus.delay", 0, 1, N_("Delay time"), false});
+            mHits.push_back(Hit{Kind::Knob, Rect{g2.x + 8.0 + k2, g2.y + 76.0, k2, 100.0}, "chorus.lowcut", 0, 0, N_("Low cut"), false});
+            mHits.push_back(Hit{Kind::Slider, Rect{g2.x + 14.0, g2.y + 182.0, g2.w - 28.0, 46.0}, "chorus.width", 0, 0, N_("Width"), false});
+            mHits.push_back(Hit{Kind::Fader, gf, "chorus.send", 0, 0, N_("Send"), false});
         }
         mLit.assign(mHits.size(), AnimatedProperty{0.0});
         mLitGoal.assign(mHits.size(), 0);
@@ -789,6 +807,55 @@ namespace solaris_ui
         t.strokePath();
     }
 
+    double AetherEditor::chorusDelayMs(int voice, double seconds) const
+    {
+        arstro::aether::Chorus::Params p;
+        p.voices = (int)std::lround(mAccess.value("chorus.voices"));
+        p.rateHz = live("chorus.rate");
+        p.depth = 0.01 * live("chorus.depth");
+        p.delayMs = live("chorus.delay");
+        return arstro::aether::Chorus::delayMs(p, voice, seconds);
+    }
+
+    void AetherEditor::paintChorusPicture(IRenderTarget &t, const Rect &full, double alpha, bool places) const
+    {
+        // four seconds across, lateness downward: the voice a straight white line at the top, each copy the engine's own
+        // delay (AE-7b) under it — more of them, further away, faster, deeper as the knobs say. Under them, where each stands
+        const Color hue = aether::hue(Chorus);
+        const int voices = arstro::aether::Chorus::count({true, 0.0, (int)std::lround(mAccess.value("chorus.voices"))});
+        const Rect r{full.x, full.y, full.w, full.h - (places ? 30.0 : 0.0)};
+        const double kSeconds = 4.0;
+        arstro::aether::Chorus::Params p;
+        p.delayMs = live("chorus.delay");
+        const double deepest = std::max(20.0, 1.05 * (p.delayMs * (1.0 + arstro::aether::Chorus::kSpread) + arstro::aether::Chorus::kSwingMs));
+        auto Y = [&](double ms) { return r.y + 2.0 + std::clamp(ms / deepest, 0.0, 1.0) * (r.h - 4.0); };
+        const int n = places ? 236 : 128;
+        for (int v = voices - 1; v >= 0; --v)
+        {
+            t.setStroke(aether::a(hue, (0.95 - 0.1 * v) * alpha), places ? 1.6 : 1.2);
+            t.beginPath();
+            for (int i = 0; i <= n; ++i)
+            {
+                const double u = (double)i / n, yy = Y(chorusDelayMs(v, u * kSeconds));
+                if (i == 0) t.moveTo(r.x, yy);
+                else t.lineTo(r.x + u * r.w, yy);
+            }
+            t.strokePath();
+        }
+        drawRoundedRect(t, Rect{r.x, Y(0.0) - 1.0, r.w, 2.0}, radius::pill(), Paint::filled(aether::a(aether::thumb(), 0.9 * alpha)));
+        if (!places) return;
+        // left … right: the voice in the middle, a dot a copy
+        const double yy = full.bottom() - 8.0, x0 = full.x + 16.0, w = full.w - 32.0;
+        text(t, "L", full.x, yy, 9.0, font::mono(), fade(palette::mutedForeground(), alpha));
+        text(t, "R", full.right() - t.measureText("R", 9.0, font::mono()), yy, 9.0, font::mono(), fade(palette::mutedForeground(), alpha));
+        drawRoundedRect(t, Rect{x0, yy - 1.0, w, 2.0}, radius::pill(), Paint::filled(aether::a(aether::track(), alpha)));
+        drawRoundedRect(t, Rect{x0 + 0.5 * w - 1.0, yy - 6.0, 2.0, 12.0}, 0.0, Paint::filled(aether::a(aether::thumb(), 0.9 * alpha)));
+        p.voices = (voices - 2) / 2;
+        p.width = 0.01 * live("chorus.width");
+        for (int v = 0; v < voices; ++v)
+            drawCircle(t, x0 + 6.0 + 0.5 * (arstro::aether::Chorus::place(p, v) + 1.0) * (w - 12.0), yy, 4.5, Paint::filled(aether::a(hue, (0.95 - 0.1 * v) * alpha)));
+    }
+
     double AetherEditor::compCurveDb(double x) const
     {
         arstro::aether::Compress::Params p;
@@ -951,6 +1018,12 @@ namespace solaris_ui
                 std::snprintf(db, sizeof db, " %.0f dB", live("warm.drive"));
                 readout = (ty ? ty->choices[which].substr(0, 4) : std::string()) + db; // "soft clip" is "soft": what fits
             }
+            else if (m == Chorus)
+            {
+                paintChorusPicture(t, pic, 0.35 + 0.65 * on, false);
+                const ParamSpec *vs = spec("chorus.voices");
+                readout = (vs ? vs->choices[(size_t)std::clamp((int)std::lround(mAccess.value("chorus.voices")), 0, 2)] : std::string());
+            }
             else { paintDeEssPicture(t, pic, 0.35 + 0.65 * on, false); readout = valueText("deess.frequency", live("deess.frequency")); }
             text(t, textfit::ellipsize(t, readout, r.w - 14.0, 10.0, font::mono()), r.x + 8.0, r.y + 70.0, 10.0, font::mono(), palette::foreground());
             const Rect bar{r.x + 8.0, r.y + 83.0, r.w - 16.0, 3.0};
@@ -981,6 +1054,7 @@ namespace solaris_ui
         else if (mSelected == Eq) paintEqPicture(t, pictureRect(), dim, true);
         else if (mSelected == Compress) paintCompressPicture(t, pictureRect(), dim, true);
         else if (mSelected == Warmth) paintWarmthPicture(t, pictureRect(), dim, true);
+        else if (mSelected == Chorus) paintChorusPicture(t, pictureRect(), dim, true);
         else paintDeEssPicture(t, pictureRect(), dim, true);
         // ── its controls: groups by what they do, sizes by what matters ──
         for (const Group &gr : mGroups)
@@ -1079,7 +1153,7 @@ namespace solaris_ui
                         if (o.kind == Kind::Seg && o.param == h.param) all.w = std::max(all.w, o.rect.right() - all.x);
                     drawRoundedRect(t, all, radius::control(), Paint::filled(palette::segmentedBg()));
                     if (h.fullOnly && all.h < 28.0) caps(t, tr(h.label), all.x - 58.0, all.y + 0.5 * all.h, fade(palette::mutedForeground(), a), 0, 7.5);
-                    else caps(t, tr(h.label), all.x + 2.0, all.y - 10.0, fade(palette::mutedForeground(), a));
+                    else if (h.label[0]) caps(t, tr(h.label), all.x + 2.0, all.y - 10.0, fade(palette::mutedForeground(), a));
                     // asleep, the row says why in place of its choices
                     if (asleep > 0.001) centred(t, tr(N_("Full only")), all.x + 0.5 * all.w, all.y + 0.5 * all.h, 9.5, font::mono(), fade(palette::mutedForeground(), asleep * in));
                 }

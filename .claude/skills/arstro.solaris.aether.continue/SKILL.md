@@ -39,8 +39,8 @@ States: 📋 to do · 🔨 building · 🧪 built — awaiting the user's check 
 | 3 | **De-ess** | ✅ 2026-12-22 | de9c39c | the user: *"continue implement eq Aether"* (nothing said of its sound). The split cut is wider than the detector (Q 0.707 / 1.4); a level meter beside the picture is an addition to the page |
 | 4 | **EQ** | ✅ 2026-12-22 | b46e07a | the user: *"continue implement compression Aether"* (nothing said of its sound or of the 120 ms). Full's delay raised 48 → 120 ms for the linear phase (told to the user) |
 | 5 | **Compress** | ✅ 2026-12-22 | 4fbc985 | the user: *"continue implement warmth Aether"* (nothing said of its sound). Amount scales the makeup too (the page: the ratio alone); the live dot and the reduction bar are additions to the page |
-| 6 | **Warmth** | 🧪 2026-12-22 | (the commit "aether: Warmth…") | the user, told it was Claude's addition and could be skipped, asked for it: it stays. Built and measured; unseen, unheard, no real voice. Full's budget has 5.7 ms left for Output |
-| 7 | **Chorus** (send) | 📋 | | |
+| 6 | **Warmth** | ✅ 2026-12-22 | bdcb68e | the user, told it was Claude's addition and could be skipped, asked for it: it stays; then *"continue implement chorus Aether"* (nothing said of its sound). Full's budget has 5.7 ms left for Output |
+| 7 | **Chorus** (send) | 🧪 2026-12-22 | (the commit "aether: Chorus…") | built and measured; unseen, unheard, no real voice. On at 25 % by default; the pitch bend held under half a semitone (mine); the left-to-right row under the picture is an addition to the page |
 | 8 | **Harmony** (send; up to 8 voices following Tune) | 📋 | | |
 | 9 | **Delay** (send) | 📋 | | |
 | 10 | **Reverb** (send) | 📋 | | |
@@ -92,6 +92,8 @@ Add `aether` to `ARSTRO_INSTRUMENTS` (`apps/solaris/instrument/CMakeLists.txt`) 
   `chorus = Chorus(v)`, `harmony = Harmony(v)`; `bus = v + chorus·sendC + harmony·sendH`;
   `out = Output(bus + Delay(bus)·sendD + Reverb(bus)·sendR)`. (Delay and Reverb hearing the harmonies is MY decision —
   say so at item 9.) A module that is off passes its input untouched (bit-exact); a send that is off adds nothing.
+  The pad stands BEFORE the sends (`Aether::process`): a send adds to `left, right` from the finished voice `vl, vr`. A choice
+  is never named by a bare number ("2 voices", not "2").
   Unbuilt modules are simply absent from the chain until their item.
 - **The two modes** (REQ-aether-9). `latency()` depends on `mode` ONLY — Realtime: a FIXED 10 ms
   (`Aether::kRealtimeBudgetMs`, all of it Tune's since item 2 — a later module may add NOTHING to it: no look-ahead in

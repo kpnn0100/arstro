@@ -174,6 +174,7 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
     p.eq.on = false;
     p.comp.on = false;
     p.warm.on = false;
+    p.chorus.on = false;
     a.setParams(p);
     bool exact = true;
     std::vector<Sample> xs(4800), ys(4800);
@@ -1088,6 +1089,133 @@ TEST(Aether_warmth_off_is_the_sound_itself_and_joins_without_a_jump)
     CHECK(step < 2.0 * own);
 }
 
+namespace
+{
+    using Doubler = arstro::aether::Chorus; // the library has an arstro::Chorus too
+    /** What it adds alone, from a tone (or noise, hz = 0), both sides. */
+    std::pair<std::vector<double>, std::vector<double>> copies(const Doubler::Params &p, double hz, int n)
+    {
+        Doubler c;
+        c.setParams(p);
+        std::vector<double> L((size_t)n), R((size_t)n);
+        unsigned seed = 1;
+        for (int i = 0; i < n; ++i)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            const Sample x = hz > 0.0 ? 0.5 * std::sin(2.0 * M_PI * hz * i / kFs) : 0.5 * ((double)seed / 2147483648.0 - 1.0);
+            Sample l = 0.0, r = 0.0;
+            c.process(x, x, l, r);
+            L[(size_t)i] = l; R[(size_t)i] = r;
+        }
+        return {L, R};
+    }
+    double rmsOf(const std::vector<double> &x, int from)
+    {
+        double s = 0.0;
+        for (size_t i = (size_t)from; i < x.size(); ++i) s += x[i] * x[i];
+        return std::sqrt(s / (double)(x.size() - (size_t)from));
+    }
+    /** The phase of 1 kHz around `at`, in ms of lateness, modulo 1 ms. */
+    double lateMs(const std::vector<double> &x, int at)
+    {
+        double c = 0.0, s = 0.0;
+        for (int i = at - 48; i < at + 48; ++i) { c += x[(size_t)i] * std::cos(2.0 * M_PI * 1000.0 * i / kFs); s += x[(size_t)i] * std::sin(2.0 * M_PI * 1000.0 * i / kFs); }
+        return -std::atan2(c, s) / (2.0 * M_PI);
+    }
+}
+
+// REQ-aether-23, (AE-7a, b): each copy is as late as it says, swinging at the rate and as deep as asked — read from the
+// phase of a tone, one copy a side — and never bends the pitch by more than 3 %
+TEST(Aether_chorus_swings_as_it_says)
+{
+    configure48();
+    for (double rate : {0.6, 1.5, 5.0})
+        for (double depth : {0.0, 0.35, 1.0})
+        {
+            Doubler::Params p;
+            p.send = 1.0; p.rateHz = rate; p.depth = depth; p.lowCutHz = 20.0;
+            const auto w = copies(p, 1000.0, 144000);
+            double worst = 0.0, lo = 1e9, hi = -1e9, bend = 0.0;
+            for (int at = 9600; at < 143000; at += 480)
+                for (int side = 0; side < 2; ++side)
+                {
+                    const double want = Doubler::delayMs(p, side, at / kFs), off = lateMs(side ? w.second : w.first, at) - want;
+                    worst = std::max(worst, std::fabs(off - std::round(off)));
+                    if (!side) { lo = std::min(lo, want); hi = std::max(hi, want); bend = std::max(bend, std::fabs(Doubler::delayMs(p, 0, at / kFs + 1e-4) - want) * 10.0); }
+                }
+            std::printf("    %.1f Hz, depth %3.0f %%: %.1f ... %.1f ms late, pitch bent %.0f cents at most; off by %.3f ms\n", rate, 100.0 * depth, lo, hi, 1200.0 * std::log2(1.0 + bend), worst);
+            CHECK(worst < 0.03 && std::fabs(0.5 * (hi - lo) - Doubler::swingMs(p)) < 0.02);
+            CHECK(bend <= 0.0301 && (depth == 0.0 || hi - lo > 0.3));
+        }
+}
+
+// (AE-7c): width 0 is the same sound at both sides; whatever the number of copies, together as loud as the voice; the low cut
+TEST(Aether_chorus_places_level_and_low_cut)
+{
+    configure48();
+    for (int voices = 0; voices < 3; ++voices)
+        for (double width : {0.0, 1.0})
+        {
+            Doubler::Params p;
+            p.send = 1.0; p.voices = voices; p.width = width; p.lowCutHz = 20.0;
+            const auto w = copies(p, 0.0, 192000);
+            const double l = rmsOf(w.first, 9600), r = rmsOf(w.second, 9600), in = 0.5 / std::sqrt(3.0);
+            double apart = 0.0;
+            for (size_t i = 0; i < w.first.size(); ++i) apart = std::max(apart, std::fabs(w.first[i] - w.second[i]));
+            std::printf("    %d copies, width %3.0f %%: left %+.1f dB, right %+.1f dB of the voice\n", 2 + 2 * voices, 100.0 * width, db(l / in), db(r / in));
+            CHECK(std::fabs(db(l / in)) < 1.5 && std::fabs(db(r / in)) < 1.5);
+            CHECK(width == 0.0 ? apart < 1e-12 : apart > 0.1);
+        }
+    auto at = [](double hz) { Doubler::Params p; p.send = 1.0; p.depth = 0.0; return db(rmsOf(copies(p, hz, 96000).first, 48000) / (0.5 / std::sqrt(2.0))); };
+    std::printf("    low cut 200 Hz: %.2f dB there, %.1f an octave under; top: %.1f dB at 10 kHz\n", at(200.0), at(100.0), at(10000.0));
+    CHECK(std::fabs(at(200.0) + 3.0) < 0.2 && at(100.0) < -11.0 && std::fabs(at(1000.0)) < 0.1);
+}
+
+// off, or with no send, it adds nothing, bit for bit; its copies' number, its switch and every control moved while a tone
+// sounds: no step
+TEST(Aether_chorus_off_adds_nothing_and_joins_without_a_jump)
+{
+    configure48();
+    for (int how = 0; how < 2; ++how)
+    {
+        Doubler c;
+        Doubler::Params p;
+        if (how) p.send = 0.0;
+        else p.on = false;
+        c.setParams(p);
+        bool same = true;
+        for (int i = 0; i < 9600; ++i)
+        {
+            const Sample x = 0.9 * std::sin(i * 0.031);
+            Sample l = x, r = -0.3 * x;
+            c.process(x, -0.3 * x, l, r);
+            same = same && l == x && r == -0.3 * x;
+        }
+        CHECK(same);
+    }
+    Doubler c;
+    Doubler::Params p;
+    p.send = 1.0; p.lowCutHz = 20.0;
+    double prev = 0.0, step = 0.0;
+    for (int i = 0; i < 144000; ++i)
+    {
+        if (i % 12000 == 0)
+        {
+            const int k = i / 12000;
+            p.voices = k % 3; p.on = k != 4; p.width = k == 6 ? 0.0 : 1.0; p.delayMs = k == 7 ? 40.0 : k == 8 ? 5.0 : 14.0; p.depth = k == 9 ? 1.0 : 0.35;
+            c.setParams(p);
+        }
+        const Sample x = 0.3 * std::sin(2.0 * M_PI * 200.0 * i / kFs);
+        Sample l = 0.0, r = 0.0;
+        c.process(x, x, l, r);
+        if (i > 200) step = std::max(step, std::fabs(l - prev));
+        prev = l;
+    }
+    const double own = 0.3 * 2.0 * M_PI * 200.0 / kFs * std::sqrt(6.0); // six copies all together at their steepest
+    std::printf("    changed while it sounds: the largest step %.2f of the most the tone's own could be\n", step / own);
+    CHECK(step < 1.2 * own);
+}
+
 TEST(Aether_as_a_device)
 {
     configure48();
@@ -1113,6 +1241,9 @@ TEST(Aether_as_a_device)
     const char *warm[] = {"warm.on", "warm.amount", "warm.type", "warm.drive", "warm.tone", "warm.mix", "warm.oversampling"};
     CHECK(t->params.size() >= 71);
     for (int i = 0; i < 7; ++i) CHECK(t->params[(size_t)(64 + i)].name == warm[i]);
+    const char *chorus[] = {"chorus.on", "chorus.send", "chorus.voices", "chorus.rate", "chorus.depth", "chorus.delay", "chorus.width", "chorus.lowcut"};
+    CHECK(t->params.size() >= 79);
+    for (int i = 0; i < 8; ++i) CHECK(t->params[(size_t)(71 + i)].name == chorus[i]);
     CHECK(t->readings.size() >= 9 && t->readings[7].name == "comp.level" && t->readings[8].name == "comp.reduction");
     CHECK(t->readings.size() >= 7 && t->readings[5].name == "deess.level" && t->readings[6].name == "deess.reduction");
     CHECK(t->readings.size() >= 5 && t->readings[2].name == "tune.pitch" && t->readings[3].name == "tune.target" && t->readings[4].name == "tune.confidence");
@@ -1127,6 +1258,7 @@ TEST(Aether_as_a_device)
         d->setParam("comp.style", full ? 2.0 : 1.0); // both of the characters that are more than Venturi
         d->setParam("comp.threshold", -40.0);
         d->setParam("warm.type", full ? 1.0 : 0.0);
+        d->setParam("chorus.voices", full ? 2.0 : 0.0);
         CHECK(d->latency() == (full ? 5760 : 480));
         std::vector<Sample> L(19200), R(19200);
         for (int i = 0; i < 19200; ++i)

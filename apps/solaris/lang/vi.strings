@@ -909,6 +909,12 @@
 "Type" = "Loại";
 "Character" = "Tính chất";
 "Oversampling" = "Lấy mẫu dư";
+"A doubled, wider voice" = "Giọng nhân đôi, rộng hơn";
+"Movement" = "Chuyển động";
+"Voices" = "Số giọng";
+"Rate" = "Tốc độ";
+"Depth" = "Độ sâu";
+"Delay time" = "Độ trễ";
 "Body" = "Độ dày";
 "Presence" = "Độ rõ";
 "Air" = "Độ thoáng";

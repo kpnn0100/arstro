@@ -195,6 +195,7 @@ static void renderAether(double mode, std::vector<double> &L, std::vector<double
     d->setParam("eq.on", 0.0);
     d->setParam("comp.on", 0.0);
     d->setParam("warm.on", 0.0);
+    d->setParam("chorus.on", 0.0);
     d->setParam("tune.on", 0.0); // the gate alone: Tune would pull the sine onto a note
     const size_t q = kSampleRate / 4;
     std::vector<Sample> l(9 * q), r;
@@ -226,6 +227,7 @@ static void renderAetherTune(double how, std::vector<double> &L, std::vector<dou
     d->setParam("eq.on", 0.0);
     d->setParam("comp.on", 0.0);
     d->setParam("warm.on", 0.0);
+    d->setParam("chorus.on", 0.0);
     d->setParam("tune.amount", 1.0);
     d->setParam("mode", how >= 1.5 ? 1.0 : 0.0);
     const double f0 = 440.0 * std::pow(2.0, -45.0 / 1200.0);
@@ -264,6 +266,7 @@ static void renderAetherDeEss(double how, std::vector<double> &L, std::vector<do
     d->setParam("eq.on", 0.0);
     d->setParam("comp.on", 0.0);
     d->setParam("warm.on", 0.0);
+    d->setParam("chorus.on", 0.0);
     d->setParam("deess.amount", 1.0);
     d->setParam("deess.band", how >= 1.5 ? 1.0 : 0.0);
     std::vector<Sample> l(2 * (size_t)kSampleRate), r;
@@ -286,7 +289,7 @@ static void renderAetherEq(double how, std::vector<double> &L, std::vector<doubl
     AudioConfig::instance().setSampleRate(kSampleRate);
     AudioConfig::instance().setChannelCount(2);
     auto d = DeviceRegistry::create("aether");
-    for (const char *off : {"gate.on", "tune.on", "deess.on", "comp.on", "warm.on"}) d->setParam(off, 0.0);
+    for (const char *off : {"gate.on", "tune.on", "deess.on", "comp.on", "warm.on", "chorus.on"}) d->setParam(off, 0.0);
     d->setParam("mode", how);
     d->setParam("eq.linear", how);
     d->setParam("eq.lowcut", 100.0);
@@ -312,7 +315,7 @@ static void renderAetherComp(double how, std::vector<double> &L, std::vector<dou
     AudioConfig::instance().setSampleRate(kSampleRate);
     AudioConfig::instance().setChannelCount(2);
     auto d = DeviceRegistry::create("aether");
-    for (const char *off : {"gate.on", "tune.on", "deess.on", "eq.on", "warm.on"}) d->setParam(off, 0.0);
+    for (const char *off : {"gate.on", "tune.on", "deess.on", "eq.on", "warm.on", "chorus.on"}) d->setParam(off, 0.0);
     d->setParam("mode", how);
     d->setParam("comp.threshold", -20.0); d->setParam("comp.ratio", 5.0); d->setParam("comp.amount", 0.75);
     d->setParam("comp.knee", 6.0); d->setParam("comp.makeup", 8.0);
@@ -337,12 +340,34 @@ static void renderAetherWarm(double how, std::vector<double> &L, std::vector<dou
     AudioConfig::instance().setSampleRate(kSampleRate);
     AudioConfig::instance().setChannelCount(2);
     auto d = DeviceRegistry::create("aether");
-    for (const char *off : {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on"}) d->setParam(off, 0.0);
+    for (const char *off : {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "chorus.on"}) d->setParam(off, 0.0);
     d->setParam("mode", how >= 2.5 ? 1.0 : 0.0);
     d->setParam("warm.type", how >= 2.5 ? 1.0 : how);
     d->setParam("warm.oversampling", 2.0);
     d->setParam("warm.amount", 0.5); d->setParam("warm.drive", 12.0); d->setParam("warm.mix", 100.0);
     std::vector<Sample> l((size_t)kSampleRate), r;
+    for (size_t i = 0; i < l.size(); ++i) l[i] = 0.25 * std::sin(2.0 * M_PI * 1000.0 * (double)i / kSampleRate);
+    r = l;
+    for (size_t pos = 0; pos < l.size(); pos += 128)
+    {
+        Sample *io[2] = {l.data() + pos, r.data() + pos};
+        d->process(io, 2, (int)std::min<size_t>(128, l.size() - pos));
+    }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+
+// REQ-aether-23: Chorus, measured — 1 kHz at a peak of 0.25, five seconds, through "aether" with everything else off: two
+// copies hard left and right, all of the send, 1 Hz and 60 % deep; `how` 1: Full
+static void renderAetherChorus(double how, std::vector<double> &L, std::vector<double> &R)
+{
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("aether");
+    for (const char *off : {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "warm.on"}) d->setParam(off, 0.0);
+    d->setParam("mode", how >= 0.5 ? 1.0 : 0.0);
+    d->setParam("chorus.send", 1.0); d->setParam("chorus.rate", 1.0); d->setParam("chorus.depth", 60.0); d->setParam("chorus.lowcut", 20.0);
+    std::vector<Sample> l(5 * (size_t)kSampleRate), r;
     for (size_t i = 0; i < l.size(); ++i) l[i] = 0.25 * std::sin(2.0 * M_PI * 1000.0 * (double)i / kSampleRate);
     r = l;
     for (size_t pos = 0; pos < l.size(); pos += 128)
@@ -402,7 +427,7 @@ int main(int argc, char **argv)
     }
     const std::string scenario = argv[1], out = argv[2];
     const double arg = argc > 3 ? std::atof(argv[3]) : 0.0;
-    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune" || scenario == "aether-deess" || scenario == "aether-eq" || scenario == "aether-comp" || scenario == "aether-warm")
+    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune" || scenario == "aether-deess" || scenario == "aether-eq" || scenario == "aether-comp" || scenario == "aether-warm" || scenario == "aether-chorus")
     {
         std::vector<double> L, R;
         if (scenario == "prism") renderPrism(arg, L, R);
@@ -415,6 +440,7 @@ int main(int argc, char **argv)
         else if (scenario == "aether-eq") renderAetherEq(arg, L, R);
         else if (scenario == "aether-comp") renderAetherComp(arg, L, R);
         else if (scenario == "aether-warm") renderAetherWarm(arg, L, R);
+        else if (scenario == "aether-chorus") renderAetherChorus(arg, L, R);
         else renderEntangle(arg, L, R);
         writeWavStereo16(out, L, R, kSampleRate);
         return 0;

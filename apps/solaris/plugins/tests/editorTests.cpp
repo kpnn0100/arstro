@@ -650,6 +650,14 @@ namespace
         r.click(ox + tu.x + 0.5 * tu.w, oy + tu.y + 0.5 * tu.h);
         r.settle();
         assert(e->selected() == AetherEditor::Warmth && r.access.value(t.paramIndex("warm.type")) == 1.0);
+        // Chorus (REQ-aether-23): its tile, then six voices
+        const artboard::Rect ht = e->tileRect(AetherEditor::Chorus);
+        r.click(ox + ht.x + 0.5 * ht.w, oy + ht.y + 0.5 * ht.h);
+        r.settle();
+        const artboard::Rect six = e->segRect("chorus.voices", 2);
+        r.click(ox + six.x + 0.5 * six.w, oy + six.y + 0.5 * six.h);
+        r.settle();
+        assert(e->selected() == AetherEditor::Chorus && r.access.value(t.paramIndex("chorus.voices")) == 2.0);
         pass("Aether's plugin editor is the Rack, one size; the big knob, the mode and the on/off switch are the host's edits of their parameters (R-UI-39)");
     }
 

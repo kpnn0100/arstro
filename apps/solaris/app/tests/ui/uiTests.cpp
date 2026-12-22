@@ -1165,6 +1165,39 @@ static void test_aethers_window_is_its_rack()
     r.click(world(*e, e->modeRect(0)));
     r.settle();
     pass("Aether's Warmth (REQ-aether-22): its tile opens its panel; the curve is the engine's and bends with the hand, a shell's value eased; the type's row, the tube lopsided; Oversampling Full only");
+    // ── Chorus (REQ-aether-23) ── the first send: Rate and Depth big, its Send the fader; how late each copy is, drawn
+    r.click(world(*e, e->tileRect(AetherEditor::Chorus)));
+    r.frame();
+    assert(e->selected() == AetherEditor::Chorus && e->panelIn() < 1.0);
+    r.settle();
+    for (const auto &h : e->hits()) assert(h.rect.x >= 0.0 && h.rect.right() <= AetherEditor::kWidth && h.rect.bottom() <= AetherEditor::kHeight);
+    assert(e->controlRect("chorus.rate").h > 180.0 && e->controlRect("chorus.depth").h > 180.0 && e->controlRect("chorus.send").h > 200.0);
+    auto swing = [&] { double lo = 1e9, hi = -1e9; for (int i = 0; i < 400; ++i) { const double d = e->chorusDelayMs(0, 0.01 * i); lo = std::min(lo, d); hi = std::max(hi, d); } return hi - lo; };
+    const double shallow = swing();
+    assert(shallow > 1.0);
+    r.write(r.dir + "/aether-chorus.png");
+    // Depth dragged up: `set` lines, the copies swing wider with the hand
+    const artboard::Rect hw = world(*e, e->controlRect("chorus.depth"));
+    r.drag(cx(hw), hw.y + 90.0, cx(hw), hw.y + 30.0, 6);
+    r.settle();
+    assert(get("chorus.depth") > 55.0 && std::fabs(e->shown("chorus.depth") - get("chorus.depth")) < 1e-9 && swing() > 1.4 * shallow);
+    // six copies: ONE `set`, eased
+    r.click(world(*e, e->segRect("chorus.voices", 2)));
+    r.frame();
+    r.frame();
+    assert(r.sent.back() == "set " + dv + ".chorus.voices=2" && e->lit("chorus.voices", 2) > 0.0 && e->lit("chorus.voices", 2) < 1.0);
+    // a shell's value eases the copies there
+    r.cmd("set " + dv + ".chorus.delay=30");
+    r.frame();
+    r.frame();
+    assert(e->shown("chorus.delay") > 14.0 && e->shown("chorus.delay") < 30.0);
+    r.settle();
+    const artboard::Rect sd = world(*e, e->controlRect("chorus.send"));
+    r.drag(cx(sd), sd.y + 140.0, cx(sd), sd.y + 90.0, 5);
+    r.settle();
+    assert(get("chorus.send") > 0.4);
+    r.write(r.dir + "/aether-chorus-six.png");
+    pass("Aether's Chorus (REQ-aether-23), the first send: its tile opens its panel; each copy drawn as late as the engine plays it, swinging wider with the hand, a shell's value eased; the voices' row; the Send fader");
     // back to the Gate: its panel again
     r.click(world(*e, e->tileRect(AetherEditor::Gate)));
     r.settle();

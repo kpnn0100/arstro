@@ -20,7 +20,8 @@
  *  and De-ess (REQ-aether-19) — its picture an example voice's spectrum with the band it lowers (the cut is the engine's
  *  own curve, as deep as the device takes away now), the band's level beside it against the threshold; and
  *  the EQ (REQ-aether-20) — its picture the engine's own curve with its three hills marked, a gain fader over a small
- *  frequency knob for each. Pictures read
+ *  frequency knob for each; Compress, Warmth; and Chorus (REQ-aether-23), a send — its picture how late each copy is,
+ *  under the voice, over four seconds, and where each stands from left to right. Pictures read
  *  the device's readings while it runs; an example, dim, when there is nothing to read.
  *
  *  A drag: the control follows the pointer; its `set` goes out at most once a frame, the newest only, and on release.
@@ -92,6 +93,7 @@ namespace solaris_ui
         double panelIn() const { return mPanel.value(); }                  // LIVE: 0 … 1 as a chosen module's panel fades in
         double powerLit() const { return mOn[(size_t)mSelected].value(); } // LIVE: the chosen module's
         double warmCurve(double x) const;   // LIVE: what Warmth makes of a sample −1 … 1, as drawn: its largest is 1
+        double chorusDelayMs(int voice, double seconds) const; // LIVE: how late Chorus's copy is, as drawn
         double compCurveDb(double x) const; // LIVE: what Compress makes of a level, as drawn, dB
         double compLevel() const { return mCompLevel; } // LIVE: the level it hears, −60 … 0 dB
         double compCut() const { return mCompCut; }     // LIVE: dB it takes away
@@ -130,6 +132,7 @@ namespace solaris_ui
         void paintEqPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool marks) const;
         void paintCompressPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool meter) const;
         void paintWarmthPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool grid) const;
+        void paintChorusPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool places) const;
         void paintTunePicture(artboard::IRenderTarget &t, const artboard::Rect &r, int points, double alpha, bool lines) const;
         struct Group { const char *title; artboard::Rect rect; };
 

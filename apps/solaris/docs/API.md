@@ -1442,7 +1442,7 @@ Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), neve
 
 ### `aether` — Aether (effect)
 
-A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, and Warmth, a soft saturation.
+A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, and Chorus, a doubled, wider voice added beside it.
 
 | parameter | range | default |
 |---|---|---|
@@ -1517,5 +1517,13 @@ A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and
 | `warm.tone` | 0.0 … 100.0 % | 50.0 % |
 | `warm.mix` | 0.0 … 100.0 % | 60.0 % |
 | `warm.oversampling` | 2x · 4x · 8x | 4x |
+| `chorus.on` | off · on | on |
+| `chorus.send` | 0.0 … 1.0 | 0.25 |
+| `chorus.voices` | 2 voices · 4 voices · 6 voices | 2 voices |
+| `chorus.rate` | 0.05 … 5.0 Hz | 0.6 Hz |
+| `chorus.depth` | 0.0 … 100.0 % | 35.0 % |
+| `chorus.delay` | 5.0 … 40.0 ms | 14.0 ms |
+| `chorus.width` | 0.0 … 100.0 % | 100.0 % |
+| `chorus.lowcut` | 20.0 … 800.0 Hz | 200.0 Hz |
 
 Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB) · `tune.pitch` (MIDI) · `tune.target` (MIDI) · `tune.confidence` · `deess.level` (dB) · `deess.reduction` (dB) · `comp.level` (dB) · `comp.reduction` (dB)
