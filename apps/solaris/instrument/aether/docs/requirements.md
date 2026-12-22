@@ -8,8 +8,9 @@ Source: user request, 2026-12-21 — *"now make me Arstro Aether / this will be 
 foundation and the **Gate** (REQ-aether-15…17, 2026-12-21; accepted by the user the same day: *"ok, next implement tune"*)
 **Tune** (REQ-aether-18, 2026-12-21; accepted 2026-12-22: *"continue implement Aether"*) **De-ess** (REQ-aether-19,
 2026-12-22; accepted the same day: *"continue implement eq Aether"*) the **EQ** (REQ-aether-20,
-2026-12-22; accepted the same day: *"continue implement compression Aether"*) and **Compress** (REQ-aether-21, 2026-12-22) —
-awaiting the user's check. The face is the Rack of
+2026-12-22; accepted the same day: *"continue implement compression Aether"*) **Compress** (REQ-aether-21, 2026-12-22;
+accepted the same day: *"continue implement warmth Aether"*) and **Warmth** (REQ-aether-22, 2026-12-22) — awaiting the user's
+check. The face is the Rack of
 [`design-options-4.html`](design-options-4.html); rounds 1–3 ([`design-options.html`](design-options.html),
 [`design-options-3.html`](design-options-3.html)) are history. REQ-aether-1…14 are the design; a line is "as built" only
 where it says so.
@@ -181,3 +182,18 @@ then *"implement gate"*. Built, module by module; each waits for the user's word
     heard, and beside it a bar hanging by the reduction, 0…24 dB (the bar and the dot are additions to the page). "Level":
     Threshold, Ratio big, Knee a slider. "Time": Attack, Release medium, Look-ahead a slider. "Output": Makeup medium, Mix a
     slider, Style a row. Amount the fader. The tile reads threshold and ratio ("−20 3.0:1").
+- **REQ-aether-22** **Warmth** — AS BUILT 2026-12-22 (Claude's addition to the list; the user, told so and offered to skip it:
+  *"continue implement warmth Aether"* — it stays). Sound: `dsp/Warmth` (math AE-6) over the DSP library's new `Oversampler`
+  (REQ-resample-4).
+  - **Parameters** (appended, indices 64…70): `warm.on` (on), `warm.amount` (0.3), `warm.type` (tape, tube, soft clip),
+    `warm.drive` (0…24 dB, 6), `warm.tone` (0…100 %, 50), `warm.mix` (0…100 %, 60), `warm.oversampling` (2x, 4x, 8x; 4x — Full
+    only, Realtime runs as it is). No readings. **Amount** is the share of the drive, the tone and the tape's top.
+  - **Measured** (tones and a synthetic voice; not judged by ear). At −18 dBFS the level holds within 0.1 dB at every drive while
+    the colour goes 1 → 34 % (tape), 9 → 36 (tube), 1 → 40 (soft clip); tube's 2nd harmonic leads up to 12 dB of drive, the
+    others' 3rd. Folding back: AE-6c. End to end at the defaults: level −0.2 dB, peak 0.82 → 0.71; driven 10 dB with
+    all of it wet: level −0.9 (tube) … −2.6 dB (soft clip), its peaks being louder than −18. Off = the dry render, sample for sample.
+  - **Known limits.** Realtime folds back what a hard drive makes of a very high note. Past some 18 dB of drive the tube is
+    flat on both sides and its odd harmonics lead.
+  - **Face** (`LAY.warm`): picture — the engine's curve scaled to its frame, the bend from the straight line filled. "Drive": one
+    knob, the biggest of the Rack (radius 58, for the page's `L`: it is alone in its group). "Character": Type a row, Tone and
+    Mix sliders, Oversampling a row ("Full only" in Realtime). Amount the fader. The tile reads type and drive ("tape 6 dB").

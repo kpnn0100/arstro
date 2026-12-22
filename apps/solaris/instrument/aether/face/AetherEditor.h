@@ -91,6 +91,7 @@ namespace solaris_ui
         double modeAt() const { return mMode.value(); }      // LIVE: 0 Realtime … 1 Full
         double panelIn() const { return mPanel.value(); }                  // LIVE: 0 … 1 as a chosen module's panel fades in
         double powerLit() const { return mOn[(size_t)mSelected].value(); } // LIVE: the chosen module's
+        double warmCurve(double x) const;   // LIVE: what Warmth makes of a sample −1 … 1, as drawn: its largest is 1
         double compCurveDb(double x) const; // LIVE: what Compress makes of a level, as drawn, dB
         double compLevel() const { return mCompLevel; } // LIVE: the level it hears, −60 … 0 dB
         double compCut() const { return mCompCut; }     // LIVE: dB it takes away
@@ -128,6 +129,7 @@ namespace solaris_ui
         void paintDeEssPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool meter) const;
         void paintEqPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool marks) const;
         void paintCompressPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool meter) const;
+        void paintWarmthPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool grid) const;
         void paintTunePicture(artboard::IRenderTarget &t, const artboard::Rect &r, int points, double alpha, bool lines) const;
         struct Group { const char *title; artboard::Rect rect; };
 

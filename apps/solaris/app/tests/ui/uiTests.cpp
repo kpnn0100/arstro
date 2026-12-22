@@ -1123,6 +1123,48 @@ static void test_aethers_window_is_its_rack()
     std::printf("    Compress playing: heard %.1f dB, %.1f dB taken away\n", heard, cut);
     assert(cut > 3.0 && heard > -40.0 && heard < 0.5 && e->compCut() == 0.0);
     pass("Aether's Compress (REQ-aether-21): its tile opens its panel; the curve is the engine's and follows the hand, a shell's value eased; the style's row; Look-ahead Full only; the level and the reduction move while the song plays");
+    // ── Warmth (REQ-aether-22) ── Drive the biggest knob there is; its curve; we are in Realtime
+    r.click(world(*e, e->tileRect(AetherEditor::Warmth)));
+    r.frame();
+    assert(e->selected() == AetherEditor::Warmth && e->panelIn() < 1.0);
+    r.settle();
+    for (const auto &h : e->hits()) assert(h.rect.x >= 0.0 && h.rect.right() <= AetherEditor::kWidth && h.rect.bottom() <= AetherEditor::kHeight);
+    assert(e->controlRect("warm.drive").h > 180.0 && e->controlRect("warm.amount").h > 200.0);
+    const double gentle = e->warmCurve(0.5) - 0.5;
+    assert(gentle > 0.02 && std::fabs(e->warmCurve(1.0)) <= 1.0 + 1e-9);
+    r.write(r.dir + "/aether-warm-realtime.png");
+    // Drive dragged up: `set` lines, the curve bends with the hand
+    const artboard::Rect vw = world(*e, e->controlRect("warm.drive"));
+    r.drag(cx(vw), vw.y + 90.0, cx(vw), vw.y + 30.0, 6);
+    r.settle();
+    assert(get("warm.drive") > 10.0 && std::fabs(e->shown("warm.drive") - get("warm.drive")) < 1e-9 && e->warmCurve(0.5) - 0.5 > gentle + 0.05);
+    // a shell's value eases it there
+    r.cmd("set " + dv + ".warm.amount=1");
+    r.frame();
+    r.frame();
+    assert(e->shown("warm.amount") > 0.3 && e->shown("warm.amount") < 1.0);
+    r.settle();
+    // the tube: ONE `set`, eased, its curve lopsided
+    r.click(world(*e, e->segRect("warm.type", 1)));
+    r.frame();
+    r.frame();
+    assert(r.sent.back() == "set " + dv + ".warm.type=1" && e->lit("warm.type", 1) > 0.0 && e->lit("warm.type", 1) < 1.0);
+    r.settle();
+    assert(std::fabs(e->warmCurve(1.0) + e->warmCurve(-1.0)) > 0.2);
+    // Oversampling asleep in Realtime, awake in Full
+    n0 = r.sent.size();
+    r.click(world(*e, e->segRect("warm.oversampling", 2)));
+    r.settle();
+    assert(r.sent.size() == n0);
+    r.click(world(*e, e->modeRect(1)));
+    r.settle();
+    r.click(world(*e, e->segRect("warm.oversampling", 2)));
+    r.settle();
+    assert(get("warm.oversampling") == 2.0);
+    r.write(r.dir + "/aether-warm-full.png");
+    r.click(world(*e, e->modeRect(0)));
+    r.settle();
+    pass("Aether's Warmth (REQ-aether-22): its tile opens its panel; the curve is the engine's and bends with the hand, a shell's value eased; the type's row, the tube lopsided; Oversampling Full only");
     // back to the Gate: its panel again
     r.click(world(*e, e->tileRect(AetherEditor::Gate)));
     r.settle();

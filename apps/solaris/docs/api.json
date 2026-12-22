@@ -14257,7 +14257,7 @@
       "type": "aether",
       "label": "Aether",
       "kind": "effect",
-      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, and Compress, which evens loud and quiet.",
+      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, and Warmth, a soft saturation.",
       "params": [
         {
           "name": "mode",
@@ -14920,6 +14920,78 @@
           "default": 3.0,
           "integer": false,
           "log": false
+        },
+        {
+          "name": "warm.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "warm.amount",
+          "label": "Amount",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.3,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "warm.type",
+          "label": "Type",
+          "unit": "",
+          "choices": [
+            "tape",
+            "tube",
+            "soft clip"
+          ],
+          "default": "tape"
+        },
+        {
+          "name": "warm.drive",
+          "label": "Drive",
+          "unit": "dB",
+          "min": 0.0,
+          "max": 24.0,
+          "default": 6.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "warm.tone",
+          "label": "Tone",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 50.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "warm.mix",
+          "label": "Mix",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 60.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "warm.oversampling",
+          "label": "Oversampling",
+          "unit": "",
+          "choices": [
+            "2x",
+            "4x",
+            "8x"
+          ],
+          "default": "4x"
         }
       ],
       "readings": [

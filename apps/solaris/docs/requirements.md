@@ -5098,9 +5098,11 @@ case not folded). The GTK signal itself has not been exercised by a real drag (`
 
 `instrument/aether/device/AetherDevice.cpp` (`instrument::aether()`): `mode`, the gate's eight, then Tune's 25
 (`tune.on` … `tune.tracking`), then De-ess's 8 (`deess.on` … `deess.lookahead`), the EQ's 11 (`eq.on` …
-`eq.linear`), Compress's 11 (`comp.on` … `comp.lookahead`); readings `gate.level`, `gate.gain`, `tune.pitch`, `tune.target`, `tune.confidence`,
+`eq.linear`), Compress's 11 (`comp.on` … `comp.lookahead`), Warmth's 7
+(`warm.on` … `warm.oversampling`); readings `gate.level`, `gate.gain`, `tune.pitch`, `tune.target`, `tune.confidence`,
 `deess.level`, `deess.reduction`; `latency()` = `Aether::latency()` — `kRealtimeBudgetMs` (10 ms) in Realtime, `kFullBudgetMs` (120 ms) in Full
-(`dsp/Aether.cpp` `setParams`: the pad is the budget less the gate's look-ahead, Tune's delay, De-ess's look-ahead, the EQ's kernel and Compress's look-ahead). Compress:
+(`dsp/Aether.cpp` `setParams`: the pad is the budget less the gate's look-ahead, Tune's delay, De-ess's look-ahead, the EQ's kernel, Compress's look-ahead and Warmth's oversampling).
+Warmth: `dsp/Warmth.cpp` (AE-6a…e) in the library's `Oversampler` (REQ-resample-4). Compress:
 `dsp/Compress.cpp` (AE-5a…f) over `Venturi`; readings `comp.level`, `comp.reduction`. The EQ: `dsp/Eq.cpp`
 (AE-4a…d) over two `Prism`s. De-ess: `dsp/DeEss.cpp`
 (AE-3a…d); seen end to end — at the defaults an "s" falls 4.4 dB, the vowels 0.00, off is the dry render. Tune: `dsp/Tune.cpp`
@@ -5108,7 +5110,8 @@ case not folded). The GTK signal itself has not been exercised by a real drag (`
 440.00 Hz in both modes, C♯+20 ct goes to D in C major, Tune off is the dry render sample for sample. The gate: `dsp/Gate.cpp` (AE-1a…d).
 A `set dv.mode=…` changes the latency and Solaris re-plans its compensation (`core/service/ServiceTransport.cpp`,
 R-MIX-17) — seen end to end: a voice-like file rendered in Realtime and in Full is identical inside a phrase, and
-the gaps fall 13 dB at the defaults with the threshold at −35. Tests: `instrument_aether` (twenty-three; Compress's five: the curve, makeup and mix, its times
+the gaps fall 13 dB at the defaults with the threshold at −35. Tests: `instrument_aether` (twenty-eight; Warmth's five: colour and level,
+folding back, dry and shaped together, tone, off bit-exact and joined; Compress's five: the curve, makeup and mix, its times
 and opto's, vintage's colour, off bit-exact, the look-ahead; the EQ's three: gains and slopes, off bit-exact,
 linear phase symmetric and joined without a step; De-ess's four: an "s" lowered and a low note not,
 the reduction's law, idle and off bit-exact, Listen and look-ahead; Tune's four: scales and the nearest note, a note pulled onto the scale, vibrato kept or
@@ -5127,7 +5130,8 @@ Switch; `select()` lays it out again and fades the panel in, `panelIn()`) read b
 keeps 60 readings of `tune.pitch` / `tune.target`; its bar text is `scaleText()`. De-ess's draws
 the engine's `DeEss::splitGainDb` over an example spectrum, `deessCut()` deep (the reading, followed) while the song plays. The EQ's
 draws `Eq::responseDb` (`eqCurveDb`); a fader whose range crosses 0 is filled from there. Compress's draws
-`Compress::curveDb` (`compCurveDb`), a dot at the level heard and a bar of the reduction, both followed. Values through eased
+`Compress::curveDb` (`compCurveDb`), a dot at the level heard and a bar of the reduction, both followed.
+Warmth's draws `Warmth::curve` (`warmCurve`), scaled to its frame. Values through eased
 copies (`mShown`), the mode's highlight and the on/off eased (`modeAt`, `powerLit`), a Full-only control at
 `fullOnlyLit()`; a drag's edits queue and `flush()` from `advance` every 33 ms and on release, where the eased copy is
 SET to the hand's value. The gate's picture keeps 60 readings, one every 50 ms; a stopped song's reading (exactly 0)

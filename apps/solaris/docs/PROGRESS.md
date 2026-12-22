@@ -35,6 +35,11 @@ Windows through winmm (R-MIDI-2 amended), in the window and both command-line to
 (`solaris_midi_bytes`). Audio in on Windows checked: already whole (WASAPI capture, device list, 2026-12-13). `[!]`
 cross-built with mingw only — neither MIDI nor audio has run on a real Windows machine.
 
+**2026-12-22 (Aether, item 6 of 12: Warmth).** `[x]` Compress accepted by the user ("continue implement warmth Aether"). `[x]` the
+DSP library's `Oversampler` (REQ-resample-4). `[x]` Warmth (REQ-aether-22): `dsp/Warmth`, three curves, 7 parameters, its panel
+on the Rack; measured end to end (level −0.2 dB at the defaults; off = dry). `[!]` unheard and unseen by the user; no real
+voice. NEXT for Aether is the user's word on Warmth, then Chorus, the first send — `arstro.solaris.aether.continue`.
+
 **2026-12-22 (Aether, item 5 of 12: Compress).** `[x]` the EQ accepted by the user ("continue implement compression Aether").
 `[x]` Compress (REQ-aether-21): `dsp/Compress` over Venturi, 11 parameters, 2 readings, its panel on the Rack; measured end to
 end (phrases 18 dB apart: 13.5 at the defaults, 6.9 driven; off = dry). Decision: Amount scales the makeup as well as the

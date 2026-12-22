@@ -1442,7 +1442,7 @@ Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), neve
 
 ### `aether` — Aether (effect)
 
-A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, an EQ of a low cut, body, presence and air, and Compress, which evens loud and quiet.
+A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, and Warmth, a soft saturation.
 
 | parameter | range | default |
 |---|---|---|
@@ -1510,5 +1510,12 @@ A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and
 | `comp.style` | clean · opto · vintage | clean |
 | `comp.mix` | 0.0 … 100.0 % | 100.0 % |
 | `comp.lookahead` | 0.0 … 10.0 ms | 3.0 ms |
+| `warm.on` | off · on | on |
+| `warm.amount` | 0.0 … 1.0 | 0.3 |
+| `warm.type` | tape · tube · soft clip | tape |
+| `warm.drive` | 0.0 … 24.0 dB | 6.0 dB |
+| `warm.tone` | 0.0 … 100.0 % | 50.0 % |
+| `warm.mix` | 0.0 … 100.0 % | 60.0 % |
+| `warm.oversampling` | 2x · 4x · 8x | 4x |
 
 Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB) · `tune.pitch` (MIDI) · `tune.target` (MIDI) · `tune.confidence` · `deess.level` (dB) · `deess.reduction` (dB) · `comp.level` (dB) · `comp.reduction` (dB)

@@ -904,6 +904,11 @@
 "Level" = "Mức";
 "Time" = "Thời gian";
 "Style" = "Kiểu";
+"A soft saturation: colour, not loudness" = "Bão hoà nhẹ: thêm màu, không thêm to";
+"Drive" = "Độ đẩy";
+"Type" = "Loại";
+"Character" = "Tính chất";
+"Oversampling" = "Lấy mẫu dư";
 "Body" = "Độ dày";
 "Presence" = "Độ rõ";
 "Air" = "Độ thoáng";

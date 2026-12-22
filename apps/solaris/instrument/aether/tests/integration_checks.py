@@ -152,8 +152,48 @@ def check_aether_comp(binpath):
     return "; ".join(notes)
 
 
+def check_aether_warm(binpath):
+    """REQ-aether-22, (AE-6a, b): the 1st, 2nd and 3rd harmonics of a sine (peak 0.25) against the curve worked out HERE:
+    s = 2*0.5*10^(12/20); tape tanh leaning 0.03, tube 0.6, soft clip v - v^3/3; back by s, and by M (level kept at -18 dBFS)."""
+    def shape(kind, u):
+        if kind == 2:
+            v = max(-1.0, min(1.0, u))
+            return v - v ** 3 / 3
+        b = (0.03, 0.6)[kind]
+        t = math.tanh(b)
+        return (math.tanh(u + b) - t) / (1 - t * t)
+    s, N, ref = 10 ** 0.6, 2048, math.sqrt(2) * 10 ** (-18 / 20)
+    notes = []
+    for arg, kind in ((0, 0), (1, 1), (2, 2), (3, 1)):
+        out = os.path.join(tempfile.gettempdir(), f"arstro_aether_warm_{arg}.wav")
+        r = subprocess.run([binpath, "aether-warm", out, str(arg)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Failure(f"render 'aether-warm' failed:\n{r.stderr}")
+        L, _ = read_wav_channels(out)
+        turn = [shape(kind, s * ref * math.sin(2 * math.pi * i / N)) / s for i in range(N)]
+        mean = sum(turn) / N
+        M = 10 ** (-18 / 20) / math.sqrt(sum((v - mean) ** 2 for v in turn) / N)
+        turn = [M * shape(kind, s * 0.25 * math.sin(2 * math.pi * i / N)) / s for i in range(N)]
+        def of(x, k, per):
+            return 2 * math.hypot(sum(v * math.cos(2 * math.pi * k * i / per) for i, v in enumerate(x)),
+                                  sum(v * math.sin(2 * math.pi * k * i / per) for i, v in enumerate(x))) / len(x)
+        part = L[SR // 2:SR // 2 + SR // 5]
+        worst = 0.0
+        for k in (1, 2, 3):
+            want, got = of(turn, k, N), of(part, k, SR / 1000)
+            if want < 1e-3 and got < 1e-3:
+                continue
+            off = 20 * math.log10(got / want)
+            if abs(off) > 0.4:  # tape's softened top takes 0.1 … 0.2 dB off the 3rd
+                raise Failure(f"arg {arg}: harmonic {k} is {off:+.2f} dB off the curve (AE-6a)")
+            worst = max(worst, abs(off))
+        notes.append(f"{('tape', 'tube', 'soft clip', 'tube in Full')[arg]} within {worst:.2f} dB")
+    return "; ".join(notes)
+
+
 CHECKS = [("Aether: the gate passes the loud, lowers the quiet by range x amount; 10 ms / 120 ms late (REQ-aether-15)", check_aether_gate),
           ("Aether: Tune pulls a flat A4 onto 440 Hz in both modes, and leaves it alone when off (REQ-aether-18)", check_aether_tune),
           ("Aether: De-ess takes its range off 7 kHz and nothing off 300 Hz (REQ-aether-19)", check_aether_deess),
           ("Aether: the EQ plays its curve, in Realtime and with linear phase (REQ-aether-20)", check_aether_eq),
-          ("Aether: Compress plays its curve, amount and makeup, in both modes (REQ-aether-21)", check_aether_comp)]
+          ("Aether: Compress plays its curve, amount and makeup, in both modes (REQ-aether-21)", check_aether_comp),
+          ("Aether: Warmth's harmonics are its curve's, its level kept (REQ-aether-22)", check_aether_warm)]

@@ -1,4 +1,4 @@
-// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess, (AE-4) EQ, (AE-5) Compress.
+// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess, (AE-4) EQ, (AE-5) Compress, (AE-6) Warmth.
 #include "MiniTest.h"
 #include "synth_dsp.h"
 #include "device/Device.h"
@@ -17,6 +17,7 @@ using aether::Tune;
 using aether::DeEss;
 using aether::Eq;
 using aether::Compress;
+using aether::Warmth;
 
 namespace
 {
@@ -172,6 +173,7 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
     p.deess.on = false;
     p.eq.on = false;
     p.comp.on = false;
+    p.warm.on = false;
     a.setParams(p);
     bool exact = true;
     std::vector<Sample> xs(4800), ys(4800);
@@ -220,6 +222,10 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
             p.comp.lookaheadMs = i / 4800 % 11;
             p.comp.thresholdDb = -40.0;
             p.comp.makeupDb = 0.0;
+            p.warm.on = i / 4800 % 6 != 3;
+            p.warm.type = i / 4800 % 3;
+            p.warm.oversampling = i / 9600 % 3;
+            p.warm.driveDb = i / 4800 % 13;
             a.setParams(p);
         }
         Sample l = 0.9 * std::sin(i * 0.05) * (i / 2400 % 2), r = l;
@@ -436,6 +442,7 @@ TEST(Aether_modes_latency)
             p.gate.thresholdDb = -80.0; // open: the impulse passes
             p.comp.on = false;
             p.comp.lookaheadMs = look;
+            p.warm.on = false;
             p.eq.on = false;            // … and as it was: the EQ would raise its first sample past the check
             p.eq.linear = look > 0.0;
             p.full = false;
@@ -914,6 +921,173 @@ TEST(Aether_compress_looks_ahead_only_in_Full)
     CHECK(db(peak[0]) > -3.0 && db(peak[1]) < -13.0);
 }
 
+namespace
+{
+    /** A 1 kHz sine of `peak` through Warmth, settled: the levels of its DC and harmonics 1 … 9, peak. */
+    std::vector<double> harmonics(const Warmth::Params &p, double peak, bool full, double hz = 1000.0)
+    {
+        Warmth w;
+        w.setParams(p, full);
+        std::vector<double> c(10, 0.0), q(10, 0.0);
+        const int from = 24000, n = 24000;
+        for (int i = 0; i < from + n; ++i)
+        {
+            Sample l = peak * std::sin(2.0 * M_PI * hz * i / kFs), r = l;
+            w.process(l, r);
+            if (i >= from)
+                for (int k = 0; k < 10; ++k) { c[(size_t)k] += l * std::cos(2.0 * M_PI * hz * k * i / kFs); q[(size_t)k] += l * std::sin(2.0 * M_PI * hz * k * i / kFs); }
+        }
+        for (int k = 0; k < 10; ++k) c[(size_t)k] = std::hypot(c[(size_t)k], q[(size_t)k]) * (k ? 2.0 : 1.0) / n;
+        return c;
+    }
+    double rms18() { return std::sqrt(2.0) * std::pow(10.0, -18.0 / 20.0); } // the peak of a sine at −18 dBFS RMS
+}
+
+// REQ-aether-22 (AE-6a, b): the tube's harmonics are even first, the tape's and the soft clip's odd; more drive is more
+// colour and not more level: a voice at −18 dBFS stays within 1 dB, whatever the drive; nothing stands still in it
+TEST(Aether_warmth_adds_colour_and_not_loudness)
+{
+    configure48();
+    const char *names[3] = {"tape", "tube", "soft clip"};
+    for (int type = 0; type < 3; ++type)
+    {
+        Warmth::Params p;
+        p.type = type; p.amount = 1.0; p.mix = 1.0;
+        double before = 0.0;
+        for (double drive : {0.0, 6.0, 12.0, 24.0})
+        {
+            p.driveDb = drive;
+            const auto h = harmonics(p, rms18(), true);
+            double over = 0.0, all = h[1] * h[1];
+            for (int k = 2; k < 10; ++k) over += h[(size_t)k] * h[(size_t)k];
+            const double thd = std::sqrt(over) / h[1], level = db(std::sqrt(all + over) / rms18());
+            std::printf("    %s, drive %2.0f: %4.1f %% of colour, 2nd %.0f dB, 3rd %.0f; level %+.2f dB\n", names[type], drive, 100.0 * thd, db(h[2] / h[1]), db(h[3] / h[1]), level);
+            CHECK(thd > before && std::fabs(level) < 1.0 && h[0] < 1e-4);
+            if (drive <= 12.0) CHECK(type == Warmth::Tube ? h[2] > 2.0 * h[3] : h[3] > h[2]);
+            before = thd;
+        }
+    }
+    // the curve drawn is the curve played: the sine's own turn through it has the same harmonics
+    Warmth::Params p;
+    p.type = Warmth::Soft; p.amount = 0.7; p.mix = 1.0;
+    const auto h = harmonics(p, 0.4, false);
+    double c1 = 0.0, c3 = 0.0;
+    for (int i = 0; i < 4800; ++i)
+    {
+        const double a = 2.0 * M_PI * i / 4800.0, y = Warmth::curve(p, 0.4 * std::sin(a));
+        c1 += y * std::sin(a) / 2400.0; c3 += y * std::sin(3.0 * a) / 2400.0;
+    }
+    CHECK(std::fabs(h[1] - c1) < 1e-3 && std::fabs(h[3] - std::fabs(c3)) < 1e-3);
+}
+
+// (AE-6c): in Full the curve runs faster, so that what it makes above hearing does not fold back as tones in no key
+TEST(Aether_warmth_folds_back_less_in_Full)
+{
+    configure48();
+    Warmth::Params p;
+    p.type = Warmth::Soft; p.driveDb = 12.0; p.amount = 1.0; p.mix = 1.0;
+    double folded[4];
+    for (int how = 0; how < 4; ++how)
+    {
+        p.oversampling = std::max(0, how - 1);
+        Warmth w;
+        w.setParams(p, how > 0);
+        CHECK(w.delay() == (how ? 54 : 0));
+        double c[8] = {0}, q[8] = {0};
+        for (int i = 0; i < 48000; ++i)
+        {
+            Sample l = 0.5 * std::sin(2.0 * M_PI * 9000.0 * i / kFs), r = l;
+            w.process(l, r);
+            if (i >= 24000)
+                for (int k = 1; k < 8; ++k) { c[k] += l * std::cos(2.0 * M_PI * 3000.0 * k * i / kFs); q[k] += l * std::sin(2.0 * M_PI * 3000.0 * k * i / kFs); }
+        }
+        // 9 kHz's harmonics fold onto 3, 6, 12, 15 and 21 kHz: none of them its own
+        double sum = 0.0;
+        for (int k : {1, 2, 4, 5, 7}) sum += c[k] * c[k] + q[k] * q[k];
+        folded[how] = 10.0 * std::log10(sum / (c[3] * c[3] + q[3] * q[3]));
+    }
+    std::printf("    a 9 kHz tone driven 12 dB: folded back %.0f dB in Realtime, %.0f / %.0f / %.0f in Full at 2, 4, 8 times\n", folded[0], folded[1], folded[2], folded[3]);
+    CHECK(folded[1] < folded[0] - 10.0 && folded[2] < folded[1] - 5.0 && folded[3] < folded[2] - 5.0);
+}
+
+// (AE-6c): at every rate the shaped sound and the dry one arrive together — half of each keeps a high note whole
+TEST(Aether_warmth_keeps_the_dry_and_the_shaped_together)
+{
+    configure48();
+    Warmth::Params p;
+    p.type = Warmth::Soft; p.driveDb = 0.0; p.amount = 0.01; p.mix = 0.5;
+    for (int rate = 0; rate < 3; ++rate)
+        for (double hz : {3400.0, 10000.0, 16000.0})
+        {
+            p.oversampling = rate;
+            CHECK(std::fabs(db(harmonics(p, 0.1, true, hz)[1] / 0.1)) < 0.05);
+        }
+}
+
+// (AE-6d): the tone tilts what is above 3 kHz, tape gives up a little top, both by the amount
+TEST(Aether_warmth_tone_and_tapes_top)
+{
+    configure48();
+    auto at = [](double tone, int type, double amount, double hz) {
+        Warmth::Params p;
+        p.type = type; p.tone = tone; p.amount = amount; p.driveDb = 0.0; p.mix = 1.0;
+        return db(harmonics(p, 0.01, false, hz)[1] / 0.01) - db(harmonics([&] { auto q = p; q.tone = 50.0; q.type = Warmth::Soft; return q; }(), 0.01, false, hz)[1] / 0.01);
+    };
+    CHECK(std::fabs(at(100.0, Warmth::Soft, 1.0, 100.0)) < 0.2 && std::fabs(at(100.0, Warmth::Soft, 1.0, 16000.0) - 12.0) < 1.0);
+    CHECK(at(0.0, Warmth::Soft, 1.0, 16000.0) < -8.0 && std::fabs(at(100.0, Warmth::Soft, 0.5, 16000.0) - 6.0) < 1.0);
+    const double top = at(50.0, Warmth::Tape, 1.0, 16000.0);
+    std::printf("    tape's top at 16 kHz: %.1f dB\n", top);
+    CHECK(top < -1.0 && top > -3.2 && std::fabs(at(50.0, Warmth::Tape, 1.0, 500.0)) < 0.2);
+}
+
+// off, no amount or no mix: the sound itself, bit for bit, 54 samples late in Full; its type, rate, drive and switch
+// moved while a tone sounds: no step
+TEST(Aether_warmth_off_is_the_sound_itself_and_joins_without_a_jump)
+{
+    configure48();
+    for (int how = 0; how < 6; ++how)
+    {
+        Warmth w;
+        Warmth::Params p;
+        p.on = how % 3 != 0;
+        if (how % 3 == 1) p.amount = 0.0;
+        if (how % 3 == 2) p.mix = 0.0;
+        p.type = how % 3; p.tone = 90.0;
+        w.setParams(p, how >= 3);
+        const int late = how >= 3 ? 54 : 0;
+        std::vector<double> x(6000);
+        bool same = true;
+        for (int i = 0; i < 6000; ++i)
+        {
+            x[(size_t)i] = 0.9 * std::sin(i * 0.031);
+            Sample l = x[(size_t)i], r = -0.3 * l;
+            w.process(l, r);
+            same = same && (i < late ? l == 0.0 : l == x[(size_t)(i - late)] && r == -0.3 * x[(size_t)(i - late)]);
+        }
+        CHECK(same);
+    }
+    Warmth w;
+    Warmth::Params p;
+    p.amount = 0.6; p.mix = 1.0;
+    double prev = 0.0, step = 0.0;
+    for (int i = 0; i < 96000; ++i)
+    {
+        if (i % 12000 == 0)
+        {
+            const int k = i / 12000;
+            p.type = k % 3; p.oversampling = k / 2 % 3; p.on = k != 4; p.driveDb = k == 6 ? 12.0 : 6.0;
+            w.setParams(p, true);
+        }
+        Sample l = 0.3 * std::sin(2.0 * M_PI * 200.0 * i / kFs), r = l;
+        w.process(l, r);
+        if (i > 200) step = std::max(step, std::fabs(l - prev));
+        prev = l;
+    }
+    const double own = 0.3 * 2.0 * M_PI * 200.0 / kFs; // the sine's steepest; a driven one is a little steeper
+    std::printf("    changed while it sounds: the largest step %.2f of the tone's own\n", step / own);
+    CHECK(step < 2.0 * own);
+}
+
 TEST(Aether_as_a_device)
 {
     configure48();
@@ -936,6 +1110,9 @@ TEST(Aether_as_a_device)
     const char *comp[] = {"comp.on", "comp.amount", "comp.threshold", "comp.ratio", "comp.attack", "comp.release", "comp.knee", "comp.makeup", "comp.style", "comp.mix", "comp.lookahead"};
     CHECK(t->params.size() >= 64);
     for (int i = 0; i < 11; ++i) CHECK(t->params[(size_t)(53 + i)].name == comp[i]);
+    const char *warm[] = {"warm.on", "warm.amount", "warm.type", "warm.drive", "warm.tone", "warm.mix", "warm.oversampling"};
+    CHECK(t->params.size() >= 71);
+    for (int i = 0; i < 7; ++i) CHECK(t->params[(size_t)(64 + i)].name == warm[i]);
     CHECK(t->readings.size() >= 9 && t->readings[7].name == "comp.level" && t->readings[8].name == "comp.reduction");
     CHECK(t->readings.size() >= 7 && t->readings[5].name == "deess.level" && t->readings[6].name == "deess.reduction");
     CHECK(t->readings.size() >= 5 && t->readings[2].name == "tune.pitch" && t->readings[3].name == "tune.target" && t->readings[4].name == "tune.confidence");
@@ -949,6 +1126,7 @@ TEST(Aether_as_a_device)
         d->setParam("eq.linear", full ? 1.0 : 0.0);
         d->setParam("comp.style", full ? 2.0 : 1.0); // both of the characters that are more than Venturi
         d->setParam("comp.threshold", -40.0);
+        d->setParam("warm.type", full ? 1.0 : 0.0);
         CHECK(d->latency() == (full ? 5760 : 480));
         std::vector<Sample> L(19200), R(19200);
         for (int i = 0; i < 19200; ++i)

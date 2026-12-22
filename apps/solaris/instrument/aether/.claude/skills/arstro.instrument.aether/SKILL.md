@@ -1,6 +1,6 @@
 ---
 name: arstro.instrument.aether
-description: Use when developing, changing or fixing Aether (Aether by arstro), the vocal chain — its modules (Gate, Tune, De-ess, EQ, Compress built; Warmth, Chorus, Harmony, Delay, Reverb, Output to come), its Realtime and Full modes and their latency, its Rack face (a hue a module, controls sized by importance), its device parameters, its VST3. To BUILD THE NEXT MODULE use arstro.solaris.aether.continue, which holds the order, the state and the how.
+description: Use when developing, changing or fixing Aether (Aether by arstro), the vocal chain — its modules (Gate, Tune, De-ess, EQ, Compress, Warmth built; Warmth, Chorus, Harmony, Delay, Reverb, Output to come), its Realtime and Full modes and their latency, its Rack face (a hue a module, controls sized by importance), its device parameters, its VST3. To BUILD THE NEXT MODULE use arstro.solaris.aether.continue, which holds the order, the state and the how.
 ---
 
 # arstro.instrument.aether — Aether by arstro
@@ -12,27 +12,27 @@ description: Use when developing, changing or fixing Aether (Aether by arstro), 
 Delay / Reverb, then Output. The user, 2026-12-21: *"now make me Arstro Aether / this will be a filter use for vocal"*.
 Two modes: **Realtime** (one fixed 10 ms — what Tune needs, spent whether Tune is on or not; for singing through it)
 and **Full** (look-ahead inside ONE fixed delay of 120 ms that a host compensates). **Built so far: the Gate (accepted
-2026-12-21), Tune (accepted 2026-12-22), De-ess (accepted 2026-12-22), EQ (accepted 2026-12-22), Compress (awaiting the user).**
+2026-12-21), Tune (accepted 2026-12-22), De-ess (accepted 2026-12-22), EQ (accepted 2026-12-22), Compress (accepted 2026-12-22), Warmth (awaiting the user).**
 
 ## Files (in `apps/solaris/instrument/aether/`)
 
 | part | file |
 |---|---|
-| sound | `dsp/Aether.{h,cpp}` the chain and the Full budget's pad (`latency()`, `latencyMs(full)`); `dsp/Gate.{h,cpp}` (also `aether::Lag`, a whole-sample delay); `dsp/Tune.{h,cpp}` (pitch correction over the library's `PitchTracker` + `Psola`; `scaleMask`, `nearest`, `kRealtimeDelayMs` 10, `kFullDelayMs` 30); `dsp/DeEss.{h,cpp}` (listens at Q 1.4, cuts at Q 0.707; `reductionFor`, `splitGainDb`); `dsp/Eq.{h,cpp}` (two of Prism's engines, one IIR, one kernel; `responseDb`); `dsp/Compress.{h,cpp}` (Venturi run on what is heard; its gain put on the sound; opto and vintage are Aether's); math `dsp/README.md` AE-0 … AE-5 |
-| device | `device/AetherDevice.cpp` — `instrument::aether()`: `mode`, `gate.on/amount/threshold/range/attack/hold/release/lookahead`; then Tune's 25 (`tune.on` … `tune.tracking`, indices 9…33); then De-ess's 8 (`deess.on/amount/frequency/threshold/range/band/listen/lookahead`, 34…41); then the EQ's 11 (`eq.on/amount/lowcut/slope/body/bodygain/presence/presencegain/air/airgain/linear`, 42…52); then Compress's 11 (`comp.on/amount/threshold/ratio/attack/release/knee/makeup/style/mix/lookahead`, 53…63); readings `gate.level`, `gate.gain`, `tune.pitch`, `tune.target`, `tune.confidence`, `deess.level`, `deess.reduction`. APPEND ONLY |
-| face | `face/AetherEditor.{h,cpp}` behind `AetherAccess` — 960 × 432: `modeRect(0…1)`, `tileRect(0…10)`, `powerRect()`, `pictureRect()`, `controlRect(param)` (knob, slider, fader, stepper, switch), `segRect(param, choice)`, `chipRect(semitone)`, `hits()`; LIVE `shown(param)`, `modeAt()`, `powerLit()` (the chosen module's), `panelIn()`, `lit(param, index)`, `fullOnlyLit()`, `deessCut()`, `deessLevel()`, `eqCurveDb(hz)`, `compCurveDb(dB)`, `compLevel()`, `compCut()`; `latencyText()`, `scaleText()`. `layout()` is per chosen module (`select()` re-runs it); kinds Knob (3 sizes), Slider, Fader, Stepper, Chip, Seg, Switch |
+| sound | `dsp/Aether.{h,cpp}` the chain and the Full budget's pad (`latency()`, `latencyMs(full)`); `dsp/Gate.{h,cpp}` (also `aether::Lag`, a whole-sample delay); `dsp/Tune.{h,cpp}` (pitch correction over the library's `PitchTracker` + `Psola`; `scaleMask`, `nearest`, `kRealtimeDelayMs` 10, `kFullDelayMs` 30); `dsp/DeEss.{h,cpp}` (listens at Q 1.4, cuts at Q 0.707; `reductionFor`, `splitGainDb`); `dsp/Eq.{h,cpp}` (two of Prism's engines, one IIR, one kernel; `responseDb`); `dsp/Compress.{h,cpp}` (Venturi run on what is heard; its gain put on the sound; opto and vintage are Aether's); math `dsp/README.md` AE-0 … AE-6; `dsp/Warmth.{h,cpp}` (three curves in the library's `Oversampler`) |
+| device | `device/AetherDevice.cpp` — `instrument::aether()`: `mode`, `gate.on/amount/threshold/range/attack/hold/release/lookahead`; then Tune's 25 (`tune.on` … `tune.tracking`, indices 9…33); then De-ess's 8 (`deess.on/amount/frequency/threshold/range/band/listen/lookahead`, 34…41); then the EQ's 11 (`eq.on/amount/lowcut/slope/body/bodygain/presence/presencegain/air/airgain/linear`, 42…52); then Compress's 11 (`comp.on/amount/threshold/ratio/attack/release/knee/makeup/style/mix/lookahead`, 53…63); then Warmth's 7 (`warm.on/amount/type/drive/tone/mix/oversampling`, 64…70); readings `gate.level`, `gate.gain`, `tune.pitch`, `tune.target`, `tune.confidence`, `deess.level`, `deess.reduction`. APPEND ONLY |
+| face | `face/AetherEditor.{h,cpp}` behind `AetherAccess` — 960 × 432: `modeRect(0…1)`, `tileRect(0…10)`, `powerRect()`, `pictureRect()`, `controlRect(param)` (knob, slider, fader, stepper, switch), `segRect(param, choice)`, `chipRect(semitone)`, `hits()`; LIVE `shown(param)`, `modeAt()`, `powerLit()` (the chosen module's), `panelIn()`, `lit(param, index)`, `fullOnlyLit()`, `deessCut()`, `deessLevel()`, `eqCurveDb(hz)`, `compCurveDb(dB)`, `warmCurve(x)`, `compLevel()`, `compCut()`; `latencyText()`, `scaleText()`. `layout()` is per chosen module (`select()` re-runs it); kinds Knob (3 sizes), Slider, Fader, Stepper, Chip, Seg, Switch |
 | in Solaris | `face/AetherInSolaris.h`; wired in `DevicePanel::build` / `layout` / `readingsH`, `FloatWindow.cpp` `openDevice` |
 | in its plugin | `face/AetherInPlugin.h`; `plugins/InstrumentEditor.{h,cpp}` |
 | its plugin | `vst3/plugin.cmake` — `ArstroAether.vst3`, "Aether by arstro", kFxVocals, ids A2452B34-A82E40B9-9404CE75-E4F63A5A / 186219B7-4FD04726-877BF67D-F8417888 (FROZEN) |
 | hues | `apps/solaris/app/Theme.h` `aether::hue(module)` and its few neutrals |
-| requirements | `docs/requirements.md` (REQ-aether-1…14 the design, 15…21 as built); Solaris R-FX-23, R-UI-39 |
+| requirements | `docs/requirements.md` (REQ-aether-1…14 the design, 15…22 as built); Solaris R-FX-23, R-UI-39 |
 | design | `docs/design-options-4.html` — the Rack, chosen (`MODS`, `LAY`, `COL`, `VZ`); rounds 1–3 are history |
 
 ## Tests
 
-`instrument_aether` (`tests/aetherTests.cpp`, twenty-three — four Tune's, four De-ess's, three the EQ's, five Compress's) · `instrument_integration` (`tests/integration_checks.py`, scenarios
-`aether <mode>`, `aether-tune <0 off|1 realtime|2 full>`, `aether-deess <0 off|1 split|2 wide>`, `aether-eq <0 realtime|1 linear>`, `aether-comp <0 realtime|1 full>` in `instrument/tests/render.cpp`) · `vst3_equivalence` (its scene) · `vst3_validate_aether` ·
-UI `test_aethers_window_is_its_rack` (frames `aether.png`, `aether-full.png`, `aether-off.png`, `aether-tune.png`, `aether-tune-custom.png`, `aether-tune-realtime.png`, `aether-deess-realtime.png`, `-wide`, `-full`, `-live`, `aether-eq.png`, `-full`, `-realtime`, `aether-comp.png`, `-playing`) · plugin
+`instrument_aether` (`tests/aetherTests.cpp`, twenty-eight — four Tune's, four De-ess's, three the EQ's, five Compress's, five Warmth's) · `instrument_integration` (`tests/integration_checks.py`, scenarios
+`aether <mode>`, `aether-tune <0 off|1 realtime|2 full>`, `aether-deess <0 off|1 split|2 wide>`, `aether-eq <0 realtime|1 linear>`, `aether-comp <0 realtime|1 full>`, `aether-warm <0 tape|1 tube|2 soft|3 tube, Full>` in `instrument/tests/render.cpp`) · `vst3_equivalence` (its scene) · `vst3_validate_aether` ·
+UI `test_aethers_window_is_its_rack` (frames `aether.png`, `aether-full.png`, `aether-off.png`, `aether-tune.png`, `aether-tune-custom.png`, `aether-tune-realtime.png`, `aether-deess-realtime.png`, `-wide`, `-full`, `-live`, `aether-eq.png`, `-full`, `-realtime`, `aether-comp.png`, `-playing`, `aether-warm-realtime.png`, `-full`) · plugin
 `test_aethers_editor_is_its_face` · the catalog's name list and the "+ Effect" menu's five.
 
 ## Decided
@@ -54,10 +54,12 @@ UI `test_aethers_window_is_its_rack` (frames `aether.png`, `aether-full.png`, `a
   the sample rate: choosing linear allocates nothing.
 - Compress's amount scales the makeup as well as the ratio (0 = the sound itself). A module with a look-ahead should be
   late by it in Full whether on or off (Compress, EQ); the gate and De-ess still give it back when off.
+- Warmth keeps the level of a voice at −18 dBFS RMS, so a hard drive lowers louder ones. A choice that cannot glide (its
+  type, its rate) is changed while its wet share is 0. A knob of size 3 (radius 58) is for one that is alone in its group.
 - A reading that changes every frame is followed by a pole, never by `animateTo` (a tween restarted each frame never moves).
 - Solaris writes renders as 24-bit WAV — read them by their sample width when measuring.
 
 ## Open
 
-The user's check of Compress (Tune, De-ess and the EQ were accepted without a word on their sound); Realtime 10 ms flat vs 0 ms with Tune off; six modules; the
+The user's check of Warmth (Tune, De-ess, the EQ and Compress were accepted without a word on their sound); Realtime 10 ms flat vs 0 ms with Tune off; five modules; the
 plugin's reported latency in a real host is unchecked; no live window, no real voice yet.

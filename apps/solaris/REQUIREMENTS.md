@@ -2494,7 +2494,8 @@ a process is the host's (law 12).
   delay, 120 ms — **AMENDED (the EQ's linear phase, 2026-12-22): it was 48**); Solaris compensates either as any device's latency — R-MIX-17. Built so far: the Gate, Tune (pitch
   correction: key, scale, custom notes — REQ-aether-18; the user: *"ok, next implement tune"*), De-ess (an "s" turned down while it lasts — REQ-aether-19, 2026-12-22; the user:
   *"continue implement Aether"*), the EQ (low cut, body, presence, air — REQ-aether-20; the user: *"continue implement eq
-  Aether"*), Compress (three styles — REQ-aether-21; the user: *"continue implement compression Aether"*).
+  Aether"*), Compress (three styles — REQ-aether-21; the user: *"continue implement compression Aether"*), Warmth
+  (tape, tube, soft clip — REQ-aether-22; the user: *"continue implement warmth Aether"*).
 - **R-UI-39 Aether's face, the Rack** ✅ so far (DR-UI-39) (the user, 2026-12-21, choosing face A of round 3: *"option A
   good but box will not work, every knob don't have to be same size, make big, medium, small knob and slider for more
   diversity and use correctly, some important knob need to be bigger than other, you decide"*; before it: *"make it

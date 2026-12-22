@@ -642,6 +642,14 @@ namespace
         r.click(ox + vs.x + 0.5 * vs.w, oy + vs.y + 0.5 * vs.h);
         r.settle();
         assert(e->selected() == AetherEditor::Compress && r.access.value(t.paramIndex("comp.style")) == 2.0);
+        // Warmth (REQ-aether-22): its tile, then the tube
+        const artboard::Rect wt = e->tileRect(AetherEditor::Warmth);
+        r.click(ox + wt.x + 0.5 * wt.w, oy + wt.y + 0.5 * wt.h);
+        r.settle();
+        const artboard::Rect tu = e->segRect("warm.type", 1);
+        r.click(ox + tu.x + 0.5 * tu.w, oy + tu.y + 0.5 * tu.h);
+        r.settle();
+        assert(e->selected() == AetherEditor::Warmth && r.access.value(t.paramIndex("warm.type")) == 1.0);
         pass("Aether's plugin editor is the Rack, one size; the big knob, the mode and the on/off switch are the host's edits of their parameters (R-UI-39)");
     }
 

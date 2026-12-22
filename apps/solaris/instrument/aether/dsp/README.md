@@ -9,7 +9,7 @@ never copied). One module at a time (skill `arstro.solaris.aether.continue`); th
 
 - **(AE-0a)** `x → Gate → Tune → De-ess → EQ → Compress → Warmth → v`; `bus = v + Chorus(v)·sendC + Harmony(v)·sendH`;
   `out = Output(bus + Delay(bus)·sendD + Reverb(bus)·sendR)`. A module that is off passes its input unchanged; a module
-  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ, Compress.**
+  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ, Compress, Warmth.**
 - **(AE-0b)** Modes. `latency` depends on the mode ONLY, never on which modules are on (a host plans its compensation
   once). Realtime: `latency = B_r = 10 ms · fs` — what Tune's grains need (AE-2f), spent whether Tune is on or not
   (**AMENDED 2026-12-21 with Tune: it was 0 with the gate alone**). Full: `latency = B = 120 ms · fs`, fixed
@@ -117,3 +117,23 @@ run on what is listened to; only the gain it finds, `G` dB ≤ 0, is taken from 
 - **(AE-5f) Look-ahead (Full only).** `x_d` is the sound `lookahead` ago, the detector is not delayed. In Full the module is
   late by it on or off, so switching never jumps in time. Realtime: 0.
 - **Readings:** `comp.level` (what Venturi hears, dBFS), `comp.reduction` (`−G`, dB ≥ 0).
+
+### (AE-6) Warmth — `dsp/Warmth`
+
+The faster rate is the library's `Oversampler` (`src/resample`, O1…O4).
+
+- **(AE-6a) The curves**, slope 1 at rest. tape and tube: `f(u) = (tanh(u + b) − tanh b)/(1 − tanh² b)`, `b = 0.03` (tape: hardly
+  lopsided, odd harmonics first) or `0.6` (tube: one side gives first, even harmonics first — until it is driven so hard that
+  both sides are flat). soft clip: `f(u) = v − v³/3`, `v = clamp(u, ±1)`. The voice is driven by `s = 2·amount·10^(drive/20)`:
+  `y = M·f(s·x)/s`, so that with no amount it is `x`.
+- **(AE-6b) Colour, not loudness.** `M` makes a sine at −18 dBFS (RMS) come out at −18 (what stands still not counted): 64 points
+  of one turn, worked out when a setting changes. What is louder than that comes out lower, what is quieter comes up: a hard
+  drive evens a voice. `curve(x) = y` — the face draws it scaled to fill its picture.
+- **(AE-6c) The rate and the delay.** Realtime: the curve as it is, no delay. Full: at 2, 4 or 8 times the rate; the module is
+  late by the longest, 54 samples, whichever is chosen, on or off; the shorter ones wait for the rest BEFORE they are
+  shaped, so the dry and the shaped sound always arrive together. A 9 kHz tone driven 12 dB folds back −10 dB in Realtime,
+  −22, −45 and −68 at 2, 4, 8 times.
+- **(AE-6d) The rest, on the shaped sound.** What it adds less what stands still: `x + HP(y − x)`, 8 Hz. Tone: what is above 3 kHz
+  (a bilinear one-pole's rest) times `10^(12·amount·(tone − 50)/50 / 20)`. tape: above 10 kHz, `−3·amount` dB.
+- **(AE-6e) Out.** `out = x + o·mix·(wet − x)`. `o` runs 0…1 in 5 ms; another type or rate is changed while `o = 0` and comes in once
+  the filters are full. Drive, tone and mix glide over 10 ms. With `o·mix = 0` it is `x` itself, bit for bit.

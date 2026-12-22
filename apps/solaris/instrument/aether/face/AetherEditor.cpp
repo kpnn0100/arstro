@@ -28,16 +28,17 @@ namespace solaris_ui
 
         const char *const kLabels[AetherEditor::kModules] = {N_("Gate"), N_("Tune"), N_("De-ess"), N_("EQ"), N_("Compress"), N_("Warmth"),
                                                               N_("Chorus"), N_("Harmony"), N_("Delay"), N_("Reverb"), N_("Output")};
-        const bool kBuilt[AetherEditor::kModules] = {true, true, true, true, true, false, false, false, false, false, false};
+        const bool kBuilt[AetherEditor::kModules] = {true, true, true, true, true, true, false, false, false, false, false};
         const bool kSend[AetherEditor::kModules] = {false, false, false, false, false, false, true, true, true, true, false};
         const char *const kAll[] = {"mode", "gate.on", "gate.amount", "gate.threshold", "gate.range", "gate.attack", "gate.hold", "gate.release", "gate.lookahead",
                                     "tune.on", "tune.amount", "tune.speed", "tune.humanize", "tune.vibrato", "tune.transpose", "tune.fine", "tune.reference", "tune.formantshift",
                                     "deess.on", "deess.amount", "deess.frequency", "deess.threshold", "deess.range", "deess.lookahead",
                                     "eq.on", "eq.amount", "eq.lowcut", "eq.body", "eq.bodygain", "eq.presence", "eq.presencegain", "eq.air", "eq.airgain",
-                                    "comp.on", "comp.amount", "comp.threshold", "comp.ratio", "comp.attack", "comp.release", "comp.knee", "comp.makeup", "comp.mix", "comp.lookahead"};
-        const char *const kOn[AetherEditor::kModules] = {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "", "", "", "", "", ""};
-        const char *const kAmount[AetherEditor::kModules] = {"gate.amount", "tune.amount", "deess.amount", "eq.amount", "comp.amount", "", "", "", "", "", ""};
-        const char *const kAbout[AetherEditor::kModules] = {N_("Closes the microphone between phrases"), N_("Pulls each note onto the scale"), N_("Turns \"s\" and \"sh\" down while they last"), N_("Low cut, body, presence and air"), N_("Evens loud and quiet"), "", "", "", "", "", ""};
+                                    "comp.on", "comp.amount", "comp.threshold", "comp.ratio", "comp.attack", "comp.release", "comp.knee", "comp.makeup", "comp.mix", "comp.lookahead",
+                                    "warm.on", "warm.amount", "warm.drive", "warm.tone", "warm.mix"};
+        const char *const kOn[AetherEditor::kModules] = {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "warm.on", "", "", "", "", ""};
+        const char *const kAmount[AetherEditor::kModules] = {"gate.amount", "tune.amount", "deess.amount", "eq.amount", "comp.amount", "warm.amount", "", "", "", "", ""};
+        const char *const kAbout[AetherEditor::kModules] = {N_("Closes the microphone between phrases"), N_("Pulls each note onto the scale"), N_("Turns \"s\" and \"sh\" down while they last"), N_("Low cut, body, presence and air"), N_("Evens loud and quiet"), N_("A soft saturation: colour, not loudness"), "", "", "", "", ""};
         const char *const kNotes[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         const unsigned kScaleMasks[10] = {0xAB5, 0x5AD, 0x9AD, 0x6AD, 0x6B5, 0x295, 0x4A9, 0x4E9, 0xFFF, 0x001}; // dsp/Tune.cpp's (AE-2b)
 
@@ -63,12 +64,12 @@ namespace solaris_ui
         {
             char s[32];
             const char *sign = v < -0.004 ? "\xE2\x88\x92" : v > 0.004 ? "+" : "";
-            if (p == "gate.amount" || p == "tune.amount" || p == "deess.amount" || p == "eq.amount" || p == "comp.amount") std::snprintf(s, sizeof s, "%.0f %%", v * 100.0);
-            else if (p == "tune.humanize" || p == "tune.vibrato" || p == "comp.mix") std::snprintf(s, sizeof s, "%.0f %%", v);
+            if (p == "gate.amount" || p == "tune.amount" || p == "deess.amount" || p == "eq.amount" || p == "comp.amount" || p == "warm.amount") std::snprintf(s, sizeof s, "%.0f %%", v * 100.0);
+            else if (p == "tune.humanize" || p == "tune.vibrato" || p == "comp.mix" || p == "warm.mix" || p == "warm.tone") std::snprintf(s, sizeof s, "%.0f %%", v);
             else if (p == "deess.frequency") std::snprintf(s, sizeof s, "%.1f kHz", v / 1000.0);
             else if (p == "eq.lowcut" || p == "eq.body" || p == "eq.presence" || p == "eq.air") std::snprintf(s, sizeof s, v < 1000.0 ? "%.0f Hz" : "%.1f kHz", v < 1000.0 ? v : v / 1000.0);
             else if (p == "comp.ratio") std::snprintf(s, sizeof s, v < 9.95 ? "%.1f:1" : "%.0f:1", v);
-            else if (p == "deess.range" || p == "comp.knee") std::snprintf(s, sizeof s, "%.1f dB", v);
+            else if (p == "deess.range" || p == "comp.knee" || p == "warm.drive") std::snprintf(s, sizeof s, "%.1f dB", v);
             else if (p == "tune.transpose") std::snprintf(s, sizeof s, "%s%.0f st", sign, std::fabs(v));
             else if (p == "tune.formantshift") std::snprintf(s, sizeof s, "%s%.1f st", sign, std::fabs(v));
             else if (p == "tune.fine") std::snprintf(s, sizeof s, "%s%.0f ct", sign, std::fabs(v));
@@ -100,7 +101,7 @@ namespace solaris_ui
             }
             t.strokePath();
         }
-        double knobRadius(int size) { return size == 2 ? 40.0 : size == 1 ? 26.0 : 16.0; }
+        double knobRadius(int size) { return size == 3 ? 58.0 : size == 2 ? 40.0 : size == 1 ? 26.0 : 16.0; }
         Rect sliderTrack(const Rect &r) { return Rect{r.x + 2.0, r.y + std::min(30.0, r.h - 8.0), r.w - 4.0, 4.0}; }
         /** An example to show when there is no pitch to read: a line sung a little off two notes, and wavering. */
         double exampleSung(int i, int n)
@@ -347,6 +348,21 @@ namespace solaris_ui
             const double sw = (g3.w - 20.0) / 3.0;
             for (int i = 0; i < 3; ++i) mHits.push_back(Hit{Kind::Seg, Rect{g3.x + 10.0 + i * sw, g3.y + 192.0, sw, 34.0}, "comp.style", i, 0, N_("Style"), false});
             mHits.push_back(Hit{Kind::Fader, gf, "comp.amount", 0, 0, N_("Amount"), false});
+        }
+        else if (mSelected == Warmth)
+        {
+            // LAY.warm: "Drive" 1 — the module's one big thing, so the biggest knob — "Character" 1.7, its Amount at the right edge
+            const double x1 = kWidth - kPad - kFaderW - kGroupGap;
+            const double w1 = std::floor((x1 - x0 - kGroupGap) / 2.7), w2 = x1 - x0 - kGroupGap - w1;
+            const Rect g1{x0, y, w1, h}, g2{x0 + w1 + kGroupGap, y, w2, h}, gf{kWidth - kPad - kFaderW, y, kFaderW, h};
+            mGroups = {{N_("Drive"), g1}, {N_("Character"), g2}, {"", gf}};
+            mHits.push_back(Hit{Kind::Knob, Rect{g1.x + 8.0, g1.y + 26.0, g1.w - 16.0, 200.0}, "warm.drive", 0, 3, N_("Drive"), false});
+            const double sw = (g2.w - 28.0) / 3.0;
+            for (int i = 0; i < 3; ++i) mHits.push_back(Hit{Kind::Seg, Rect{g2.x + 14.0 + i * sw, g2.y + 44.0, sw, 34.0}, "warm.type", i, 0, N_("Type"), false});
+            mHits.push_back(Hit{Kind::Slider, Rect{g2.x + 14.0, g2.y + 88.0, g2.w - 28.0, 42.0}, "warm.tone", 0, 0, N_("Tone"), false});
+            mHits.push_back(Hit{Kind::Slider, Rect{g2.x + 14.0, g2.y + 132.0, g2.w - 28.0, 42.0}, "warm.mix", 0, 0, N_("Mix"), false});
+            for (int i = 0; i < 3; ++i) mHits.push_back(Hit{Kind::Seg, Rect{g2.x + 14.0 + i * sw, g2.y + 194.0, sw, 34.0}, "warm.oversampling", i, 0, N_("Oversampling"), true});
+            mHits.push_back(Hit{Kind::Fader, gf, "warm.amount", 0, 0, N_("Amount"), false});
         }
         mLit.assign(mHits.size(), AnimatedProperty{0.0});
         mLitGoal.assign(mHits.size(), 0);
@@ -720,6 +736,59 @@ namespace solaris_ui
         drawRoundedRect(t, Rect{m.x - 4.0, std::round(Y(live("deess.threshold"))) - 1.0, m.w + 4.0, 2.0}, 0.0, Paint::filled(aether::a(aether::thumb(), alpha)));
     }
 
+    double AetherEditor::warmCurve(double x) const
+    {
+        arstro::aether::Warmth::Params p;
+        p.amount = live("warm.amount");
+        p.type = (int)std::lround(mAccess.value("warm.type"));
+        p.driveDb = live("warm.drive");
+        const double most = std::max(std::fabs(arstro::aether::Warmth::curve(p, 1.0)), std::fabs(arstro::aether::Warmth::curve(p, -1.0)));
+        return arstro::aether::Warmth::curve(p, x) / most;
+    }
+
+    void AetherEditor::paintWarmthPicture(IRenderTarget &t, const Rect &r, double alpha, bool grid) const
+    {
+        // the engine's curve (AE-6a), in across and out up, as tall as the picture: the more it bends from the straight
+        // line, the more colour; a lopsided one (tube) bends more on one side
+        const Color hue = aether::hue(Warmth);
+        auto X = [&](double v) { return r.x + 0.5 * (v + 1.0) * r.w; };
+        auto Y = [&](double v) { return r.bottom() - 0.5 * (std::clamp(v, -1.0, 1.0) + 1.0) * r.h; };
+        if (grid)
+        {
+            drawRoundedRect(t, Rect{std::round(X(0.0)), r.y, 1.0, r.h}, 0.0, Paint::filled(palette::whiteAlpha(0.05 * alpha)));
+            drawRoundedRect(t, Rect{r.x, std::round(Y(0.0)), r.w, 1.0}, 0.0, Paint::filled(palette::whiteAlpha(0.05 * alpha)));
+        }
+        const int n = grid ? 120 : 40;
+        std::vector<Point> c((size_t)n + 1);
+        for (int i = 0; i <= n; ++i)
+        {
+            const double v = -1.0 + 2.0 * i / n;
+            c[(size_t)i] = Point{X(v), Y(warmCurve(v))};
+        }
+        if (grid) // the bend itself, filled
+        {
+            t.setFill(aether::a(hue, 0.18 * alpha));
+            t.beginPath();
+            t.moveTo(c.front().x, c.front().y);
+            for (const Point &p : c) t.lineTo(p.x, p.y);
+            t.lineTo(X(1.0), Y(1.0));
+            t.lineTo(X(-1.0), Y(-1.0));
+            t.closePath();
+            t.fillPath();
+        }
+        t.setStroke(palette::whiteAlpha(0.14 * alpha), 1.0); // what no drive would do
+        t.beginPath();
+        t.moveTo(X(-1.0), Y(-1.0));
+        t.lineTo(X(1.0), Y(1.0));
+        t.strokePath();
+        t.setStroke(aether::a(hue, alpha), 2.0);
+        t.beginPath();
+        for (size_t i = 0; i < c.size(); ++i)
+            if (i == 0) t.moveTo(c[i].x, c[i].y);
+            else t.lineTo(c[i].x, c[i].y);
+        t.strokePath();
+    }
+
     double AetherEditor::compCurveDb(double x) const
     {
         arstro::aether::Compress::Params p;
@@ -873,6 +942,15 @@ namespace solaris_ui
                 std::snprintf(th, sizeof th, "%s%.0f ", live("comp.threshold") < -0.5 ? "\xE2\x88\x92" : "", std::fabs(live("comp.threshold")));
                 readout = th + valueText("comp.ratio", live("comp.ratio")); // "−20 3.0:1": what fits the tile
             }
+            else if (m == Warmth)
+            {
+                paintWarmthPicture(t, pic, 0.35 + 0.65 * on, false);
+                const ParamSpec *ty = spec("warm.type");
+                const size_t which = (size_t)std::clamp((int)std::lround(mAccess.value("warm.type")), 0, 2);
+                char db[16];
+                std::snprintf(db, sizeof db, " %.0f dB", live("warm.drive"));
+                readout = (ty ? ty->choices[which].substr(0, 4) : std::string()) + db; // "soft clip" is "soft": what fits
+            }
             else { paintDeEssPicture(t, pic, 0.35 + 0.65 * on, false); readout = valueText("deess.frequency", live("deess.frequency")); }
             text(t, textfit::ellipsize(t, readout, r.w - 14.0, 10.0, font::mono()), r.x + 8.0, r.y + 70.0, 10.0, font::mono(), palette::foreground());
             const Rect bar{r.x + 8.0, r.y + 83.0, r.w - 16.0, 3.0};
@@ -902,6 +980,7 @@ namespace solaris_ui
         else if (mSelected == Tune) paintTunePicture(t, pictureRect(), kHistory, dim, true);
         else if (mSelected == Eq) paintEqPicture(t, pictureRect(), dim, true);
         else if (mSelected == Compress) paintCompressPicture(t, pictureRect(), dim, true);
+        else if (mSelected == Warmth) paintWarmthPicture(t, pictureRect(), dim, true);
         else paintDeEssPicture(t, pictureRect(), dim, true);
         // ── its controls: groups by what they do, sizes by what matters ──
         for (const Group &gr : mGroups)
@@ -925,19 +1004,19 @@ namespace solaris_ui
             if (h.kind == Kind::Knob)
             {
                 const double rad = knobRadius(h.size), cx = r.x + 0.5 * r.w, cy = r.y + 0.5 * (r.h - (2.0 * rad + 34.0)) + rad;
-                const double w = h.size == 2 ? 6.0 : h.size == 1 ? 4.0 : 3.0, ang = kArcFrom + (kArcTo - kArcFrom) * n;
+                const double w = h.size >= 2 ? 6.0 : h.size == 1 ? 4.0 : 3.0, ang = kArcFrom + (kArcTo - kArcFrom) * n;
                 if (hv > 0.001) drawCircle(t, cx, cy, rad + 6.0, Paint::filled(palette::whiteAlpha(0.05 * hv)));
                 drawCircle(t, cx, cy, rad - w - 3.0, Paint::filled(palette::whiteAlpha(0.05)));
                 arc(t, cx, cy, rad, kArcFrom, kArcTo, aether::track(), w);
                 arc(t, cx, cy, rad, kArcFrom, ang, aether::a(hue, a), w);
                 const double inner = std::max(3.0, rad - w - 14.0), outer = rad - w - 4.0;
-                t.setStroke(aether::a(aether::thumb(), a), h.size == 2 ? 3.0 : 2.0);
+                t.setStroke(aether::a(aether::thumb(), a), h.size >= 2 ? 3.0 : 2.0);
                 t.beginPath();
                 t.moveTo(cx + inner * std::cos(ang), cy + inner * std::sin(ang));
                 t.lineTo(cx + outer * std::cos(ang), cy + outer * std::sin(ang));
                 t.strokePath();
-                caps(t, tr(h.label), cx, cy + rad + 14.0, fade(palette::mutedForeground(), a), 1, h.size == 2 ? 9.0 : h.size == 1 ? 8.0 : 7.5);
-                centred(t, value, cx, cy + rad + (h.size == 2 ? 30.0 : 27.0), h.size == 2 ? 13.0 : h.size == 1 ? 10.5 : 9.5, font::mono(), fade(palette::foreground(), a));
+                caps(t, tr(h.label), cx, cy + rad + 14.0, fade(palette::mutedForeground(), a), 1, h.size >= 2 ? 9.0 : h.size == 1 ? 8.0 : 7.5);
+                centred(t, value, cx, cy + rad + (h.size >= 2 ? 30.0 : 27.0), h.size >= 2 ? 13.0 : h.size == 1 ? 10.5 : 9.5, font::mono(), fade(palette::foreground(), a));
             }
             else if (h.kind == Kind::Slider)
             {
@@ -999,7 +1078,7 @@ namespace solaris_ui
                     for (const Hit &o : mHits)
                         if (o.kind == Kind::Seg && o.param == h.param) all.w = std::max(all.w, o.rect.right() - all.x);
                     drawRoundedRect(t, all, radius::control(), Paint::filled(palette::segmentedBg()));
-                    if (h.fullOnly) caps(t, tr(h.label), all.x - 58.0, all.y + 0.5 * all.h, fade(palette::mutedForeground(), a), 0, 7.5);
+                    if (h.fullOnly && all.h < 28.0) caps(t, tr(h.label), all.x - 58.0, all.y + 0.5 * all.h, fade(palette::mutedForeground(), a), 0, 7.5);
                     else caps(t, tr(h.label), all.x + 2.0, all.y - 10.0, fade(palette::mutedForeground(), a));
                     // asleep, the row says why in place of its choices
                     if (asleep > 0.001) centred(t, tr(N_("Full only")), all.x + 0.5 * all.w, all.y + 0.5 * all.h, 9.5, font::mono(), fade(palette::mutedForeground(), asleep * in));

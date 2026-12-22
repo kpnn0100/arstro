@@ -38,8 +38,8 @@ States: 📋 to do · 🔨 building · 🧪 built — awaiting the user's check 
 | 2 | **Tune** (pitch correction; key, scale, custom notes) — on the DSP library's new `PitchTracker` + `Psola` | ✅ 2026-12-22 | 151d96b | the user: *"continue implement Aether"* (nothing said of its sound). Open: Realtime is a flat 10 ms now (was 0) — offered "0 ms while Tune is off"; key and scale are steppers, not drop-downs |
 | 3 | **De-ess** | ✅ 2026-12-22 | de9c39c | the user: *"continue implement eq Aether"* (nothing said of its sound). The split cut is wider than the detector (Q 0.707 / 1.4); a level meter beside the picture is an addition to the page |
 | 4 | **EQ** | ✅ 2026-12-22 | b46e07a | the user: *"continue implement compression Aether"* (nothing said of its sound or of the 120 ms). Full's delay raised 48 → 120 ms for the linear phase (told to the user) |
-| 5 | **Compress** | 🧪 2026-12-22 | (the commit "aether: Compress…") | built and measured; unseen, unheard, no real voice. Amount scales the makeup too (the page: the ratio alone); the live dot and the reduction bar are additions to the page |
-| 6 | **Warmth** | 📋 | | |
+| 5 | **Compress** | ✅ 2026-12-22 | 4fbc985 | the user: *"continue implement warmth Aether"* (nothing said of its sound). Amount scales the makeup too (the page: the ratio alone); the live dot and the reduction bar are additions to the page |
+| 6 | **Warmth** | 🧪 2026-12-22 | (the commit "aether: Warmth…") | the user, told it was Claude's addition and could be skipped, asked for it: it stays. Built and measured; unseen, unheard, no real voice. Full's budget has 5.7 ms left for Output |
 | 7 | **Chorus** (send) | 📋 | | |
 | 8 | **Harmony** (send; up to 8 voices following Tune) | 📋 | | |
 | 9 | **Delay** (send) | 📋 | | |
@@ -47,8 +47,8 @@ States: 📋 to do · 🔨 building · 🧪 built — awaiting the user's check 
 | 11 | **Output** (gain, limiter, width) — needs a limiter block in the DSP library first | 📋 | | |
 | 12 | **Finish**: Realtime / Full latency measured end to end, presets, the plugin's editor checked, the remaining list | 📋 | | |
 
-Open with the user (ask at the item it touches, never before): Gate / Warmth / Output were MY additions — at item 1, 6
-and 11 say so again in the hand-over; each module's control list is my proposal; 8 voices at most; whether Realtime
+Open with the user (ask at the item it touches, never before): Gate / Warmth / Output were MY additions (Gate and
+Warmth stay) — at item 11 say so again in the hand-over; each module's control list is my proposal; 8 voices at most; whether Realtime
 should also switch to round 3's big-pad "Perform" view (ask at item 12).
 
 ## 2. What every item shares
@@ -96,7 +96,7 @@ Add `aether` to `ARSTRO_INSTRUMENTS` (`apps/solaris/instrument/CMakeLists.txt`) 
 - **The two modes** (REQ-aether-9). `latency()` depends on `mode` ONLY — Realtime: a FIXED 10 ms
   (`Aether::kRealtimeBudgetMs`, all of it Tune's since item 2 — a later module may add NOTHING to it: no look-ahead in
   Realtime); Full: a FIXED budget, 120 ms (`kFullBudgetMs`): Tune 30, the gate's look-ahead up to 10, De-ess's up to 5, the EQ's
-  kernel up to 58.1 — 16 are kept for Compress (10), Output (5) and Warmth's oversampling (1); every look-ahead and window
+  kernel up to 58.1 — Compress up to 10, Warmth's oversampling 1.3 — 5 are kept for Output; every look-ahead and window
   fits inside it, the dry path is delayed to match). Solaris reads latency when it builds the engine
   (`SolarisService::latencyOf`, `core/service/ServiceTransport.cpp:108`): at item 1 check that `set dv_n.mode=full`
   rebuilds (not a live update); if it does not, make `mode` a rebuild parameter — a Solaris change with its R- line.

@@ -3,7 +3,7 @@
  *  (a host stores a parameter by its place — never insert, never reorder). Names `<module>.<control>`; a module's
  *  `on` and `amount` first. The catalog offers it by calling arstro::instrument::aether().
  *
- *  Built so far: the mode, the Gate, Tune, De-ess, EQ and Compress.
+ *  Built so far: the mode, the Gate, Tune, De-ess, EQ, Compress and Warmth.
  */
 #include "device/Device.h"
 #include "device/DeviceKit.h"
@@ -111,6 +111,13 @@ namespace arstro
                 case 61: p.comp.style = (int)std::lround(v); break;
                 case 62: p.comp.mix = v / 100.0; break;
                 case 63: p.comp.lookaheadMs = v; break;
+                case 64: p.warm.on = v >= 0.5; break;
+                case 65: p.warm.amount = v; break;
+                case 66: p.warm.type = (int)std::lround(v); break;
+                case 67: p.warm.driveDb = v; break;
+                case 68: p.warm.tone = v; break;
+                case 69: p.warm.mix = v / 100.0; break;
+                case 70: p.warm.oversampling = (int)std::lround(v); break;
                 default:
                     if (i >= 13 && i <= 23) { p.tune.note[i - 12] = v >= 0.5; break; } // the custom scale's notes 1 … 11
                     return;
@@ -131,7 +138,7 @@ namespace arstro
             DeviceType t;
             t.name = "aether"; t.label = "Aether"; t.kind = DeviceKind::Effect;
             t.summary = "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead "
-                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, and Compress, which evens loud and quiet.";
+                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, and Warmth, a soft saturation.";
             t.params = {choice("mode", "Mode", {"realtime", "full"}, 0),
                         // the Gate (REQ-aether-15)
                         choice("gate.on", "On", {"off", "on"}, 1),               num("gate.amount", "Amount", "", 0, 1, 0.6),
@@ -173,7 +180,13 @@ namespace arstro
                                   choice("comp.style", "Style", {"clean", "opto", "vintage"}, 0), num("comp.mix", "Mix", "%", 0, 100, 100),
                                   num("comp.lookahead", "Look-ahead", "ms", 0, 10, 3)})
                 t.params.push_back(p);
-            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}, {"comp", "Compress"}};
+            // Warmth (REQ-aether-22) — 64 … 70
+            for (const auto &p : {choice("warm.on", "On", {"off", "on"}, 1), num("warm.amount", "Amount", "", 0, 1, 0.3),
+                                  choice("warm.type", "Type", {"tape", "tube", "soft clip"}, 0), num("warm.drive", "Drive", "dB", 0, 24, 6),
+                                  num("warm.tone", "Tone", "%", 0, 100, 50), num("warm.mix", "Mix", "%", 0, 100, 60),
+                                  choice("warm.oversampling", "Oversampling", {"2x", "4x", "8x"}, 1)})
+                t.params.push_back(p);
+            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}, {"comp", "Compress"}, {"warm", "Warmth"}};
             t.readings = {{"gate.level", "Gate level", "dB"}, {"gate.gain", "Gate gain", "dB"},
                           {"tune.pitch", "Sung note", "MIDI"}, {"tune.target", "Aimed note", "MIDI"}, {"tune.confidence", "Pitch confidence", ""},
                           {"deess.level", "Sibilance level", "dB"}, {"deess.reduction", "Sibilance reduction", "dB"},
