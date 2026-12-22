@@ -3343,6 +3343,14 @@ static void test_an_input_line_an_output_and_one_key_to_record()
     const int depth = r.svc.model().undoDepth;
     const std::string made = r.ok("input add");
     const std::string in = firstLine(made);
+    // R-REC-6 (user, 2026-12-21: "when add input to a channel, it should have sound to the line immediately"): added,
+    // it is armed and monitored, and the input monitor is already reading its device — no Record needed
+    assert(r.svc.model().armed == in && strip(in)->monitor == "on");
+    {
+        const long long f0 = r.fake.capture ? r.fake.capture->frames.load() : -1;
+        r.ok("wait 0.05");
+        assert(r.fake.capture && r.fake.capture->frames.load() > f0 && f0 >= 0);
+    }
     assert(contains(made, "made: port prt_2, lane ln_2") && r.svc.model().undoDepth == depth + 1);
     assert(strip(in) && strip(in)->kind == "audio" && strip(in)->name == "Audio In" && strip(in)->input == "prt_2");
     assert(port("prt_2") && port("prt_2")->dir == "in" && port("prt_2")->channels == 2 && port("prt_2")->name == "Audio In");
@@ -3372,6 +3380,9 @@ static void test_an_input_line_an_output_and_one_key_to_record()
     r.ok("device add " + in + " --type venturi");
     r.ok("set " + in + ".gain=-60");
     r.fake.inMode = "tone";                                  // the input: a 1 kHz sine at 0.5
+    // R-REC-6: the line added last is the armed one, and a new line is monitored ("on") — heard at once
+    assert(r.svc.model().armed == mic && strip(mic)->monitor == "on");
+    r.ok("strip arm none");
     assert(r.svc.model().armed.empty());
     r.ok("transport record --from 0 --count-in 0");
     assert(r.svc.model().armed == in && r.svc.model().transport.recording);

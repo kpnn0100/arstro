@@ -6349,16 +6349,27 @@ static void test_an_input_line_from_the_browser_and_one_key_records()
     for (const auto &l : r.svc->model().lanes) if (l.id == lane) assert(l.name == "Vocal");
     // R-REC-4: a track's header clicked is the line R records — lit, eased
     r.cmd("clip add --instrument pulsar --at 0 --length 4");
+    // R-REC-6 (user: "when add input to a channel, it should have sound to the line immediately"; "it doesn't link to
+    // selected instrument"): the line was armed when it was added; and a track chosen is ARMED — one `strip arm` line —
+    // so its input is heard, or the keyboard plays it. Chosen while already armed, nothing is sent
+    assert(r.svc->model().armed == in);
+    r.cmd("strip arm none");
     r.settle();
+    size_t armLines = r.sent.size();
     r.click(head.x + 40.0, head.y + 12.0);
     r.frame();
     r.frame();
+    assert(sentLine(r, "strip arm " + in) && r.svc->model().armed == in);
+    armLines = r.sent.size();
+    r.click(head.x + 40.0, head.y + 12.0);
+    assert(r.sent.size() == armLines); // already the armed one
+    r.cmd("strip arm none");
     const double lit = tl.chosenAmount(in);
     assert(tl.chosenStrip() == in && lit > 0.0 && lit < 1.0); // caught mid-way
     r.settle();
     assert(tl.chosenAmount(in) == 1.0);
     r.write(r.dir + "/input-chosen.png");
-    // R: record the chosen line — nothing was armed
+    // R: record the chosen line — even with nothing armed
     assert(r.svc->model().armed.empty());
     r.key('R');
     assert(sentLine(r, "transport record --strip " + in) && r.svc->model().transport.recording && r.svc->model().armed == in);

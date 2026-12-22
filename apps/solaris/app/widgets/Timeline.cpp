@@ -1677,7 +1677,12 @@ namespace solaris_ui
                     return true;
                 }
                 if (ri >= 0 && ri < (int)mRows.size() && !mRows[(size_t)ri].strip.empty() && !mRows[(size_t)ri].folded)
+                {
                     mChosen = mRows[(size_t)ri].strip; // R-REC-4: the line R records — the user's choice, not the song's
+                    // R-REC-6: and the line that is PLAYED — the keyboard goes to the chosen instrument, the chosen input
+                    // line is the one heard. ONE line, only when it is not the armed one already
+                    if (armRect(ri).w > 0.0 && mChosen != mArmed && onCommand) onCommand("strip arm " + mChosen);
+                }
                 if (ri >= 0 && ri < (int)mRows.size() && !mRows[(size_t)ri].folded)
                 {
                     // R-LANE-8: any track with a strip — its strip shown in the mixer

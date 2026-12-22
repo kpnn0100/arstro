@@ -520,6 +520,7 @@ namespace solaris
             // R-REC-3, R-DEV-10: a port and what uses it, one command — the pieces by the rules of their own commands
             if (!requireOpen(err)) return false;
             const bool in = c.kind == K::InputAdd;
+            std::string armNew;
             Project &p = mProject;
             if (c.has("name") && c.flag("name").empty()) { err = "--name is empty"; return false; }
             if (c.has("device") && c.flag("device").empty()) { err = "--device is empty (leave it out for the default device)"; return false; }
@@ -553,6 +554,8 @@ namespace solaris
                 if (!mixCommand(sc, err)) return false;
                 const std::string ch = mOutput.substr(0, mOutput.find('\n'));
                 p.strip(ch)->input = port;
+                p.strip(ch)->monitor = "on"; // R-REC-6: an input line is heard as soon as it is there, playing or not
+                armNew = ch;
                 std::vector<int> orders;
                 for (const auto &l : p.lanes) orders.push_back(l.order);
                 Lane l; // R-REC-3: the line's TRACK — its name the line's, its takes land there, its header arms and picks the device
@@ -579,6 +582,16 @@ namespace solaris
                 st.kind = K::SettingsSet;
                 st.fields = {{"port." + name, c.flag("device") + ":0"}};
                 if (!machineCommand(st, err)) return false;
+            }
+            // R-REC-6: the new line is the armed one — its input sounds at once (stopped: through the monitor; playing:
+            // from the next play). A machine that cannot capture still gets its line; arming says why when asked
+            if (!armNew.empty() && mHost.audioIn)
+            {
+                if (mPlayer) mPlayer->setArmed(-1);
+                mArmed = armNew;
+                mModel.armed = armNew;
+                if (!(mPlayer && mPlayer->running())) startMonitor();
+                mPending.push_back(Event(Event::Kind::StripArmed).with("strip", armNew));
             }
             mOutput = out;
             return true;

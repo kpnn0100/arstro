@@ -1338,6 +1338,15 @@ a process is the host's (law 12).
   --with-clips`). An input track's M and S are the mixer's (the header's width goes to the device's name). "Audio
   Input" is also in the mixer's + Strip menu. A song made before keeps working: at open the plain lane named as an
   input line, holding only what it plays, becomes its track.
+- **R-REC-6 The line you add or choose is the one that sounds** ✅ (DR-REC-6) (the user, 2026-12-21: *"when add input
+  to a channel, it should have sound to the line immediately, right now, only turn on record give it sound, and how
+  midi work on windows, look like it doesn't link to selected instrument"*). (a) `input add` ARMS the line it makes and
+  sets its monitoring to **on**: its input is heard at once, stopped or playing — no Record needed. (**AMENDS R-REC-3 /
+  R-REC-1 for such a line:** monitoring was `auto` and nothing was armed until R. Through loudspeakers a microphone
+  now feeds back until its monitoring is set off — said to the user.) (b) A track's header clicked ARMS that line (one
+  `strip arm`): an instrument's track gets the keyboard, an input's track is the input heard. Arming stays one line at
+  a time (R-MIDI-2). Before this the keyboard reached no instrument until its small arm ring was clicked — on every
+  platform, not only Windows.
 - **R-REC-5 An input is heard and recorded close** ✅ (DR-REC-5) (the user, 2026-12-21: *"why the delay is too much, on
   fl studio the route is audio interface -> fl process -> output, latency is under 20ms"*). An input on the clock's own
   device adds no delay of its own beyond one or two buffers: what its device captured before playback first read it

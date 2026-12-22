@@ -5256,6 +5256,14 @@ The take is `Player::input`'s capture buffer, read before the engine runs the st
 `<song folder>/Recordings/<line> <n>.wav` (R-REC-1, unchanged). Tests: as DR-REC-3 (armed by the record, the clip's
 lane, `at ≥ 1` when begun at beat 1 while playing with the count-in set to 2 bars; the R key in the window).
 
+### DR-REC-6 The line added or chosen is armed (R-REC-6, 2026-12-21)
+`input add` (`core/service/ServiceInput.cpp`, `case K::InputAdd`): the new strip's `monitor = "on"`; at the command's
+end, where the host can capture, it becomes the armed line (`mArmed`, the model's `armed`, a `strip.armed` event) and
+`startMonitor()` runs unless the song is playing. `Timeline` (`app/widgets/Timeline.cpp`, the header's click): the row's
+strip is chosen (R-REC-4) and, when it is not the armed one already, `strip arm <ch>` is sent. Tests: service
+`test_an_input_line_an_output_and_one_key_to_record` (armed and monitored on add, its device read within 50 ms); UI
+`test_an_input_line_from_the_browser_and_one_key_records` (a header click sends `strip arm`, once).
+
 ### DR-REC-5 An input kept close (R-REC-5, 2026-12-21)
 `core/TrimIn.h`: an `IAudioIn` over the host's capture; at each `read`, when the capture holds more than the block
 asked for plus `kLimit` (3) blocks (`IAudioIn::held`), the oldest frames are read away until `kKeep` (1) block of

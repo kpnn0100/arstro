@@ -21,6 +21,10 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 `clip add --src` a file, its own sample strip, at the pointer's beat (R-BROWSE-5). `[!]` the GTK drop signal was not
 tried with a real drag; no hint follows the pointer while the files are held.
 
+**2026-12-22 (the line added or chosen sounds).** `[x]` R-REC-6: `input add` arms its line and monitors it ("on") — heard at
+once; a track's header clicked sends `strip arm` — the keyboard plays the chosen instrument, the chosen input is heard.
+`[!]` fake devices only; on Windows neither the keyboard nor the microphone has been tried by anyone yet.
+
 **2026-12-21 (an input kept close).** `[x]` `core/TrimIn.h` (R-REC-5): the default input's backlog — what its device
 captured before the first read, up to half a second — is dropped instead of standing as delay. `[!]` simulated capture
 only; not measured on a real interface. Shared-mode output (WASAPI shared / the sound server) still adds its buffers:
