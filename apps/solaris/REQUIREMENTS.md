@@ -1767,6 +1767,17 @@ a process is the host's (law 12).
   the model's field is `songChords[]` — `chords[]` was already the vocabulary of `--chord` (R-ROLL-11), and a model
   field is never renamed.)
 
+## R-LIVE — a performance mode (user request, 2026-12-22: *"now propose me solaris performance mode design and feature that will use for performance 3 option"*) — 📋 PROPOSED, nothing built, the user to choose
+
+- **R-LIVE-1 Three options, one page:** `docs/performance/design-options.html` (served on the local network, silent, its
+  controls working). **A Stage** — finished songs in a set list, the section's name and countdown big, Next / Back /
+  Repeat on the bar, Aether's pads following the sections until a hand takes one. **B Launch** — R-LAUNCH-1's grid full
+  screen, a voice column that records loops, effects on the whole mix held by hand. **C Rig** — patches, four loops
+  recorded live, keyboard zones, one big and three small knobs. Claude recommends A first; B and C as later views.
+- **R-LIVE-2 What every option needs first** (proposed): several lines live at once (today `strip arm` is one line —
+  R-MIDI-2, R-REC-6: this would AMEND them); a performance never edits the song; nothing built while playing (no
+  engine swap mid-show); the click to one output only; foot switches and pads learned; the show recorded; Panic.
+
 ## Reserved areas — 📋 SPECIFIED, not scheduled
 
 - **R-REC** recording from input ports into the armed strip, sample-aligned (was SR-REC-1..3,

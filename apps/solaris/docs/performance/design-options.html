@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solaris performance mode: three options</title>
+<style>
+@font-face{font-family:"Roboto";font-weight:400;src:url(fonts/Roboto/Roboto-Regular.ttf)}
+@font-face{font-family:"Roboto";font-weight:500;src:url(fonts/Roboto/Roboto-Medium.ttf)}
+@font-face{font-family:"Roboto";font-weight:600;src:url(fonts/Roboto/Roboto-SemiBold.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:500;src:url(fonts/JetBrainsMono/JetBrainsMono-Medium.ttf)}
+:root{--bg:#141414;--card:#1C1C1C;--sunk:#0D0D0E;--fg:#DBDBDB;--fg2:#AAAAAA;--mut:#7C7C7C;--sec:#252525;--line:rgba(255,255,255,.075);--now:#DD5A0C;--nowt:#FF8A45;--rec:#E5534B;--c:#DD5A0C;--mono:"JetBrains Mono",monospace}
+*{box-sizing:border-box}html,body{margin:0;background:#0A0A0A;color:var(--fg);font:14px/1.5 Roboto,sans-serif}
+main{width:1312px;margin:0 auto;padding:26px 16px 70px}
+h1{font-size:20px;font-weight:600;margin:0}h2{font-size:16px;font-weight:600;margin:0 0 8px}h3{font-size:14px;font-weight:600;margin:0 0 4px}p{margin:0;color:var(--fg2);max-width:150ch}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tabs{display:flex;gap:8px;margin:18px 0 12px}
+.tabs button{flex:1;text-align:left;padding:12px 16px;background:var(--bg);border:1px solid var(--line);border-top:3px solid transparent;border-radius:2px;transition:background .2s,border-color .2s}
+.tabs button:hover{background:#191919}.tabs button.on{background:var(--card);border-top-color:var(--now)}
+.tabs b{display:block;font-size:16px;font-weight:600}.tabs span{color:var(--fg2)}
+.tools{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:10px;min-height:32px}.tools button{padding:5px 14px;background:var(--sec);border-radius:2px;white-space:nowrap}
+#shell{width:1280px;height:720px}#shell:fullscreen{width:100vw;height:100vh;background:#000}
+.win{width:1280px;height:720px;background:var(--bg);border:1px solid var(--line);border-radius:3px;overflow:hidden;user-select:none;transform-origin:0 0;display:none;position:relative}
+.win.on{display:block}
+.num{font-family:var(--mono);font-weight:500;font-variant-numeric:tabular-nums}
+.bar{height:44px;display:flex;align-items:center;gap:18px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.bar .wm{font-weight:600;font-size:15px}.bar .sp{flex:1}.bar .m{color:var(--fg2);white-space:nowrap}.bar .m b{font-family:var(--mono);font-weight:500;color:var(--fg)}
+.bar button{height:30px;padding:0 13px;border-radius:2px;background:var(--sec);white-space:nowrap;transition:background .15s,color .15s}.bar button:hover{background:#303030}
+.bar button.rec.on{background:var(--rec);color:#fff}
+.t{font-size:13px;color:var(--fg2);white-space:nowrap}
+canvas{display:block}
+.fader{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;cursor:ns-resize;touch-action:none;min-width:0}
+.fader .tk{position:relative;flex:1;width:28px;background:var(--sunk);border-radius:2px;overflow:hidden}
+.fader .lv{position:absolute;left:0;right:0;bottom:0;background:var(--c);opacity:.38}
+.fader .hd{position:absolute;left:0;right:0;height:5px;margin-bottom:-2px;background:var(--c)}
+.fader .n{font-size:13px;white-space:nowrap}.fader .v{font-size:12px;color:var(--fg2)}
+/* A */
+.A .body{display:grid;grid-template-columns:226px 1fr 236px;height:675px}
+.set{border-right:1px solid var(--line);padding:16px 0 0;display:flex;flex-direction:column}
+.set>.t,.mix>.t{padding:0 16px 10px}
+.song{display:flex;gap:12px;align-items:baseline;width:100%;padding:12px 16px;text-align:left;border-left:3px solid transparent;color:var(--fg2);transition:background .25s,color .25s,border-color .25s}
+.song:hover{background:#191919}.song b{display:block;font-weight:500;font-size:16px}.song small{font-size:12px;color:var(--mut)}
+.song.on{background:var(--card);border-color:var(--now);color:#fff}.song.q{border-color:#fff}
+.set .after{margin-top:auto;padding:14px 16px;border-top:1px solid var(--line)}
+.segs{display:flex;background:var(--sunk);border-radius:2px;margin-top:8px;padding:2px}.segs button{flex:1;padding:7px 4px;font-size:13px;color:var(--mut);border-radius:2px;transition:background .2s,color .2s}.segs button.on{background:#333;color:#fff}
+.mid{display:flex;flex-direction:column;min-width:0}
+.hero{height:292px;padding:18px 26px 0;display:flex;justify-content:space-between}
+.hero .big{font-size:98px;line-height:1;font-weight:600;letter-spacing:-.035em;color:#fff;margin:6px 0 16px -4px;white-space:nowrap}
+.hero .ly{font-size:28px;line-height:1.4;color:var(--fg2);white-space:pre-line}
+.cnt{text-align:right;white-space:nowrap}.cnt .d{font-size:132px;line-height:1;font-weight:500;letter-spacing:-.06em;color:var(--nowt)}
+.beats{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}.beats i{width:34px;height:8px;background:#2B2B2B;border-radius:1px;transition:background .09s}.beats i.on{background:var(--now)}
+.map{height:112px;position:relative;margin:0 26px;touch-action:manipulation}.map canvas{cursor:pointer}
+.go{display:flex;gap:8px;padding:12px 26px 14px;height:86px}
+.go button{flex:1;background:var(--sec);border-radius:3px;font-size:17px;font-weight:500;transition:background .15s,color .15s}.go button:hover{background:#303030}.go button.on{background:var(--now);color:#fff}.go .nx{flex:2.2;background:#EDEDED;color:#111;font-weight:600;font-size:20px}.go .nx:hover{background:#fff}.go .nx.on{background:var(--sec);color:#fff;animation:q .5s infinite alternate}
+.voice{flex:1;border-top:1px solid var(--line);background:var(--card);padding:12px 26px 16px;display:flex;flex-direction:column;gap:10px}
+.voice .vh{display:flex;justify-content:space-between;align-items:center;height:24px}.vh button{color:#fff;opacity:0;transition:opacity .2s;pointer-events:none;text-decoration:underline;text-underline-offset:3px}.vh button.on{opacity:1;pointer-events:auto}
+.pads{flex:1;display:grid;grid-template-columns:1.5fr 1.2fr 1.2fr 1fr 1fr;gap:8px}
+.pad{display:flex;flex-direction:column;justify-content:flex-start;position:relative;overflow:hidden;text-align:left;padding:12px 14px;background:color-mix(in srgb,var(--c) 7%,#161616);border-radius:3px;color:var(--c);transition:background .18s,color .18s;touch-action:none}
+.pad b{font-size:19px;font-weight:600;display:block;line-height:1.2}.pad span{font-size:13px;opacity:.85}
+.pad.on{background:var(--c);color:#101010}.pad kbd{position:absolute;right:12px;bottom:10px;font:500 13px var(--mono);opacity:.7}
+.mix{border-left:1px solid var(--line);padding:16px 0;display:flex;flex-direction:column}.mix .fs{flex:1;display:flex;padding:0 10px}
+.dest{margin:14px 16px 0;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--fg2);display:grid;grid-template-columns:1fr auto;gap:3px 8px}.dest b{font-weight:500;color:var(--fg)}
+/* B */
+.B .body{display:grid;grid-template-columns:1fr 290px;height:675px}
+.now{height:104px;display:flex;align-items:center;gap:30px;padding:0 20px;border-bottom:1px solid var(--line)}
+.now .pos{font-size:66px;letter-spacing:-.05em;color:#fff;width:184px;line-height:1}.now .beats{margin:0}.now .q{flex:1;font-size:20px;color:#fff}.now .q small{display:block;font-size:13px;color:var(--fg2)}
+.grid{display:grid;grid-template-columns:128px repeat(6,1fr);gap:5px;padding:10px 12px 0;grid-template-rows:26px repeat(5,81px)}
+.ghd{color:var(--c);font-weight:600;font-size:15px;padding-left:4px}
+.sc{background:var(--sec);border-radius:3px;text-align:left;padding:0 14px;font-size:17px;font-weight:600;transition:background .2s,color .2s}.sc:hover{background:#303030}.sc.on{background:var(--now);color:#fff}.sc.q{animation:q .5s infinite alternate}
+@keyframes q{from{box-shadow:inset 0 0 0 2px #fff}to{box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}}
+.cell{position:relative;border-radius:3px;background:color-mix(in srgb,var(--c) 11%,#161616);overflow:hidden;text-align:left;color:var(--c);transition:background .2s,color .2s}
+.cell:hover{background:color-mix(in srgb,var(--c) 20%,#161616)}.cell b{position:absolute;left:10px;top:7px;font-size:14px;font-weight:500;white-space:nowrap}.cell canvas{position:absolute;left:0;bottom:0}
+.cell.on{background:var(--c);color:#101010}.cell.q{animation:q .5s infinite alternate}.cell.empty{background:var(--sunk);color:var(--mut)}.cell.recd{background:var(--rec);color:#fff}
+.cell .pr{position:absolute;left:0;bottom:0;height:4px;background:#101010;opacity:0}.cell.on .pr{opacity:.65}
+.foot{display:grid;grid-template-columns:128px repeat(6,1fr);gap:5px;padding:10px 12px 0}
+.foot>div{height:82px;display:flex;flex-direction:column;gap:6px}.hf{position:relative;height:38px;background:var(--sunk);border-radius:2px;overflow:hidden;cursor:ew-resize;touch-action:none}.hf i{position:absolute;inset:0 auto 0 0;background:var(--c);opacity:.45}.hf span{position:absolute;left:10px;top:8px;font-size:13px;color:#fff}
+.stp{height:38px;background:var(--sec);border-radius:2px;color:var(--fg2);transition:background .15s}.stp:hover{background:#333}.stp.all{height:82px;color:#fff;font-weight:600;font-size:16px}
+.fx{border-left:1px solid var(--line);background:var(--card);padding:16px;display:flex;flex-direction:column;gap:12px}
+.xy{position:relative;height:258px;background:var(--sunk);border-radius:3px;cursor:crosshair;touch-action:none;overflow:hidden}
+.holds{flex:1;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:1fr 1.25fr 1.25fr;gap:6px}
+.holds button{grid-column:span 2;background:#2A2A2A;border-radius:3px;font-weight:500;font-size:15px;transition:background .08s,color .08s;touch-action:none}.holds .w{grid-column:span 3}.holds .on{background:#fff;color:#111}
+/* C */
+.C .body{display:grid;grid-template-columns:1fr 268px;height:675px}
+.patches{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:14px 16px;height:116px}
+.pt{background:var(--sec);border-radius:3px;text-align:left;padding:12px 14px;position:relative;transition:background .25s,color .25s}.pt:hover{background:#303030}.pt b{display:block;font-size:18px;font-weight:600;line-height:1.2}.pt span{font-size:13px;color:var(--fg2)}.pt kbd{position:absolute;right:12px;bottom:9px;font:500 14px var(--mono);color:var(--mut)}
+.pt.on{background:var(--now);color:#fff}.pt.on span,.pt.on kbd{color:#fff}
+.loops{height:322px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--sunk);display:grid;grid-template-columns:repeat(4,1fr);padding:0 8px}
+.lp{display:flex;flex-direction:column;align-items:center;padding-top:14px}.lp .ring{position:relative;width:220px;height:220px}.lp .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}.lp .in b{font-size:23px;font-weight:600;color:var(--c);line-height:1.2}.lp .in span{font-size:14px;color:var(--fg2)}
+.lp .ac{display:flex;gap:6px;margin-top:14px}.lp .ac button{height:38px;padding:0 15px;background:var(--sec);border-radius:2px;font-size:14px;transition:background .15s,opacity .2s}.lp .ac button:hover{background:#333}.lp .ac button:disabled{opacity:.35;cursor:default}
+.zones{height:237px;padding:12px 16px 0}.zn{position:relative;height:88px}.z{position:absolute;top:0;height:80px;border-radius:3px;background:color-mix(in srgb,var(--c) 18%,#161616);color:var(--c);padding:10px 14px;overflow:hidden;transition:left .35s cubic-bezier(.3,0,.1,1),width .35s cubic-bezier(.3,0,.1,1),opacity .25s}.z b{display:block;font-size:17px;font-weight:600;white-space:nowrap}.z span{font-size:13px;white-space:nowrap}
+.kb{cursor:pointer;touch-action:none}
+.mac{border-left:1px solid var(--line);background:var(--card);padding:16px;display:flex;flex-direction:column}
+.kn{display:flex;flex-direction:column;align-items:center;cursor:ns-resize;touch-action:none}.kn b{font-weight:500;font-size:15px}.kn span{font-size:13px;color:var(--fg2)}
+.kn3{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0 16px}.kn3 .kn b{font-size:13px}
+.C .pads{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;border-top:1px solid var(--line);padding-top:16px;margin-top:0}.C .pad{padding:14px 12px}.C .pad b{font-size:17px}
+/* below */
+.info{display:none;grid-template-columns:1fr 1fr 1fr;gap:32px;margin-top:24px}.info.on{display:grid}ul{margin:0;padding:0 0 0 17px;color:var(--fg2)}li{margin-bottom:5px}li b{color:var(--fg);font-weight:500}
+table{border-collapse:collapse;width:100%;margin-top:8px}td,th{text-align:left;padding:10px 16px 10px 0;border-top:1px solid var(--line);vertical-align:top;color:var(--fg2);font-weight:400;width:25%}th{color:var(--fg);font-weight:600}
+section{margin-top:44px}.two{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+#err{color:#ff7a6b;white-space:pre-wrap}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1>Solaris performance mode</h1>
+<p>Three working screens. Press things: they respond in time with the beat, but make no sound. In all three, orange is what plays now, and white is what comes next.</p>
+<div class="tabs" id="tabs">
+<button data-o="A"><b>A. Stage</b><span>Sing or play over songs you finished</span></button>
+<button data-o="B"><b>B. Launch</b><span>Build the track live from loops</span></button>
+<button data-o="C"><b>C. Rig</b><span>Play keys, sing and loop yourself</span></button></div>
+<div class="tools"><p id="hint"></p><button id="full">Full screen</button></div>
+<div id="shell"><div class="win A"></div><div class="win B"></div><div class="win C"></div></div><div id="err"></div>
+
+<div class="info" data-d="A"><div><h2>What you do with it</h2><ul>
+<li><b>Set list.</b> Your songs in order. The next one loads while this one plays.</li>
+<li><b>Sections.</b> The song's markers become the big name, the countdown and the map. A marker's note becomes the words on screen.</li>
+<li><b>Next, Back, Repeat.</b> Stretch a chorus or skip a verse. The jump waits for the bar line.</li></ul></div>
+<div><h2>Your voice</h2><ul>
+<li><b>Aether follows the song.</b> Harmony comes on at the chorus by itself.</li>
+<li><b>Your hand wins.</b> Touch a pad and it stays yours until you give it back.</li>
+<li><b>Hold Throw</b> and only the words you sing while holding it get the echo.</li></ul></div>
+<div><h2>New work in Solaris</h2><ul>
+<li>A set list file, and loading the next song during this one</li><li>Jumps between sections on the bar</li><li>Aether settings stored for each section</li><li>Already there: markers with notes, section loop, Aether, output ports</li></ul></div></div>
+<div class="info" data-d="B"><div><h2>What you do with it</h2><ul>
+<li><b>Tap a loop</b> and it starts on the next bar. Tap a row name to start the whole row.</li>
+<li><b>Voice column.</b> Tap an empty cell to record four bars of yourself. It loops straight after.</li>
+<li><b>Stop a column</b>, or everything, on the bar.</li></ul></div>
+<div><h2>Effects for the moment</h2><ul>
+<li><b>The pad.</b> Left and right is a filter, up is echo. Let go and the sound comes back clean.</li>
+<li><b>Hold buttons.</b> Repeat, no bass, riser. They work only while held.</li></ul></div>
+<div><h2>New work in Solaris</h2><ul>
+<li>Live effects on the whole mix (none exist today)</li><li>Recording a loop into a cell</li><li>Lights and buttons for a pad controller such as a Launchpad</li><li>Already there: the grid, scenes, starting on the bar, recording the launches into the song</li></ul></div></div>
+<div class="info" data-d="C"><div><h2>What you do with it</h2><ul>
+<li><b>Patches.</b> One tap changes the instruments, their places on the keyboard, Aether and the knobs. Notes you hold ring on.</li>
+<li><b>Four loops.</b> Tap a ring to record, tap to play, tap again to add a layer.</li>
+<li><b>Splits.</b> Grand under the left hand, Pulsar under the right, or both together.</li></ul></div>
+<div><h2>Knobs</h2><ul>
+<li><b>One big, three small.</b> Each patch gives them their own meaning, so there is never a page to find.</li>
+<li><b>Aether's four sends</b> sit under them as pads.</li></ul></div>
+<div><h2>New work in Solaris</h2><ul>
+<li>A looper (none exists today)</li><li>Keyboard zones and layers</li><li>Patches that switch with no gap in the sound</li><li>Already there: Grand, Pulsar, Aether, device presets, MIDI learn</li></ul></div></div>
+
+<section><h2>All three need these first</h2>
+<div class="two"><ul>
+<li><b>Voice and keys at the same time.</b> Today only one line can be live at once.</li>
+<li><b>A locked song.</b> Nothing you touch on stage changes the saved file.</li>
+<li><b>No gap in the sound.</b> Everything is loaded before the show; nothing is built while you play.</li></ul><ul>
+<li><b>Click in your ears only.</b> The audience never hears it. Needs an interface with four outputs.</li>
+<li><b>Foot switches and pads</b> learned by pressing them.</li>
+<li><b>Record the show</b>, a <b>Panic</b> button for stuck notes, and the delay always on screen.</li></ul></div></section>
+<section><h2>Side by side</h2><table>
+<tr><th></th><th>A. Stage</th><th>B. Launch</th><th>C. Rig</th></tr>
+<tr><th>Best for</th><td>A singer with backing tracks</td><td>An electronic set, no fixed order</td><td>One person playing everything</td></tr>
+<tr><th>Prepare before</th><td>Little: finished songs with markers</td><td>Loops for each song</td><td>Patches; the music is made live</td></tr>
+<tr><th>Work to build</th><td>Least</td><td>Middle; the grid exists</td><td>Most</td></tr>
+<tr><th>Main risk</th><td>Loading a heavy next song without a gap</td><td>Easy to use only with a pad controller</td><td>Delay matters most here; needs a fast audio driver</td></tr></table>
+<p style="margin-top:18px"><b style="color:var(--fg)">My pick: A first.</b> It uses the songs you already have, and it is what Aether's Realtime mode was made for. B and C can be added later as other views on the same base.</p></section>
+</main><script>
+window.onerror=(m,s,l)=>{document.getElementById('err').textContent+=m+' @'+l+'\n'};
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const mk=(p,tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;p.appendChild(e);return e};
+const H={har:'#B9A2FF',del:'#6E9BFF',rev:'#E88BD0',cho:'#45D0C2',mic:'#DBDBDB'};
+const rnd=n=>{const x=Math.sin(n*127.1+11.7)*43758.5453;return x-Math.floor(x)};
+const cv=(p,w,h)=>{const c=mk(p,'canvas'),d=2;c.width=w*d;c.height=h*d;c.style.width=w+'px';c.style.height=h+'px';const g=c.getContext('2d');g.scale(d,d);return [c,g]};
+const set=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}},on=(e,v,c='on')=>e.classList.toggle(c,!!v);
+const db=v=>v<=.01?'off':(Math.round(v*36-30)>0?'+':'')+(Math.round(v*36-30)||0)+' dB';
+const beats=p=>{const b=mk(p,'div','beats');for(let i=0;i<4;i++)mk(b,'i');return b};
+const showBeat=(b,t)=>[...b.children].forEach((e,i)=>on(e,i===Math.floor(t)%4));
+const drag=(e,f,up)=>{const g=v=>{const r=e.getBoundingClientRect();f(Math.min(1,Math.max(0,(v.clientX-r.left)/r.width)),Math.min(1,Math.max(0,1-(v.clientY-r.top)/r.height)))};e.addEventListener('pointerdown',v=>{e.setPointerCapture(v.pointerId);g(v);e._d=1});e.addEventListener('pointermove',v=>e._d&&g(v));['pointerup','pointercancel'].forEach(n=>e.addEventListener(n,()=>{e._d=0;up&&up()}))};
+const hold=(e,f)=>{e.addEventListener('pointerdown',v=>{e.setPointerCapture(v.pointerId);f(1)});['pointerup','pointercancel'].forEach(n=>e.addEventListener(n,()=>f(0)))};
+function bar(w,mid,lat){const b=mk(w,'div','bar',`<span class="wm">Solaris live</span><span class="m">${mid}</span><span class="sp"></span><span class="m">Delay <b>${lat} ms</b></span><span class="m">CPU <b>31 %</b></span>`);
+ const r=mk(b,'button','rec','Record show');r.onclick=()=>{on(r,!r.classList.contains('on'));r.textContent=r.classList.contains('on')?'Recording':'Record show'};mk(b,'button','','Panic').onclick=()=>panic();mk(b,'button','','Leave');return b}
+let panic=()=>{};
+function fader(p,n,c,v,lvl){const f=mk(p,'div','fader',`<span class="v num"></span><div class="tk"><div class="lv"></div><div class="hd"></div></div><span class="n">${n}</span>`);f.style.setProperty('--c',c);const s={v,f,lvl,l:0};const u=()=>{$('.hd',f).style.bottom=s.v*100+'%';$('.v',f).textContent=db(s.v)};drag($('.tk',f),(x,y)=>{s.v=y;u()});u();s.tick=t=>{s.l+=(s.v*lvl(t)-s.l)*.25;$('.lv',f).style.height=s.l*100+'%'};return s}
+
+/* ---------- A ---------- */
+const A=$('.win.A');bar(A,'Friday set, song 2 of 6','18');
+const SEC=[['Intro',8,.3,'Wait for the drums'],['Verse',16,.5,'Streetlights write your name\non the water, on the rain'],['Lift',8,.65,'Hold on, hold on\nI can hear the morning'],['Chorus',16,1,'Stay until the sun comes in\nLet the whole night begin again'],['Verse 2',16,.55,'Every window holds a fire\nEvery wire hums your song'],['Bridge',8,.4,'Quiet now\nOnly voice and piano'],['Chorus 2',16,1,'Stay until the sun comes in\nLet the whole night begin again'],['Outro',8,.35,'Let the last chord ring']];
+const FXS=[{har:0,del:0,rev:1,cho:0},{har:0,del:0,rev:1,cho:0},{har:0,del:1,rev:1,cho:0},{har:1,del:1,rev:1,cho:1},{har:0,del:0,rev:1,cho:1},{har:0,del:0,rev:1,cho:0},{har:1,del:1,rev:1,cho:1},{har:0,del:1,rev:1,cho:0}];
+const a={s:3,b:22,q:-1,rep:0,play:1,fx:{...FXS[3]},hand:{},thr:0,mute:0,x:0};
+{const body=mk(A,'div','body'),L=mk(body,'div','set'),M=mk(body,'div','mid'),R=mk(body,'div','mix');
+mk(L,'div','t','Set list');const songs=[['Porch Light','4:12'],['Night Water','3:48'],['Clementine','3:20'],['Halation','4:36'],['Starward','5:02'],['Afterglow','4:05']].map(([n,d],i)=>{const e=mk(L,'button','song',`<span class="num">${i+1}</span><span><b>${n}</b><small></small></span>`);on(e,i===1);if(i===2)on(e,1,'q');$('small',e).textContent=i===0?'played':i===1?'now, '+d:i===2?'ready':d;e.onclick=()=>{if(i===1)return;songs.forEach((s,k)=>{on(s,k===i,'q');if(k>1)$('small',s).textContent=k===i?'ready':['','','3:20','4:36','5:02','4:05'][k]})};return e});
+const af=mk(L,'div','after','<span class="t">When a song ends</span>'),sg=mk(af,'div','segs');['Wait for me','Go on'].forEach((n,i)=>{const b=mk(sg,'button',i?'':'on',n);b.onclick=()=>[...sg.children].forEach(c=>on(c,c===b))});
+const he=mk(M,'div','hero'),hl=mk(he,'div','','<div class="t num" style="font-size:15px"></div><div class="big"></div><div class="ly"></div>'),hr=mk(he,'div','cnt','<div class="t" style="font-size:15px"></div><div class="d num"></div>'),bt=beats(hr);
+const mp=mk(M,'div','map'),W=764,[mc,g]=cv(mp,W,112);const tot=SEC.reduce((n,s)=>n+s[1],0);const st=SEC.map((s,i)=>SEC.slice(0,i).reduce((n,z)=>n+z[1],0));
+mc.addEventListener('pointerdown',v=>{const r=mc.getBoundingClientRect(),x=(v.clientX-r.left)/r.width*tot;const i=st.findLastIndex(z=>z<=x);a.q=a.q===i?-1:i});
+const go=mk(M,'div','go'),bBack=mk(go,'button','','Back'),bStop=mk(go,'button','','Stop'),bRep=mk(go,'button','','Repeat'),bNext=mk(go,'button','nx','Next');
+a.next=()=>{const n=Math.min(SEC.length-1,a.s+1);a.q=a.q===n?-1:n;a.rep=0};a.back=()=>{a.q=a.b<8?Math.max(0,a.s-1):a.s};a.stop=()=>{a.play=!a.play};a.repeat=()=>{a.rep=!a.rep;a.q=-1};
+bNext.onclick=a.next;bBack.onclick=a.back;bStop.onclick=a.stop;bRep.onclick=a.repeat;
+const V=mk(M,'div','voice'),vh=mk(V,'div','vh','<span class="t">Voice, through Aether</span>'),rel=mk(vh,'button','','Give the pads back to the song');rel.onclick=()=>{a.hand={};a.fx={...FXS[a.s]}};
+const ps=mk(V,'div','pads'),P={};[['har','Harmony','a 3rd and a 5th above'],['thr','Throw','hold for echo'],['rev','Reverb','hall'],['cho','Wide','doubled'],['mute','Mute','mic']].forEach(([k,n,s],i)=>{const e=mk(ps,'button','pad',`<b>${n}</b><span>${s}</span><kbd>${i+1}</kbd>`);e.style.setProperty('--c',{thr:H.del,mute:H.mic}[k]||H[k]);P[k]=e;a['p'+(i+1)]=v=>{if(k==='thr')a.thr=v;else if(v){if(k==='mute')a.mute=!a.mute;else{a.fx[k]=!a.fx[k];a.hand[k]=1}}};hold(e,a['p'+(i+1)])});
+mk(R,'div','t','Mix');const fs=mk(R,'div','fs');const env=(t,o,d)=>a.play?Math.exp(-((t*d+o)%1)*2.2)*.9:0;
+const F=[fader(fs,'Voice','#B9A2FF',.84,t=>a.mute||!a.play?0:.5+.4*Math.abs(Math.sin(t*1.7)*Math.sin(t*.6))),fader(fs,'Keys','#7ED98C',.72,t=>env(t,0,.5)),fader(fs,'Backing','#56C7F7',.78,t=>env(t,0,1)*(.5+SEC[a.s][2]/2)),fader(fs,'Click','#AAAAAA',.6,t=>env(t,0,1)**3)];
+mk(R,'div','dest','<span>Audience</span><b>Out 1, 2</b><span>Your ears, with click</span><b>Out 3, 4</b>');
+a.tick=dt=>{const s=SEC[a.s];if(a.play){const o=Math.floor(a.b/4);a.b+=dt;if(Math.floor(a.b/4)>o){let to=-1;if(a.q>=0)to=a.q;else if(a.b>=s[1]*4)to=a.rep?a.s:(a.s+1)%SEC.length;if(to>=0){a.s=to;a.b%=4;a.q=-1;for(const k in FXS[to])if(!a.hand[k])a.fx[k]=FXS[to][k]}}}
+ const c=SEC[a.s],br=Math.floor(a.b/4),nx=a.q>=0?a.q:a.rep?a.s:(a.s+1)%SEC.length;
+ set($('.t',hl),`Bar ${br+1} of ${c[1]}`);set($('.big',hl),c[0]);set($('.ly',hl),c[3]);
+ set($('.t',hr),(a.q>=0?'Beats':'Bars')+` to <b style="color:#fff;font-weight:600">${SEC[nx][0]}</b>`);set($('.d',hr),''+(a.q>=0?4-Math.floor(a.b%4):c[1]-br));showBeat(bt,a.b);
+ on(bNext,a.q===a.s+1);set(bNext,a.s+1<SEC.length?(a.q===a.s+1?'Going to ':'Next: ')+SEC[a.s+1][0]:'Last section');on(bRep,a.rep);set(bStop,a.play?'Stop':'Play');
+ on(P.har,a.fx.har);on(P.rev,a.fx.rev);on(P.cho,a.fx.cho);on(P.thr,a.thr);on(P.mute,a.mute);on(rel,Object.keys(a.hand).length);
+ g.clearRect(0,0,W,112);const px=W/tot,pos=st[a.s]+a.b/4;
+ SEC.forEach((z,i)=>{const x=st[i]*px+1,w=z[1]*px-3,cur=i===a.s,q=i===a.q;g.fillStyle=cur?'#2A170C':'#181818';g.fillRect(x,0,w,86);const n=Math.floor(w/4);for(let k=0;k<n;k++){const bx=x+k*4+1,h=(12+58*z[2]*(.55+.45*rnd(i*50+k))),past=(bx/px)<pos;g.fillStyle=cur?(past?'#FF8A45':'#8A4420'):past?'#666':'#3A3A3A';g.fillRect(bx,43-h/2,2.4,h)}if(q){g.strokeStyle='rgba(255,255,255,'+(.55+.45*Math.cos(a.b*Math.PI*2))+')';g.lineWidth=2;g.strokeRect(x+1,1,w-2,84)}g.fillStyle=cur||q?'#fff':'#9A9A9A';g.font='500 13px Roboto';g.fillText(z[0],x+1,105)});
+ g.fillStyle='#fff';g.fillRect(pos*px,0,2,86);F.forEach(f=>f.tick(a.b))};}
+
+/* ---------- B ---------- */
+const B=$('.win.B');bar(B,'Night Water, <b>124</b> bpm','18');
+const COL=[['Drums','#45D0C2'],['Bass','#F2D35A'],['Chords','#7ED98C'],['Lead','#56C7F7'],['Chops','#E88BD0'],['Voice','#B9A2FF']],SCN=['Intro','Build','Drop','Break','Drop 2'],CN=[['Hats','','Pad','','Air',''],['Rolling','Pulse','Stabs','','Rise',''],['Four floor','Reese','Wide saw','Hook','Cut up',''],['','Sub','Piano','Bells','','Take 1'],['Half time','Growl','Wide saw','Hook high','Cut up','']];
+const b={t:9.2,play:1,cur:[2,2,2,2,-1,3],q:{},rec:-1,rf:0,x:.5,y:0,xy:0,vol:[.8,.75,.65,.7,.6,.8],hold:{}};
+{const body=mk(B,'div','body'),L=mk(body,'div'),R=mk(body,'div','fx');
+const nw=mk(L,'div','now','<div class="pos num"></div>'),bt=beats(nw),qt=mk(nw,'div','q');const sg=mk(nw,'div','segs');sg.style.cssText='margin:0;width:230px';let quant=4;[['Bar',4],['Beat',1],['Now',0]].forEach(([n,v])=>{const e=mk(sg,'button',v===4?'on':'',n);e.onclick=()=>{quant=v;[...sg.children].forEach(c=>on(c,c===e))}});
+const G=mk(L,'div','grid');mk(G,'div');COL.forEach(c=>{mk(G,'div','ghd',c[0]).style.setProperty('--c',c[1])});const cells=[],sb=[];
+SCN.forEach((n,r)=>{const s=mk(G,'button','sc',n);sb.push(s);cells[r]=[];b['s'+r]=()=>{for(let c=0;c<6;c++)if(CN[r][c])b.q[c]=r;else if(c<5)b.q[c]=-1};s.onclick=b['s'+r];
+ COL.forEach((c,k)=>{const e=mk(G,'button','cell'+(CN[r][k]?'':' empty'));e.style.setProperty('--c',c[1]);const lab=mk(e,'b','',CN[r][k]||(k===5?'Record':''));const [,g]=cv(e,136,44);const draw=(col)=>{g.clearRect(0,0,136,44);if(!CN[r][k])return;g.fillStyle=col;const sd=r*7+k*31;if(k===0||k>3)for(let i=0;i<30;i++){const h=5+22*rnd(sd+i)*(i%4?0.55:1);g.fillRect(9+i*4,18-h/2+2,2.4,h)}else for(let i=0;i<8;i++)g.fillRect(9+i*15,6+Math.floor(rnd(sd+i)*5)*5,(k===2?13:5+8*rnd(sd+i+9)),3)};draw(c[1]);const pr=mk(e,'div','pr');
+ e.onclick=()=>{if(CN[r][k]){b.q[k]=b.cur[k]===r&&b.q[k]==null?-1:r}else if(k===5&&b.rec<0){b.q.rec=r}};cells[r][k]={e,draw,pr,lab,was:null}})});
+const ft=mk(L,'div','foot'),all=mk(mk(ft,'div'),'button','stp all','Stop all');all.onclick=()=>{for(let c=0;c<6;c++)b.q[c]=-1};
+COL.forEach((c,k)=>{const d=mk(ft,'div');d.style.setProperty('--c',c[1]);const h=mk(d,'div','hf','<i></i><span class="num"></span>');const u=()=>{$('i',h).style.width=b.vol[k]*100+'%';$('span',h).textContent=db(b.vol[k])};drag(h,x=>{b.vol[k]=x;u()});u();mk(d,'button','stp','Stop').onclick=()=>b.q[k]=-1});
+mk(R,'div','t','Whole mix, touch and let go');const xy=mk(R,'div','xy'),[,xg]=cv(xy,258,258);drag(xy,(x,y)=>{b.xy=1;b.tx=x;b.ty=y},()=>{b.xy=0});b.tx=.5;b.ty=0;
+const hs=mk(R,'div','holds');[['Repeat 1/4'],['1/8'],['1/16'],['No bass','w'],['Riser','w'],['Echo out','w'],['Silence','w']].forEach(([n,w])=>{const e=mk(hs,'button',w||'',n);hold(e,v=>on(e,v))});
+b.tick=dt=>{const o=b.t;b.t+=dt;const edge=quant===0||Math.floor(b.t/quant)>Math.floor(o/quant);
+ if(edge){for(const k in b.q){if(k==='rec'){b.rec=b.q.rec;b.rf=0;b.cur[5]=-1}else b.cur[k]=b.q[k]}b.q={}}
+ if(b.rec>=0){b.rf+=dt;if(b.rf>=16){CN[b.rec][5]='Take '+(CN.filter(r=>r[5]).length+1);cells[b.rec][5].was=null;b.cur[5]=b.rec;b.rec=-1}}
+ set($('.pos',nw),(Math.floor(b.t/4)%64+1)+'.'+(Math.floor(b.t)%4+1));showBeat(bt,b.t);
+ const ks=Object.keys(b.q);set(qt,ks.length?(()=>{const u=new Set(ks.filter(k=>k!=='rec'&&b.q[k]>=0).map(k=>CN[b.q[k]][k]));const n=[...u];return (b.q.rec!=null?'Record your voice':n.length?n.slice(0,2).join(', ')+(n.length>2?' and more':''):'Stop')+`<small>in ${4-Math.floor(b.t%4)} beat${b.t%4>=3?'':'s'}</small>`})():b.rec>=0?`Recording<small>bar ${Math.floor(b.rf/4)+1} of 4, then it loops</small>`:'Nothing waiting<small>tap a loop or a row</small>');
+ SCN.forEach((_,r)=>{let full=1;COL.forEach((c,k)=>{const z=cells[r][k],p=b.cur[k]===r,q=b.q[k]===r||(k===5&&b.q.rec===r),rc=k===5&&b.rec===r;if(k<5&&CN[r][k]&&!p)full=0;on(z.e,p);on(z.e,q,'q');on(z.e,rc,'recd');on(z.e,!CN[r][k]&&!rc,'empty');set(z.lab,rc?'Recording':CN[r][k]||(k===5?'Record':''));const w=p?1:0;if(z.was!==w){z.was=w;z.draw(p?'#101010':c[1])}z.pr.style.width=p?(b.t%16)/16*100+'%':0});on(sb[r],full);on(sb[r],Object.values(b.q).filter(v=>v===r).length>2,'q')});
+ const tx=b.xy?b.tx:.5,ty=b.xy?b.ty:0,e=1-Math.exp(-dt*(b.xy?60:7));b.x+=(tx-b.x)*e;b.y+=(ty-b.y)*e;const g=xg,X=b.x*258,Y=258-b.y*258;g.clearRect(0,0,258,258);
+ g.lineWidth=2;for(let r=0;r<6;r++){g.globalAlpha=(1-r/6)*(r?b.y:1);g.strokeStyle=r?'#6E9BFF':'#fff';g.beginPath();for(let i=0;i<=86;i++){const f=i/86,cut=b.x<.5?1/(1+Math.exp((f-.12-b.x*1.9)*18)):1/(1+Math.exp(((b.x-.5)*1.9-.04-f)*18));const v=(.52+.12*Math.sin(f*23+b.t*2)+.08*Math.sin(f*51-b.t*3))*(b.x===.5?1:cut);g.lineTo(i*3,214-v*150-r*13*b.y)}g.stroke()}g.globalAlpha=1;
+ g.fillStyle='rgba(255,255,255,.14)';g.fillRect(X,30,1,228);g.fillRect(0,Math.min(257,Y),258,1);g.beginPath();g.arc(X,Math.min(250,Math.max(8,Y)),8,0,7);g.fillStyle=b.xy?'#fff':'#888';g.fill();
+ g.fillStyle='#8C8C8C';g.font='13px Roboto';g.fillText('Low only',10,238);g.textAlign='right';g.fillText('High only',248,238);g.textAlign='center';g.fillText('More echo',129,20);g.textAlign='left'};}
+
+/* ---------- C ---------- */
+const C=$('.win.C');bar(C,'Living room set, <b>96</b> bpm','18');
+const GR='#7ED98C',PU='#56C7F7',SB='#F2D35A';
+const PT=[['Verse','Grand alone',[[0,1,'Grand','soft, lid closed',GR]],['Tone',.35,'Room',.4,'Pedal',.5,'Air',.2],{rev:1}],['Chorus','Grand with pad',[[0,.42,'Grand','low half',GR],[.42,.58,'Pulsar, wide saw','high half',PU]],['Bright',.7,'Detune',.6,'Attack',.15,'Echo',.35],{rev:1,har:1,cho:1}],['Solo','Bass and lead',[[0,.36,'Pulsar, sub bass','one note at a time',SB],[.36,.64,'Pulsar, glass lead','glides',PU]],['Bite',.62,'Glide',.45,'Vibrato',.3,'Echo',.55],{del:1,rev:1}],['Swell','Slow strings',[[0,1,'Pulsar, slow strings','whole keyboard',PU]],['Swell',.5,'Motion',.3,'Space',.8,'Dark',.4],{rev:1,cho:1}],['Break','Drone, far piano',[[0,.5,'Pulsar, drone','hold one key',SB],[.5,.5,'Grand','far away',GR]],['Depth',.8,'Drift',.5,'Space',.9,'Low',.6],{har:1,rev:1,del:1}],['Ending','Grand, open',[[0,1,'Grand','lid open, long pedal',GR]],['Tone',.55,'Room',.7,'Pedal',.9,'Air',.4],{rev:1}]];
+const c={t:3,p:1,fx:{},k:[],keys:{},L:[{n:'Voice',c:'#B9A2FF',s:'play',lay:2,len:16},{n:'Beat',c:'#45D0C2',s:'play',lay:1,len:8},{n:'Keys',c:'#7ED98C',s:'over',lay:1,len:16},{n:'Free',c:'#E88BD0',s:'empty',lay:0,len:16}]};
+{const body=mk(C,'div','body'),L=mk(body,'div'),R=mk(body,'div','mac');
+const pr=mk(L,'div','patches'),pb=PT.map((p,i)=>{const e=mk(pr,'button','pt',`<b>${p[0]}</b><span>${p[1]}</span><kbd>${i+1}</kbd>`);e.onclick=()=>c.patch(i);return e});
+const lw=mk(L,'div','loops');c.L.forEach((l,i)=>{const d=mk(lw,'div','lp');d.style.setProperty('--c',l.c);const ring=mk(d,'button','ring'),[,g]=cv(ring,220,220),inn=mk(ring,'div','in');l.g=g;l.inn=inn;l.pos=0;
+ ring.onclick=()=>{if(l.s==='empty')l.s='wait';else if(l.s==='rec'){l.s='play';l.lay=1}else if(l.s==='play')l.s='over';else if(l.s==='over'){l.s='play';l.lay++}else if(l.s==='stop')l.s='play'};
+ const ac=mk(d,'div','ac');l.b=[['Undo',()=>{l.lay--;if(l.lay<1){l.s='empty';l.lay=0}else if(l.s==='over')l.s='play'}],['Stop',()=>{l.s=l.s==='stop'?'play':'stop'}],['Clear',()=>{l.s='empty';l.lay=0}]].map(([n,f])=>{const x=mk(ac,'button','',n);x.onclick=f;return x})});
+const Z=mk(L,'div','zones'),zn=mk(Z,'div','zn'),KW=978,[kc,kg]=cv(Z,KW,128);kc.className='kb';const zs=[0,1].map(()=>{const e=mk(zn,'div','z','<b></b><span></span>');return e});
+const NW=36;const hit=v=>{const r=kc.getBoundingClientRect();return Math.floor((v.clientX-r.left)/r.width*NW)};kc.addEventListener('pointerdown',v=>{kc.setPointerCapture(v.pointerId);kc._d=1;c.keys[hit(v)]=1});kc.addEventListener('pointermove',v=>{if(kc._d)c.keys[hit(v)]=1});kc.addEventListener('pointerup',()=>kc._d=0);
+const arc=(g,x,y,r,v,col,w)=>{const s=Math.PI*.75,e=Math.PI*1.5;g.lineWidth=w;g.lineCap='round';g.strokeStyle='#383838';g.beginPath();g.arc(x,y,r,s,s+e);g.stroke();g.strokeStyle=col;g.beginPath();g.arc(x,y,r,s,s+e*Math.max(.001,v));g.stroke();const q=s+e*v;g.lineWidth=Math.max(2.5,w*.42);g.strokeStyle='#fff';g.beginPath();g.moveTo(x+Math.cos(q)*r*.45,y+Math.sin(q)*r*.45);g.lineTo(x+Math.cos(q)*r*.74,y+Math.sin(q)*r*.74);g.stroke()};
+const kn=(p,S,w)=>{const e=mk(p,'div','kn'),[,g]=cv(e,S,S*.9),k={v:0,to:0,n:mk(e,'b'),s:mk(e,'span','num')};let y0,v0;e.addEventListener('pointerdown',v=>{e.setPointerCapture(v.pointerId);y0=v.clientY;v0=k.to;e._d=1});e.addEventListener('pointermove',v=>{if(e._d){k.v=k.to=Math.min(1,Math.max(0,v0+(y0-v.clientY)/180))}});e.addEventListener('pointerup',()=>e._d=0);k.draw=()=>{k.v+=(k.to-k.v)*.18;g.clearRect(0,0,S,S);arc(g,S/2,S/2,S/2-w,k.v,'#DD5A0C',w);set(k.s,Math.round(k.v*100)+' %')};return k};
+mk(R,'div','t','Knobs of this patch');c.k.push(kn(R,196,11));const k3=mk(R,'div','kn3');for(let i=0;i<3;i++)c.k.push(kn(k3,66,5));
+const pd=mk(R,'div','pads'),P={};[['har','Harmony','two voices'],['del','Echo','1/8 dotted'],['rev','Reverb','plate'],['cho','Wide','doubled']].forEach(([k,n,s])=>{const e=mk(pd,'button','pad',`<b>${n}</b><span>${s}</span>`);e.style.setProperty('--c',H[k]);e.onclick=()=>{c.fx[k]=!c.fx[k]};P[k]=e});
+c.patch=i=>{c.p=i;const p=PT[i];c.k.forEach((k,j)=>{set(k.n,p[3][j*2]);k.to=p[3][j*2+1]});c.fx={...p[4]};zs.forEach((e,j)=>{const z=p[2][j];if(z){e.style.left=z[0]*KW+'px';e.style.width=z[1]*KW-4+'px';e.style.opacity=1;e.style.setProperty('--c',z[4]);set($('b',e),z[2]);set($('span',e),z[3])}else{e.style.opacity=0;e.style.left='100%';e.style.width='0'}})};c.patch(1);c.k.forEach(k=>k.v=k.to);
+panic=()=>{c.keys={}};
+c.tick=dt=>{const o=c.t;c.t+=dt;const bar=Math.floor(c.t/4)>Math.floor(o/4);pb.forEach((e,i)=>on(e,i===c.p));for(const k in P)on(P[k],c.fx[k]);c.k.forEach(k=>k.draw());
+ c.L.forEach((l,i)=>{if(l.s==='wait'&&bar){l.s='rec';l.pos=0}if(l.s!=='stop'&&l.s!=='empty'&&l.s!=='wait'){l.pos+=dt;if(l.pos>=l.len){l.pos-=l.len;if(l.s==='rec'){l.s='play';l.lay=1}else if(l.s==='over'&&l.took){l.s='play';l.lay++;l.took=0}else if(l.s==='over')l.took=1}}
+ const g=l.g,f=l.pos/l.len,T=-Math.PI/2;g.clearRect(0,0,220,220);const live=l.s==='rec'||l.s==='over';g.lineCap='butt';
+ const n=120,rows=Math.max(1,l.lay+(live&&l.s!=='rec'?1:0));for(let r=0;r<Math.min(3,rows);r++)for(let k=0;k<n;k++){const an=T+k/n*Math.PI*2,h=l.s==='empty'||l.s==='wait'?1.5:3+11*rnd(i*300+r*131+k)*(.45+.55*Math.abs(Math.sin(k*.21+i+r)));const past=k/n<f;const fresh=l.s==='rec'||(l.s==='over'&&r===rows-1);if(fresh&&!past){g.fillStyle='#333'}const R0=101-r*17;const hh=fresh&&!past?1:h;g.strokeStyle=fresh?(past?'#E5534B':'#3A3A3A'):l.s==='stop'||l.s==='empty'||l.s==='wait'?'#444':l.c;g.globalAlpha=fresh||l.s==='stop'||l.s==='empty'||l.s==='wait'?1:past?1:.42;g.lineWidth=2.6;g.beginPath();g.moveTo(110+Math.cos(an)*(R0-hh/2),110+Math.sin(an)*(R0-hh/2));g.lineTo(110+Math.cos(an)*(R0+hh/2),110+Math.sin(an)*(R0+hh/2));g.stroke()}
+ g.globalAlpha=1;if(l.s!=='empty'&&l.s!=='wait'){const an=T+f*Math.PI*2;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(110+Math.cos(an)*60,110+Math.sin(an)*60);g.lineTo(110+Math.cos(an)*109,110+Math.sin(an)*109);g.stroke()}
+ const bars=l.len/4;set(l.inn,`<b>${l.n}</b><span>${{empty:'tap to record',wait:'on the bar',rec:'recording',play:l.lay+(l.lay>1?' layers':' layer'),over:'adding',stop:'stopped'}[l.s]}</span><span class="num">${l.s==='empty'||l.s==='wait'?bars+' bars':'bar '+(Math.floor(l.pos/4)+1)+' of '+bars}</span>`);
+ const none=l.s==='empty'||l.s==='wait';l.b[0].disabled=l.b[2].disabled=none;l.b[1].disabled=none||l.s==='rec';set(l.b[1],l.s==='stop'?'Play':'Stop')});
+ if(bar){[4,8,18,20,22].forEach((k,j)=>c.keys[k+[0,2,-1,1][Math.floor(c.t/4)%4]]=.9)}
+ const g=kg,w=KW/NW;g.clearRect(0,0,KW,128);const zc=x=>{const z=PT[c.p][2].find(z=>x>=z[0]&&x<z[0]+z[1]);return z?z[4]:'#888'};for(let i=0;i<NW;i++){g.fillStyle='#C9C9C9';g.fillRect(i*w,0,w-1.5,122);const v=c.keys[i]||0;if(v>0){g.globalAlpha=Math.min(1,v*1.2);g.fillStyle=zc(i/NW);g.fillRect(i*w,0,w-1.5,122);g.globalAlpha=1;c.keys[i]=v-dt*.35}}
+ g.fillStyle='#161616';for(let i=0;i<NW-1;i++)if(![2,6].includes(i%7))g.fillRect((i+1)*w-8.5,0,16,74)};}
+
+/* ---------- page ---------- */
+const HINT={A:'Space plays or stops. Right arrow is Next, left arrow is Back, L repeats. Keys 1 to 5 are the voice pads. Click the map to jump.',B:'Click loops and row names, or press 1 to 5 for a row. Drag inside the pad on the right. Click Record in the Voice column.',C:'Press 1 to 6 for a patch. Click a ring to record, play and add a layer. Click the piano keys. Drag the knobs up and down.'};
+let cur='A';const show=o=>{cur=o;$$('#tabs button').forEach(e=>on(e,e.dataset.o===o));'ABC'.split('').forEach(k=>on($('.win.'+k),k===o));$$('.info').forEach(e=>on(e,e.dataset.d===o));$('#hint').textContent=HINT[o];history.replaceState(0,'','#'+o)};
+$$('#tabs button').forEach(e=>e.onclick=()=>show(e.dataset.o));show((location.hash[1]||'A').toUpperCase().replace(/[^ABC]/,'A'));
+const fit=()=>{const f=document.fullscreenElement;const s=f?Math.min(innerWidth/1280,innerHeight/720):1;$$('.win').forEach(w=>{w.style.transform=f?`translate(${(innerWidth-1280*s)/2}px,${(innerHeight-720*s)/2}px) scale(${s})`:''})};
+$('#full').onclick=()=>$('#shell').requestFullscreen();addEventListener('fullscreenchange',fit);addEventListener('resize',fit);
+const kd={};addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const n=+e.key;if(cur==='A'){if(e.key===' ')a.stop();else if(e.key==='ArrowRight')a.next();else if(e.key==='ArrowLeft')a.back();else if(e.key==='l')a.repeat();else if(n>0&&n<6)a['p'+n](1);else return}else if(cur==='B'&&n>0&&n<6)b['s'+(n-1)]();else if(cur==='C'&&n>0&&n<7)c.patch(n-1);else return;e.preventDefault();document.activeElement.blur()});addEventListener('keyup',e=>{if(cur==='A'&&e.key==='2')a.p2(0)});
+let last=performance.now();const loop=n=>{const s=Math.min(.1,(n-last)/1000);last=n;({A:a,B:b,C:c})[cur].tick(s*({A:118,B:124,C:96})[cur]/60);requestAnimationFrame(loop)};requestAnimationFrame(loop);
+window.__t={a,b,c,show};
+</script></body></html>

@@ -17,6 +17,10 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-22 (a performance mode — proposed).** `[~]` three options as one working page,
+`docs/performance/design-options.html` (R-LIVE-1, R-LIVE-2): A Stage, B Launch, C Rig. Nothing built; NEXT is the user's
+choice. Aether closed by the user (*"aether is done"*): its items 11 (Output) and 12 (Finish) are not built.
+
 **2026-12-21 (files dropped from outside).** `[x]` audio (and .mid) dragged from the file manager onto the window: one
 `clip add --src` a file, its own sample strip, at the pointer's beat (R-BROWSE-5). `[!]` the GTK drop signal was not
 tried with a real drag; no hint follows the pointer while the files are held.
