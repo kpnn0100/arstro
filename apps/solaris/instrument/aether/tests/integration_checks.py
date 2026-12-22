@@ -192,6 +192,38 @@ def check_aether_warm(binpath):
 
 
 
+def check_aether_harmony(binpath):
+    """REQ-aether-24, (AE-8b, c): A4 sung 20 cents flat in C major, a voice on each side alone: a 3rd above is C5 and a 5th below
+    is D4 (the scale's steps, counted HERE), each at its own note though the singer is flat; the pitch from the phase's turning."""
+    major = [0, 2, 4, 5, 7, 9, 11]
+    notes = [n for n in range(128) if n % 12 in major]
+    at = notes.index(69)
+    said = []
+    for arg in (0, 1):
+        out = os.path.join(tempfile.gettempdir(), f"arstro_aether_harmony_{arg}.wav")
+        r = subprocess.run([binpath, "aether-harmony", out, str(arg)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Failure(f"render 'aether-harmony' failed:\n{r.stderr}")
+        for side, x in enumerate(read_wav_channels(out)):
+            want = 440.0 * 2 ** ((notes[at + (2, -4)[side]] - 69) / 12.0)
+            turns, n = [], SR // 4
+            for start in (SR, SR + SR // 4):
+                c = s = 0.0
+                for i in range(start, start + n):
+                    w = 0.5 - 0.5 * math.cos(2 * math.pi * (i - start) / n)
+                    c += w * x[i] * math.cos(2 * math.pi * want * i / SR)
+                    s -= w * x[i] * math.sin(2 * math.pi * want * i / SR)
+                turns.append(math.atan2(s, c))
+                if math.hypot(c, s) < 0.01 * n:
+                    raise Failure(f"side {side}: nothing at {want:.1f} Hz")
+            d = (turns[1] - turns[0] + math.pi) % (2 * math.pi) - math.pi
+            off = 1200 * math.log2(1 + d / (2 * math.pi) / 0.25 / want)
+            if abs(off) > 2.0:
+                raise Failure(f"side {side}: {off:+.1f} cents from {want:.1f} Hz")
+            said.append(f"{want:.1f} Hz {off:+.2f} ct")
+    return ", ".join(said)
+
+
 def check_aether_chorus(binpath):
     """REQ-aether-23, (AE-7a, b): how late each side's copy of a 1 kHz tone is, read from its phase, against the swing worked
     out HERE: 0.6 * min(4 ms, 0.03/(2 pi 1 Hz), 0.72 * 14 ms), one turn a second, the right half a turn on; 14 ms -/+ 20 %."""
@@ -226,4 +258,5 @@ CHECKS = [("Aether: the gate passes the loud, lowers the quiet by range x amount
           ("Aether: the EQ plays its curve, in Realtime and with linear phase (REQ-aether-20)", check_aether_eq),
           ("Aether: Compress plays its curve, amount and makeup, in both modes (REQ-aether-21)", check_aether_comp),
           ("Aether: Warmth's harmonics are its curve's, its level kept (REQ-aether-22)", check_aether_warm),
-          ("Aether: Chorus's copies swing as they say, one a side (REQ-aether-23)", check_aether_chorus)]
+          ("Aether: Chorus's copies swing as they say, one a side (REQ-aether-23)", check_aether_chorus),
+          ("Aether: Harmony's voices are the scale's notes above and below (REQ-aether-24)", check_aether_harmony)]

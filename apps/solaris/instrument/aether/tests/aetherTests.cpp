@@ -1,4 +1,4 @@
-// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess, (AE-4) EQ, (AE-5) Compress, (AE-6) Warmth.
+// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess, (AE-4) EQ, (AE-5) Compress, (AE-6) Warmth, (AE-7) Chorus, (AE-8) Harmony.
 #include "MiniTest.h"
 #include "synth_dsp.h"
 #include "device/Device.h"
@@ -227,6 +227,9 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
             p.warm.type = i / 4800 % 3;
             p.warm.oversampling = i / 9600 % 3;
             p.warm.driveDb = i / 4800 % 13;
+            p.harmony.on = i / 4800 % 5 != 2;
+            p.harmony.timingMs = 6.0 * (i / 4800 % 11);
+            for (int k = 0; k < 8; ++k) { p.harmony.voice[(size_t)k].state = (i / 4800 + k) % 3; p.harmony.voice[(size_t)k].interval = (i / 4800 * 5 + 7 * k) % 29 - 14; }
             a.setParams(p);
         }
         Sample l = 0.9 * std::sin(i * 0.05) * (i / 2400 % 2), r = l;
@@ -1216,6 +1219,174 @@ TEST(Aether_chorus_off_adds_nothing_and_joins_without_a_jump)
     CHECK(step < 1.2 * own);
 }
 
+namespace
+{
+    using arstro::aether::Harmony;
+    /** One voice alone, plain: no movement of its own, in the middle, on the beat, nothing cut. */
+    Harmony::Params alone(int interval)
+    {
+        Harmony::Params p;
+        p.on = true; p.send = 1.0; p.humanize = 0.0; p.timingMs = 0.0; p.lowCutHz = 20.0;
+        for (auto &v : p.voice) v = {};
+        p.voice[0] = {Harmony::On, interval, 0.0, 0.0, 0.0};
+        return p;
+    }
+    /** What the voices add to a sung line, left and right. */
+    std::pair<std::vector<double>, std::vector<double>> choir(const Harmony::Params &p, const Tune::Params &t, const std::vector<double> &x, bool full = false, int spare = 0)
+    {
+        Harmony h;
+        h.setParams(p, t, full, spare);
+        std::pair<std::vector<double>, std::vector<double>> y{std::vector<double>(x.size()), std::vector<double>(x.size())};
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            Sample l = 0.0, r = 0.0;
+            h.process(x[i], l, r);
+            y.first[i] = l; y.second[i] = r;
+        }
+        return y;
+    }
+    double levelOf(const std::vector<double> &x, size_t from) { double s = 0.0; for (size_t i = from; i < x.size(); ++i) s += x[i] * x[i]; return std::sqrt(s / (double)(x.size() - from)); }
+}
+
+// REQ-aether-24, (AE-8b): an interval is counted in the scale's own steps
+TEST(Aether_harmony_counts_steps_of_the_scale)
+{
+    const unsigned major = Tune::scaleMask(Tune::Major, nullptr), minor = Tune::scaleMask(Tune::Minor, nullptr), five = Tune::scaleMask(Tune::MajorPentatonic, nullptr);
+    CHECK(Harmony::steps(69, 2, 0, major) == 72 && Harmony::steps(72, 2, 0, major) == 76);   // +3rd in C: A → C (3 semitones), C → E (4)
+    CHECK(Harmony::steps(69, 4, 0, major) == 76 && Harmony::steps(71, 4, 0, major) == 77);   // +5th: A → E, B → F (a diminished one: the scale's)
+    CHECK(Harmony::steps(69, -4, 0, major) == 62 && Harmony::steps(69, 7, 0, major) == 81 && Harmony::steps(69, -14, 0, major) == 45 && Harmony::steps(69, 0, 0, major) == 69);
+    CHECK(Harmony::steps(69, 2, 9, minor) == 72 && Harmony::steps(60, 2, 0, five) == 64);
+    bool custom[12] = {true};
+    const unsigned one = Tune::scaleMask(Tune::Custom, custom); // the key alone: every step an octave, held to two
+    CHECK(Harmony::steps(60, 1, 0, one) == 72 && Harmony::steps(60, 14, 0, one) == 84 && Harmony::steps(60, -14, 0, one) == 36);
+}
+
+// (AE-8c): what is sung IS that note, whatever the singer's own tuning, Tune on or off, in both modes
+TEST(Aether_harmony_sings_its_interval)
+{
+    configure48();
+    Tune::Params t;
+    double worst = 0.0;
+    for (bool full : {false, true})
+        for (bool tune : {true, false})
+        {
+            t.on = tune;
+            for (double f0 : {220.0, 440.0, 523.2511})
+                for (int n : {2, 4, -4, 7, 0})
+                {
+                    const auto y = choir(alone(n), t, sung(f0 * std::pow(2.0, 20.0 / 1200.0), 48000), full).first; // sung 20 cents sharp
+                    const int note = Harmony::steps((int)std::lround(69.0 + 12.0 * std::log2(f0 / 440.0)), n, 0, 0xAB5);
+                    const double off = cents(hz(y, 30000), 440.0 * std::pow(2.0, (note - 69) / 12.0));
+                    if (std::fabs(off) > 2.0) std::printf("    %.0f Hz, %+d steps, %s: %+.1f cents\n", f0, n, full ? "Full" : "Realtime", off);
+                    worst = std::max(worst, std::fabs(off));
+                }
+        }
+    std::printf("    A3, A4 and C5 at five intervals: %.2f cents off at most\n", worst);
+    CHECK(worst < 2.0);
+    auto p = alone(2);
+    p.voice[0].cents = 30.0;
+    CHECK(std::fabs(cents(hz(choir(p, t, sung(440.0, 48000)).first, 30000), 523.2511) - 30.0) < 2.0);
+    // the singer moves to another note: so does the voice, to that note's own third
+    auto x = sung(440.0, 48000);
+    const auto on = sung(523.2511, 48000);
+    x.insert(x.end(), on.begin(), on.end());
+    const auto y = choir(alone(2), t, x).first;
+    CHECK(std::fabs(cents(hz(y, 30000), 523.2511)) < 2.0 && std::fabs(cents(hz(y, 78000), 659.2551)) < 2.0);
+    // humanize keeps that share of the singer's vibrato; without it the note stands still
+    const auto shaky = sung(440.0, 96000, 40.0);
+    p = alone(7);
+    p.voice[0].interval = 0;
+    const double still = wander(choir(p, t, shaky, true, 4800).first, 24000);
+    p.humanize = 1.0;
+    const double moved = wander(choir(p, t, shaky, true, 4800).first, 24000);
+    std::printf("    a vibrato of 80 cents: %.0f left at humanize 0, %.0f at 100 %%\n", still, moved);
+    CHECK(still < 25.0 && moved > 60.0);
+}
+
+// (AE-8e, d, a): level, pan and width; how late each comes in; and in Full, with room in the budget, not late at all
+TEST(Aether_harmony_level_place_and_time)
+{
+    configure48();
+    Tune::Params t;
+    const auto x = sung(440.0, 72000);
+    const double in = levelOf(x, 24000);
+    auto p = alone(0);
+    auto at = [&](double level, double pan, double width) {
+        p.voice[0].levelDb = level; p.voice[0].pan = pan; p.width = width;
+        const auto y = choir(p, t, x);
+        return std::make_pair(db(levelOf(y.first, 24000) / in + 1e-9), db(levelOf(y.second, 24000) / in + 1e-9));
+    };
+    const auto mid = at(0.0, 0.0, 1.0), low = at(-12.0, 0.0, 1.0), left = at(0.0, -1.0, 1.0), none = at(0.0, -1.0, 0.0);
+    std::printf("    in the middle %+.2f dB of the voice; hard left %+.2f / %.0f\n", mid.first, left.first, left.second);
+    CHECK(std::fabs(mid.first) < 0.3 && std::fabs(mid.first - mid.second) < 1e-6 && std::fabs(low.first - mid.first + 12.0) < 0.01);
+    CHECK(std::fabs(left.first - mid.first - 3.0103) < 0.01 && left.second < -100.0 && std::fabs(none.first - mid.first) < 0.01 && std::fabs(none.second - mid.second) < 0.01);
+    // noise (no pitch: each passes it as it is): when it comes out, against when the voice is heard (`spare` after it went in)
+    auto lag = [&](bool full, int spare, double timing) {
+        std::vector<double> b(24000, 0.0);
+        unsigned seed = 7;
+        for (size_t i = 6000; i < b.size(); ++i) { seed = seed * 1664525u + 1013904223u; b[i] = 0.3 * ((double)seed / 2147483648.0 - 1.0); }
+        auto q = alone(0);
+        q.timingMs = timing;
+        const auto y = choir(q, t, b, full, spare).first;
+        int best = 0;
+        double most = -1.0;
+        for (int d = 0; d < 6000; ++d)
+        {
+            double c = 0.0;
+            for (int i = 6000; i < 9000; ++i) c += b[(size_t)i] * y[(size_t)(i + d)];
+            if (c > most) { most = c; best = d; }
+        }
+        return best - spare;
+    };
+    const int rt = lag(false, 0, 0.0), full = lag(true, 3000, 0.0), tight = lag(true, 276, 0.0), spread = lag(false, 0, 40.0);
+    std::printf("    behind the singer: %d samples in Realtime, %d in Full, %d with the budget all but spent; %d with 40 ms of spread\n", rt, full, tight, spread);
+    CHECK(rt == 480 && full == 0 && tight == 960 - 276 && std::abs(spread - 480 - (int)std::lround(1920 * Harmony::lateShare(0))) <= 1);
+}
+
+// off, no send or nobody singing: nothing added, bit for bit; voices added, muted, moved and the whole switched while a
+// note sounds: no click
+TEST(Aether_harmony_off_adds_nothing_and_joins_without_a_click)
+{
+    configure48();
+    Tune::Params t;
+    const auto x = sung(220.0, 144000);
+    for (int how = 0; how < 3; ++how)
+    {
+        auto p = alone(2);
+        if (how == 0) p.on = false;
+        if (how == 1) p.send = 0.0;
+        if (how == 2) p.voice[0].state = Harmony::Muted;
+        const auto y = choir(p, t, x);
+        bool none = true;
+        for (size_t i = 0; i < x.size(); ++i) none = none && y.first[i] == 0.0 && y.second[i] == 0.0;
+        CHECK(none);
+    }
+    auto roughest = [&](bool change) {
+        Harmony h;
+        auto p = alone(2);
+        double a = 0.0, b = 0.0, most = 0.0;
+        for (int i = 0; i < 144000; ++i)
+        {
+            if (i % 12000 == 0)
+            {
+                const int k = change ? i / 12000 : 0;
+                p.on = k != 3; p.voice[1] = {k >= 2 && k != 6 ? Harmony::On : Harmony::Off, 0, -6.0, 0.5, 0.0};
+                p.voice[0].state = k == 8 ? Harmony::Muted : Harmony::On; p.voice[0].pan = k == 5 ? -1.0 : 0.0;
+                p.voice[0].levelDb = k == 7 ? -12.0 : 0.0; p.timingMs = k == 9 ? 40.0 : 0.0;
+                h.setParams(p, t, false, 0);
+            }
+            Sample l = 0.0, r = 0.0;
+            h.process(x[(size_t)i], l, r);
+            if (i > 2000) most = std::max(most, std::fabs(l - 2.0 * a + b)); // a corner, which is what a click is
+            b = a; a = l;
+        }
+        return most;
+    };
+    const double calm = roughest(false), changed = roughest(true);
+    std::printf("    changed while it sings: the sharpest corner %.2f times an undisturbed voice's\n", changed / calm);
+    CHECK(changed < 2.2 * calm);
+}
+
 TEST(Aether_as_a_device)
 {
     configure48();
@@ -1244,6 +1415,12 @@ TEST(Aether_as_a_device)
     const char *chorus[] = {"chorus.on", "chorus.send", "chorus.voices", "chorus.rate", "chorus.depth", "chorus.delay", "chorus.width", "chorus.lowcut"};
     CHECK(t->params.size() >= 79);
     for (int i = 0; i < 8; ++i) CHECK(t->params[(size_t)(71 + i)].name == chorus[i]);
+    const char *harmony[] = {"harmony.on", "harmony.send", "harmony.humanize", "harmony.timing", "harmony.formant", "harmony.formantshift", "harmony.lowcut", "harmony.width"};
+    const char *of[] = {"on", "interval", "level", "pan", "detune"};
+    CHECK(t->params.size() >= 127);
+    for (int i = 0; i < 8; ++i) CHECK(t->params[(size_t)(79 + i)].name == harmony[i]);
+    for (int i = 0; i < 40; ++i) CHECK(t->params[(size_t)(87 + i)].name == "harmony.v" + std::to_string(i / 5 + 1) + "." + of[i % 5]);
+    CHECK(t->params[79].def == 0.0 && t->params[87].def == 1.0 && t->params[92].def == 1.0 && t->params[97].def == 0.0); // off; two voices ready
     CHECK(t->readings.size() >= 9 && t->readings[7].name == "comp.level" && t->readings[8].name == "comp.reduction");
     CHECK(t->readings.size() >= 7 && t->readings[5].name == "deess.level" && t->readings[6].name == "deess.reduction");
     CHECK(t->readings.size() >= 5 && t->readings[2].name == "tune.pitch" && t->readings[3].name == "tune.target" && t->readings[4].name == "tune.confidence");
@@ -1259,6 +1436,8 @@ TEST(Aether_as_a_device)
         d->setParam("comp.threshold", -40.0);
         d->setParam("warm.type", full ? 1.0 : 0.0);
         d->setParam("chorus.voices", full ? 2.0 : 0.0);
+        d->setParam("harmony.on", 1.0);
+        d->setParam("harmony.v3.on", 1.0);
         CHECK(d->latency() == (full ? 5760 : 480));
         std::vector<Sample> L(19200), R(19200);
         for (int i = 0; i < 19200; ++i)

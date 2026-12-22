@@ -40,8 +40,8 @@ States: 📋 to do · 🔨 building · 🧪 built — awaiting the user's check 
 | 4 | **EQ** | ✅ 2026-12-22 | b46e07a | the user: *"continue implement compression Aether"* (nothing said of its sound or of the 120 ms). Full's delay raised 48 → 120 ms for the linear phase (told to the user) |
 | 5 | **Compress** | ✅ 2026-12-22 | 4fbc985 | the user: *"continue implement warmth Aether"* (nothing said of its sound). Amount scales the makeup too (the page: the ratio alone); the live dot and the reduction bar are additions to the page |
 | 6 | **Warmth** | ✅ 2026-12-22 | bdcb68e | the user, told it was Claude's addition and could be skipped, asked for it: it stays; then *"continue implement chorus Aether"* (nothing said of its sound). Full's budget has 5.7 ms left for Output |
-| 7 | **Chorus** (send) | 🧪 2026-12-22 | (the commit "aether: Chorus…") | built and measured; unseen, unheard, no real voice. On at 25 % by default; the pitch bend held under half a semitone (mine); the left-to-right row under the picture is an addition to the page |
-| 8 | **Harmony** (send; up to 8 voices following Tune) | 📋 | | |
+| 7 | **Chorus** (send) | ✅ 2026-12-22 | e48f316 | the user: *"continue implement Harmony Aether"* (nothing said of its sound). On at 25 % by default; the pitch bend held under half a semitone (mine); the left-to-right row under the picture is an addition to the page |
+| 8 | **Harmony** (send; up to 8 voices following Tune) | 🧪 2026-12-22 | (the commit "aether: Harmony…") | built and measured; unseen, unheard, no real voice. Off by default (the page); 10 ms behind the singer in Realtime, with them in Full; follows the sung note with Tune off too; interval a stepper, not a drop-down; `muted` beside on and off |
 | 9 | **Delay** (send) | 📋 | | |
 | 10 | **Reverb** (send) | 📋 | | |
 | 11 | **Output** (gain, limiter, width) — needs a limiter block in the DSP library first | 📋 | | |

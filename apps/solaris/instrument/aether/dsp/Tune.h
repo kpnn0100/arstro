@@ -7,9 +7,9 @@
  *  moves the voice in time.
  */
 #pragma once
+#include "Ear.h"
 #include "Gate.h" // aether::Lag
 #include "effects/Psola.h"
-#include "meter/PitchTracker.h"
 #include <atomic>
 
 namespace arstro
@@ -43,6 +43,8 @@ namespace aether
         static unsigned scaleMask(int scale, const bool *custom);
         /** The scale's note nearest `midi` (fractional), in `key` with `mask`, at reference pitch (midi is already so). */
         static int nearest(double midi, int key, unsigned mask);
+        /** (AE-2b) The same, staying on `held` (−1: none) until another is clearly nearer. */
+        static int aim(double midi, int held, int key, unsigned mask);
 
         Tune();
         void setParams(const Params &p, bool full);
@@ -59,21 +61,20 @@ namespace aether
 
     private:
         void ensureRate();
-        void control(double period, double clarity); // once a tracker's hop
+        void control(); // once a reading
         bool idle() const;                            // nothing to move: the delay alone
         Params mP;
         bool mFull = false;
         Sample mRate = 0.0;
         int mDelay = 480;
-        PitchTracker mShort{512, 256}, mMid{1024, 256}, mLong{2048, 256};
-        PitchTracker *mTracker = &mLong;
+        Ear mEar;
         Psola mL, mR;
         Lag mDryL, mDryR;
         unsigned mMask = 0xAB5; // C major
         // the control's state
-        bool mVoiced = false, mAuto = true;
+        bool mVoiced = false;
         int mTarget = -1;
-        double mSlow = 0.0, mGlide = 0.0, mAge = 0.0, mRead = 0.0, mSlope = 0.0;
+        double mSlow = 0.0, mGlide = 0.0, mAge = 0.0;
         std::atomic<double> mPitch{0.0}, mTargetOut{0.0}, mConfidence{0.0};
     };
 }

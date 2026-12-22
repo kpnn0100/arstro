@@ -3,7 +3,7 @@
  *  (a host stores a parameter by its place — never insert, never reorder). Names `<module>.<control>`; a module's
  *  `on` and `amount` first. The catalog offers it by calling arstro::instrument::aether().
  *
- *  Built so far: the mode, the Gate, Tune, De-ess, EQ, Compress, Warmth and the first send, Chorus.
+ *  Built so far: the mode, the Gate, Tune, De-ess, EQ, Compress, Warmth and two sends, Chorus and Harmony.
  */
 #include "device/Device.h"
 #include "device/DeviceKit.h"
@@ -126,7 +126,28 @@ namespace arstro
                 case 76: p.chorus.delayMs = v; break;
                 case 77: p.chorus.width = v / 100.0; break;
                 case 78: p.chorus.lowCutHz = v; break;
+                case 79: p.harmony.on = v >= 0.5; break;
+                case 80: p.harmony.send = v; break;
+                case 81: p.harmony.humanize = v / 100.0; break;
+                case 82: p.harmony.timingMs = v; break;
+                case 83: p.harmony.keepFormant = v >= 0.5; break;
+                case 84: p.harmony.formantShift = v; break;
+                case 85: p.harmony.lowCutHz = v; break;
+                case 86: p.harmony.width = v / 100.0; break;
                 default:
+                    if (i >= 87 && i < 87 + 5 * aether::Harmony::kVoices) // a voice's five
+                    {
+                        aether::Harmony::Voice &h = p.harmony.voice[(size_t)((i - 87) / 5)];
+                        switch ((i - 87) % 5)
+                        {
+                        case 0: h.state = (int)std::lround(v); break;
+                        case 1: h.interval = (int)std::lround(v); break;
+                        case 2: h.levelDb = v; break;
+                        case 3: h.pan = v / 100.0; break;
+                        default: h.cents = v; break;
+                        }
+                        break;
+                    }
                     if (i >= 13 && i <= 23) { p.tune.note[i - 12] = v >= 0.5; break; } // the custom scale's notes 1 … 11
                     return;
                 }
@@ -146,7 +167,7 @@ namespace arstro
             DeviceType t;
             t.name = "aether"; t.label = "Aether"; t.kind = DeviceKind::Effect;
             t.summary = "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead "
-                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, and Chorus, a doubled, wider voice added beside it.";
+                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, Chorus, a doubled, wider voice added beside it, and Harmony, up to eight voices at intervals of Tune's key and scale.";
             t.params = {choice("mode", "Mode", {"realtime", "full"}, 0),
                         // the Gate (REQ-aether-15)
                         choice("gate.on", "On", {"off", "on"}, 1),               num("gate.amount", "Amount", "", 0, 1, 0.6),
@@ -200,7 +221,24 @@ namespace arstro
                                   num("chorus.depth", "Depth", "%", 0, 100, 35), num("chorus.delay", "Delay time", "ms", 5, 40, 14),
                                   num("chorus.width", "Width", "%", 0, 100, 100), num("chorus.lowcut", "Low cut", "Hz", 20, 800, 200, true)})
                 t.params.push_back(p);
-            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}, {"comp", "Compress"}, {"warm", "Warmth"}, {"chorus", "Chorus"}};
+            // Harmony, a send (REQ-aether-24) — 79 … 126: its own eight, then five for each of eight voices
+            for (const auto &p : {choice("harmony.on", "On", {"off", "on"}, 0), num("harmony.send", "Send", "", 0, 1, 0.5),
+                                  num("harmony.humanize", "Humanize", "%", 0, 100, 30), num("harmony.timing", "Timing spread", "ms", 0, 60, 12),
+                                  choice("harmony.formant", "Keep formant", {"off", "keep"}, 1), num("harmony.formantshift", "Formant shift", "st", -12, 12, 0),
+                                  num("harmony.lowcut", "Low cut", "Hz", 20, 800, 160, true), num("harmony.width", "Width", "%", 0, 100, 100)})
+                t.params.push_back(p);
+            const auto usual = aether::Harmony::usual();
+            for (int i = 0; i < aether::Harmony::kVoices; ++i)
+            {
+                const auto &h = usual[(size_t)i];
+                const std::string at = "harmony.v" + std::to_string(i + 1) + ".", is = "Voice " + std::to_string(i + 1);
+                t.params.push_back(choice(at + "on", is, {"off", "on", "muted"}, h.state));
+                t.params.push_back(num(at + "interval", is + " interval", "steps", -14, 14, h.interval, false, true)); // of the scale: 2 = a 3rd
+                t.params.push_back(num(at + "level", is + " level", "dB", -24, 6, h.levelDb));
+                t.params.push_back(num(at + "pan", is + " pan", "", -100, 100, 100.0 * h.pan));
+                t.params.push_back(num(at + "detune", is + " detune", "ct", -50, 50, h.cents));
+            }
+            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}, {"comp", "Compress"}, {"warm", "Warmth"}, {"chorus", "Chorus"}, {"harmony", "Harmony"}};
             t.readings = {{"gate.level", "Gate level", "dB"}, {"gate.gain", "Gate gain", "dB"},
                           {"tune.pitch", "Sung note", "MIDI"}, {"tune.target", "Aimed note", "MIDI"}, {"tune.confidence", "Pitch confidence", ""},
                           {"deess.level", "Sibilance level", "dB"}, {"deess.reduction", "Sibilance reduction", "dB"},

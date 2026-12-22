@@ -28,7 +28,7 @@ namespace solaris_ui
 
         const char *const kLabels[AetherEditor::kModules] = {N_("Gate"), N_("Tune"), N_("De-ess"), N_("EQ"), N_("Compress"), N_("Warmth"),
                                                               N_("Chorus"), N_("Harmony"), N_("Delay"), N_("Reverb"), N_("Output")};
-        const bool kBuilt[AetherEditor::kModules] = {true, true, true, true, true, true, true, false, false, false, false};
+        const bool kBuilt[AetherEditor::kModules] = {true, true, true, true, true, true, true, true, false, false, false};
         const bool kSend[AetherEditor::kModules] = {false, false, false, false, false, false, true, true, true, true, false};
         const char *const kAll[] = {"mode", "gate.on", "gate.amount", "gate.threshold", "gate.range", "gate.attack", "gate.hold", "gate.release", "gate.lookahead",
                                     "tune.on", "tune.amount", "tune.speed", "tune.humanize", "tune.vibrato", "tune.transpose", "tune.fine", "tune.reference", "tune.formantshift",
@@ -36,10 +36,21 @@ namespace solaris_ui
                                     "eq.on", "eq.amount", "eq.lowcut", "eq.body", "eq.bodygain", "eq.presence", "eq.presencegain", "eq.air", "eq.airgain",
                                     "comp.on", "comp.amount", "comp.threshold", "comp.ratio", "comp.attack", "comp.release", "comp.knee", "comp.makeup", "comp.mix", "comp.lookahead",
                                     "warm.on", "warm.amount", "warm.drive", "warm.tone", "warm.mix",
-                                    "chorus.on", "chorus.send", "chorus.rate", "chorus.depth", "chorus.delay", "chorus.width", "chorus.lowcut"};
-        const char *const kOn[AetherEditor::kModules] = {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "warm.on", "chorus.on", "", "", "", ""};
-        const char *const kAmount[AetherEditor::kModules] = {"gate.amount", "tune.amount", "deess.amount", "eq.amount", "comp.amount", "warm.amount", "chorus.send", "", "", "", ""};
-        const char *const kAbout[AetherEditor::kModules] = {N_("Closes the microphone between phrases"), N_("Pulls each note onto the scale"), N_("Turns \"s\" and \"sh\" down while they last"), N_("Low cut, body, presence and air"), N_("Evens loud and quiet"), N_("A soft saturation: colour, not loudness"), N_("A doubled, wider voice"), "", "", "", ""};
+                                    "chorus.on", "chorus.send", "chorus.rate", "chorus.depth", "chorus.delay", "chorus.width", "chorus.lowcut",
+                                    "harmony.on", "harmony.send", "harmony.humanize", "harmony.timing", "harmony.formantshift", "harmony.lowcut", "harmony.width"};
+        const char *const kOn[AetherEditor::kModules] = {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "warm.on", "chorus.on", "harmony.on", "", "", ""};
+        const char *const kAmount[AetherEditor::kModules] = {"gate.amount", "tune.amount", "deess.amount", "eq.amount", "comp.amount", "warm.amount", "chorus.send", "harmony.send", "", "", ""};
+        const char *const kAbout[AetherEditor::kModules] = {N_("Closes the microphone between phrases"), N_("Pulls each note onto the scale"), N_("Turns \"s\" and \"sh\" down while they last"), N_("Low cut, body, presence and air"), N_("Evens loud and quiet"), N_("A soft saturation: colour, not loudness"), N_("A doubled, wider voice"), N_("Voices you add, at any interval"), "", "", ""};
+        // an interval in steps of the scale, by its size: 0 the same note again, 7 an octave, 14 two
+        const char *const kIntervals[15] = {N_("double"), N_("2nd"), N_("3rd"), N_("4th"), N_("5th"), N_("6th"), N_("7th"), N_("octave"),
+                                            N_("9th"), N_("10th"), N_("11th"), N_("12th"), N_("13th"), N_("14th"), N_("2 octaves")};
+        constexpr int kPlaces = arstro::aether::Harmony::kVoices;
+        std::string voiceParam(int voice, const char *what) { return "harmony.v" + std::to_string(voice + 1) + "." + what; }
+        std::string intervalText(int steps, const char *gap)
+        {
+            const std::string word = tr(kIntervals[std::min(14, std::abs(steps))]);
+            return steps == 0 ? word : std::string(steps > 0 ? "+" : "\xE2\x88\x92") + gap + word;
+        }
         const char *const kNotes[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         const unsigned kScaleMasks[10] = {0xAB5, 0x5AD, 0x9AD, 0x6AD, 0x6B5, 0x295, 0x4A9, 0x4E9, 0xFFF, 0x001}; // dsp/Tune.cpp's (AE-2b)
 
@@ -65,19 +76,21 @@ namespace solaris_ui
         {
             char s[32];
             const char *sign = v < -0.004 ? "\xE2\x88\x92" : v > 0.004 ? "+" : "";
-            if (p == "gate.amount" || p == "tune.amount" || p == "deess.amount" || p == "eq.amount" || p == "comp.amount" || p == "warm.amount" || p == "chorus.send") std::snprintf(s, sizeof s, "%.0f %%", v * 100.0);
-            else if (p == "tune.humanize" || p == "tune.vibrato" || p == "comp.mix" || p == "warm.mix" || p == "warm.tone" || p == "chorus.depth" || p == "chorus.width") std::snprintf(s, sizeof s, "%.0f %%", v);
+            if (p == "gate.amount" || p == "tune.amount" || p == "deess.amount" || p == "eq.amount" || p == "comp.amount" || p == "warm.amount" || p == "chorus.send" || p == "harmony.send") std::snprintf(s, sizeof s, "%.0f %%", v * 100.0);
+            else if (p == "tune.humanize" || p == "tune.vibrato" || p == "comp.mix" || p == "warm.mix" || p == "warm.tone" || p == "chorus.depth" || p == "chorus.width" || p == "harmony.humanize" || p == "harmony.width") std::snprintf(s, sizeof s, "%.0f %%", v);
             else if (p == "deess.frequency") std::snprintf(s, sizeof s, "%.1f kHz", v / 1000.0);
-            else if (p == "eq.lowcut" || p == "eq.body" || p == "eq.presence" || p == "eq.air" || p == "chorus.lowcut") std::snprintf(s, sizeof s, v < 1000.0 ? "%.0f Hz" : "%.1f kHz", v < 1000.0 ? v : v / 1000.0);
+            else if (p == "eq.lowcut" || p == "eq.body" || p == "eq.presence" || p == "eq.air" || p == "chorus.lowcut" || p == "harmony.lowcut") std::snprintf(s, sizeof s, v < 1000.0 ? "%.0f Hz" : "%.1f kHz", v < 1000.0 ? v : v / 1000.0);
             else if (p == "chorus.rate") std::snprintf(s, sizeof s, "%.2f Hz", v);
             else if (p == "comp.ratio") std::snprintf(s, sizeof s, v < 9.95 ? "%.1f:1" : "%.0f:1", v);
             else if (p == "deess.range" || p == "comp.knee" || p == "warm.drive") std::snprintf(s, sizeof s, "%.1f dB", v);
             else if (p == "tune.transpose") std::snprintf(s, sizeof s, "%s%.0f st", sign, std::fabs(v));
-            else if (p == "tune.formantshift") std::snprintf(s, sizeof s, "%s%.1f st", sign, std::fabs(v));
-            else if (p == "tune.fine") std::snprintf(s, sizeof s, "%s%.0f ct", sign, std::fabs(v));
+            else if (p == "tune.formantshift" || p == "harmony.formantshift") std::snprintf(s, sizeof s, "%s%.1f st", sign, std::fabs(v));
+            else if (p == "tune.fine" || (p.size() > 7 && p.compare(p.size() - 7, 7, ".detune") == 0)) std::snprintf(s, sizeof s, "%s%.0f ct", sign, std::fabs(v));
             else if (p == "tune.reference") std::snprintf(s, sizeof s, "%.1f Hz", v);
-            else if (p == "gate.attack" || p == "gate.hold" || p == "gate.release" || p == "gate.lookahead" || p == "tune.speed" || p == "deess.lookahead" || p == "comp.attack" || p == "comp.release" || p == "comp.lookahead" || p == "chorus.delay")
+            else if (p == "gate.attack" || p == "gate.hold" || p == "gate.release" || p == "gate.lookahead" || p == "tune.speed" || p == "deess.lookahead" || p == "comp.attack" || p == "comp.release" || p == "comp.lookahead" || p == "chorus.delay" || p == "harmony.timing")
                 std::snprintf(s, sizeof s, v < 10.0 ? "%.1f ms" : "%.0f ms", v);
+            else if (p.size() > 4 && p.compare(p.size() - 4, 4, ".pan") == 0)
+                std::snprintf(s, sizeof s, std::fabs(v) < 0.5 ? "C" : v < 0.0 ? "L %.0f" : "R %.0f", std::fabs(v));
             else std::snprintf(s, sizeof s, "%s%.1f dB", v < -0.04 ? "\xE2\x88\x92" : v > 0.04 ? "+" : "", std::fabs(v));
             return s;
         }
@@ -141,6 +154,10 @@ namespace solaris_ui
         width.set(kWidth);
         height.set(kHeight);
         for (const char *p : kAll) mShown[p];
+        for (int i = 0; i < kPlaces; ++i)
+            for (const char *what : {"interval", "level", "pan", "detune"}) mShown[voiceParam(i, what)];
+        mRowGoal.fill(-1);
+        mSingsGoal.fill(-1);
         mOnGoal.fill(-1);
         layout();
     }
@@ -181,11 +198,12 @@ namespace solaris_ui
     Rect AetherEditor::modeRect(int which) const { return Rect{96.0 + which * 78.0, 7.0, 76.0, 20.0}; }
     Rect AetherEditor::tileRect(int m) const { return Rect{kPad + m * (kTileW + kTileGap), kBarH + 8.0, kTileW, kTileH}; }
     Rect AetherEditor::powerRect() const { return Rect{118.0, kBarH + kTilesH + 9.0, 32.0, 18.0}; }
-    Rect AetherEditor::pictureRect() const { return Rect{kPad + 12.0, kBodyY + 4.0 + 12.0, kPictureW - 24.0, 250.0 - 12.0 - 24.0}; }
+    Rect AetherEditor::pictureRect() const { return Rect{kPad + 12.0, kBodyY + 4.0 + 12.0, kPictureW - 24.0, mSelected == Harmony ? 62.0 : 250.0 - 12.0 - 24.0}; }
     Rect AetherEditor::controlRect(const std::string &param) const
     {
         for (const Hit &h : mHits)
-            if (h.param == param && (h.kind == Kind::Knob || h.kind == Kind::Slider || h.kind == Kind::Fader || h.kind == Kind::Stepper || h.kind == Kind::Switch)) return h.rect;
+            if (h.param == param && (h.kind == Kind::Knob || h.kind == Kind::Slider || h.kind == Kind::Fader || h.kind == Kind::Stepper || h.kind == Kind::Switch ||
+                                    h.kind == Kind::Dot || h.kind == Kind::Interval || h.kind == Kind::Mini || h.kind == Kind::Number)) return h.rect;
         return Rect{0, 0, 0, 0};
     }
     Rect AetherEditor::segRect(const std::string &param, int choice) const
@@ -205,6 +223,83 @@ namespace solaris_ui
         for (size_t i = 0; i < mHits.size() && i < mLit.size(); ++i)
             if (mHits[i].param == param && mHits[i].index == index && (mHits[i].kind == Kind::Seg || mHits[i].kind == Kind::Chip || mHits[i].kind == Kind::Switch))
                 return mLit[i].value();
+        return 0.0;
+    }
+    // ── Harmony's list: eight places, two abreast (REQ-aether-24) ──
+    Rect AetherEditor::placeRect(int i) const
+    {
+        const double x0 = kPad + kPictureW + kGroupGap + 8.0, x1 = kWidth - kPad - kFaderW - kGroupGap - 8.0, y0 = kBodyY + 4.0 + 26.0;
+        const double w = std::floor((x1 - x0 - 8.0) / 2.0), h = 46.0;
+        return Rect{x0 + (i % 2) * (w + 8.0), y0 + (i / 2) * (h + 6.0), w, h};
+    }
+    Rect AetherEditor::voicePart(int i, Kind part, int which) const
+    {
+        const Rect r = placeRect(i);
+        const double cy = r.y + 0.5 * r.h;
+        switch (part)
+        {
+        case Kind::Dot: return Rect{r.x + 3.0, cy - 13.0, 22.0, 26.0};
+        case Kind::Interval: return Rect{r.x + 27.0, cy - 13.0, 94.0, 26.0};
+        case Kind::Mini: return Rect{r.x + 127.0 + which * 55.0, cy - 17.0, 49.0, 34.0};
+        case Kind::Number: return Rect{r.x + 231.0, cy - 13.0, 32.0, 26.0};
+        case Kind::Remove: return Rect{r.right() - 19.0, cy - 13.0, 18.0, 26.0};
+        default: return r;
+        }
+    }
+    Rect AetherEditor::removeRect(int i) const { return (voices() >> i) & 1 ? voicePart(i, Kind::Remove) : Rect{0, 0, 0, 0}; }
+    int AetherEditor::voices() const
+    {
+        int taken = 0;
+        for (int i = 0; i < kPlaces; ++i)
+            if (mAccess.value(voiceParam(i, "on")) >= 0.5) taken |= 1 << i;
+        return taken;
+    }
+    void AetherEditor::addVoice()
+    {
+        // the first free place takes the first interval of the usual ones nobody sings yet — and Harmony is on: one edit
+        const int taken = voices();
+        int at = 0, count = 0;
+        while (at < kPlaces && (taken >> at) & 1) ++at;
+        if (at == kPlaces) return;
+        int interval = 2;
+        for (int n : {2, 4, -3, 7, -7, -5, 5, 9})
+        {
+            bool sung = false;
+            for (int i = 0; i < kPlaces; ++i)
+                if ((taken >> i) & 1) sung = sung || (int)std::lround(mAccess.value(voiceParam(i, "interval"))) == n;
+            if (!sung) { interval = n; break; }
+        }
+        for (int i = 0; i < kPlaces; ++i) count += (taken >> i) & 1;
+        std::vector<std::pair<std::string, double>> v;
+        if (mAccess.value("harmony.on") < 0.5) v.emplace_back("harmony.on", 1.0);
+        v.insert(v.end(), {{voiceParam(at, "on"), 1.0}, {voiceParam(at, "interval"), (double)interval}, {voiceParam(at, "level"), -8.0},
+                           {voiceParam(at, "pan"), count % 2 ? 45.0 : -45.0}, {voiceParam(at, "detune"), 0.0}});
+        mAccess.set(v);
+    }
+    void AetherEditor::removeVoice(int voice)
+    {
+        // the later ones move up a place, the last taken falls free: one edit, only what differs
+        const int taken = voices();
+        std::vector<std::pair<std::string, double>> v;
+        int to = voice;
+        for (int i = voice + 1; i < kPlaces; ++i)
+        {
+            if (!((taken >> i) & 1)) continue;
+            for (const char *what : {"on", "interval", "level", "pan", "detune"})
+            {
+                const double have = mAccess.value(voiceParam(to, what)), want = mAccess.value(voiceParam(i, what));
+                if (have != want) v.emplace_back(voiceParam(to, what), want);
+            }
+            to = i;
+        }
+        v.emplace_back(voiceParam(to, "on"), 0.0);
+        mAccess.set(v);
+    }
+    double AetherEditor::hoverOf(Kind kind, const std::string &param, int index) const
+    {
+        for (size_t i = (size_t)mFirstControl; i < mHits.size(); ++i)
+            if (mHits[i].kind == kind && mHits[i].param == param && mHits[i].index == index)
+                return std::max(mHover.amount((int)i), mHeld == (int)i ? 1.0 : 0.0);
         return 0.0;
     }
     unsigned AetherEditor::scaleMask() const
@@ -382,6 +477,30 @@ namespace solaris_ui
             mHits.push_back(Hit{Kind::Slider, Rect{g2.x + 14.0, g2.y + 182.0, g2.w - 28.0, 46.0}, "chorus.width", 0, 0, N_("Width"), false});
             mHits.push_back(Hit{Kind::Fader, gf, "chorus.send", 0, 0, N_("Send"), false});
         }
+        else if (mSelected == Harmony)
+        {
+            // LAY.harmony: what all the voices share, small, under the picture; the voices themselves the most room; its Send
+            const Rect g1{kPad, y + 94.0, kPictureW, h - 94.0}, g2{x0, y, kWidth - kPad - kFaderW - kGroupGap - x0, h}, gf{kWidth - kPad - kFaderW, y, kFaderW, h};
+            mGroups = {{"", g1}, {N_("Voices"), g2}, {"", gf}};
+            const char *const knobs[4] = {"harmony.humanize", "harmony.timing", "harmony.formantshift", "harmony.lowcut"};
+            const char *const names[4] = {N_("Humanize"), N_("Timing"), N_("Formant"), N_("Low cut")};
+            const double kw = (g1.w - 8.0) / 4.0;
+            for (int i = 0; i < 4; ++i) mHits.push_back(Hit{Kind::Knob, Rect{g1.x + 4.0 + i * kw, g1.y + 2.0, kw, 72.0}, knobs[i], 0, 0, names[i], false});
+            mHits.push_back(Hit{Kind::Slider, Rect{g1.x + 12.0, g1.y + 74.0, g1.w - 24.0, 40.0}, "harmony.width", 0, 0, N_("Width"), false});
+            mHits.push_back(Hit{Kind::Switch, Rect{g1.x + 12.0, g1.y + 115.0, g1.w - 24.0, 26.0}, "harmony.formant", 0, 0, N_("Keep formant"), false});
+            mListed = voices();
+            for (int i = 0; i < kPlaces; ++i)
+            {
+                if (!((mListed >> i) & 1)) { mHits.push_back(Hit{Kind::Add, placeRect(i), std::string(), i, 0, "", false}); continue; }
+                mHits.push_back(Hit{Kind::Dot, voicePart(i, Kind::Dot), voiceParam(i, "on"), i, 0, "", false});
+                mHits.push_back(Hit{Kind::Interval, voicePart(i, Kind::Interval), voiceParam(i, "interval"), i, 0, "", false});
+                mHits.push_back(Hit{Kind::Mini, voicePart(i, Kind::Mini, 0), voiceParam(i, "level"), i, 0, "", false});
+                mHits.push_back(Hit{Kind::Mini, voicePart(i, Kind::Mini, 1), voiceParam(i, "pan"), i, 0, "", false});
+                mHits.push_back(Hit{Kind::Number, voicePart(i, Kind::Number), voiceParam(i, "detune"), i, 0, "", false});
+                mHits.push_back(Hit{Kind::Remove, voicePart(i, Kind::Remove), std::string(), i, 0, "", false});
+            }
+            mHits.push_back(Hit{Kind::Fader, gf, "harmony.send", 0, 0, N_("Send"), false});
+        }
         mLit.assign(mHits.size(), AnimatedProperty{0.0});
         mLitGoal.assign(mHits.size(), 0);
         for (size_t i = 0; i < mHits.size(); ++i) { mLitGoal[i] = litGoal(mHits[i]); mLit[i].set(mLitGoal[i]); }
@@ -443,6 +562,18 @@ namespace solaris_ui
             }
             mOn[(size_t)m].update(nowMs);
         }
+        for (int i = 0; i < kPlaces; ++i)
+        {
+            const int state = (int)std::lround(mAccess.value(voiceParam(i, "on")));
+            auto toward = [&](AnimatedProperty &p, int &goal, int want) {
+                if (goal != want) { if (!mPlaced) p.set(want); else p.animateTo(want, motion::kSlideMs, Easing::EaseOutCubic, nowMs); goal = want; }
+                p.update(nowMs);
+            };
+            toward(mRow[(size_t)i], mRowGoal[(size_t)i], state != 0 ? 1 : 0);
+            if (state != 0) toward(mSings[(size_t)i], mSingsGoal[(size_t)i], state == 1 ? 1 : 0);
+            else mSings[(size_t)i].update(nowMs); // a row leaving keeps its look while it fades
+        }
+        if (mSelected == Harmony && voices() != mListed) { mHeld = -1; layout(); } // a voice came or went
         for (size_t i = (size_t)mFirstControl; i < mHits.size(); ++i)
         {
             const int goal = litGoal(mHits[i]);
@@ -533,7 +664,8 @@ namespace solaris_ui
             if (h >= 0)
             {
                 const Hit &hit = mHits[(size_t)h];
-                const bool drags = hit.kind == Kind::Knob || hit.kind == Kind::Slider || hit.kind == Kind::Fader;
+                const bool drags = hit.kind == Kind::Knob || hit.kind == Kind::Slider || hit.kind == Kind::Fader ||
+                                   hit.kind == Kind::Interval || hit.kind == Kind::Mini || hit.kind == Kind::Number;
                 if (drags && !locked(hit)) { mHeld = h; mPressNorm = norm(hit.param, live(hit.param)); }
             }
             mLast = local;
@@ -546,7 +678,8 @@ namespace solaris_ui
             const Hit &hit = mHits[(size_t)mHeld];
             const double fine = g.shift ? 0.2 : 1.0, dx = local.x - mLast.x, dy = local.y - mLast.y;
             mLast = local;
-            const double step = hit.kind == Kind::Knob ? (dx - dy) / kTurnPx : hit.kind == Kind::Slider ? dx / sliderTrack(hit.rect).w : -dy / faderTrack(hit.rect).h;
+            const double step = hit.kind == Kind::Knob ? (dx - dy) / kTurnPx : hit.kind == Kind::Interval || hit.kind == Kind::Number ? (dx - dy) / kTurnPx
+                                : hit.kind == Kind::Mini ? dx / hit.rect.w : hit.kind == Kind::Slider ? dx / sliderTrack(hit.rect).w : -dy / faderTrack(hit.rect).h;
             mPressNorm = std::clamp(mPressNorm + fine * step, 0.0, 1.0);
             const double v = denorm(hit.param, mPressNorm);
             if (v != live(hit.param)) { mHand[hit.param] = v; mQueue[hit.param] = v; }
@@ -582,6 +715,16 @@ namespace solaris_ui
             case Kind::Seg:
                 if ((int)std::lround(mAccess.value(hit.param)) != hit.index) mAccess.set({{hit.param, (double)hit.index}});
                 break;
+            case Kind::Dot: mAccess.set({{hit.param, mAccess.value(hit.param) >= 1.5 ? 1.0 : 2.0}}); break; // sings, or muted: it stays in the list
+            case Kind::Remove: removeVoice(hit.index); break;
+            case Kind::Add: addVoice(); break;
+            case Kind::Interval:
+            {
+                // a step of the scale down or up; it stops at two octaves
+                const double cur = std::round(mAccess.value(hit.param)), next = std::clamp(cur + (local.x < hit.rect.x + 0.5 * hit.rect.w ? -1.0 : 1.0), -14.0, 14.0);
+                if (next != cur) mAccess.set({{hit.param, next}});
+                break;
+            }
             case Kind::Stepper:
                 if (const ParamSpec *sp = spec(hit.param))
                 {
@@ -856,6 +999,82 @@ namespace solaris_ui
             drawCircle(t, x0 + 6.0 + 0.5 * (arstro::aether::Chorus::place(p, v) + 1.0) * (w - 12.0), yy, 4.5, Paint::filled(aether::a(hue, (0.95 - 0.1 * v) * alpha)));
     }
 
+    void AetherEditor::paintHarmonyPicture(IRenderTarget &t, const Rect &r, double alpha) const
+    {
+        // the voice in white; each other as far above or below as it sings, where it stands, as bright as it is loud
+        const Color hue = aether::hue(Harmony);
+        const double mid = r.y + 0.5 * r.h, cx = r.x + 0.5 * r.w, wide = 0.01 * live("harmony.width");
+        double far = 4.0;
+        for (int i = 0; i < kPlaces; ++i) far = std::max(far, mRow[(size_t)i].value() * (std::fabs(live(voiceParam(i, "interval"))) + 1.0));
+        const double step = std::min(r.h / 16.0, (0.5 * r.h - 2.0) / far);
+        for (int i = 0; i < kPlaces; ++i)
+        {
+            const double in = mRow[(size_t)i].value() * (0.2 + 0.8 * mSings[(size_t)i].value());
+            if (mRow[(size_t)i].value() < 0.001) continue;
+            const double loud = std::clamp((live(voiceParam(i, "level")) + 24.0) / 30.0, 0.0, 1.0), tall = 1.5 + 1.5 * loud;
+            const double x = cx + 0.0025 * live(voiceParam(i, "pan")) * wide * r.w, y = mid - live(voiceParam(i, "interval")) * step;
+            drawRoundedRect(t, Rect{x - 0.22 * r.w, y - 0.5 * tall, 0.44 * r.w, tall}, radius::pill(), Paint::filled(aether::a(hue, (0.35 + 0.65 * loud) * in * alpha)));
+        }
+        drawRoundedRect(t, Rect{r.x + 0.15 * r.w, mid - 1.0, 0.7 * r.w, 2.0}, radius::pill(), Paint::filled(aether::a(aether::thumb(), alpha)));
+    }
+
+    void AetherEditor::paintVoice(IRenderTarget &t, int i, double alpha) const
+    {
+        const Rect r = placeRect(i);
+        const Color hue = aether::hue(Harmony);
+        const double row = mRow[(size_t)i].value(), sing = mSings[(size_t)i].value();
+        if (row < 0.999)
+        {
+            const double a = (1.0 - row) * alpha, hv = hoverOf(Kind::Add, std::string(), i);
+            drawRoundedRect(t, Rect{r.x + 0.5, r.y + 0.5, r.w - 1.0, r.h - 1.0}, radius::control(), Paint::stroked(aether::a(lerpColor(aether::track(), hue, 0.6 * hv), a), 1.0));
+            if (hv > 0.001) drawRoundedRect(t, r, radius::control(), Paint::filled(aether::a(hue, 0.08 * hv * a)));
+            centred(t, tr(N_("+ Add voice")), r.x + 0.5 * r.w, r.y + 0.5 * r.h, 11.0, font::sans(), fade(lerpColor(palette::mutedForeground(), hue, hv), a));
+        }
+        if (row < 0.001) return;
+        const double a = row * alpha, b = a * (0.45 + 0.55 * sing); // a muted voice's row is dim
+        drawRoundedRect(t, r, radius::control(), Paint::filled(aether::a(hue, 0.08 * a)));
+        drawRoundedRect(t, Rect{r.x, r.y, 2.0, r.h}, 0.0, Paint::filled(aether::a(hue, b)));
+        {
+            const Rect d = voicePart(i, Kind::Dot);
+            const double hv = hoverOf(Kind::Dot, voiceParam(i, "on"), i), cx = d.x + 0.5 * d.w, cy = d.y + 0.5 * d.h;
+            if (hv > 0.001) drawCircle(t, cx, cy, 9.0, Paint::filled(palette::whiteAlpha(0.10 * hv * a)));
+            drawCircle(t, cx, cy, 5.0, Paint::filled(lerpColor(palette::whiteAlpha(0.2 * a), aether::a(hue, a), sing)));
+        }
+        {
+            const Rect d = voicePart(i, Kind::Interval);
+            const std::string p = voiceParam(i, "interval");
+            const auto hand = mHand.find(p);
+            const int steps = (int)std::lround(hand != mHand.end() ? hand->second : mAccess.value(p));
+            drawRoundedRect(t, d, radius::control(), Paint::filled(aether::a(hue, (0.14 + 0.06 * hoverOf(Kind::Interval, p, i)) * a)));
+            triangle(t, d.x + 9.0, d.y + 0.5 * d.h, 3.5, true, aether::a(hue, b));
+            triangle(t, d.right() - 9.0, d.y + 0.5 * d.h, 3.5, false, aether::a(hue, b));
+            centred(t, textfit::ellipsize(t, intervalText(steps, " "), d.w - 30.0, 11.5, font::sansSemiBold()), d.x + 0.5 * d.w, d.y + 0.5 * d.h, 11.5, font::sansSemiBold(), fade(palette::foreground(), b));
+        }
+        for (int k = 0; k < 2; ++k)
+        {
+            const Rect d = voicePart(i, Kind::Mini, k);
+            const std::string p = voiceParam(i, k == 0 ? "level" : "pan");
+            const double n = norm(p, live(p)), from = k == 0 ? 0.0 : 0.5, hv = hoverOf(Kind::Mini, p, i), ty = d.bottom() - 9.0;
+            centred(t, valueText(p, live(p)), d.x + 0.5 * d.w, d.y + 9.0, 9.5, font::mono(), fade(palette::foreground(), b));
+            drawRoundedRect(t, Rect{d.x, ty - 2.0, d.w, 4.0}, radius::pill(), Paint::filled(palette::whiteAlpha(0.13 * a))); // the plain track is lost on the row's tint
+            const double xa = d.x + std::min(n, from) * d.w, xb = d.x + std::max(n, from) * d.w, tx = d.x + 4.5 + n * (d.w - 9.0);
+            if (xb - xa > 0.5) drawRoundedRect(t, Rect{xa, ty - 2.0, xb - xa, 4.0}, radius::pill(), Paint::filled(aether::a(hue, b)));
+            if (hv > 0.001) drawCircle(t, tx, ty, 8.5, Paint::filled(palette::whiteAlpha(0.10 * hv * a)));
+            drawCircle(t, tx, ty, 4.5, Paint::filled(aether::a(aether::thumb(), b)));
+        }
+        {
+            const Rect d = voicePart(i, Kind::Number);
+            const std::string p = voiceParam(i, "detune");
+            const double hv = hoverOf(Kind::Number, p, i);
+            if (hv > 0.001) drawRoundedRect(t, d, radius::control(), Paint::filled(palette::whiteAlpha(0.08 * hv * a)));
+            centred(t, valueText(p, live(p)), d.x + 0.5 * d.w, d.y + 0.5 * d.h, 9.5, font::mono(), fade(palette::foreground(), b));
+        }
+        {
+            const Rect d = voicePart(i, Kind::Remove);
+            centred(t, "\xC3\x97", d.x + 0.5 * d.w, d.y + 0.5 * d.h, 13.0, font::sans(), fade(lerpColor(palette::mutedForeground(), palette::foreground(), hoverOf(Kind::Remove, std::string(), i)), a));
+        }
+    }
+
     double AetherEditor::compCurveDb(double x) const
     {
         arstro::aether::Compress::Params p;
@@ -1024,6 +1243,16 @@ namespace solaris_ui
                 const ParamSpec *vs = spec("chorus.voices");
                 readout = (vs ? vs->choices[(size_t)std::clamp((int)std::lround(mAccess.value("chorus.voices")), 0, 2)] : std::string());
             }
+            else if (m == Harmony)
+            {
+                paintHarmonyPicture(t, pic, 0.35 + 0.65 * on);
+                int sing = 0;
+                for (int i = 0; i < kPlaces; ++i)
+                    if (std::lround(mAccess.value(voiceParam(i, "on"))) == 1 && ++sing)
+                        readout += (readout.empty() ? "" : " ") + intervalText((int)std::lround(mAccess.value(voiceParam(i, "interval"))), "");
+                if (sing == 0) readout = tr(N_("no voice"));
+                else if (t.measureText(readout, 10.0, font::mono()) > r.w - 14.0) readout = fillIn(tr(N_("{1} voices")), std::to_string(sing)); // what fits the tile
+            }
             else { paintDeEssPicture(t, pic, 0.35 + 0.65 * on, false); readout = valueText("deess.frequency", live("deess.frequency")); }
             text(t, textfit::ellipsize(t, readout, r.w - 14.0, 10.0, font::mono()), r.x + 8.0, r.y + 70.0, 10.0, font::mono(), palette::foreground());
             const Rect bar{r.x + 8.0, r.y + 83.0, r.w - 16.0, 3.0};
@@ -1048,19 +1277,30 @@ namespace solaris_ui
         }
         // ── its picture ──
         const double dim = (0.4 + 0.6 * on) * in;
-        drawRoundedRect(t, Rect{kPad, kBodyY + 4.0, kPictureW, 250.0 - 12.0}, radius::control(), Paint::filled(aether::well()));
+        drawRoundedRect(t, Rect{kPad, kBodyY + 4.0, kPictureW, pictureRect().h + 24.0}, radius::control(), Paint::filled(aether::well()));
         if (mSelected == Gate) paintGatePicture(t, pictureRect(), kHistory - 1, dim);
         else if (mSelected == Tune) paintTunePicture(t, pictureRect(), kHistory, dim, true);
         else if (mSelected == Eq) paintEqPicture(t, pictureRect(), dim, true);
         else if (mSelected == Compress) paintCompressPicture(t, pictureRect(), dim, true);
         else if (mSelected == Warmth) paintWarmthPicture(t, pictureRect(), dim, true);
         else if (mSelected == Chorus) paintChorusPicture(t, pictureRect(), dim, true);
+        else if (mSelected == Harmony) paintHarmonyPicture(t, pictureRect(), dim);
         else paintDeEssPicture(t, pictureRect(), dim, true);
         // ── its controls: groups by what they do, sizes by what matters ──
         for (const Group &gr : mGroups)
         {
             drawRoundedRect(t, gr.rect, radius::control(), Paint::filled(palette::whiteAlpha(0.03)));
             if (gr.title[0]) caps(t, tr(gr.title), gr.rect.x + 10.0, gr.rect.y + 13.0, aether::a(hue, 0.85 * in));
+        }
+        if (mSelected == Harmony)
+        {
+            // how many, and what they follow, at the list's right edge
+            int n = 0;
+            for (int i = 0; i < kPlaces; ++i) n += (mListed >> i) & 1;
+            const Rect g = mGroups[1].rect;
+            const std::string s = fillIn(tr(N_("{1} of 8 \xC2\xB7 they follow Tune: {2}")), std::to_string(n), scaleText());
+            text(t, s, g.right() - 10.0 - t.measureText(s, 10.0, font::sans()), g.y + 13.0, 10.0, font::sans(), fade(palette::mutedForeground(), in));
+            for (int i = 0; i < kPlaces; ++i) paintVoice(t, i, dim);
         }
         const ParamSpec *keySpec = spec("tune.key");
         const int key = std::clamp((int)std::lround(mAccess.value("tune.key")), 0, 11);

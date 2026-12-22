@@ -2496,7 +2496,8 @@ a process is the host's (law 12).
   *"continue implement Aether"*), the EQ (low cut, body, presence, air — REQ-aether-20; the user: *"continue implement eq
   Aether"*), Compress (three styles — REQ-aether-21; the user: *"continue implement compression Aether"*), Warmth
   (tape, tube, soft clip — REQ-aether-22; the user: *"continue implement warmth Aether"*), Chorus
-  (the first send — REQ-aether-23; the user: *"continue implement chorus Aether"*).
+  (the first send — REQ-aether-23; the user: *"continue implement chorus Aether"*), Harmony (up to
+  eight voices the user adds and removes — REQ-aether-24; the user: *"continue implement Harmony Aether"*).
 - **R-UI-39 Aether's face, the Rack** ✅ so far (DR-UI-39) (the user, 2026-12-21, choosing face A of round 3: *"option A
   good but box will not work, every knob don't have to be same size, make big, medium, small knob and slider for more
   diversity and use correctly, some important knob need to be bigger than other, you decide"*; before it: *"make it

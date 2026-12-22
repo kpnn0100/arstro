@@ -1198,6 +1198,70 @@ static void test_aethers_window_is_its_rack()
     assert(get("chorus.send") > 0.4);
     r.write(r.dir + "/aether-chorus-six.png");
     pass("Aether's Chorus (REQ-aether-23), the first send: its tile opens its panel; each copy drawn as late as the engine plays it, swinging wider with the hand, a shell's value eased; the voices' row; the Send fader");
+    // ── Harmony (REQ-aether-24) ── a list of voices the user adds and removes, eight places always drawn
+    r.click(world(*e, e->tileRect(AetherEditor::Harmony)));
+    r.frame();
+    assert(e->selected() == AetherEditor::Harmony && e->panelIn() < 1.0);
+    r.settle();
+    auto inside = [&] {
+        for (const auto &h : e->hits()) assert(h.rect.x >= 0.0 && h.rect.right() <= AetherEditor::kWidth && h.rect.bottom() <= AetherEditor::kHeight);
+        for (size_t i = 0; i < e->hits().size(); ++i) // nothing over anything
+            for (size_t j = i + 1; j < e->hits().size(); ++j)
+            {
+                const auto &a = e->hits()[i].rect, &b = e->hits()[j].rect;
+                assert(a.right() <= b.x + 1e-6 || b.right() <= a.x + 1e-6 || a.bottom() <= b.y + 1e-6 || b.bottom() <= a.y + 1e-6);
+            }
+    };
+    inside();
+    assert(e->controlRect("harmony.v2.interval").w > 80.0 && e->controlRect("harmony.v3.interval").w == 0.0 && e->controlRect("harmony.send").h > 200.0 && e->rowIn(1) == 1.0 && e->rowIn(2) == 0.0);
+    // the power, then "+ Add voice": ONE `set` — the first interval of the usual ones nobody sings yet — and the row fades in
+    r.click(world(*e, e->placeRect(5))); // whichever free place: it takes the first
+    r.frame();
+    r.frame();
+    assert(r.sent.back() == "set " + dv + ".harmony.on=1 " + dv + ".harmony.v3.on=1 " + dv + ".harmony.v3.interval=-3 " + dv + ".harmony.v3.level=-8 " + dv + ".harmony.v3.pan=-45 " + dv + ".harmony.v3.detune=0");
+    assert(e->rowIn(2) > 0.0 && e->rowIn(2) < 1.0);
+    r.settle();
+    inside();
+    assert(get("harmony.on") == 1.0 && e->rowIn(2) == 1.0 && e->controlRect("harmony.v3.interval").w > 80.0);
+    r.write(r.dir + "/aether-harmony.png");
+    // the interval: a step up by its right arrow, and dragged further; it stops at two octaves
+    const artboard::Rect iv = world(*e, e->controlRect("harmony.v3.interval"));
+    r.click(iv.right() - 8.0, cy(iv));
+    r.settle();
+    assert(r.sent.back() == "set " + dv + ".harmony.v3.interval=-2" && get("harmony.v3.interval") == -2.0);
+    r.drag(cx(iv), cy(iv), cx(iv) + 180.0, cy(iv), 8);
+    r.settle();
+    assert(get("harmony.v3.interval") == 14.0);
+    // its pan follows the hand
+    const artboard::Rect pn = world(*e, e->controlRect("harmony.v3.pan"));
+    r.drag(cx(pn), cy(pn), cx(pn) + 20.0, cy(pn), 5);
+    r.settle();
+    assert(get("harmony.v3.pan") > 0.0 && std::fabs(e->shown("harmony.v3.pan") - get("harmony.v3.pan")) < 1e-9);
+    // its dot: muted, and still in the list
+    r.click(world(*e, e->controlRect("harmony.v1.on")));
+    r.frame();
+    r.frame();
+    assert(get("harmony.v1.on") == 2.0 && e->sings(0) > 0.0 && e->sings(0) < 1.0 && e->rowIn(0) == 1.0);
+    r.settle();
+    r.write(r.dir + "/aether-harmony-muted.png");
+    // × on the first: the later ones move up, in ONE edit, and undo brings it back whole
+    const size_t before = r.sent.size();
+    r.click(world(*e, e->removeRect(0)));
+    r.frame();
+    r.frame();
+    assert(r.sent.size() == before + 1 && get("harmony.v1.on") == 1.0 && get("harmony.v1.interval") == 4.0 && get("harmony.v2.interval") == 14.0 && get("harmony.v3.on") == 0.0);
+    assert(e->rowIn(2) > 0.0 && e->rowIn(2) < 1.0);
+    r.settle();
+    assert(e->removeRect(2).w == 0.0);
+    r.cmd("undo");
+    r.settle();
+    assert(get("harmony.v1.on") == 2.0 && get("harmony.v1.interval") == 2.0 && get("harmony.v2.interval") == 4.0 && get("harmony.v3.on") == 1.0);
+    // all eight: every place a row, no more to add
+    for (int i = 3; i < 8; ++i) { r.click(world(*e, e->placeRect(i))); r.settle(); }
+    inside();
+    for (int i = 0; i < 8; ++i) assert(e->rowIn(i) == 1.0);
+    r.write(r.dir + "/aether-harmony-eight.png");
+    pass("Aether's Harmony (REQ-aether-24): eight places, a voice's row or + Add voice; one added in one line, fading in; its interval stepped and dragged; pan under the hand; muted yet listed; removed in one edit, the later ones moving up; undo; all eight fit");
     // back to the Gate: its panel again
     r.click(world(*e, e->tileRect(AetherEditor::Gate)));
     r.settle();

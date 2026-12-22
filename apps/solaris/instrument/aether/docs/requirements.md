@@ -10,8 +10,9 @@ foundation and the **Gate** (REQ-aether-15…17, 2026-12-21; accepted by the use
 2026-12-22; accepted the same day: *"continue implement eq Aether"*) the **EQ** (REQ-aether-20,
 2026-12-22; accepted the same day: *"continue implement compression Aether"*) **Compress** (REQ-aether-21, 2026-12-22;
 accepted the same day: *"continue implement warmth Aether"*) **Warmth** (REQ-aether-22,
-2026-12-22; accepted the same day: *"continue implement chorus Aether"*) and **Chorus** (REQ-aether-23, 2026-12-22) —
-awaiting the user's check. The face is the Rack of
+2026-12-22; accepted the same day: *"continue implement chorus Aether"*) **Chorus** (REQ-aether-23, 2026-12-22;
+accepted the same day: *"continue implement Harmony Aether"*) and **Harmony** (REQ-aether-24, 2026-12-22) — awaiting the
+user's check. The face is the Rack of
 [`design-options-4.html`](design-options-4.html); rounds 1–3 ([`design-options.html`](design-options.html),
 [`design-options-3.html`](design-options-3.html)) are history. REQ-aether-1…14 are the design; a line is "as built" only
 where it says so.
@@ -213,3 +214,20 @@ then *"implement gate"*. Built, module by module; each waits for the user's word
   - **Face** (`LAY.chorus`): picture — the voice a white line, each copy under it as late as the engine plays it, four seconds
     across; below, where each stands from left to right (an addition to the page: Width was not in its picture). "Movement":
     Rate and Depth, radius 58. "Voices": a row of three, Delay time medium, Low cut small, Width a slider. Send the fader.
+- **REQ-aether-24** **Harmony**, a send — AS BUILT 2026-12-22 (*"continue implement Harmony Aether"*; what it is: REQ-aether-3, -8).
+  Sound: `dsp/Harmony` (math AE-8).
+  - **Parameters** (appended, indices 79…126): `harmony.on` (off), `harmony.send` (0…1, 0.5), `harmony.humanize` (0…100 %, 30),
+    `harmony.timing` (0…60 ms, 12), `harmony.formant` (off, keep; keep), `harmony.formantshift` (±12 st), `harmony.lowcut` (20…800 Hz, 160),
+    `harmony.width` (0…100 %, 100); then eight times `harmony.vN.on` (off, on, muted), `.interval` (−14…14 steps of the scale), `.level`
+    (−24…6 dB), `.pan` (±100), `.detune` (±50 ct). A +3rd and a +5th are ready; the rest free. No readings.
+  - **It follows the note sung, whether Tune is on or not**, by Tune's key and scale. The voice's own delay is unchanged in both modes.
+  - **Measured** (sung-like tones and a synthetic voice; not judged by ear). A3, A4 and C5 sung 20 cents sharp, at a 3rd, a 5th above and
+    below, an octave and doubled, both modes: 0.04 cents off at most; the whole chain with Tune off (integration) and on (below). Behind the singer: 10 ms in Realtime, 0 in Full (14 with
+    the budget all but spent). Level and pan as set. A vibrato of 80 cents: 7 left at humanize 0, all of it at 100 %. Changed
+    while singing: no click. End to end at the defaults +0.3 dB; off = the dry render, sample for sample. 4 … 6 % of a core.
+  - **Decided here.** Off until asked for (as the page has it). `muted` beside `off`, so a silent voice stays in the list. Two
+    octaves is the furthest.
+  - **Face** (`LAY.harmony`): the picture (the voice white, each other above or below it where it stands) over the shared controls, small;
+    eight places: a voice's row — dot, interval ◀ ▶ (or dragged), level, pan, detune, × — or "+ Add voice". Adding turns
+    Harmony on; × moves the later ones up; each ONE edit. The page's drop-down is the stepper; its second "+ Add voice"
+    button at the top is left out (every free place is one).

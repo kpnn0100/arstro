@@ -14257,7 +14257,7 @@
       "type": "aether",
       "label": "Aether",
       "kind": "effect",
-      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, and Chorus, a doubled, wider voice added beside it.",
+      "summary": "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, Chorus, a doubled, wider voice added beside it, and Harmony, up to eight voices at intervals of Tune's key and scale.",
       "params": [
         {
           "name": "mode",
@@ -15073,6 +15073,494 @@
           "default": 200.0,
           "integer": false,
           "log": true
+        },
+        {
+          "name": "harmony.on",
+          "label": "On",
+          "unit": "",
+          "choices": [
+            "off",
+            "on"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "harmony.send",
+          "label": "Send",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.5,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.humanize",
+          "label": "Humanize",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 30.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.timing",
+          "label": "Timing spread",
+          "unit": "ms",
+          "min": 0.0,
+          "max": 60.0,
+          "default": 12.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.formant",
+          "label": "Keep formant",
+          "unit": "",
+          "choices": [
+            "off",
+            "keep"
+          ],
+          "default": "keep"
+        },
+        {
+          "name": "harmony.formantshift",
+          "label": "Formant shift",
+          "unit": "st",
+          "min": -12.0,
+          "max": 12.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.lowcut",
+          "label": "Low cut",
+          "unit": "Hz",
+          "min": 20.0,
+          "max": 800.0,
+          "default": 160.0,
+          "integer": false,
+          "log": true
+        },
+        {
+          "name": "harmony.width",
+          "label": "Width",
+          "unit": "%",
+          "min": 0.0,
+          "max": 100.0,
+          "default": 100.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v1.on",
+          "label": "Voice 1",
+          "unit": "",
+          "choices": [
+            "off",
+            "on",
+            "muted"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "harmony.v1.interval",
+          "label": "Voice 1 interval",
+          "unit": "steps",
+          "min": -14.0,
+          "max": 14.0,
+          "default": 2.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "harmony.v1.level",
+          "label": "Voice 1 level",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 6.0,
+          "default": -5.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v1.pan",
+          "label": "Voice 1 pan",
+          "unit": "",
+          "min": -100.0,
+          "max": 100.0,
+          "default": -60.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v1.detune",
+          "label": "Voice 1 detune",
+          "unit": "ct",
+          "min": -50.0,
+          "max": 50.0,
+          "default": 6.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v2.on",
+          "label": "Voice 2",
+          "unit": "",
+          "choices": [
+            "off",
+            "on",
+            "muted"
+          ],
+          "default": "on"
+        },
+        {
+          "name": "harmony.v2.interval",
+          "label": "Voice 2 interval",
+          "unit": "steps",
+          "min": -14.0,
+          "max": 14.0,
+          "default": 4.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "harmony.v2.level",
+          "label": "Voice 2 level",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 6.0,
+          "default": -7.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v2.pan",
+          "label": "Voice 2 pan",
+          "unit": "",
+          "min": -100.0,
+          "max": 100.0,
+          "default": 60.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v2.detune",
+          "label": "Voice 2 detune",
+          "unit": "ct",
+          "min": -50.0,
+          "max": 50.0,
+          "default": -5.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v3.on",
+          "label": "Voice 3",
+          "unit": "",
+          "choices": [
+            "off",
+            "on",
+            "muted"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "harmony.v3.interval",
+          "label": "Voice 3 interval",
+          "unit": "steps",
+          "min": -14.0,
+          "max": 14.0,
+          "default": -3.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "harmony.v3.level",
+          "label": "Voice 3 level",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 6.0,
+          "default": -8.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v3.pan",
+          "label": "Voice 3 pan",
+          "unit": "",
+          "min": -100.0,
+          "max": 100.0,
+          "default": -45.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v3.detune",
+          "label": "Voice 3 detune",
+          "unit": "ct",
+          "min": -50.0,
+          "max": 50.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v4.on",
+          "label": "Voice 4",
+          "unit": "",
+          "choices": [
+            "off",
+            "on",
+            "muted"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "harmony.v4.interval",
+          "label": "Voice 4 interval",
+          "unit": "steps",
+          "min": -14.0,
+          "max": 14.0,
+          "default": 7.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "harmony.v4.level",
+          "label": "Voice 4 level",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 6.0,
+          "default": -8.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v4.pan",
+          "label": "Voice 4 pan",
+          "unit": "",
+          "min": -100.0,
+          "max": 100.0,
+          "default": 45.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v4.detune",
+          "label": "Voice 4 detune",
+          "unit": "ct",
+          "min": -50.0,
+          "max": 50.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v5.on",
+          "label": "Voice 5",
+          "unit": "",
+          "choices": [
+            "off",
+            "on",
+            "muted"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "harmony.v5.interval",
+          "label": "Voice 5 interval",
+          "unit": "steps",
+          "min": -14.0,
+          "max": 14.0,
+          "default": -7.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "harmony.v5.level",
+          "label": "Voice 5 level",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 6.0,
+          "default": -8.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v5.pan",
+          "label": "Voice 5 pan",
+          "unit": "",
+          "min": -100.0,
+          "max": 100.0,
+          "default": -45.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v5.detune",
+          "label": "Voice 5 detune",
+          "unit": "ct",
+          "min": -50.0,
+          "max": 50.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v6.on",
+          "label": "Voice 6",
+          "unit": "",
+          "choices": [
+            "off",
+            "on",
+            "muted"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "harmony.v6.interval",
+          "label": "Voice 6 interval",
+          "unit": "steps",
+          "min": -14.0,
+          "max": 14.0,
+          "default": -5.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "harmony.v6.level",
+          "label": "Voice 6 level",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 6.0,
+          "default": -8.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v6.pan",
+          "label": "Voice 6 pan",
+          "unit": "",
+          "min": -100.0,
+          "max": 100.0,
+          "default": 45.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v6.detune",
+          "label": "Voice 6 detune",
+          "unit": "ct",
+          "min": -50.0,
+          "max": 50.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v7.on",
+          "label": "Voice 7",
+          "unit": "",
+          "choices": [
+            "off",
+            "on",
+            "muted"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "harmony.v7.interval",
+          "label": "Voice 7 interval",
+          "unit": "steps",
+          "min": -14.0,
+          "max": 14.0,
+          "default": 5.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "harmony.v7.level",
+          "label": "Voice 7 level",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 6.0,
+          "default": -8.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v7.pan",
+          "label": "Voice 7 pan",
+          "unit": "",
+          "min": -100.0,
+          "max": 100.0,
+          "default": -45.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v7.detune",
+          "label": "Voice 7 detune",
+          "unit": "ct",
+          "min": -50.0,
+          "max": 50.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v8.on",
+          "label": "Voice 8",
+          "unit": "",
+          "choices": [
+            "off",
+            "on",
+            "muted"
+          ],
+          "default": "off"
+        },
+        {
+          "name": "harmony.v8.interval",
+          "label": "Voice 8 interval",
+          "unit": "steps",
+          "min": -14.0,
+          "max": 14.0,
+          "default": 9.0,
+          "integer": true,
+          "log": false
+        },
+        {
+          "name": "harmony.v8.level",
+          "label": "Voice 8 level",
+          "unit": "dB",
+          "min": -24.0,
+          "max": 6.0,
+          "default": -8.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v8.pan",
+          "label": "Voice 8 pan",
+          "unit": "",
+          "min": -100.0,
+          "max": 100.0,
+          "default": 45.0,
+          "integer": false,
+          "log": false
+        },
+        {
+          "name": "harmony.v8.detune",
+          "label": "Voice 8 detune",
+          "unit": "ct",
+          "min": -50.0,
+          "max": 50.0,
+          "default": 0.0,
+          "integer": false,
+          "log": false
         }
       ],
       "readings": [

@@ -658,6 +658,15 @@ namespace
         r.click(ox + six.x + 0.5 * six.w, oy + six.y + 0.5 * six.h);
         r.settle();
         assert(e->selected() == AetherEditor::Chorus && r.access.value(t.paramIndex("chorus.voices")) == 2.0);
+        // Harmony (REQ-aether-24): its tile, then a third voice from the first free place, and Harmony is on
+        const artboard::Rect mt = e->tileRect(AetherEditor::Harmony);
+        r.click(ox + mt.x + 0.5 * mt.w, oy + mt.y + 0.5 * mt.h);
+        r.settle();
+        const artboard::Rect free = e->placeRect(2);
+        r.click(ox + free.x + 0.5 * free.w, oy + free.y + 0.5 * free.h);
+        r.settle();
+        assert(e->selected() == AetherEditor::Harmony && r.access.value(t.paramIndex("harmony.v3.on")) == 1.0 &&
+               r.access.value(t.paramIndex("harmony.v3.interval")) == -3.0 && r.access.value(t.paramIndex("harmony.on")) == 1.0);
         pass("Aether's plugin editor is the Rack, one size; the big knob, the mode and the on/off switch are the host's edits of their parameters (R-UI-39)");
     }
 

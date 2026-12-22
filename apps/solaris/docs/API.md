@@ -1442,7 +1442,7 @@ Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), neve
 
 ### `aether` — Aether (effect)
 
-A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, and Chorus, a doubled, wider voice added beside it.
+A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, an EQ of a low cut, body, presence and air, Compress, which evens loud and quiet, Warmth, a soft saturation, Chorus, a doubled, wider voice added beside it, and Harmony, up to eight voices at intervals of Tune's key and scale.
 
 | parameter | range | default |
 |---|---|---|
@@ -1525,5 +1525,53 @@ A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and
 | `chorus.delay` | 5.0 … 40.0 ms | 14.0 ms |
 | `chorus.width` | 0.0 … 100.0 % | 100.0 % |
 | `chorus.lowcut` | 20.0 … 800.0 Hz | 200.0 Hz |
+| `harmony.on` | off · on | off |
+| `harmony.send` | 0.0 … 1.0 | 0.5 |
+| `harmony.humanize` | 0.0 … 100.0 % | 30.0 % |
+| `harmony.timing` | 0.0 … 60.0 ms | 12.0 ms |
+| `harmony.formant` | off · keep | keep |
+| `harmony.formantshift` | -12.0 … 12.0 st | 0.0 st |
+| `harmony.lowcut` | 20.0 … 800.0 Hz | 160.0 Hz |
+| `harmony.width` | 0.0 … 100.0 % | 100.0 % |
+| `harmony.v1.on` | off · on · muted | on |
+| `harmony.v1.interval` | -14.0 … 14.0 steps | 2.0 steps |
+| `harmony.v1.level` | -24.0 … 6.0 dB | -5.0 dB |
+| `harmony.v1.pan` | -100.0 … 100.0 | -60.0 |
+| `harmony.v1.detune` | -50.0 … 50.0 ct | 6.0 ct |
+| `harmony.v2.on` | off · on · muted | on |
+| `harmony.v2.interval` | -14.0 … 14.0 steps | 4.0 steps |
+| `harmony.v2.level` | -24.0 … 6.0 dB | -7.0 dB |
+| `harmony.v2.pan` | -100.0 … 100.0 | 60.0 |
+| `harmony.v2.detune` | -50.0 … 50.0 ct | -5.0 ct |
+| `harmony.v3.on` | off · on · muted | off |
+| `harmony.v3.interval` | -14.0 … 14.0 steps | -3.0 steps |
+| `harmony.v3.level` | -24.0 … 6.0 dB | -8.0 dB |
+| `harmony.v3.pan` | -100.0 … 100.0 | -45.0 |
+| `harmony.v3.detune` | -50.0 … 50.0 ct | 0.0 ct |
+| `harmony.v4.on` | off · on · muted | off |
+| `harmony.v4.interval` | -14.0 … 14.0 steps | 7.0 steps |
+| `harmony.v4.level` | -24.0 … 6.0 dB | -8.0 dB |
+| `harmony.v4.pan` | -100.0 … 100.0 | 45.0 |
+| `harmony.v4.detune` | -50.0 … 50.0 ct | 0.0 ct |
+| `harmony.v5.on` | off · on · muted | off |
+| `harmony.v5.interval` | -14.0 … 14.0 steps | -7.0 steps |
+| `harmony.v5.level` | -24.0 … 6.0 dB | -8.0 dB |
+| `harmony.v5.pan` | -100.0 … 100.0 | -45.0 |
+| `harmony.v5.detune` | -50.0 … 50.0 ct | 0.0 ct |
+| `harmony.v6.on` | off · on · muted | off |
+| `harmony.v6.interval` | -14.0 … 14.0 steps | -5.0 steps |
+| `harmony.v6.level` | -24.0 … 6.0 dB | -8.0 dB |
+| `harmony.v6.pan` | -100.0 … 100.0 | 45.0 |
+| `harmony.v6.detune` | -50.0 … 50.0 ct | 0.0 ct |
+| `harmony.v7.on` | off · on · muted | off |
+| `harmony.v7.interval` | -14.0 … 14.0 steps | 5.0 steps |
+| `harmony.v7.level` | -24.0 … 6.0 dB | -8.0 dB |
+| `harmony.v7.pan` | -100.0 … 100.0 | -45.0 |
+| `harmony.v7.detune` | -50.0 … 50.0 ct | 0.0 ct |
+| `harmony.v8.on` | off · on · muted | off |
+| `harmony.v8.interval` | -14.0 … 14.0 steps | 9.0 steps |
+| `harmony.v8.level` | -24.0 … 6.0 dB | -8.0 dB |
+| `harmony.v8.pan` | -100.0 … 100.0 | 45.0 |
+| `harmony.v8.detune` | -50.0 … 50.0 ct | 0.0 ct |
 
 Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB) · `tune.pitch` (MIDI) · `tune.target` (MIDI) · `tune.confidence` · `deess.level` (dB) · `deess.reduction` (dB) · `comp.level` (dB) · `comp.reduction` (dB)

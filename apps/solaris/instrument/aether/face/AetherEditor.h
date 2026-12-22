@@ -21,7 +21,9 @@
  *  own curve, as deep as the device takes away now), the band's level beside it against the threshold; and
  *  the EQ (REQ-aether-20) — its picture the engine's own curve with its three hills marked, a gain fader over a small
  *  frequency knob for each; Compress, Warmth; and Chorus (REQ-aether-23), a send — its picture how late each copy is,
- *  under the voice, over four seconds, and where each stands from left to right. Pictures read
+ *  under the voice, over four seconds, and where each stands from left to right; and Harmony (REQ-aether-24) — its list of voices, eight places always
+ *  drawn: a voice's row its dot (sings / muted), its interval (◀ ▶, or dragged), level, pan and detune, and × to take it
+ *  out; a free place "+ Add voice". Pictures read
  *  the device's readings while it runs; an example, dim, when there is nothing to read.
  *
  *  A drag: the control follows the pointer; its `set` goes out at most once a frame, the newest only, and on release.
@@ -59,7 +61,8 @@ namespace solaris_ui
         static constexpr double kWidth = 960.0, kHeight = 432.0;
         static constexpr int kModules = 11;
         enum Module { Gate = 0, Tune, DeEss, Eq, Compress, Warmth, Chorus, Harmony, Delay, Reverb, Output };
-        enum class Kind { Mode, Tile, Power, Knob, Slider, Fader, Stepper, Chip, Seg, Switch };
+        enum class Kind { Mode, Tile, Power, Knob, Slider, Fader, Stepper, Chip, Seg, Switch,
+                          Dot, Interval, Mini, Number, Remove, Add }; // a harmony voice's: its row's parts, and a free place
         struct Hit
         {
             Kind kind;
@@ -82,6 +85,10 @@ namespace solaris_ui
         artboard::Rect controlRect(const std::string &param) const; // a knob's, a slider's, the fader's, a stepper's, a switch's
         artboard::Rect segRect(const std::string &param, int choice) const;
         artboard::Rect chipRect(int semitone) const;  // Tune's notes, 0 the key's own
+        artboard::Rect placeRect(int voice) const;    // Harmony's eight places, a voice's row or "+ Add voice"
+        artboard::Rect removeRect(int voice) const;   // its ×; empty while the place is free
+        double rowIn(int voice) const { return mRow[(size_t)voice].value(); }     // LIVE: 0 a free place … 1 a voice's row
+        double sings(int voice) const { return mSings[(size_t)voice].value(); }   // LIVE: 0 muted … 1 heard
         double lit(const std::string &param, int index) const; // LIVE: a segment's, a chip's ("tune.chip"), a switch's (index 0)
         std::string scaleText() const;                // the bar's: "C major"
         const std::vector<Hit> &hits() const { return mHits; }
@@ -134,6 +141,13 @@ namespace solaris_ui
         void paintWarmthPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool grid) const;
         void paintChorusPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool places) const;
         void paintTunePicture(artboard::IRenderTarget &t, const artboard::Rect &r, int points, double alpha, bool lines) const;
+        void paintHarmonyPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha) const;
+        void paintVoice(artboard::IRenderTarget &t, int voice, double alpha) const;
+        artboard::Rect voicePart(int voice, Kind part, int which = 0) const; // Mini: 0 the level, 1 the pan
+        int voices() const;     // which places are taken, a bit each
+        void addVoice();
+        void removeVoice(int voice);
+        double hoverOf(Kind kind, const std::string &param, int index) const;
         struct Group { const char *title; artboard::Rect rect; };
 
         AetherAccess &mAccess;
@@ -151,6 +165,9 @@ namespace solaris_ui
         std::array<artboard::AnimatedProperty, kModules> mOn{};
         std::array<int, kModules> mOnGoal{};
         int mModeGoal = -1;
+        std::array<artboard::AnimatedProperty, 8> mRow{}, mSings{}; // Harmony's places: taken, heard
+        std::array<int, 8> mRowGoal{}, mSingsGoal{};
+        int mListed = 0; // the places the hits were laid out for
         bool mPlaced = false;
         int mSelected = Gate;
         int mHeld = -1;

@@ -35,6 +35,12 @@ Windows through winmm (R-MIDI-2 amended), in the window and both command-line to
 (`solaris_midi_bytes`). Audio in on Windows checked: already whole (WASAPI capture, device list, 2026-12-13). `[!]`
 cross-built with mingw only — neither MIDI nor audio has run on a real Windows machine.
 
+**2026-12-22 (Aether, item 8 of 12: Harmony).** `[x]` Chorus accepted by the user ("continue implement Harmony Aether"). `[x]`
+Harmony (REQ-aether-24): `dsp/Harmony`, up to eight voices at intervals of Tune's key and scale, 48 parameters, a list on the
+Rack to add, mute and remove them; measured end to end. `[x]` the ear taken out of Tune into `dsp/Ear`, Tune's sound the
+same sample for sample. `[!]` unheard and unseen by the user; no real voice. NEXT for Aether is the user's word on
+Harmony, then Delay — `arstro.solaris.aether.continue`.
+
 **2026-12-22 (Aether, item 7 of 12: Chorus).** `[x]` Warmth accepted by the user ("continue implement chorus Aether"). `[x]`
 Chorus (REQ-aether-23), the first send: `dsp/Chorus`, 2, 4 or 6 swinging copies, 8 parameters, its panel on the Rack;
 measured end to end. `[x]` a catalog test refuses a choice named by a bare number. `[!]` unheard and unseen by the user;

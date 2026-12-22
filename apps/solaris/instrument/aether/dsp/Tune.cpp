@@ -50,6 +50,13 @@ namespace aether
         return best;
     }
 
+    int Tune::aim(double midi, int held, int key, unsigned mask)
+    {
+        const int best = nearest(midi, key, mask);
+        const bool in = held >= 0 && (mask >> (((held - key) % 12 + 12) % 12) & 1u);
+        return in && std::fabs(midi - held) < std::fabs(midi - best) + kStay ? held : best;
+    }
+
     Tune::Tune() { ensureRate(); }
 
     void Tune::ensureRate()
@@ -79,23 +86,7 @@ namespace aether
             mDryL.clear();
             mDryR.clear();
         }
-        // (AE-2a) the window by the voice: a shorter one answers sooner but cannot read a low note
-        const bool fine = full && mP.tracking == 1;
-        static const double lo[4] = {70.0, 60.0, 100.0, 190.0}, hi[4] = {1000.0, 350.0, 600.0, 1200.0};
-        const int r = std::clamp(mP.range, 0, 3);
-        // auto (and not fine): all three listen, each over what its window can read, and the shortest that can read the
-        // note sung is the one believed (control) — a high voice is answered as fast as if it had been said to be high
-        mAuto = r == 0 && !fine;
-        if (mAuto)
-        {
-            mLong.setRange(70.0, 1000.0); mMid.setRange(100.0, 1000.0); mShort.setRange(190.0, 1200.0);
-            for (PitchTracker *t : {&mLong, &mMid, &mShort}) t->setHop(256);
-            return;
-        }
-        PitchTracker *t = fine || r <= 1 ? &mLong : r == 2 ? &mMid : &mShort;
-        t->setRange(lo[r], hi[r]);
-        t->setHop(fine ? 128 : 256);
-        if (t != mTracker) { t->reset(); mTracker = t; }
+        mEar.setRange(mP.range, full && mP.tracking == 1);
     }
 
     void Tune::reset()
@@ -104,12 +95,10 @@ namespace aether
         mR.reset();
         mDryL.clear();
         mDryR.clear();
-        mShort.reset();
-        mMid.reset();
-        mLong.reset();
+        mEar.reset();
         mVoiced = false;
         mTarget = -1;
-        mSlow = mGlide = mAge = mRead = mSlope = 0.0;
+        mSlow = mGlide = mAge = 0.0;
         mPitch.store(0.0, std::memory_order_relaxed);
         mTargetOut.store(0.0, std::memory_order_relaxed);
         mConfidence.store(0.0, std::memory_order_relaxed);
@@ -120,13 +109,14 @@ namespace aether
         return !mP.on || (mP.amount == 0.0 && mP.transpose == 0.0 && mP.fineCents == 0.0 && mP.formantShift == 0.0);
     }
 
-    void Tune::control(double period, double clarity)
+    void Tune::control()
     {
-        const double dt = mTracker->hop() / mRate;
+        const double dt = mEar.hop() / mRate, period = mEar.period();
         const bool voiced = period > 0.0;
-        mConfidence.store(clarity, std::memory_order_relaxed);
+        mConfidence.store(mEar.clarity(), std::memory_order_relaxed);
         if (!voiced)
         {
+            mEar.silence();
             mVoiced = false;
             mTarget = -1;
             mL.setPeriod(0.0, false);
@@ -135,18 +125,9 @@ namespace aether
             mTargetOut.store(0.0, std::memory_order_relaxed);
             return;
         }
-        const double read = 69.0 + 12.0 * std::log2(mRate / period / mP.referenceHz); // the sung note, in the reference's tuning
-        // (AE-2a') the reading is the pitch at the window's middle, W/2 ago; the grain being laid is the sound `delay` ago.
-        // Where the window is the longer (Realtime), the pitch is carried forward along its own slope to where the grain is
-        const double lead = std::max(0.0, 0.5 * mTracker->window() + 0.5 * mTracker->hop() - mDelay) / mRate;
-        const double step = mVoiced ? read - mRead : 0.0;
-        mSlope = mVoiced && std::fabs(step) < 0.5 ? mSlope + (step / dt - mSlope) * 0.5 : 0.0; // a jump is a new note, not a slope
-        mRead = read;
-        const double m = read + std::clamp(mSlope * lead, -0.5, 0.5);
+        const double m = mEar.note(mRate, mP.referenceHz, 0.5 * (mEar.window() + mEar.hop()) - mDelay); // the sung note, in the reference's tuning
         // (AE-2b) the aim: the scale's nearest note — and it stays until another is clearly nearer
-        int aim = nearest(m, mP.key, mMask);
-        const bool held = mTarget >= 0 && (mMask >> (((mTarget - mP.key) % 12 + 12) % 12) & 1u);
-        if (mVoiced && held && std::fabs(m - mTarget) < std::fabs(m - aim) + kStay) aim = mTarget;
+        const int aim = Tune::aim(m, mVoiced ? mTarget : -1, mP.key, mMask);
         if (!mVoiced) { mGlide = 0.0; mSlow = m; mAge = 0.0; }       // a note begins as it was sung, then is pulled
         else if (aim != mTarget) { mSlow = m; mAge = 0.0; }
         mVoiced = true;
@@ -168,7 +149,7 @@ namespace aether
             s->setRatio(ratio);
             s->setFormantRatio(mP.keepFormant ? form : ratio * form);
         }
-        mPitch.store(read, std::memory_order_relaxed);
+        mPitch.store(mEar.read(), std::memory_order_relaxed);
         mTargetOut.store((double)aim, std::memory_order_relaxed);
     }
 
@@ -178,23 +159,7 @@ namespace aether
         const Sample dl = mDryL.process(left, mDelay), dr = mDryR.process(right, mDelay);
         if (mP.on)
         {
-            const double mono = 0.5 * ((double)left + (double)right);
-            bool due = false;
-            if (mAuto)
-            {
-                for (PitchTracker *t : {&mLong, &mMid, &mShort}) due = t->push(mono, mRate) || due; // the same hop: together
-                if (due)
-                {
-                    // the note by the longest window (it reads them all); then the shortest window that reads that note
-                    const double f = mLong.period() > 0.0 ? mRate / mLong.period() : 0.0;
-                    const bool shortNow = mTracker == &mShort, midNow = mTracker == &mMid;
-                    PitchTracker *t = f >= (shortNow ? 225.0 : 260.0) ? &mShort : f >= (midNow || shortNow ? 118.0 : 135.0) ? &mMid : &mLong;
-                    if (t->period() <= 0.0) t = &mLong; // it could not read it after all
-                    mTracker = t;
-                }
-            }
-            else due = mTracker->push(mono, mRate);
-            if (due) control(mTracker->period(), mTracker->clarity());
+            if (mEar.push(0.5 * ((double)left + (double)right), mRate)) control();
         }
         // the shifters always hear the voice, so switching Tune on has its past to cut from
         const Sample wl = mL.process(left), wr = mR.process(right);

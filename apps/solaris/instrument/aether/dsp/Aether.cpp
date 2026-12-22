@@ -31,6 +31,7 @@ namespace arstro
         // (AE-0b) the chain is late by the mode's budget whatever its modules use of it
         mLatency = (int)std::llround((p.full ? kFullBudgetMs : kRealtimeBudgetMs) * 0.001 * mRate);
         mPadDelay = std::max(0, mLatency - mGate.delay() - mTune.delay() - mDeEss.delay() - mEq.delay() - mComp.delay() - mWarmth.delay());
+        mHarmony.setParams(p.harmony, p.tune, p.full, mPadDelay);
     }
 
     void Aether::reset()
@@ -42,6 +43,7 @@ namespace arstro
         mComp.reset();
         mWarmth.reset();
         mChorus.reset();
+        mHarmony.reset();
         mPadL.clear();
         mPadR.clear();
     }
@@ -55,9 +57,11 @@ namespace arstro
         mEq.process(left, right);
         mComp.process(left, right);
         mWarmth.process(left, right);
+        const Sample ahead = 0.5 * (left + right); // what Harmony hears: the voice before it waits
         if (mPadDelay > 0) { left = mPadL.process(left, mPadDelay); right = mPadR.process(right, mPadDelay); }
         // (AE-0a) the sends hear the finished voice and add to it
         const Sample vl = left, vr = right;
         mChorus.process(vl, vr, left, right);
+        mHarmony.process(ahead, left, right);
     }
 }

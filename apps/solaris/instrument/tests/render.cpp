@@ -418,6 +418,45 @@ static void renderGrand(double note, std::vector<double> &L, std::vector<double>
     R.assign(r.begin(), r.end());
 }
 
+/** Aether's Harmony alone (REQ-aether-24): 2.5 s of a sung-like A4, 20 cents flat; a 3rd above at the left, a 5th below at the
+ *  right, the voice itself taken away again. arg 0 Realtime, 1 Full. */
+static void renderAetherHarmony(double arg, std::vector<double> &L, std::vector<double> &R)
+{
+    const bool full = arg >= 0.5;
+    const int n = 5 * kSampleRate / 2, late = full ? kSampleRate * 12 / 100 : kSampleRate / 100;
+    AudioConfig::instance().setSampleRate(kSampleRate);
+    AudioConfig::instance().setChannelCount(2);
+    auto d = DeviceRegistry::create("aether");
+    for (const char *off : {"gate.on", "tune.on", "deess.on", "eq.on", "comp.on", "warm.on", "chorus.on"}) d->setParam(off, 0.0);
+    d->setParam("mode", full ? 1.0 : 0.0);
+    d->setParam("harmony.on", 1.0);
+    d->setParam("harmony.send", 1.0);
+    d->setParam("harmony.humanize", 0.0);
+    d->setParam("harmony.timing", 0.0);
+    const double set[2][4] = {{2, -100, 0, 0}, {-4, 100, 0, 0}};
+    for (int v = 0; v < 2; ++v)
+    {
+        const std::string p = "harmony.v" + std::to_string(v + 1) + ".";
+        d->setParam(p + "interval", set[v][0]);
+        d->setParam(p + "pan", set[v][1]);
+        d->setParam(p + "level", 0.0);
+        d->setParam(p + "detune", 0.0);
+    }
+    std::vector<Sample> l((size_t)n), r;
+    for (int i = 0; i < n; ++i)
+        for (int k = 1; k <= 8; ++k) l[(size_t)i] += 0.15 / k * std::sin(2.0 * M_PI * k * 440.0 * std::pow(2.0, -20.0 / 1200.0) * i / kSampleRate + 0.3 * k);
+    r = l;
+    const auto dry = l;
+    for (int at = 0; at < n; at += 128)
+    {
+        Sample *io[2] = {l.data() + at, r.data() + at};
+        d->process(io, 2, std::min(128, n - at));
+    }
+    for (int i = late; i < n; ++i) { l[(size_t)i] -= dry[(size_t)(i - late)]; r[(size_t)i] -= dry[(size_t)(i - late)]; }
+    L.assign(l.begin(), l.end());
+    R.assign(r.begin(), r.end());
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3)
@@ -427,7 +466,7 @@ int main(int argc, char **argv)
     }
     const std::string scenario = argv[1], out = argv[2];
     const double arg = argc > 3 ? std::atof(argv[3]) : 0.0;
-    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune" || scenario == "aether-deess" || scenario == "aether-eq" || scenario == "aether-comp" || scenario == "aether-warm" || scenario == "aether-chorus")
+    if (scenario == "prism" || scenario == "trueposition" || scenario == "entangle" || scenario == "venturi" || scenario == "grand" || scenario == "aether" || scenario == "aether-tune" || scenario == "aether-deess" || scenario == "aether-eq" || scenario == "aether-comp" || scenario == "aether-warm" || scenario == "aether-chorus" || scenario == "aether-harmony")
     {
         std::vector<double> L, R;
         if (scenario == "prism") renderPrism(arg, L, R);
@@ -441,6 +480,7 @@ int main(int argc, char **argv)
         else if (scenario == "aether-comp") renderAetherComp(arg, L, R);
         else if (scenario == "aether-warm") renderAetherWarm(arg, L, R);
         else if (scenario == "aether-chorus") renderAetherChorus(arg, L, R);
+        else if (scenario == "aether-harmony") renderAetherHarmony(arg, L, R);
         else renderEntangle(arg, L, R);
         writeWavStereo16(out, L, R, kSampleRate);
         return 0;

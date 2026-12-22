@@ -3,8 +3,8 @@
  *  (2026-12-21): "now make me Arstro Aether / this will be a filter use for vocal".
  *
  *  The chain (dsp/README.md AE-0), built a module at a time:
- *      x → Gate → Tune → De-ess → EQ → Compress → Warmth → v ;  out = v + Chorus(v) ;
- *      sends [Harmony, Delay, Reverb] ; [Output]
+ *      x → Gate → Tune → De-ess → EQ → Compress → Warmth → v ;  out = v + Chorus(v) + Harmony(v) ;
+ *      sends [Delay, Reverb] ; [Output]
  *  (the bracketed ones are not built yet and are absent from the chain).
  *
  *  Two modes (REQ-aether-9): Realtime — nothing looks ahead; the only delay is what Tune needs to cut a period of the
@@ -19,6 +19,7 @@
 #include "Compress.h"
 #include "Warmth.h"
 #include "Gate.h"
+#include "Harmony.h"
 #include "Tune.h"
 
 namespace arstro
@@ -36,6 +37,7 @@ namespace arstro
             aether::Compress::Params comp;
             aether::Warmth::Params warm;
             aether::Chorus::Params chorus; // a send
+            aether::Harmony::Params harmony; // a send
         };
         /** Full: Tune 30, the gate 10, De-ess 5, the EQ's kernel up to 58.1 (at 44.1 kHz), Compress 10, Warmth's
          *  oversampling 1.3, and 5 kept for the limiter's look-ahead (it was 48 until the EQ: a linear phase needs the length). */
@@ -67,6 +69,7 @@ namespace arstro
         aether::Compress mComp;
         aether::Warmth mWarmth;
         aether::Chorus mChorus;
+        aether::Harmony mHarmony;
         aether::Lag mPadL, mPadR; // Full: what the modules did not use of the budget
     };
 }

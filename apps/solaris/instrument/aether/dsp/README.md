@@ -9,7 +9,7 @@ never copied). One module at a time (skill `arstro.solaris.aether.continue`); th
 
 - **(AE-0a)** `x → Gate → Tune → De-ess → EQ → Compress → Warmth → v`; `bus = v + Chorus(v)·sendC + Harmony(v)·sendH`;
   `out = Output(bus + Delay(bus)·sendD + Reverb(bus)·sendR)`. A module that is off passes its input unchanged; a module
-  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ, Compress, Warmth, Chorus.** The pad (AE-0b) stands after Warmth: the
+  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ, Compress, Warmth, Chorus, Harmony.** The pad (AE-0b) stands after Warmth: the
   sends hear the voice as it leaves, already late by the budget, and add nothing to that.
 - **(AE-0b)** Modes. `latency` depends on the mode ONLY, never on which modules are on (a host plans its compensation
   once). Realtime: `latency = B_r = 10 ms · fs` — what Tune's grains need (AE-2f), spent whether Tune is on or not
@@ -153,3 +153,25 @@ of the library's `Delay` lines. (Its `effects/Chorus` is one copy a side at fixe
 - **(AE-7d) Between two samples:** a cubic through four (Catmull-Rom); 0.5 dB lost at 10 kHz halfway between two samples, where a straight line loses 2.
 - **(AE-7e) Out.** `out = v + o·send·(L, R)`, `o` 0…1 in 10 ms. Another `N` is changed while `o = 0`. Send, width and low cut glide over
   10 ms, delay and swing over 150 (a delay that moves is heard as pitch). `o·send = 0`: `v` itself, bit for bit.
+
+### (AE-8) Harmony, a send — `dsp/Harmony`, its ear `dsp/Ear`
+
+Up to eight voices, each the library's `Psola` over the voice's mono sum, all told the note by one ear (`Ear`: the choice among
+three `PitchTracker` windows and the reading carried forward, AE-2a, a' — Tune has one too).
+
+- **(AE-8a) When.** The shifters need `D` = 10 ms of future (Realtime), 20 ms (Full). In Realtime there is none: the voices are 10 ms
+  behind the singer. In Full Harmony hears the voice BEFORE the pad, delayed by `max(0, pad − D)`: `D` comes out of what the voice
+  waits anyway, and they sing exactly together while `pad ≥ D` (with everything at its longest the pad is 5.7 ms: 14 ms behind).
+  A reading is true for the moment `¾W − P/2 + hop/2` ago (YIN sets the window's oldest half against itself a period on);
+  a grain is cut a period before it is due. In Full the ear is held back until the two meet; in Realtime the pitch is carried
+  forward along its slope. (Tune takes `W/2` for that age: accepted by the user as it is, left alone.)
+- **(AE-8b) An interval** is `n` steps of Tune's key and scale: from the note, semitone by semitone, counting those in the scale. Two
+  octaves is the shifter's reach: a sparser scale's further steps are folded back by octaves.
+- **(AE-8c) What is sung.** The note aimed at `N` is the scale's nearest to the sung `m`, kept as Tune keeps it (AE-2b), Tune on or
+  off. Voice `i` glides to `G = steps(N, n_i)` with `τ = 8 + 40h ms` (a phrase begins on it) and sings
+  `G + cents_i/100 + h·(m − N) + 0.15·h·w_i(t)`; `h` = humanize, `w_i` two slow sines of its own, |w| ≤ 1. Ratio `2^((sung − m)/12)`.
+  Keep formant: the grains keep their speed (× the formant shift); off, they are played at the ratio. No pitch: passed as it is.
+- **(AE-8d) Spread.** Voice `i` is `timing · frac(0.618·(i + 1))` later still.
+- **(AE-8e) Where, how loud.** `p = width·pan`: `L = √2·g·cos((p + 1)π/4)`, `R = √2·g·sin(…)`: in the middle at its level on both sides.
+- **(AE-8f) Out.** `out = v + o·send·HP(ΣL, ΣR)`; the low cut Q 0.707. `o`, levels, pans glide over 10 ms, lateness over 150; a voice joining is
+  silent until its shifter has a past. Off, send 0 or nobody singing: `v` itself, bit for bit, and nothing is worked out.
