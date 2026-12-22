@@ -3,7 +3,7 @@
  *  (2026-12-21): "now make me Arstro Aether / this will be a filter use for vocal".
  *
  *  The chain (dsp/README.md AE-0), built a module at a time:
- *      x → Gate → Tune → De-ess → EQ → [Compress → Warmth] → v ;  sends [Chorus, Harmony, Delay, Reverb] ; [Output]
+ *      x → Gate → Tune → De-ess → EQ → Compress → [Warmth] → v ;  sends [Chorus, Harmony, Delay, Reverb] ; [Output]
  *  (the bracketed ones are not built yet and are absent from the chain).
  *
  *  Two modes (REQ-aether-9): Realtime — nothing looks ahead; the only delay is what Tune needs to cut a period of the
@@ -14,6 +14,7 @@
 #pragma once
 #include "DeEss.h"
 #include "Eq.h"
+#include "Compress.h"
 #include "Gate.h"
 #include "Tune.h"
 
@@ -29,6 +30,7 @@ namespace arstro
             aether::Tune::Params tune;
             aether::DeEss::Params deess;
             aether::Eq::Params eq;
+            aether::Compress::Params comp;
         };
         /** Full: Tune 30, the gate 10, De-ess 5, the EQ's kernel up to 58.1 (at 44.1 kHz), and 16 kept for the compressor's and
          *  the limiter's look-ahead (it was 48 until the EQ: a linear phase needs the length). */
@@ -46,6 +48,7 @@ namespace arstro
         const aether::Gate &gate() const { return mGate; }
         const aether::Tune &tune() const { return mTune; }
         const aether::DeEss &deess() const { return mDeEss; }
+        const aether::Compress &comp() const { return mComp; }
 
     private:
         void ensureRate();
@@ -56,6 +59,7 @@ namespace arstro
         aether::Tune mTune;
         aether::DeEss mDeEss;
         aether::Eq mEq;
+        aether::Compress mComp;
         aether::Lag mPadL, mPadR; // Full: what the modules did not use of the budget
     };
 }

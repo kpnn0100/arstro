@@ -37,8 +37,8 @@ States: 📋 to do · 🔨 building · 🧪 built — awaiting the user's check 
 | 1 | **Gate** + the foundation (folder, device, chain, Rack face shell, mode switch, Solaris, VST3, tests, skill) | ✅ 2026-12-21 | 472fefb | the user: *"ok, next implement tune"* (the question whether the Gate stays was not answered apart from that ok) |
 | 2 | **Tune** (pitch correction; key, scale, custom notes) — on the DSP library's new `PitchTracker` + `Psola` | ✅ 2026-12-22 | 151d96b | the user: *"continue implement Aether"* (nothing said of its sound). Open: Realtime is a flat 10 ms now (was 0) — offered "0 ms while Tune is off"; key and scale are steppers, not drop-downs |
 | 3 | **De-ess** | ✅ 2026-12-22 | de9c39c | the user: *"continue implement eq Aether"* (nothing said of its sound). The split cut is wider than the detector (Q 0.707 / 1.4); a level meter beside the picture is an addition to the page |
-| 4 | **EQ** | 🧪 2026-12-22 | (the commit "aether: EQ…") | built and measured; unseen, unheard, no real voice. Full's delay raised 48 → 120 ms for the linear phase (told to the user) |
-| 5 | **Compress** | 📋 | | |
+| 4 | **EQ** | ✅ 2026-12-22 | b46e07a | the user: *"continue implement compression Aether"* (nothing said of its sound or of the 120 ms). Full's delay raised 48 → 120 ms for the linear phase (told to the user) |
+| 5 | **Compress** | 🧪 2026-12-22 | (the commit "aether: Compress…") | built and measured; unseen, unheard, no real voice. Amount scales the makeup too (the page: the ratio alone); the live dot and the reduction bar are additions to the page |
 | 6 | **Warmth** | 📋 | | |
 | 7 | **Chorus** (send) | 📋 | | |
 | 8 | **Harmony** (send; up to 8 voices following Tune) | 📋 | | |

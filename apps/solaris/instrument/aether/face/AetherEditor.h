@@ -91,6 +91,9 @@ namespace solaris_ui
         double modeAt() const { return mMode.value(); }      // LIVE: 0 Realtime … 1 Full
         double panelIn() const { return mPanel.value(); }                  // LIVE: 0 … 1 as a chosen module's panel fades in
         double powerLit() const { return mOn[(size_t)mSelected].value(); } // LIVE: the chosen module's
+        double compCurveDb(double x) const; // LIVE: what Compress makes of a level, as drawn, dB
+        double compLevel() const { return mCompLevel; } // LIVE: the level it hears, −60 … 0 dB
+        double compCut() const { return mCompCut; }     // LIVE: dB it takes away
         double eqCurveDb(double hz) const; // LIVE: the EQ's curve as drawn, dB
         double deessLevel() const { return mEssLevel; } // LIVE: the band's level as its meter shows it, −60 … 0 dB
         double deessCut() const { return mEssCut; }   // LIVE: dB taken away, as drawn while the song plays
@@ -124,6 +127,7 @@ namespace solaris_ui
         void paintGatePicture(artboard::IRenderTarget &t, const artboard::Rect &r, int bars, double alpha) const;
         void paintDeEssPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool meter) const;
         void paintEqPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool marks) const;
+        void paintCompressPicture(artboard::IRenderTarget &t, const artboard::Rect &r, double alpha, bool meter) const;
         void paintTunePicture(artboard::IRenderTarget &t, const artboard::Rect &r, int points, double alpha, bool lines) const;
         struct Group { const char *title; artboard::Rect rect; };
 
@@ -161,6 +165,8 @@ namespace solaris_ui
         // reading that changes every frame would start a tween again every frame, and it would never move
         double mEssLevel = -60.0, mEssCut = 0.0;
         bool mHasEss = false;
+        bool mHasComp = false;
+        double mCompLevel = -60.0, mCompCut = 0.0; // Compress's readings, followed
     };
 }
 }

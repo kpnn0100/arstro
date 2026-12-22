@@ -85,4 +85,5 @@ patches, sound by sound. The user chooses; this is only a suggestion.
 | 2026-12-21 | Aether item 1 built: the folder, the chain and its modes, the Gate, the Rack face (ten tiles "soon"), "+ Effect", its VST3 | 🧪 built — the Gate awaits the user | (this commit) |
 | 2026-12-21 | Aether item 2 built: Tune (pitch correction — key, scale, custom notes; the library's PitchTracker + Psola); the Gate accepted by the user | 🧪 built — Tune awaits the user | (this commit) |
 | 2026-12-22 | Aether item 3 built: De-ess (split / wide, Listen, look-ahead in Full); Tune accepted by the user | 🧪 built — De-ess awaits the user | (this commit) |
-| 2026-12-22 | Aether item 4 built: the EQ (Prism's filters; low cut, body, presence, air; linear phase in Full, whose delay is now 120 ms); De-ess accepted by the user | 🧪 built — the EQ awaits the user | (this commit) |
+| 2026-12-22 | Aether item 4 built: the EQ (Prism's filters; low cut, body, presence, air; linear phase in Full, whose delay is now 120 ms); De-ess accepted by the user | 🧪 built — the EQ awaits the user | b46e07a |
+| 2026-12-22 | Aether item 5 built: Compress (Venturi, with clean / opto / vintage and a look-ahead in Full); the EQ accepted by the user | 🧪 built — Compress awaits the user | (this commit) |

@@ -634,6 +634,14 @@ namespace
         r.click(ox + sl.x + 0.5 * sl.w, oy + sl.y + 0.5 * sl.h);
         r.settle();
         assert(e->selected() == AetherEditor::Eq && r.access.value(t.paramIndex("eq.slope")) == 2.0);
+        // Compress (REQ-aether-21): its tile, then the vintage style
+        const artboard::Rect ct = e->tileRect(AetherEditor::Compress);
+        r.click(ox + ct.x + 0.5 * ct.w, oy + ct.y + 0.5 * ct.h);
+        r.settle();
+        const artboard::Rect vs = e->segRect("comp.style", 2);
+        r.click(ox + vs.x + 0.5 * vs.w, oy + vs.y + 0.5 * vs.h);
+        r.settle();
+        assert(e->selected() == AetherEditor::Compress && r.access.value(t.paramIndex("comp.style")) == 2.0);
         pass("Aether's plugin editor is the Rack, one size; the big knob, the mode and the on/off switch are the host's edits of their parameters (R-UI-39)");
     }
 

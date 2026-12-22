@@ -3,7 +3,7 @@
  *  (a host stores a parameter by its place — never insert, never reorder). Names `<module>.<control>`; a module's
  *  `on` and `amount` first. The catalog offers it by calling arstro::instrument::aether().
  *
- *  Built so far: the mode, the Gate, Tune, De-ess and EQ.
+ *  Built so far: the mode, the Gate, Tune, De-ess, EQ and Compress.
  */
 #include "device/Device.h"
 #include "device/DeviceKit.h"
@@ -46,7 +46,9 @@ namespace arstro
                 case 3: return mChain.tune().target();
                 case 4: return mChain.tune().confidence();
                 case 5: return mChain.deess().levelDb();
-                default: return mChain.deess().reductionDb();
+                case 6: return mChain.deess().reductionDb();
+                case 7: return mChain.comp().levelDb();
+                default: return mChain.comp().reductionDb();
                 }
             }
 
@@ -98,6 +100,17 @@ namespace arstro
                 case 50: p.eq.airHz = v; break;
                 case 51: p.eq.airDb = v; break;
                 case 52: p.eq.linear = v >= 0.5; break;
+                case 53: p.comp.on = v >= 0.5; break;
+                case 54: p.comp.amount = v; break;
+                case 55: p.comp.thresholdDb = v; break;
+                case 56: p.comp.ratio = v; break;
+                case 57: p.comp.attackMs = v; break;
+                case 58: p.comp.releaseMs = v; break;
+                case 59: p.comp.kneeDb = v; break;
+                case 60: p.comp.makeupDb = v; break;
+                case 61: p.comp.style = (int)std::lround(v); break;
+                case 62: p.comp.mix = v / 100.0; break;
+                case 63: p.comp.lookaheadMs = v; break;
                 default:
                     if (i >= 13 && i <= 23) { p.tune.note[i - 12] = v >= 0.5; break; } // the custom scale's notes 1 … 11
                     return;
@@ -118,7 +131,7 @@ namespace arstro
             DeviceType t;
             t.name = "aether"; t.label = "Aether"; t.kind = DeviceKind::Effect;
             t.summary = "A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead "
-                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, and an EQ of a low cut, body, presence and air.";
+                        "inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns \"s\" and \"sh\" down, an EQ of a low cut, body, presence and air, and Compress, which evens loud and quiet.";
             t.params = {choice("mode", "Mode", {"realtime", "full"}, 0),
                         // the Gate (REQ-aether-15)
                         choice("gate.on", "On", {"off", "on"}, 1),               num("gate.amount", "Amount", "", 0, 1, 0.6),
@@ -152,10 +165,19 @@ namespace arstro
                                   num("eq.air", "Air", "Hz", 6000, 18000, 11000, true), num("eq.airgain", "Air gain", "dB", -15, 15, 3),
                                   choice("eq.linear", "Linear phase", {"off", "on"}, 0)})
                 t.params.push_back(p);
-            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}};
+            // Compress (REQ-aether-21) — 53 … 63
+            for (const auto &p : {choice("comp.on", "On", {"off", "on"}, 1), num("comp.amount", "Amount", "", 0, 1, 0.55),
+                                  num("comp.threshold", "Threshold", "dB", -60, 0, -20), num("comp.ratio", "Ratio", ":1", 1, 20, 3, true),
+                                  num("comp.attack", "Attack", "ms", 0.1, 100, 8, true), num("comp.release", "Release", "ms", 10, 1000, 120, true),
+                                  num("comp.knee", "Knee", "dB", 0, 24, 6), num("comp.makeup", "Makeup", "dB", 0, 24, 4),
+                                  choice("comp.style", "Style", {"clean", "opto", "vintage"}, 0), num("comp.mix", "Mix", "%", 0, 100, 100),
+                                  num("comp.lookahead", "Look-ahead", "ms", 0, 10, 3)})
+                t.params.push_back(p);
+            t.groupLabels = {{"", "Aether"}, {"gate", "Gate"}, {"tune", "Tune"}, {"deess", "De-ess"}, {"eq", "EQ"}, {"comp", "Compress"}};
             t.readings = {{"gate.level", "Gate level", "dB"}, {"gate.gain", "Gate gain", "dB"},
                           {"tune.pitch", "Sung note", "MIDI"}, {"tune.target", "Aimed note", "MIDI"}, {"tune.confidence", "Pitch confidence", ""},
-                          {"deess.level", "Sibilance level", "dB"}, {"deess.reduction", "Sibilance reduction", "dB"}};
+                          {"deess.level", "Sibilance level", "dB"}, {"deess.reduction", "Sibilance reduction", "dB"},
+                          {"comp.level", "Compressor level", "dB"}, {"comp.reduction", "Compressor reduction", "dB"}};
             t.create = [](const DeviceType &self) -> std::unique_ptr<Device> { return std::make_unique<AetherDevice>(self); };
             return t;
         }

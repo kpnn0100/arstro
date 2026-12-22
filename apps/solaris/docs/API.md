@@ -1442,7 +1442,7 @@ Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), neve
 
 ### `aether` — Aether (effect)
 
-A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, and an EQ of a low cut, body, presence and air.
+A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and Full (look-ahead inside one fixed delay a host compensates). Built so far: a gate that closes between phrases, Tune, which pulls each note onto a key's scale, De-ess, which turns "s" and "sh" down, an EQ of a low cut, body, presence and air, and Compress, which evens loud and quiet.
 
 | parameter | range | default |
 |---|---|---|
@@ -1499,5 +1499,16 @@ A vocal chain in one device, in two modes — Realtime (nothing looks ahead) and
 | `eq.air` | 6000.0 … 18000.0 Hz | 11000.0 Hz |
 | `eq.airgain` | -15.0 … 15.0 dB | 3.0 dB |
 | `eq.linear` | off · on | off |
+| `comp.on` | off · on | on |
+| `comp.amount` | 0.0 … 1.0 | 0.55 |
+| `comp.threshold` | -60.0 … 0.0 dB | -20.0 dB |
+| `comp.ratio` | 1.0 … 20.0 :1 | 3.0 :1 |
+| `comp.attack` | 0.1 … 100.0 ms | 8.0 ms |
+| `comp.release` | 10.0 … 1000.0 ms | 120.0 ms |
+| `comp.knee` | 0.0 … 24.0 dB | 6.0 dB |
+| `comp.makeup` | 0.0 … 24.0 dB | 4.0 dB |
+| `comp.style` | clean · opto · vintage | clean |
+| `comp.mix` | 0.0 … 100.0 % | 100.0 % |
+| `comp.lookahead` | 0.0 … 10.0 ms | 3.0 ms |
 
-Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB) · `tune.pitch` (MIDI) · `tune.target` (MIDI) · `tune.confidence` · `deess.level` (dB) · `deess.reduction` (dB)
+Readings — what it measures, `get <dv>.<name>` while playing (0 stopped), never set (R-FX-17): `gate.level` (dB) · `gate.gain` (dB) · `tune.pitch` (MIDI) · `tune.target` (MIDI) · `tune.confidence` · `deess.level` (dB) · `deess.reduction` (dB) · `comp.level` (dB) · `comp.reduction` (dB)

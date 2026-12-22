@@ -7,8 +7,9 @@ Source: user request, 2026-12-21 — *"now make me Arstro Aether / this will be 
 **State: building, one module at a time** (skill `arstro.solaris.aether.continue` holds what is left). Built: the
 foundation and the **Gate** (REQ-aether-15…17, 2026-12-21; accepted by the user the same day: *"ok, next implement tune"*)
 **Tune** (REQ-aether-18, 2026-12-21; accepted 2026-12-22: *"continue implement Aether"*) **De-ess** (REQ-aether-19,
-2026-12-22; accepted the same day: *"continue implement eq Aether"*) and the **EQ** (REQ-aether-20, 2026-12-22) — awaiting
-the user's check. The face is the Rack of
+2026-12-22; accepted the same day: *"continue implement eq Aether"*) the **EQ** (REQ-aether-20,
+2026-12-22; accepted the same day: *"continue implement compression Aether"*) and **Compress** (REQ-aether-21, 2026-12-22) —
+awaiting the user's check. The face is the Rack of
 [`design-options-4.html`](design-options-4.html); rounds 1–3 ([`design-options.html`](design-options.html),
 [`design-options-3.html`](design-options-3.html)) are history. REQ-aether-1…14 are the design; a line is "as built" only
 where it says so.
@@ -163,3 +164,20 @@ then *"implement gate"*. Built, module by module; each waits for the user's word
   - **Face** (`LAY.eq`): picture — the engine's own curve, 20 Hz…20 kHz by ±18 dB, its three hills marked. "Low cut":
     Frequency medium, the slope a row, Linear phase a switch ("Full only" in Realtime). Body, Presence, Air: each a gain
     FADER, filled from its 0 dB, over a small frequency knob. Amount the fader. The tile reads the low cut.
+- **REQ-aether-21** **Compress** — AS BUILT 2026-12-22 (the user: *"compressor"*; *"continue implement compression Aether"*).
+  Sound: `dsp/Compress` (math AE-5) over Venturi.
+  - **Parameters** (appended, indices 53…63): `comp.on` (on), `comp.amount` (0.55), `comp.threshold` (−60…0 dB, −20),
+    `comp.ratio` (1…20, 3), `comp.attack` (0.1…100 ms, 8), `comp.release` (10…1000 ms, 120), `comp.knee` (0…24 dB, 6),
+    `comp.makeup` (0…24 dB, 4), `comp.style` (clean, opto, vintage), `comp.mix` (0…100 %, 100), `comp.lookahead` (0…10 ms,
+    3 — Full only). Readings `comp.level`, `comp.reduction` (indices 7, 8).
+  - **Amount** is the share of the ratio AND of the makeup (3:1 at 55 % is 2.1:1; +4 dB is +2.2), so that 0 is the sound
+    itself — the page had it for the ratio alone, which left the makeup playing at 0.
+  - **Measured** (tones and a synthetic voice; not judged by ear). 12 dB over at 4:1 comes out within 0.3 dB of the curve at
+    1 kHz in every style, 0.5 dB at 110 Hz; attack and release within 10 % of their settings; opto's release 1.3 × after
+    3 dB, 2.6 × after 15; vintage's third harmonic −54 dB, clean's under −100. A word starting at −0.9 dB, attack 2 ms: its
+    first peak −1.1 dB in Realtime, −14.3 with 6 ms of look-ahead in Full. End to end, phrases 18 dB apart: 13.5 apart at
+    the defaults, 6.9 at −30 dB with amount 1. Off = the dry render, sample for sample.
+  - **Face** (`LAY.comp`): picture — the engine's curve with the threshold dashed; while the song plays a dot at the level
+    heard, and beside it a bar hanging by the reduction, 0…24 dB (the bar and the dot are additions to the page). "Level":
+    Threshold, Ratio big, Knee a slider. "Time": Attack, Release medium, Look-ahead a slider. "Output": Makeup medium, Mix a
+    slider, Style a row. Amount the fader. The tile reads threshold and ratio ("−20 3.0:1").

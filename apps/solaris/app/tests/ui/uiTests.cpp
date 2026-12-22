@@ -1075,6 +1075,54 @@ static void test_aethers_window_is_its_rack()
     assert(r.sent.size() == n0 && get("eq.linear") == 1.0);
     r.write(r.dir + "/aether-eq-realtime.png");
     pass("Aether's EQ (REQ-aether-20): its tile opens its panel; a gain fader over a frequency knob a hill; the curve is the engine's and follows the hand, a shell's value eased; the slope's row; Linear phase Full only");
+    // ── Compress (REQ-aether-21) ── the curve, Threshold and Ratio big; we are in Realtime
+    r.click(world(*e, e->tileRect(AetherEditor::Compress)));
+    r.frame();
+    assert(e->selected() == AetherEditor::Compress && e->panelIn() < 1.0);
+    r.settle();
+    for (const auto &h : e->hits()) assert(h.rect.x >= 0.0 && h.rect.right() <= AetherEditor::kWidth && h.rect.bottom() <= AetherEditor::kHeight);
+    assert(e->controlRect("comp.threshold").w > e->controlRect("comp.attack").w && e->controlRect("comp.amount").h > 200.0);
+    // the curve drawn is the engine's: 12 dB over at 3:1, 55 % of it, is 2.1:1; nothing under the knee
+    assert(std::fabs(e->compCurveDb(-8.0) - (-20.0 + 12.0 / 2.1)) < 0.01 && std::fabs(e->compCurveDb(-40.0) + 40.0) < 1e-9);
+    r.write(r.dir + "/aether-comp.png");
+    // the ratio dragged up: `set` lines, the curve follows the hand
+    const artboard::Rect rw = world(*e, e->controlRect("comp.ratio"));
+    r.drag(cx(rw), rw.y + 60.0, cx(rw), rw.y + 10.0, 6);
+    r.settle();
+    assert(get("comp.ratio") > 4.0 && std::fabs(e->shown("comp.ratio") - get("comp.ratio")) < 1e-9 && e->compCurveDb(-8.0) < -15.0);
+    // a shell's value eases the curve there
+    r.cmd("set " + dv + ".comp.threshold=-40");
+    r.frame();
+    r.frame();
+    assert(e->shown("comp.threshold") < -20.0 && e->shown("comp.threshold") > -40.0);
+    r.settle();
+    r.click(world(*e, e->segRect("comp.style", 2)));
+    r.frame();
+    r.frame();
+    assert(r.sent.back() == "set " + dv + ".comp.style=2" && e->lit("comp.style", 2) > 0.0 && e->lit("comp.style", 2) < 1.0);
+    r.settle();
+    n0 = r.sent.size();
+    const artboard::Rect lw = world(*e, e->controlRect("comp.lookahead")); // Full only
+    r.drag(cx(lw), cy(lw), cx(lw) + 40.0, cy(lw), 4);
+    r.settle();
+    assert(r.sent.size() == n0);
+    // the song plays: the dot leaves the corner and the bar hangs down, followed
+    r.cmd("transport play --from 0");
+    double cut = 0.0, heard = -60.0;
+    bool shot = false;
+    for (int i = 0; i < 400; ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        r.frame();
+        cut = std::max(cut, e->compCut());
+        heard = std::max(heard, e->compLevel());
+        if (!shot && e->compCut() > 3.0) { r.write(r.dir + "/aether-comp-playing.png"); shot = true; }
+    }
+    r.cmd("transport stop");
+    r.settle();
+    std::printf("    Compress playing: heard %.1f dB, %.1f dB taken away\n", heard, cut);
+    assert(cut > 3.0 && heard > -40.0 && heard < 0.5 && e->compCut() == 0.0);
+    pass("Aether's Compress (REQ-aether-21): its tile opens its panel; the curve is the engine's and follows the hand, a shell's value eased; the style's row; Look-ahead Full only; the level and the reduction move while the song plays");
     // back to the Gate: its panel again
     r.click(world(*e, e->tileRect(AetherEditor::Gate)));
     r.settle();

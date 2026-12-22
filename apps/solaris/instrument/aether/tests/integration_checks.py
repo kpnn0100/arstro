@@ -128,7 +128,32 @@ def check_aether_eq(binpath):
     return "; ".join(notes)
 
 
+def check_aether_comp(binpath):
+    """REQ-aether-21, (AE-5a, e): a stepped sine against the curve worked out HERE: T -20, W 6, R = 1 + 4*0.75 = 4,
+    makeup 8*0.75 = 6 dB. The last 0.2 s of each half second, moved by the mode's delay."""
+    notes = []
+    for arg, late in ((0, 0.010), (1, 0.120)):
+        out = os.path.join(tempfile.gettempdir(), f"arstro_aether_comp_{arg}.wav")
+        r = subprocess.run([binpath, "aether-comp", out, str(arg)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Failure(f"render 'aether-comp' failed:\n{r.stderr}")
+        L, _ = read_wav_channels(out)
+        worst = 0.0
+        for k, x in enumerate((-30.0, -20.0, -14.0, -6.0)):
+            d = x + 20.0
+            y = x if d < -3 else x + (1 / 4 - 1) * (d + 3) ** 2 / 12 if d <= 3 else -20 + d / 4
+            a = int((0.5 * k + 0.29 + late) * SR)
+            part = L[a:a + int(0.2 * SR)]
+            got = 10 * math.log10(2 * sum(v * v for v in part) / len(part))
+            if abs(got - (y + 6)) > 0.3:
+                raise Failure(f"arg {arg}: {x} dB in gives {got:.2f}, the curve {y + 6:.2f} (AE-5a)")
+            worst = max(worst, abs(got - (y + 6)))
+        notes.append(f"{('Realtime', 'Full')[arg]}: within {worst:.2f} dB of the curve")
+    return "; ".join(notes)
+
+
 CHECKS = [("Aether: the gate passes the loud, lowers the quiet by range x amount; 10 ms / 120 ms late (REQ-aether-15)", check_aether_gate),
           ("Aether: Tune pulls a flat A4 onto 440 Hz in both modes, and leaves it alone when off (REQ-aether-18)", check_aether_tune),
           ("Aether: De-ess takes its range off 7 kHz and nothing off 300 Hz (REQ-aether-19)", check_aether_deess),
-          ("Aether: the EQ plays its curve, in Realtime and with linear phase (REQ-aether-20)", check_aether_eq)]
+          ("Aether: the EQ plays its curve, in Realtime and with linear phase (REQ-aether-20)", check_aether_eq),
+          ("Aether: Compress plays its curve, amount and makeup, in both modes (REQ-aether-21)", check_aether_comp)]

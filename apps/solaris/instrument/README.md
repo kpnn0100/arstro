@@ -15,7 +15,7 @@ instrument of its own.
 | `entangle/` | `entangle` | effect (reverb) | `ArstroEntangle.vst3` | `arstro.instrument.entangle` |
 | `venturi/` | `venturi` | effect (compressor) | `ArstroVenturi.vst3` | `arstro.instrument.venturi` |
 | `grand/` | `grand` | instrument (physically modelled grand piano) | `ArstroGrand.vst3` | `arstro.instrument.grand` |
-| `aether/` | `aether` | effect (vocal chain; built a module at a time — the Gate, Tune, De-ess and EQ so far) | `ArstroAether.vst3` | `arstro.instrument.aether` |
+| `aether/` | `aether` | effect (vocal chain; built a module at a time — the Gate, Tune, De-ess, EQ and Compress so far) | `ArstroAether.vst3` | `arstro.instrument.aether` |
 
 In each: `dsp/` (the sound; `README.md` its math) · `device/` (its parameters; `arstro::instrument::<name>()`) ·
 `face/` (`<Name>Editor`, `<Name>InSolaris.h`, `<Name>InPlugin.h`) · `vst3/plugin.cmake` (its frozen ids) · `tests/` ·

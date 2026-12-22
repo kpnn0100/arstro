@@ -1,4 +1,4 @@
-// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess, (AE-4) EQ.
+// Aether: the vocal chain (REQ-aether-…) — dsp/README.md ## Math. Built so far: (AE-0) the chain and its modes, (AE-1) the gate, (AE-2) Tune, (AE-3) De-ess, (AE-4) EQ, (AE-5) Compress.
 #include "MiniTest.h"
 #include "synth_dsp.h"
 #include "device/Device.h"
@@ -16,6 +16,7 @@ using aether::Gate;
 using aether::Tune;
 using aether::DeEss;
 using aether::Eq;
+using aether::Compress;
 
 namespace
 {
@@ -170,6 +171,7 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
     p.tune.on = false;
     p.deess.on = false;
     p.eq.on = false;
+    p.comp.on = false;
     a.setParams(p);
     bool exact = true;
     std::vector<Sample> xs(4800), ys(4800);
@@ -213,6 +215,11 @@ TEST(Aether_gate_off_is_exact_and_never_allocates)
             p.eq.slope = i / 4800 % 3;
             p.eq.lowCutHz = 20.0 + 20.0 * (i / 4800 % 20);
             p.eq.airDb = (i / 4800 % 7) - 3.0;
+            p.comp.on = i / 4800 % 4 != 2;
+            p.comp.style = i / 4800 % 3;
+            p.comp.lookaheadMs = i / 4800 % 11;
+            p.comp.thresholdDb = -40.0;
+            p.comp.makeupDb = 0.0;
             a.setParams(p);
         }
         Sample l = 0.9 * std::sin(i * 0.05) * (i / 2400 % 2), r = l;
@@ -427,6 +434,8 @@ TEST(Aether_modes_latency)
             p.gate.on = gateOn;
             p.gate.lookaheadMs = look;
             p.gate.thresholdDb = -80.0; // open: the impulse passes
+            p.comp.on = false;
+            p.comp.lookaheadMs = look;
             p.eq.on = false;            // … and as it was: the EQ would raise its first sample past the check
             p.eq.linear = look > 0.0;
             p.full = false;
@@ -719,6 +728,192 @@ TEST(Aether_eq_linear_phase_is_symmetric_and_joins_without_a_jump)
     CHECK(step < 1.05 * own);
 }
 
+namespace
+{
+    /** Amount 1, no knee, no makeup: the plain law. */
+    Compress::Params plainComp()
+    {
+        Compress::Params p;
+        p.amount = 1.0; p.kneeDb = 0.0; p.makeupDb = 0.0; p.ratio = 4.0;
+        return p;
+    }
+    /** A sine at `hz`, `levelDb` for a second and a half through `c`; the level of the last half second, dB (a sine's peak). */
+    double steady(Compress &c, double levelDb, double hz = 1000.0)
+    {
+        double sum = 0.0;
+        for (int i = 0; i < 72000; ++i)
+        {
+            Sample l = std::pow(10.0, levelDb / 20.0) * std::sin(2.0 * M_PI * hz * i / kFs), r = 0.5 * l;
+            c.process(l, r);
+            if (i >= 48000) sum += l * l;
+        }
+        return 10.0 * std::log10(2.0 * sum / 24000.0);
+    }
+    double steady(const Compress::Params &p, double levelDb, double hz = 1000.0)
+    {
+        Compress c;
+        c.setParams(p, false);
+        return steady(c, levelDb, hz);
+    }
+    /** ms until its reduction has gone 63 % of the way from where it is to `to`, a constant level fed. */
+    double reaches(Compress &c, double level, double to)
+    {
+        const double from = c.reductionDb();
+        for (int i = 0; i < 192000; ++i)
+        {
+            Sample l = level, r = level;
+            c.process(l, r);
+            if (std::fabs(c.reductionDb() - from) >= (1.0 - std::exp(-1.0)) * std::fabs(to - from)) return i / 48.0;
+        }
+        return 1e9;
+    }
+}
+
+// REQ-aether-21 (AE-5a, e): 12 dB over the threshold comes out 12/ratio over it, in every style and down to a low voice;
+// amount is the share of the ratio and of the makeup; the curve drawn is the curve played; mix is a parallel share
+TEST(Aether_compress_plays_its_curve_makeup_and_mix)
+{
+    configure48();
+    Compress::Params p = plainComp();
+    for (int style = 0; style < 3; ++style)
+    {
+        p.style = style;
+        const double at1k = steady(p, -8.0), low = steady(p, -8.0, 110.0);
+        std::printf("    style %d: -8 dB in -> %.2f dB at 1 kHz, %.2f at 110 Hz (the curve -17)\n", style, at1k, low);
+        CHECK(std::fabs(at1k - -17.0) < 0.3 && std::fabs(low - -17.0) < 0.5);
+        CHECK(std::fabs(steady(p, -30.0) - -30.0) < 0.01); // under the threshold: untouched
+    }
+    p = Compress::Params(); // the defaults, their knee and amount
+    p.makeupDb = 0.0;
+    for (double in : {-24.0, -20.0, -18.0, -6.0}) CHECK(std::fabs(steady(p, in) - Compress::curveDb(p, in)) < 0.3);
+    CHECK(std::fabs(Compress::curveDb(p, -8.0) - (-20.0 + 12.0 / 2.1)) < 1e-9); // 3:1 at 0.55 = 2.1:1
+    p = plainComp(); p.makeupDb = 6.0;
+    CHECK(std::fabs(steady(p, -30.0) - -24.0) < 0.01);
+    p.amount = 0.5;
+    CHECK(std::fabs(steady(p, -30.0) - -27.0) < 0.01);
+    p.amount = 1.0; p.mix = 0.5; // half the sound, half of it 6 dB louder
+    CHECK(std::fabs(steady(p, -30.0) - (-30.0 + db(0.5 + 0.5 * std::pow(10.0, 0.3)))) < 0.01);
+}
+
+// (AE-5b, c): attack and release are their time constants; opto lets go more slowly the more it holds
+TEST(Aether_compress_attack_release_and_opto)
+{
+    configure48();
+    double release[3][2];
+    for (int style : {0, 1})
+        for (int deep : {0, 1})
+        {
+            Compress::Params p = plainComp();
+            p.style = style; p.attackMs = 20.0; p.releaseMs = 200.0;
+            Compress c;
+            c.setParams(p, false);
+            const double level = deep ? 1.0 : std::pow(10.0, -16.0 / 20.0), full = (deep ? 20.0 : 4.0) * 0.75;
+            const double attack = reaches(c, level, full);
+            CHECK(std::fabs(attack - 20.0) < 2.0);
+            for (int i = 0; i < 48000; ++i) { Sample l = level, r = level; c.process(l, r); }
+            CHECK(std::fabs(c.reductionDb() - full) < 0.01);
+            release[style][deep] = reaches(c, 0.0, 0.0);
+        }
+    std::printf("    release 200 ms: clean %.0f / %.0f ms after 3 / 15 dB, opto %.0f / %.0f\n", release[0][0], release[0][1], release[1][0], release[1][1]);
+    CHECK(std::fabs(release[0][0] - 200.0) < 20.0 && std::fabs(release[0][1] - 200.0) < 20.0);
+    CHECK(release[1][0] > 1.15 * release[0][0] && release[1][1] > 2.0 * release[0][1]);
+}
+
+// (AE-5d): vintage colours what it compresses with odd harmonics; clean and opto do not; under the threshold none does
+TEST(Aether_compress_vintage_has_a_little_colour)
+{
+    configure48();
+    double third[3], quiet = 0.0;
+    for (int style = 0; style < 4; ++style)
+    {
+        Compress::Params p = plainComp();
+        p.style = std::min(style, 2);
+        p.attackMs = 30.0; p.releaseMs = 400.0;
+        Compress c;
+        c.setParams(p, false);
+        const double a = std::pow(10.0, (style == 3 ? -30.0 : -4.0) / 20.0);
+        double h[2][2] = {{0, 0}, {0, 0}};
+        for (int i = 0; i < 144000; ++i)
+        {
+            const double w = 2.0 * M_PI * 1000.0 * i / kFs;
+            Sample l = a * std::sin(w), r = l;
+            c.process(l, r);
+            if (i >= 96000)
+                for (int k = 0; k < 2; ++k) { h[k][0] += l * std::cos((2 * k + 1) * w); h[k][1] += l * std::sin((2 * k + 1) * w); }
+        }
+        const double t3 = 20.0 * std::log10(std::hypot(h[1][0], h[1][1]) / std::hypot(h[0][0], h[0][1]) + 1e-12);
+        (style == 3 ? quiet : third[style]) = t3;
+    }
+    std::printf("    third harmonic at -4 dB in: clean %.0f dB, opto %.0f, vintage %.0f; vintage under the threshold %.0f\n", third[0], third[1], third[2], quiet);
+    CHECK(third[0] < -70.0 && third[1] < -70.0 && third[2] > -60.0 && third[2] < -30.0 && quiet < -100.0);
+}
+
+// off, no amount or no mix: the sound itself, bit for bit, late only by the look-ahead in Full; switched on and off, or
+// its makeup jumped, while a tone sounds: no step
+TEST(Aether_compress_off_is_the_sound_itself_and_joins_without_a_jump)
+{
+    configure48();
+    for (int how = 0; how < 6; ++how)
+    {
+        Compress c;
+        Compress::Params p;
+        p.on = how % 3 != 0;
+        if (how % 3 == 1) p.amount = 0.0;
+        if (how % 3 == 2) p.mix = 0.0;
+        p.style = how % 3;
+        p.lookaheadMs = 10.0;
+        c.setParams(p, how >= 3);
+        const int late = how >= 3 ? 480 : 0;
+        CHECK(c.delay() == late);
+        std::vector<double> x(6000);
+        bool same = true;
+        for (int i = 0; i < 6000; ++i)
+        {
+            x[(size_t)i] = 0.9 * std::sin(i * 0.031);
+            Sample l = x[(size_t)i], r = -0.3 * l;
+            c.process(l, r);
+            same = same && (i < late ? l == 0.0 : l == x[(size_t)(i - late)] && r == -0.3 * x[(size_t)(i - late)]);
+        }
+        CHECK(same);
+    }
+    Compress c;
+    Compress::Params p;
+    double prev = 0.0, step = 0.0, most = 0.0;
+    for (int i = 0; i < 72000; ++i)
+    {
+        if (i % 12000 == 0) { p.on = i / 12000 % 2 == 0; p.makeupDb = i / 12000 < 3 ? 4.0 : 0.0; c.setParams(p, true); }
+        Sample l = 0.5 * std::sin(2.0 * M_PI * 200.0 * i / kFs), r = l;
+        c.process(l, r);
+        if (i > 480) { step = std::max(step, std::fabs(l - prev)); most = std::max(most, std::fabs(l)); }
+        prev = l;
+    }
+    CHECK(step < 1.1 * most * 2.0 * M_PI * 200.0 / kFs);
+}
+
+// Full only: the look-ahead has the gain on its way down before a loud word arrives
+TEST(Aether_compress_looks_ahead_only_in_Full)
+{
+    configure48();
+    double peak[2];
+    for (int full : {0, 1})
+    {
+        Compress::Params p = plainComp();
+        p.attackMs = 2.0; p.lookaheadMs = 6.0;
+        Compress c;
+        c.setParams(p, full);
+        CHECK(c.delay() == (full ? 288 : 0));
+        peak[full] = 0.0;
+        for (int i = 0; i < 9600; ++i)
+        {
+            Sample l = i < 4800 ? 0.0 : 0.9 * std::cos(2.0 * M_PI * 1000.0 * (i - 4800) / kFs), r = l;
+            c.process(l, r);
+            peak[full] = std::max(peak[full], std::fabs(l));
+        }
+    }
+    std::printf("    a word at -0.9 dB, attack 2 ms: its first peak %.1f dB in Realtime, %.1f with 6 ms of look-ahead (settled -15.2)\n", db(peak[0]), db(peak[1]));
+    CHECK(db(peak[0]) > -3.0 && db(peak[1]) < -13.0);
+}
+
 TEST(Aether_as_a_device)
 {
     configure48();
@@ -738,6 +933,10 @@ TEST(Aether_as_a_device)
     const char *eq[] = {"eq.on", "eq.amount", "eq.lowcut", "eq.slope", "eq.body", "eq.bodygain", "eq.presence", "eq.presencegain", "eq.air", "eq.airgain", "eq.linear"};
     CHECK(t->params.size() >= 53);
     for (int i = 0; i < 11; ++i) CHECK(t->params[(size_t)(42 + i)].name == eq[i]);
+    const char *comp[] = {"comp.on", "comp.amount", "comp.threshold", "comp.ratio", "comp.attack", "comp.release", "comp.knee", "comp.makeup", "comp.style", "comp.mix", "comp.lookahead"};
+    CHECK(t->params.size() >= 64);
+    for (int i = 0; i < 11; ++i) CHECK(t->params[(size_t)(53 + i)].name == comp[i]);
+    CHECK(t->readings.size() >= 9 && t->readings[7].name == "comp.level" && t->readings[8].name == "comp.reduction");
     CHECK(t->readings.size() >= 7 && t->readings[5].name == "deess.level" && t->readings[6].name == "deess.reduction");
     CHECK(t->readings.size() >= 5 && t->readings[2].name == "tune.pitch" && t->readings[3].name == "tune.target" && t->readings[4].name == "tune.confidence");
     CHECK(t->readings.size() >= 2 && t->readings[0].name == "gate.level" && t->readings[1].name == "gate.gain");
@@ -748,6 +947,8 @@ TEST(Aether_as_a_device)
         d->setParam("gate.hold", 5.0);
         d->setParam("deess.threshold", -60.0); // low enough that it works on this signal
         d->setParam("eq.linear", full ? 1.0 : 0.0);
+        d->setParam("comp.style", full ? 2.0 : 1.0); // both of the characters that are more than Venturi
+        d->setParam("comp.threshold", -40.0);
         CHECK(d->latency() == (full ? 5760 : 480));
         std::vector<Sample> L(19200), R(19200);
         for (int i = 0; i < 19200; ++i)

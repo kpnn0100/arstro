@@ -9,7 +9,7 @@ never copied). One module at a time (skill `arstro.solaris.aether.continue`); th
 
 - **(AE-0a)** `x → Gate → Tune → De-ess → EQ → Compress → Warmth → v`; `bus = v + Chorus(v)·sendC + Harmony(v)·sendH`;
   `out = Output(bus + Delay(bus)·sendD + Reverb(bus)·sendR)`. A module that is off passes its input unchanged; a module
-  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ.**
+  not built yet is absent. **Built so far: Gate, Tune, De-ess, EQ, Compress.**
 - **(AE-0b)** Modes. `latency` depends on the mode ONLY, never on which modules are on (a host plans its compensation
   once). Realtime: `latency = B_r = 10 ms · fs` — what Tune's grains need (AE-2f), spent whether Tune is on or not
   (**AMENDED 2026-12-21 with Tune: it was 0 with the gate alone**). Full: `latency = B = 120 ms · fs`, fixed
@@ -97,3 +97,23 @@ The filters are Prism's (`instrument/prism`, linked; its biquads, their fades P5
   beside it, and once it has heard its own length the output is `y + (y_lin − y)·m`, `m` gliding over 10 ms — two aligned
   sounds, so choosing it never jumps in time. The kernel's window blurs the curve by some 23 Hz: a 90 Hz, 24 dB low cut plays
   −2.9 dB at 90 Hz (the curve −2.7) and −22.4 at 45 Hz (−24.0); from 200 Hz up it is within 0.1 dB.
+
+### (AE-5) Compress — `dsp/Compress`
+
+The compressor is Venturi (`instrument/venturi`, linked): its curve V3, its detectors V2, its attack and release V4. It is
+run on what is listened to; only the gain it finds, `G` dB ≤ 0, is taken from it.
+
+- **(AE-5a) The curve.** Venturi's V3 at `T = threshold`, `W = knee`, `R = 1 + (ratio − 1)·amount` (`curveDb` — what the
+  face draws, before the makeup).
+- **(AE-5b) What is heard.** `x = max(|L|, |R|)`, one detector for both channels. clean and opto: `e = max(x, e·e^(−1/(5 ms·fs)))`,
+  a peak held a few milliseconds so that the gain does not follow a low note's own waveform (−8 dB in at 4:1 over −20
+  plays −16.9 at 1 kHz and −16.5 at 110 Hz; the curve −17). vintage: Venturi's average (RMS, 10 ms, ×√2) of `x`.
+- **(AE-5c) opto.** Release × `min(4, 1 + |G|/6 dB)`, looked at every 32 samples (counted, so the block size does not matter):
+  200 ms lets go in 264 ms after 3 dB and 522 ms after 15.
+- **(AE-5d) vintage's colour.** `y = x_d·10^(G/20)`; `y ← y + c·(tanh(2y)/2 − y)`, `c = 0.25·amount·min(1, |G|/12 dB)`: odd
+  harmonics that come with the reduction and are absent without it (third harmonic −54 dB at −4 dB in). Not oversampled.
+- **(AE-5e) Out.** `out = x_d + o·mix·(y·M − x_d)`, `M = 10^(amount·makeup/20)`; `o` (on, and an amount), `mix` and `M` glide over
+  10 ms. With `o·mix = 0` it is `x_d` itself, bit for bit.
+- **(AE-5f) Look-ahead (Full only).** `x_d` is the sound `lookahead` ago, the detector is not delayed. In Full the module is
+  late by it on or off, so switching never jumps in time. Realtime: 0.
+- **Readings:** `comp.level` (what Venturi hears, dBFS), `comp.reduction` (`−G`, dB ≥ 0).

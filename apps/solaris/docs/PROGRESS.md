@@ -35,6 +35,12 @@ Windows through winmm (R-MIDI-2 amended), in the window and both command-line to
 (`solaris_midi_bytes`). Audio in on Windows checked: already whole (WASAPI capture, device list, 2026-12-13). `[!]`
 cross-built with mingw only — neither MIDI nor audio has run on a real Windows machine.
 
+**2026-12-22 (Aether, item 5 of 12: Compress).** `[x]` the EQ accepted by the user ("continue implement compression Aether").
+`[x]` Compress (REQ-aether-21): `dsp/Compress` over Venturi, 11 parameters, 2 readings, its panel on the Rack; measured end to
+end (phrases 18 dB apart: 13.5 at the defaults, 6.9 driven; off = dry). Decision: Amount scales the makeup as well as the
+ratio, so that 0 is the sound itself. `[!]` unheard and unseen by the user; no real voice. NEXT for Aether is the user's word
+on Compress, then Warmth — `arstro.solaris.aether.continue`.
+
 **2026-12-22 (Aether, item 4 of 12: EQ).** `[x]` De-ess accepted by the user ("continue implement eq Aether"). `[x]` the EQ
 (REQ-aether-20): `dsp/Eq` over Prism, 11 parameters, its panel on the Rack; measured end to end (220 Hz +1.51, 3.2 kHz
 +2.51 dB at the defaults, the same linear; off = dry). Decision: Full's fixed delay is 120 ms (was 48) — a linear phase needs
