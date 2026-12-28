@@ -73,6 +73,11 @@ Last updated: 2026-12-28 · the synos proposal page.
 
 ## Decisions log (newest first)
 
+- **2026-12-28 — the Camera proposal corrected to MagicYUV.** The founder's controller checkout on
+  disk was stale; its remote makes MagicYUV the default lossless copy (74 fps encode / 200 fps decode
+  at 4K 4:2:2, ~19 % bigger than FFV1). The page now follows `origin/main` and adds a Monitor tab.
+  **When learning from another repository, read its remote's newest commit, not only the files on disk.**
+
 - **2026-12-28 — the synos page gained the agent and the Camera.** Read the founder's
   `OrangePi5PlusController` (recorder/arh.py, capture.py, jobs.py, verify.py, gpu.py) and proposed
   Camera from it; the page's video recommendation changed from "FFmpeg only" to that project's

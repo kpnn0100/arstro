@@ -243,7 +243,13 @@ orange pi · also design the layers for me to review · the goal is real time, h
   adopts from that project the `.arh` raw container, the zero-copy capture into the hardware coders
   with their known traps, one capture with many branches, the write buffer, the byte-for-byte
   checked FFV1 copy before a raw is deleted, the GPU-or-processor choice, the helper process and the
-  disk guards. The page's decision 2 changed accordingly (GStreamer with the Rockchip elements plus
+  disk guards. (**AMENDED (the founder: "i remember to move to magicyuv as default for faster encoding
+  and decoding, why in the demo it still ffv1", 2026-12-28):** the first version was written from a
+  local checkout of that project 38+ commits behind its remote and showed FFV1 as the lossless copy.
+  Read again at its `origin/main` (dbacf8b, server 2.8.0): the lossless copy is **MagicYUV by
+  default**, made while recording, FFV1 the alternative; and the page takes the on-set monitoring
+  that version has (frame guides, false colour, histogram, tally, focus loupe, a LUT for log footage)
+  and lists what is not drawn yet (zebras, waveform, timecode, slate, markers, GPIO).) The page's decision 2 changed accordingly (GStreamer with the Rockchip elements plus
   FFmpeg, as proven there).
 
 ## Open areas with no requirement written yet
