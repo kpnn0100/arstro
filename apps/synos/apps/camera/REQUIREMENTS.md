@@ -63,5 +63,8 @@ Camera of [`../../docs/synos/design.html`](../../docs/synos/design.html). Everyt
   the picture covers the screen, never stretched (fill = scaled evenly until covered; whole frame =
   scaled evenly until all of it shows), and the controls float on it; one tap on the picture hides
   them all but the record button and the recording marks. Nothing new is asked of `synos-video`.
+  **AMENDED (the founder, 2026-12-28: "remember this is small display only about 5 to 7 inch"):** the
+  proposal is drawn for 800×480 (5-inch) and 1024×600 (7-inch) only, nothing to press is under
+  56 px (about 7.5 mm there), and the page can show the panel at about its real size.
   **Not in force until the founder chooses**: the option, fill or whole frame as the default, and
   whether it replaces today's layout (R-CAM-1…18 stay as built until then).
