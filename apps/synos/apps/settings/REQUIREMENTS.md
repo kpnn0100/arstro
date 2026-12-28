@@ -53,3 +53,8 @@ Serves R-SYNOS-6 (the accepted design), R-SYNOS-9 (a reason for what is missing)
 - **R-SET-22** A text (the device name, the folder of the takes) is typed in the shell's text dialog, with the keyboard. It
   is a change like any other: it waits, and a refusal is shown in its row.
 - **R-SET-23** Settings looks at the services without drawing, and draws when the page says something else or something moves.
+
+- **R-SET-24** Display has a group "Screen": which screen synos covers, chosen from what the shell
+  tells (`displays`) and sent by the screen's name (`set display=`), with a line saying so when the
+  chosen screen is not connected; and "Start when I log in" (`set autostart=`). (Added 2026-12-28,
+  shell R-HOST-9, R-HOST-10.)

@@ -40,6 +40,7 @@ namespace shell
             {CommandKind::CardOpen, "card open", ArgShape::Id, "audio|video|clock", "What a tap on a Home card does: open the app for it, else the page of Settings."},
             {CommandKind::Transport, "transport", ArgShape::Id, "play|stop|toggle", "Start or stop the musical clock (synos-clock)."},
             {CommandKind::ServiceReport, "service report", ArgShape::Fields, "service=audio|video|clock|guard running=<bool> [<key>=<value> ...]", "Host: what a service says about itself. Keys left out keep their value; running=false forgets them all."},
+            {CommandKind::DisplayReport, "display report", ArgShape::Text, "<index>:<name> <width>x<height>[|...]", "Host: the displays it found. They become the setting displays."},
             {CommandKind::ShadeExtent, "shade extent", ArgShape::Number, "<dp>", "Host: how far down the open quick panel reaches."},
             {CommandKind::Tick, "tick", ArgShape::Time, "<time-ms>", "Host: time passes, on the clock of touch. Ends a hold and a toast."},
             {CommandKind::KeyboardShow, "keyboard show", ArgShape::None, "", "Bring the keyboard up for the field that has the focus."},
@@ -112,6 +113,9 @@ namespace shell
             {"accent", "color", "#4F7EF7", 0, 0, "The one accent colour, #RRGGBB."},
             {"device-name", "text", "synos", 0, 0, "The name of this device."},
             {"keyboard-layout", "choice", "en", 0, 0, "The keyboard's letters.", "en|vi"},
+            {"display", "text", "auto", 0, 0, "The display synos covers: auto (the first), a number (0 is the first) or a display's name as displays gives it. A display that is not there falls back to the first."},
+            {"autostart", "bool", "false", 0, 0, "Start synos full screen when this user logs in to a desktop (an autostart entry in the user's own folder)."},
+            {"displays", "info", "", 0, 0, "Told by the shell, not set: the displays it found, as index:name widthxheight separated by |."},
         };
         return specs;
     }

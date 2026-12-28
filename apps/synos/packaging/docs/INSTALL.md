@@ -93,6 +93,20 @@ The board then logs `<name>` in by itself, with no password, and shows synos. If
 recording) go on meanwhile. To undo: `sudo synos-setup kiosk --off --yes`. It refuses when the machine has a login
 screen: use that one's own automatic login with the session *synos*. **(not tested on a real screen)**
 
+### On one chosen screen, by itself
+
+Two settings of the shell, also in Settings › Display › Screen:
+
+    synos-cc shell get displays              # what screens it found, e.g. "0:DP-1 2560x1440|1:HDMI-A-1 1920x1080"
+    synos-cc shell 'set display=HDMI-A-1'    # cover that one: a name, a number (0 is the first) or auto
+    synos-cc shell set autostart=true        # start full screen when this user logs in to the desktop
+
+`display` is remembered and used at every start, also by the kiosk on a board. `autostart` writes
+`~/.config/autostart/synos.desktop`; with the desktop's automatic login switched on, that is "at
+boot". If the named screen is not connected synos uses the first and moves when it is plugged in.
+Before synos has run once, write the choice yourself: `display=HDMI-A-1` in
+`~/.config/synos/shell.conf`.
+
 ## 4. Check it
 
 ```sh

@@ -35,3 +35,4 @@ What the code does today. The intent is in [`../REQUIREMENTS.md`](../REQUIREMENT
 `synos_settings_{pages,absent,audio,video,live,midi,rest,pending}`: the pages against `tests/data` and the committed
 `<service>/docs/api.json`. `synos_settings_live_app`: `tests/live.py`, the real app, shell and services (fake back ends) and a
 finger. `tests/shots.py <build>/apps/synos <dir> [WxH …]` makes a picture of every page, with and without the services.
+- **DR-SET-12** (R-SET-24) `displayPage` in `model/Pages.cpp`: the row `screen` builds its choices from the shell's `displays`; two screens of one name, or a name of digits, go by number. The row `autostart` is a switch. Tested in `synos_settings_rest`.

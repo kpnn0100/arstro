@@ -269,7 +269,7 @@ static void test_codec_round_trip_and_dump_is_stable()
                              "agent attach", "agent detach", "toast show text=\"a b\" kind=warning",
                              "dialog ask title=\"Delete it?\" ok=Delete style=danger", "dialog answer 3 ok", "dialog answer 3 2",
                              "card open audio", "transport toggle", "service report service=clock running=true bpm=120",
-                             "shade extent 420", "tick 1500",
+                             "shade extent 420", "tick 1500", "display report \"0:DP-1 2560x1440\"",
                              "keyboard show", "keyboard hide", "keyboard key shift", "keyboard type \"a  b\"", "keyboard layout vi",
                              "hardware key left", "hardware type é", "text focus task=1 kind=email", "text blur 1",
                              "text report task=1 length=4", "text select 0 3"})
@@ -280,7 +280,7 @@ static void test_codec_round_trip_and_dump_is_stable()
         CHECK(formatCommand(c) == line);
     }
     // Every kind in the table is covered above: the table and the test cannot drift apart.
-    CHECK(commandSpecs().size() == 43);
+    CHECK(commandSpecs().size() == 44);
     Rig a, b;
     for (Rig *r : {&a, &b})
     {
@@ -630,6 +630,33 @@ static void test_the_panel_closes_from_its_own_handle()
     CHECK(!r.svc.model().shadeOpen);
 }
 
+// R-HOST-9, R-HOST-10: which display, starting at login, and what the host tells about displays.
+static void test_the_display_and_autostart_settings()
+{
+    Rig r;
+    CHECK(r.svc.model().settings.at("display") == "auto");
+    CHECK(r.svc.model().settings.at("autostart") == "false");
+    CHECK(r.svc.run("set display=\"HDMI-A-1\""));
+    CHECK(r.svc.model().settings.at("display") == "HDMI-A-1");
+    CHECK(r.saw("setting.changed key=display"));
+    CHECK(r.svc.run("set display=1 autostart=true"));
+    CHECK(r.svc.model().settings.at("autostart") == "true");
+    CHECK(!r.svc.run("set display=\"\""));
+    CHECK(r.svc.model().lastError.find("display must be") != std::string::npos);
+    CHECK(r.svc.model().settings.at("display") == "1");
+    // What the host tells is heard like a setting, cannot be set, and is not remembered.
+    r.events.clear();
+    CHECK(!r.svc.run("set displays=mine"));
+    CHECK(r.svc.model().lastError.find("displays is told by the shell") != std::string::npos);
+    CHECK(r.svc.run("set autostart=false"));  // leaves an empty lastError behind
+    CHECK(r.svc.run("display report \"0:DP-1 2560x1440|1:HDMI-A-1 1920x1080\""));
+    CHECK(r.svc.model().settings.at("displays") == "0:DP-1 2560x1440|1:HDMI-A-1 1920x1080");
+    CHECK(r.saw("setting.changed key=displays"));
+    CHECK(r.svc.settingsText().find("displays") == std::string::npos);
+    CHECK(r.svc.settingsText().find("display=") != std::string::npos);
+    CHECK(r.svc.settingsText().find("autostart=") != std::string::npos);
+}
+
 int main(int argc, char **argv)
 {
     // --api-check <dir>: the committed API document must equal what the tables generate.
@@ -668,6 +695,7 @@ int main(int argc, char **argv)
         test_a_card_opens_the_page_that_shows_it();
         test_the_beat_is_carried_forward();
         test_the_panel_closes_from_its_own_handle();
+        test_the_display_and_autostart_settings();
     }
     std::printf("%d checks, %d failed\n", gChecks, gFailed);
     return gFailed ? 1 : 0;

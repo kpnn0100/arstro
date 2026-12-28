@@ -38,6 +38,7 @@ Lengths are dp. One command per line; a value with a space is written `key="two 
 | `card open` | `audio|video|clock` | What a tap on a Home card does: open the app for it, else the page of Settings. |
 | `transport` | `play|stop|toggle` | Start or stop the musical clock (synos-clock). |
 | `service report` | `service=audio|video|clock|guard running=<bool> [<key>=<value> ...]` | Host: what a service says about itself. Keys left out keep their value; running=false forgets them all. |
+| `display report` | `<index>:<name> <width>x<height>[|...]` | Host: the displays it found. They become the setting displays. |
 | `shade extent` | `<dp>` | Host: how far down the open quick panel reaches. |
 | `tick` | `<time-ms>` | Host: time passes, on the clock of touch. Ends a hold and a toast. |
 | `keyboard show` |  | Bring the keyboard up for the field that has the focus. |
@@ -140,6 +141,9 @@ error: dialog answer refused reason=screen (only the person at the screen may do
 | `accent` | color | `#4F7EF7` |  | The one accent colour, #RRGGBB. |
 | `device-name` | text | `synos` |  | The name of this device. |
 | `keyboard-layout` | choice | `en` | en or vi | The keyboard's letters. |
+| `display` | text | `auto` |  | The display synos covers: auto (the first), a number (0 is the first) or a display's name as displays gives it. A display that is not there falls back to the first. |
+| `autostart` | bool | `false` |  | Start synos full screen when this user logs in to a desktop (an autostart entry in the user's own folder). |
+| `displays` | info | `` |  | Told by the shell, not set: the displays it found, as index:name widthxheight separated by |. |
 
 ## System gestures
 

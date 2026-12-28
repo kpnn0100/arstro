@@ -325,6 +325,26 @@ namespace
         SAME(row(makePage("display", w), "scale").current, "1");
         SAME(commandFor(row(makePage("display", w), "accent"), "#E5679B"), "set accent=#E5679B");
         SAME(commandFor(row(makePage("display", w), "motion"), "true"), "set reduced-motion=true");
+        // R-SET-24: the screen synos covers is chosen from what the shell tells, by name.
+        {
+            World v = w;
+            CHECK(row(makePage("display", v), "screen").options.size() == 1);
+            v.shell["displays"] = "0:DP-1 2560x1440|1:HDMI-A-1 1920x1080";
+            v.shell["display"] = "HDMI-A-1";
+            const Row r = row(makePage("display", v), "screen");
+            CHECK(r.options.size() == 3);
+            SAME(r.options[2].value, "HDMI-A-1");
+            SAME(r.current, "HDMI-A-1");
+            SAME(commandFor(r, "HDMI-A-1"), "set display=HDMI-A-1");
+            SAME(commandFor(r, "auto"), "set display=auto");
+            v.shell["display"] = "Projector";
+            CHECK(row(makePage("display", v), "screen").current.empty());
+            CHECK(row(makePage("display", v), "screen").sub.find("not connected") != std::string::npos);
+            v.shell["displays"] = "0:Dell U27 2560x1440|1:Dell U27 2560x1440";
+            SAME(row(makePage("display", v), "screen").options[2].value, "1");
+            SAME(commandFor(row(makePage("display", v), "screen"), "Dell U27"), "set display=\"Dell U27\"");
+            SAME(commandFor(row(makePage("display", v), "autostart"), "true"), "set autostart=true");
+        }
         w.shell["scale"] = "1.07";
         SAME(row(makePage("display", w), "scale").current, "");
         for (const char *id : {"wifi", "bluetooth"}) CHECK(!row(makePage("network", w), id).enabled);

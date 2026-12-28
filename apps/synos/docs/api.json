@@ -31,6 +31,7 @@
     {"name": "card open", "args": "audio|video|clock", "readsOnly": false, "help": "What a tap on a Home card does: open the app for it, else the page of Settings."},
     {"name": "transport", "args": "play|stop|toggle", "readsOnly": false, "help": "Start or stop the musical clock (synos-clock)."},
     {"name": "service report", "args": "service=audio|video|clock|guard running=<bool> [<key>=<value> ...]", "readsOnly": false, "help": "Host: what a service says about itself. Keys left out keep their value; running=false forgets them all."},
+    {"name": "display report", "args": "<index>:<name> <width>x<height>[|...]", "readsOnly": false, "help": "Host: the displays it found. They become the setting displays."},
     {"name": "shade extent", "args": "<dp>", "readsOnly": false, "help": "Host: how far down the open quick panel reaches."},
     {"name": "tick", "args": "<time-ms>", "readsOnly": false, "help": "Host: time passes, on the clock of touch. Ends a hold and a toast."},
     {"name": "keyboard show", "args": "", "readsOnly": false, "help": "Bring the keyboard up for the field that has the focus."},
@@ -109,7 +110,10 @@
     {"key": "scale", "type": "number", "default": "1", "min": 0.75, "max": 2, "help": "Size of everything on screen, on top of the display's own density."},
     {"key": "accent", "type": "color", "default": "#4F7EF7", "help": "The one accent colour, #RRGGBB."},
     {"key": "device-name", "type": "text", "default": "synos", "help": "The name of this device."},
-    {"key": "keyboard-layout", "type": "choice", "default": "en", "choices": "en|vi", "help": "The keyboard's letters."}
+    {"key": "keyboard-layout", "type": "choice", "default": "en", "choices": "en|vi", "help": "The keyboard's letters."},
+    {"key": "display", "type": "text", "default": "auto", "help": "The display synos covers: auto (the first), a number (0 is the first) or a display's name as displays gives it. A display that is not there falls back to the first."},
+    {"key": "autostart", "type": "bool", "default": "false", "help": "Start synos full screen when this user logs in to a desktop (an autostart entry in the user's own folder)."},
+    {"key": "displays", "type": "info", "default": "", "help": "Told by the shell, not set: the displays it found, as index:name widthxheight separated by |."}
   ],
   "gestures": {"unit": "dp", "bottomZone": 24, "sideZone": 20, "topZone": 32, "shadeCloseZone": 72, "slop": 10, "backCommit": 56, "minTravel": 28, "flingSpeed": 700, "recentsFraction": 0.12, "homeFraction": 0.45, "leaveHoldMs": 600, "leaveDrift": 24, "unlockCommit": 0.3, "shadeHandle": 40},
   "dump": ["screen", "nav", "shade", "app", "task", "notification", "live", "locked", "agent", "held", "toast", "dialog", "keyboard", "keyboard.layer", "keyboard.shift", "keyboard.layout", "keyboard.hardware", "text.task", "text.dialog", "text.kind", "text.enter", "text.length", "text.value", "service", "setting", "error"],

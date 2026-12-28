@@ -192,6 +192,19 @@ are a file and a symbol, so they survive an edit above them.
 - **DR-HOST-10** (R-TEXT-6) While a field has the focus SDL's text input is on: `SDL_EVENT_TEXT_INPUT` is `hardware type`, and
   `host/HardwareKeys.h` names the editing keys. Home is then the start of the line; F1 is still Home.
 
+- **DR-HOST-11** (R-HOST-9) `host/main.cpp`: `findDisplays` reads SDL's displays, `display report`
+  hands them to the service, which keeps them as the setting `displays` (type `info`: `set` refuses
+  it by name, `settingsText` leaves it out of the file). `chooseDisplay` turns `display` into an
+  index; `placeWindow` moves the window (full screen: the display's bounds; a window: its centre).
+  It runs after the settings are read, when `display` changes, and on SDL's display added/removed.
+  On a Wayland desktop it asks for a full-screen window first — written from SDL's behaviour, not
+  run on one. Tests: `test_the_display_and_autostart_settings` (core); the host path was driven
+  once on SDL's dummy screen.
+- **DR-HOST-12** (R-HOST-10) `writeAutostart` in `host/main.cpp`, called when `autostart` changes:
+  the entry is written beside and renamed, or removed. `Exec` is `synos-session` next to the shell
+  when it is there, else `synos-shell --fullscreen`. A headless shell touches the folder only when
+  `SYNOS_AUTOSTART_DIR` names it. Test: `synos_shell_autostart` (`tests/autostart.sh`).
+
 ## Apps
 
 - **DR-APP-6** (R-TEXT-2, R-KEYB-7) `FieldFocus`, `FieldMoved`, `FieldChanged`, `FieldBlur` from the app; `TextInsert`, `TextKey`,

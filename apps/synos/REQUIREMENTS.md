@@ -353,6 +353,18 @@ high (42 on a screen of 520 dp or less) and at most 84 dp wide, on a sheet that 
 - **R-HOST-6** `scene` exposes the live eased values, so a test can tell a tween from a snap.
 - **R-HOST-7** Headless frames are composited by the same scene, views and poses as a screen's.
 - **R-HOST-8** A mouse stands in for one finger.
+- **R-HOST-9** **The shell covers the display it is told** (added 2026-12-28, the founder: *"a setting to
+  make it run at full screen mode on boot to take up a specify display"*). The setting `display` is
+  `auto` (the first), a number (0 is the first) or a display's name; the shell moves to it at once
+  and starts there next time; `--display N` wins for that run. A display that is not there falls
+  back to the first, said on stderr, and the shell returns to the named one when it is plugged in.
+  The shell tells what displays it found in `displays` (`index:name widthxheight|…`), which can be
+  read like a setting and cannot be set.
+- **R-HOST-10** **synos can start by itself when its user logs in** (same date, same words). The
+  setting `autostart` writes or removes the desktop's own start-at-login entry in the user's folder
+  (`$XDG_CONFIG_HOME/autostart/synos.desktop`), running `synos-session` (full screen). It needs no
+  root and acts only when the setting changes: a shell that merely starts writes nothing. On a board
+  with no desktop the same wish is `synos-setup kiosk` (R-PKGS), which the setting does not replace.
 
 ## R-PERF — Performance
 

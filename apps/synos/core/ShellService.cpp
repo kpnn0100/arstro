@@ -670,6 +670,8 @@ namespace shell
             if (key != s.key) continue;
             std::string v = value;
             const std::string type = s.type;
+            if (type == "info") { error = key + " is told by the shell and cannot be set"; return false; }
+            if (key == "display" && v.empty()) { error = "display must be auto, a number or a display's name"; return false; }
             if (type == "bool")
             {
                 if (v == "on" || v == "1") v = "true";
@@ -787,7 +789,7 @@ namespace shell
         // A touch sample, the time and a service's report are not user-level commands; they must not
         // clear the error a previous command left for whoever comes to read it.
         if (c.kind != CommandKind::Touch && c.kind != CommandKind::Tick && c.kind != CommandKind::ServiceReport &&
-            c.kind != CommandKind::ShadeExtent && !mModel.lastError.empty())
+            c.kind != CommandKind::DisplayReport && c.kind != CommandKind::ShadeExtent && !mModel.lastError.empty())
         {
             mModel.lastError.clear();
             changed();
@@ -926,6 +928,15 @@ namespace shell
             return true;
         }
         case CommandKind::ServiceReport: return serviceReport(c);
+        case CommandKind::DisplayReport:
+            // The host's own knowledge, kept with the settings so that apps hear it the same way.
+            if (mModel.settings["displays"] != c.id)
+            {
+                mModel.settings["displays"] = c.id;
+                changed();
+                emit("setting.changed", {{"key", "displays"}, {"value", c.id}});
+            }
+            return true;
         case CommandKind::Tick:
         {
             mNowMs = c.timeMs;
@@ -1117,7 +1128,8 @@ namespace shell
     {
         std::string out;
         for (const SettingSpec &s : settingSpecs())
-            out += std::string(s.key) + "=" + quoteValue(mModel.settings.at(s.key)) + "\n";
+            if (std::string(s.type) != "info")  // what the host tells is not a choice to remember
+                out += std::string(s.key) + "=" + quoteValue(mModel.settings.at(s.key)) + "\n";
         return out;
     }
 

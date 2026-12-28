@@ -96,6 +96,14 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 
 ## Decisions log (newest first)
 
+- **2026-12-28 — a chosen display and starting at login (R-HOST-9, R-HOST-10, R-SET-24).** The
+  founder asked for "a setting to make it run at full screen mode on boot to take up a specify
+  display". Two shell settings, `display` and `autostart`, and a row for each in Settings › Display.
+  A display is remembered by NAME (a number also works). `autostart` is the desktop's own entry in
+  the user's folder — no root; on a board the kiosk stays the way. UNVERIFIED: a real second screen,
+  a real login, a Wayland desktop (no window may open on this desktop). Seen while testing:
+  `synos_video_service` failed 2 runs of 4 at load 49 ("no event recording.started") and passed
+  alone — a timing flake to look at, not touched here.
 - **2026-12-28 — the package (S3.1) and the whole of milestone S built.** One version for all of synos in
   `apps/synos/VERSION` (raise it for each release: installing the same number again needs
   `--reinstall`). SDL3 is carried privately in `lib/synos/` when the build's copy is not the

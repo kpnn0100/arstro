@@ -174,6 +174,9 @@ if(SHELL_SDL3_FOUND)
   # The same programs laid out as an installed tree, in a prefix nobody told them about.
   add_test(NAME synos_shell_relocate
     COMMAND ${SHELL_DIR}/tests/relocate.sh $<TARGET_FILE_DIR:synos-shell> ${SHELL_BUNDLES} ${CMAKE_CURRENT_BINARY_DIR}/relocate)
+  # set autostart= writes and removes the start-at-login entry, in a folder of the test's own.
+  add_test(NAME synos_shell_autostart
+    COMMAND ${SHELL_DIR}/tests/autostart.sh $<TARGET_FILE:synos-shell> ${CMAKE_CURRENT_BINARY_DIR}/autostart)
 endif()
 
 # ── synos units ──────────────────────────────────────────────────────────────────────────────

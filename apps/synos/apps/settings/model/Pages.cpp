@@ -642,6 +642,35 @@ namespace settings
             for (const Option &o : z.options)
                 if (std::fabs(std::atof(o.value.c_str()) - scale) < 0.005) z.current = o.value;
             if (z.current.empty()) z.sub = "Set to " + num(scale, 2) + " from elsewhere.";
+            // Which screen synos covers, and whether it starts by itself: the shell carries both out.
+            // The shell tells its displays as "index:name widthxheight|…" in the setting `displays`.
+            Row d = plain("screen", "Screen synos covers", "Full screen on this one. It moves at once, and starts there next time.");
+            d.kind = Kind::Choice;
+            d.to = "shell";
+            d.line = "set display={}";
+            d.options = {{"auto", "First"}};
+            const std::string found = shellValue(w, "displays", ""), wanted = shellValue(w, "display", "auto");
+            for (size_t i = 0; i < found.size();)
+            {
+                const size_t bar = std::min(found.find('|', i), found.size());
+                const std::string one = found.substr(i, bar - i);
+                i = bar + 1;
+                const size_t colon = one.find(':'), space = one.rfind(' ');
+                if (colon == std::string::npos || space == std::string::npos || space <= colon) continue;
+                const std::string index = one.substr(0, colon), name = one.substr(colon + 1, space - colon - 1);
+                // A name is kept, since it stays true when a cable moves; two screens of one name go by number.
+                const bool twice = found.find(":" + name + " ") != found.rfind(":" + name + " ") ||
+                                   name.find_first_not_of("0123456789") == std::string::npos;  // a name of digits would read as a number
+                d.options.push_back({twice ? index : name, name + " \xC2\xB7 " + one.substr(space + 1)});
+            }
+            for (const Option &o : d.options)
+                if (o.value == wanted) d.current = o.value;
+            if (found.empty()) d.sub = "The shell has not told which screens there are.";
+            else if (d.current.empty()) d.sub = "Set to \"" + wanted + "\", which is not connected. The first screen is used until it is.";
+            Row s = toggle("autostart", "Start when I log in",
+                           "Full screen, on the screen above, when this user logs in to a desktop. A board with no desktop uses synos-setup kiosk.",
+                           shellFlag(w, "autostart", false), "shell", "set autostart={}");
+            p.groups.push_back({"screen", "Screen", {d, s}});
             p.groups.push_back({"display", "", {b, a, z, toggle("motion", "Reduce motion", "Things fade. Nothing travels.", shellFlag(w, "reduced-motion", false), "shell", "set reduced-motion={}"),
                                                 missing(Kind::Value, "rotation", "Rotation", "The shell cannot turn the picture yet."),
                                                 missing(Kind::Value, "sleep", "Sleep after", "The screen never sleeps yet.")}});
