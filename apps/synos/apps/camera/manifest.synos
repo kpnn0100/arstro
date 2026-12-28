@@ -1,0 +1,6 @@
+id = synos.camera
+name = Camera
+version = 1.0.0
+exec = bin/synos-app-camera
+accent = #2FAFC2
+category = picture

@@ -39,7 +39,7 @@ namespace cc
         /** Those of one service ("" = all), from the position `from` on; at most kAnswer of them. */
         Taken take(const std::string &service = "", size_t from = 0);
         size_t kept() const { return mEvents.size() + mLost; }
-        bool saw(const std::string &service, const std::string &prefix) const;
+        bool saw(const std::string &service, const std::string &prefix, std::string *event = nullptr) const;
 
         /** Keep connections and events moving while no tool runs. */
         void idle();

@@ -22,6 +22,7 @@ namespace cc
     using mcp::ToolResult;
     using Clock = std::chrono::steady_clock;
     constexpr long kLongestWatch = 30000;
+    constexpr int kFrameSeconds = 10;  // synos-video gives a source 6 s to start and then says why not
 
     static Json schema(const char *text)
     {
@@ -77,27 +78,32 @@ namespace cc
     }
 
     /** Ask a service to write a PNG into a private directory and return it as an image. A service may
-     *  answer first and write at its next frame, so the file is waited for. */
-    static ToolResult picture(Agent &g, const std::string &service, const std::function<svc::Result(const std::string &path)> &ask)
+     *  answer first and write at its next frame, so the file is waited for. `failed`: the event, with a `path`
+     *  and an `error`, by which the service gives up on it. */
+    static ToolResult picture(Agent &g, const std::string &service, const std::function<svc::Result(const std::string &path)> &ask,
+                              int seconds = 4, const std::string &failed = "")
     {
         namespace fs = std::filesystem;
         std::string dir = svc::runtimeDir() + "/agent-XXXXXX";
         if (!::mkdtemp(&dir[0])) return ToolResult::error("cannot make a directory in " + svc::runtimeDir());
         const std::string path = dir + "/picture.png";
         const svc::Result r = ask(path);
-        std::string bytes;
-        for (const auto end = Clock::now() + std::chrono::seconds(4); r.ok && !wholePng(bytes) && Clock::now() < end;)
+        std::string bytes, gaveUp;
+        for (const auto end = Clock::now() + std::chrono::seconds(seconds); r.ok && gaveUp.empty() && !wholePng(bytes) && Clock::now() < end;)
         {
             std::ifstream in(path, std::ios::binary);
             std::ostringstream all;
             all << in.rdbuf();
             bytes = all.str();
             if (!wholePng(bytes)) g.services.pump(20);
+            if (!failed.empty()) g.saw(service, failed + " path=" + svc::quoteValue(path) + " ", &gaveUp);
         }
         std::error_code ignored;
         fs::remove_all(dir, ignored);
         if (!r.ok) return ToolResult::error("error: " + r.error);
-        if (!wholePng(bytes)) return ToolResult::error("error: " + service + " said ok but wrote no whole PNG in 4 s");
+        svc::Event e;
+        if (!gaveUp.empty() && svc::parseRecord(gaveUp, e)) return ToolResult::error("error: " + e.text("error"));
+        if (!wholePng(bytes)) return ToolResult::error("error: " + service + " said ok but wrote no whole PNG in " + std::to_string(seconds) + " s");
         return ToolResult::text(service + ": " + std::to_string(big32(bytes, 16)) + "x" + std::to_string(big32(bytes, 20)) + " px")
             .addImage(bytes, "image/png");
     }
@@ -115,7 +121,7 @@ namespace cc
                 return (p["form"].asString() == "key" ? n + "=" : "") + svc::quoteValue(path);
             }
         }
-        return "out=" + svc::quoteValue(path);
+        return svc::quoteValue(path);
     }
 
     static ToolResult reply(const svc::Result &r)
@@ -305,7 +311,7 @@ namespace cc
                 return picture(g, "video", [&](const std::string &path) {
                     return g.run("video", "frame " + framePath(g, path) +
                                               (a.has("source") ? " source=" + svc::quoteValue(a["source"].asString()) : ""));
-                });
+                }, kFrameSeconds, "frame.failed");  // `waiting=true`: the source has to start first
             });
 
         add("synos_measure",

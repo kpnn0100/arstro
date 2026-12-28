@@ -1,0 +1,82 @@
+lastError=""
+available=true
+reason=""
+recording=false
+finishing=true
+take=S12A_SH3_T01_20261228_141630
+tally=finishing
+width=640
+height=360
+fps=25
+format=NV12
+capturing=true
+signal=true
+preview_path=/run/synos/r/video.preview
+frames_path=/run/synos/r/frames
+data_rate_mb=8.8
+disk_speed_mb=0
+takes_path=/run/synos/store
+jobs_held=false
+audio_reason=""
+gpio_reason="no GPIO line is configured"
+elapsed_s=1.2
+frames=30
+drops=0
+lost=0
+buffer_percent=0
+disk_free_gb=19.5
+time_left_s=2040
+timecode=14:16:31:21
+audio_left=-18.1
+audio_right=-18.1
+sources id=video0 name="USB camera" kind=camera available=true reason="" pixels=YUY2 sizes=640x480,160x120,176x144,320x176,320x240,352x288,432x240,544x288,640x360,752x416,800x448,800x600,864x480,960x544,960x720,1024x576,1184x656,1280x720,1920x1080 rates=30,24,20,15,10,7.5,5 microphone=alsa:hw:2,0 unusable=MJPG
+sources id=test name="Test pattern" kind=pattern available=true reason="" pixels=NV12,NV16,NV24,YUY2,UYVY,BGR sizes=3840x2160,1920x1080,1280x720,640x360,320x180 rates=60,59.94,50,30,29.97,25,24,23.976 microphone="" unusable=""
+audio_sources id=test name="Test sound (recorded, never played)"
+audio_sources id=alsa:hw:1,0 name="Built-in Analog"
+audio_sources id=alsa:hw:1,2 name="Built-in Alt Analog"
+audio_sources id=alsa:hw:2,0 name="USB Audio"
+coders name=magicyuv codec=magicyuv engine=software available=true reason="" note="lossless; 3-4 times faster than FFV1, about 20 % bigger"
+coders name=ffv1 codec=ffv1 engine=software available=true reason="" note="lossless; smaller and slower"
+coders name=mpph265enc codec=h265 engine=rockchip available=false reason="no Rockchip video processor (/dev/mpp_service)" note="NV12 and NV16 in; NV24 is converted first; its rate control breaks at 23.976/29.97/59.94, so it is told the whole rate; its RGB input is broken, so RGB is converted first; plain memory leaks, so a converter writes into its own buffers"
+coders name=mpph264enc codec=h264 engine=rockchip available=false reason="no Rockchip video processor (/dev/mpp_service)" note="NV12 and NV16 in; NV24 is converted first; about 15 fps at 4K"
+coders name=libx264 codec=h264 engine=software available=true reason="" note="on the processor"
+coders name=libx265 codec=h265 engine=software available=true reason="" note="on the processor; often too slow while recording"
+luts id=slog3 name="S-Log3 to Rec.709 (approximation)" builtin=true
+luts id=vlog name="V-Log to Rec.709 (approximation)" builtin=true
+luts id=hlg name="HLG to Rec.709 (approximation)" builtin=true
+takes name=IMG_20261228_141630 kind=photo state=done created=2026-12-28T14:16:30+0700 duration_s=0 frames=1 width=640 height=360 fps=25 timecode=14:16:30:14 variants=photo,raw mb=0.36 checked=false good=false scene="" shot="" number=0 markers=0 drops=0 note="" thumb=/run/synos/store/IMG_20261228_141630/thumb.png
+takes name=S12A_SH3_T01_20261228_141630 kind=raw state=recording created=2026-12-28T14:16:30+0700 duration_s=0 frames=0 width=640 height=360 fps=25 timecode=14:16:30:17 variants=raw mb=0 checked=false good=false scene=12A shot=3 number=1 markers=1 drops=0 note="" thumb=""
+jobs id=1 op=copy take=S12A_SH3_T01_20261228_141630 target=magicyuv state=running attempt=1 error="" note="" progress=0.185 fps=5 frames=5 total=27
+setting source=test
+setting pixels=auto
+setting size=640x360
+setting rate=25
+setting mode=raw
+setting lossless=magicyuv
+setting lossless_when=during
+setting raw_remove=true
+setting codec=auto
+setting coder=auto
+setting bitrate=40
+setting container=mov
+setting audio=test
+setting storage=/run/synos/store
+setting preview_width=960
+setting preview_fps=30
+setting overlay=off
+setting zebra_level=95
+setting lut=none
+setting exposure=0
+setting contrast=1
+setting saturation=1
+setting temperature=0
+setting tint=0
+setting look_burn=false
+setting timecode_mode=time_of_day
+setting scene=12A
+setting shot=3
+setting take_number=1
+setting slate_auto=true
+setting gpio_button=""
+setting gpio_tally=""
+ok

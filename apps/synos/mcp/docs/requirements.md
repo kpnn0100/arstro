@@ -31,8 +31,10 @@ What the code contractually does **today**. An entry is current or it is a bug. 
   `mcp/Tools.cpp`
 - **DR-MCP-7** (R-MCP-7) Eight tools: `synos_api synos_run synos_state synos_watch synos_screen synos_camera_frame synos_measure
   synos_app`, in [`TOOLS.md`](TOOLS.md). `picture` makes a private directory in the runtime directory, has the service
-  write a PNG there (`shot <file>` for the shell; `frame out=<file> [source=]` for `video`, in the form its document gives),
-  waits up to 4 s for a file that begins and ends as a PNG does, returns it as an image and removes the directory.
+  write a PNG there (`shot <file>` for the shell; `frame <file> [source=]` for `video`, in the form its document gives),
+  waits for a file that begins and ends as a PNG does (4 s; for `video` 10 s, because a source may have to start first and
+  the service gives it 6 s), returns it as an image and removes the directory. When `frame.failed` names the file, the
+  answer is that event's reason, at once.
   `synos_app close` finds the task of the app in the shell's state.
 - **DR-MCP-8** (R-MCP-8) `runLines` echoes each line with its reply. On a refusal the result is an error that begins
   `refused at line <n>: <line>` and counts the lines not run. Events are gathered for 50 ms after the last line.

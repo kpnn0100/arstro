@@ -28,3 +28,9 @@ if(TARGET synos-shell)
     $<TARGET_FILE:synos-shell> $<TARGET_FILE:synos-cc>)
   set_tests_properties(synos_mcp_real_shell PROPERTIES TIMEOUT 120)
 endif()
+if(TARGET synos-video)
+  # A camera frame from the REAL synos-video, on its test pattern: the source starts for it.
+  add_test(NAME synos_mcp_real_video COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/realVideo.py
+    $<TARGET_FILE:synos-video> $<TARGET_FILE:synos-cc>)
+  set_tests_properties(synos_mcp_real_video PROPERTIES TIMEOUT 60)
+endif()

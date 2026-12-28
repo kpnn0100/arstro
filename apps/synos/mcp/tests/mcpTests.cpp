@@ -205,6 +205,10 @@ static void pictures()
     CHECK(!a.error && video.source == "hdmi");
     CHECK(a.raw["content"].at(1)["data"].asString() == base64(png));
     HAS(s.call("synos_camera_frame", "{\"source\":\"tape\"}").text, "source");
+    // A source that never starts: the service's reason, as soon as it is said.
+    const double asked = nowMs();
+    a = s.call("synos_camera_frame", "{\"source\":\"dead\"}");
+    CHECK(a.error && a.text == "error: no signal on the input" && nowMs() - asked < 2000);
     CHECK(s.call("synos_camera_frame", "{\"source\":\"tape\"}").error);
     // Nothing is left in the runtime directory, and half a file is not a picture.
     for (const auto &e : std::filesystem::directory_iterator(runtimeDir())) HASNOT(e.path().string(), "agent-");

@@ -112,8 +112,12 @@ struct FakeVideo : Fake
     std::string png, source = "none";
     explicit FakeVideo(std::string picture) : Fake("video"), png(std::move(picture))
     {
-        svc.query("frame", {text("out").key(), choice("source", {"test", "hdmi"}).key().optional()}, "One frame.", [this](const Args &a, Reply &) {
+        svc.event("frame.failed", {text("path"), text("error")}, "");
+        svc.query("frame", {text("out"), choice("source", {"test", "hdmi", "dead"}).key().optional()}, "One frame.", [this](const Args &a, Reply &r) {
+            // The real one's grammar, reply and events (video/docs/API.md).
             source = a.text("source");
+            r.line("frame path=" + quoteValue(a.text("out")) + " waiting=true");
+            if (source == "dead") { svc.emit("frame.failed", {{"path", a.text("out")}, {"error", "no signal on the input"}}); return; }
             // Answered first and written a little later, in two halves, as a real one may do.
             const std::string to = a.text("out");
             if (late.joinable()) late.join();

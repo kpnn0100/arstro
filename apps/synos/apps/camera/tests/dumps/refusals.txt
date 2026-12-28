@@ -1,0 +1,12 @@
+> set source=test
+ok
+> set size=320x180
+error: size: not while a take is recorded or finished
+> photo
+ok
+> take remove IMG_20261228_141630 variant=raw
+error: variant: the raw has no checked lossless copy; add --force to remove it all the same
+> take rename S12A_SH3_T01_20261228_141630 "bad name/"
+error: to: 'bad name/' is not a name of letters, digits, space . _ -
+> lut add /run/nothing.cube
+error: path: cannot read /run/nothing.cube

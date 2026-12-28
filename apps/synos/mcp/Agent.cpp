@@ -156,10 +156,14 @@ namespace cc
         return t;
     }
 
-    bool Agent::saw(const std::string &service, const std::string &prefix) const
+    bool Agent::saw(const std::string &service, const std::string &prefix, std::string *event) const
     {
         for (const auto &e : mEvents)
-            if ((service.empty() || e.first == service) && e.second.compare(0, prefix.size(), prefix) == 0) return true;
+            if ((service.empty() || e.first == service) && e.second.compare(0, prefix.size(), prefix) == 0)
+            {
+                if (event) *event = e.second;
+                return true;
+            }
         return false;
     }
 }

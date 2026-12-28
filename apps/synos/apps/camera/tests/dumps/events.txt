@@ -1,0 +1,30 @@
+capture.started source=test width=640 height=360 fps=25 format=NV12
+take.saved take=IMG_20261228_141630 kind=photo frames=1 mb=0.36
+signal present=true
+setting.changed key=scene value=12A
+setting.changed key=shot value=3
+setting.changed key=audio value=test
+setting.changed key=mode value=raw
+recording.started take=S12A_SH3_T01_20261228_141630 mode=raw source=test timecode=14:16:30:17
+job.started job=1 take=S12A_SH3_T01_20261228_141630 op=copy target=magicyuv attempt=1
+job.progress job=1 take=S12A_SH3_T01_20261228_141630 phase=copy progress=0.185 fps=5
+marker.added take=S12A_SH3_T01_20261228_141630 timecode=14:16:31:21 label="the bell"
+rejected line="set size=320x180" message="size: not while a take is recorded or finished"
+recording.stopped take=S12A_SH3_T01_20261228_141630 reason=user drops=0
+take.saved take=S12A_SH3_T01_20261228_141630 kind=raw frames=30 mb=10.6
+setting.changed key=take_number value=2
+take.saved take=S12A_SH3_T02_20261228_141631 kind=photo frames=1 mb=0.36
+job.copied job=1 take=S12A_SH3_T01_20261228_141630 target=magicyuv mb=1.83
+job.verified job=1 take=S12A_SH3_T01_20261228_141630 target=magicyuv ok=true detail="30 frames and 226704 bytes of sound identical"
+job.done job=1 take=S12A_SH3_T01_20261228_141630 op=copy target=magicyuv
+variant.removed take=S12A_SH3_T01_20261228_141630 variant=raw why=checked
+job.started job=2 take=S12A_SH3_T01_20261228_141630 op=convert target=h264_180p attempt=1
+job.copied job=2 take=S12A_SH3_T01_20261228_141630 target=h264_180p mb=0.05
+job.done job=2 take=S12A_SH3_T01_20261228_141630 op=convert target=h264_180p
+job.started job=3 take=S12A_SH3_T01_20261228_141630 op=convert target=h265_share attempt=1
+job.progress job=3 take=S12A_SH3_T01_20261228_141630 phase=copy progress=1 fps=48.4
+job.copied job=3 take=S12A_SH3_T01_20261228_141630 target=h265_share mb=0.05
+job.done job=3 take=S12A_SH3_T01_20261228_141630 op=convert target=h265_share
+rejected line="take remove IMG_20261228_141630 variant=raw" message="variant: the raw has no checked lossless copy; add --force to remove it all the same"
+rejected line="take rename S12A_SH3_T01_20261228_141630 \"bad name/\"" message="to: 'bad name/' is not a name of letters, digits, space . _ -"
+rejected line="lut add /run/nothing.cube" message="path: cannot read /run/nothing.cube"
