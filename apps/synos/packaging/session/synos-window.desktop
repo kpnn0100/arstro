@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=synos
+Comment=The synos touch shell in a window
+Exec=/usr/bin/synos-session --window
+TryExec=/usr/bin/synos-session
+Categories=AudioVideo;
+Terminal=false

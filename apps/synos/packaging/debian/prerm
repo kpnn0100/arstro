@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+# On an update the group and its members stay.
+if [ "$1" = remove ]; then synos-setup system-off; fi

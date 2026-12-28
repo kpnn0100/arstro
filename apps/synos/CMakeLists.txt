@@ -27,6 +27,10 @@ add_library(synos_shell_core STATIC
   core/Command.cpp core/Navigator.cpp core/ShellService.cpp core/AppRegistry.cpp core/Paths.cpp core/Media.cpp
   core/Keyboard.cpp)
 target_include_directories(synos_shell_core PUBLIC ${SHELL_DIR})
+# One version for the whole of synos: the package, the shell and synos-cc --version read apps/synos/VERSION.
+file(STRINGS ${SHELL_DIR}/VERSION SYNOS_VERSION LIMIT_COUNT 1)
+target_compile_definitions(synos_shell_core PUBLIC SYNOS_VERSION="${SYNOS_VERSION}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SHELL_DIR}/VERSION)
 
 # ── the kit ──────────────────────────────────────────────────────────────────────────────────
 # Icons: kit/icons-src/*.svg -> one generated header of path tables (not committed).

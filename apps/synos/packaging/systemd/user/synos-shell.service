@@ -1,0 +1,13 @@
+# The shell as the only thing on a screen. `synos-setup kiosk` turns it on for one user; nothing else does.
+# It wants the services itself, so that they (and a recording) outlive a shell that fails and starts again.
+[Unit]
+Description=synos: the shell on the whole screen
+Wants=synos.target
+After=synos.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/synos-session
+Restart=always
+RestartSec=2
+TimeoutStopSec=10

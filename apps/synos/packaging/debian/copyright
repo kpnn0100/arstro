@@ -1,0 +1,20 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: synos
+Comment: synos is part of arstro. The packages in the Files paragraphs below are other people's work
+ that is inside it.
+
+Files: *
+Copyright: 2026 arstro
+License: LGPL-2.1
+ The full text is in /usr/share/common-licenses/LGPL-2.1 on a Debian system.
+
+Files: usr/lib/synos/libSDL3.so.0
+Copyright: Sam Lantinga and the SDL contributors
+License: Zlib
+ The full text is in SDL3-LICENSE.txt beside this file. Only present when the package carries its own SDL3.
+
+Files: usr/bin/synos-shell usr/lib/synos/apps/*
+Copyright: The Roboto, DM Sans and JetBrains Mono project authors
+License: OFL-1.1
+ The typefaces are compiled into these programs. The full texts are in Roboto-OFL.txt, DMSans-OFL.txt and
+ JetBrainsMono-OFL.txt beside this file.

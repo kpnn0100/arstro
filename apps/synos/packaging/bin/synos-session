@@ -1,0 +1,66 @@
+#!/bin/sh
+# synos-session — start synos: the services, then the shell on the screen that is there (R-PKGS-10).
+#
+#   synos-session              the whole screen: from the login screen, or on a console
+#   synos-session --window     a window in the desktop you are in
+#   Anything else goes to synos-shell as it is (synos-shell --help).
+#
+# It waits for the shell instead of becoming it, because somebody has to stop what was started here. Services
+# that already ran are left running.
+set -u
+here=$(dirname "$(readlink -f "$0")")
+say() { echo "synos-session: $*" >&2; }
+
+case ${1:-} in
+  --window) shift ;;
+  -h|--help) sed -n '2,/^set/{/^#/s/^# \{0,1\}//p}' "$0"; exit 0 ;;
+  *) set -- --fullscreen "$@" ;;
+esac
+
+# ── the screen ───────────────────────────────────────────────────────────────────────────────
+if [ -n "${SDL_VIDEO_DRIVER:-${SDL_VIDEODRIVER:-}}" ]; then :            # told by the caller
+elif [ -n "${WAYLAND_DISPLAY:-}" ]; then export SDL_VIDEO_DRIVER=wayland,x11
+elif [ -n "${DISPLAY:-}" ]; then export SDL_VIDEO_DRIVER=x11
+else
+  # No desktop: SDL draws on the kernel's display device itself.
+  there= usable=
+  for card in /dev/dri/card*; do
+    [ -e "$card" ] || continue
+    there=$card
+    [ -r "$card" ] && [ -w "$card" ] && usable=$card
+  done
+  [ -n "$there" ] || { say "there is no screen: no desktop is running and the kernel has no display device (/dev/dri/card*)"; exit 1; }
+  [ -n "$usable" ] || { say "this user may not open $there: log in at the machine itself, or join the group video"; exit 1; }
+  touch=
+  for event in /dev/input/event*; do [ -r "$event" ] && touch=1; done
+  [ -n "$touch" ] || say "no touch panel, mouse or keyboard can be read: join the group input (synos-setup kiosk does)"
+  export SDL_VIDEO_DRIVER=kmsdrm
+fi
+
+# ── the services ─────────────────────────────────────────────────────────────────────────────
+target= services=
+if systemctl --user cat synos.target > /dev/null 2>&1; then
+  if ! systemctl --user --quiet is-active synos.target; then
+    systemctl --user start synos.target && target=1 || say "the services did not start: systemctl --user status synos.target"
+  fi
+else
+  # No systemd user manager, or a copy that was only unpacked: run them here. One that runs already refuses a second.
+  for name in guard clock control audio video; do
+    "$here/synos-$name" &
+    services="$services $!"
+  done
+fi
+
+# ── the shell ────────────────────────────────────────────────────────────────────────────────
+"$here/synos-shell" "$@" <&0 &
+shell=$!
+trap 'kill "$shell" 2> /dev/null' TERM INT HUP
+code=0
+wait "$shell" || code=$?
+# A signal to this script ends "wait" early; the shell is still closing then.
+while kill -0 "$shell" 2> /dev/null; do code=0; wait "$shell" || code=$?; done
+trap '' TERM INT HUP
+[ -z "$target" ] || systemctl --user stop synos.target
+for pid in $services; do kill "$pid" 2> /dev/null; done
+for pid in $services; do wait "$pid"; done
+exit "$code"

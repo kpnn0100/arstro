@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+  if command -v udevadm > /dev/null; then udevadm control --reload || true; fi
+fi
+if [ "$1" = purge ]; then
+  echo "synos: nobody's own files were deleted. Each user's are in ~/Videos/synos (or the folder chosen in"
+  echo "Settings), ~/.config/synos, ~/.local/share/synos and ~/.local/state/synos."
+fi

@@ -1,0 +1,33 @@
+# The .deb, from the finished tree in @SYNOS_STAGE@ (build-package.sh makes it and runs cpack on this file).
+set(CPACK_GENERATOR DEB)
+set(CPACK_PACKAGE_NAME synos)
+set(CPACK_PACKAGE_VERSION "@SYNOS_VERSION@")
+set(CPACK_PACKAGE_VENDOR arstro)
+set(CPACK_PACKAGE_CONTACT "arstro <noreply@arstro.invalid>")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "touch-screen shell for sound, picture and live work")
+# CPack puts the space in front of each line, and " ." for an empty one.
+set(CPACK_PACKAGE_DESCRIPTION "synos is a shell for a touch screen, its system apps, and the
+services under them: sound (PipeWire), picture, one tempo for the machine,
+MIDI, and a guard for real-time work. It runs in a window, as a session,
+or as the only thing on a board.
+
+After installing: sudo synos-setup user <your name>, then log in again.")
+set(CPACK_INSTALLED_DIRECTORIES "@SYNOS_STAGE@" "/")
+set(CPACK_PACKAGING_INSTALL_PREFIX "/")
+set(CPACK_PACKAGE_DIRECTORY "@SYNOS_DIST@")
+set(CPACK_PACKAGE_FILE_NAME synos-deb)
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+set(CPACK_DEBIAN_PACKAGE_SECTION sound)
+set(CPACK_DEBIAN_PACKAGE_PRIORITY optional)
+set(CPACK_DEBIAN_COMPRESSION_TYPE xz)
+set(CPACK_STRIP_FILES OFF) # already done by the install step
+# The architecture is the compiler's, not this machine's.
+set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "$ENV{SYNOS_ARCH}")
+# The libraries come from the programs themselves: dpkg-shlibdeps reads each one.
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS_PRIVATE_DIRS "@SYNOS_STAGE@/usr/lib/synos")
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "@SYNOS_EXTRA_DEPENDS@")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "pipewire, wireplumber | pipewire-media-session, ffmpeg, libgl1-mesa-dri, libpam-systemd@SYNOS_EXTRA_RECOMMENDS@")
+set(CPACK_DEBIAN_PACKAGE_SUGGESTS "gstreamer1.0-tools, gstreamer1.0-plugins-good, openssh-server")
+set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA "@PKG@/debian/postinst;@PKG@/debian/prerm;@PKG@/debian/postrm;@PKG@/debian/conffiles")
+set(CPACK_DEBIAN_PACKAGE_CONTROL_STRICT_PERMISSION ON)

@@ -81,6 +81,7 @@ int main(int argc, char **argv)
     const std::string cmd = argv[1];
     const std::vector<std::string> rest(argv + 2, argv + argc);
     if (cmd == "help" || cmd == "--help" || cmd == "-h") return usage(stdout);
+    if (cmd == "--version") { std::printf("synos %s\n", kShellVersion); return 0; }
     if (cmd == "mcp") return arstro::cc::mcpMain(rest);
     if (cmd == "services")
     {

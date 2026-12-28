@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=synos on X11
+Comment=The synos touch shell on an X server, for graphics drivers that need one
+Exec=/usr/bin/synos-session
+TryExec=/usr/bin/synos-session
+DesktopNames=synos

@@ -16,7 +16,7 @@ namespace arstro
 {
 namespace shell
 {
-    constexpr const char *kShellVersion = "0.1.0";
+    constexpr const char *kShellVersion = SYNOS_VERSION;  // apps/synos/VERSION
 
     class ShellService
     {

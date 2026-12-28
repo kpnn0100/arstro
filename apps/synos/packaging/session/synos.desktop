@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=synos
+Comment=The synos touch shell, straight on the screen with no desktop
+Exec=/usr/bin/synos-session
+TryExec=/usr/bin/synos-session
+DesktopNames=synos

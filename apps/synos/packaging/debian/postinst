@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  # $2 is the version that was here before; none on a first install.
+  synos-setup system-on "$([ -n "$2" ] || echo first)"
+  if [ -z "$2" ]; then
+    cat <<'T'
+
+synos is installed. For real-time sound and full processor speed, add yourself to its group,
+then log out and in:   sudo synos-setup user <your name>
+Try it in a window:    synos-session --window
+More:                  /usr/share/doc/synos/INSTALL.md
+
+T
+  fi
+fi

@@ -1,0 +1,134 @@
+#!/bin/sh
+# synos-setup — the few things about synos that need an administrator, one command each.
+#
+#   synos-setup check                      is this machine ready for real-time work?
+#   synos-setup user <name>                let this person use real-time priority and full processor speed
+#   synos-setup user <name> --remove       take that back
+#   synos-setup kiosk <name> [--yes]       make synos all that this machine shows, logged in as <name>.
+#                                          Without --yes it only prints what it would change.
+#   synos-setup kiosk --off [--yes]        undo that
+set -u
+here=$(dirname "$(readlink -f "$0")")
+units=/etc/systemd
+getty=$units/system/getty@tty1.service.d/synos-kiosk.conf
+only=$units/user/synos-shell.service.d/synos-kiosk.conf
+wanted=$units/user/default.target.wants/synos-shell.service
+
+die() { echo "synos-setup: $*" >&2; exit 1; }
+usage() { sed -n '2,/^set/{/^#/s/^# \{0,1\}//p}' "$0"; }
+root() { [ "$(id -u)" = 0 ] || die "this needs an administrator: sudo synos-setup $*"; }
+person() { case ${1:-} in ''|-*) die "whose name? synos-setup $2 <name>" ;; esac
+           getent passwd "$1" > /dev/null || die "there is no user '$1' on this machine"; }
+running() { [ -d /run/systemd/system ]; }
+
+check() {
+  # The running service first: it has the rights the session really has.
+  if "$here/synos-cc" guard ping > /dev/null 2>&1; then "$here/synos-cc" guard check
+  else "$here/synos-guard" --once check; fi
+}
+
+user() {
+  root "user $*"
+  person "${1:-}" user
+  getent group synos > /dev/null || die "there is no group synos: this copy was installed without its system files"
+  case ${2:-} in
+    '') usermod -aG synos "$1" || exit 1; echo "$1 is in the group synos. It counts from the next login: log out and in, then: synos-setup check" ;;
+    --remove) gpasswd -d "$1" synos || exit 1 ;;
+    *) die "unknown word '$2'" ;;
+  esac
+}
+
+kiosk_files_off() {
+  rm -f "$getty" "$only" "$wanted"
+  rmdir "${getty%/*}" "${only%/*}" "${wanted%/*}" 2> /dev/null
+  if running; then systemctl daemon-reload; fi
+  return 0
+}
+
+kiosk() {
+  name= off= yes=
+  for word; do
+    case $word in
+      --off) off=1 ;; --yes) yes=1 ;;
+      -*) die "unknown option '$word'" ;;
+      *) [ -z "$name" ] || die "one name, not two: '$name' and '$word'"; name=$word ;;
+    esac
+  done
+  if [ -n "$off" ]; then
+    [ -e "$getty" ] || [ -L "$wanted" ] || die "kiosk is not on"
+    printf 'removes  %s\n' "$getty" "$only" "$wanted"
+    echo "The user stays in its groups. From the next start the machine shows a text login, or its login screen."
+    [ -n "$yes" ] || { echo "Nothing was changed. To do it: sudo synos-setup kiosk --off --yes"; return 0; }
+    root "kiosk --off --yes"
+    kiosk_files_off
+    return 0
+  fi
+  person "$name" kiosk
+  [ "$(id -u "$name")" != 0 ] || die "not as root: make a user for it (sudo adduser synos-user)"
+  unit=
+  for dir in /usr/lib/systemd/user /etc/systemd/user; do [ -e "$dir/synos-shell.service" ] && unit=$dir/synos-shell.service; done
+  [ -n "$unit" ] || die "synos-shell.service is not in the system's place: install the package, or install.sh --system"
+  if [ -e /etc/systemd/system/display-manager.service ]; then
+    die "this machine has a login screen ($(basename "$(readlink -f /etc/systemd/system/display-manager.service)")), and two programs cannot own one display.
+Choose the session \"synos\" there and turn on its own automatic login; or switch the login screen off first."
+  fi
+  groups=
+  for g in synos video render input; do getent group $g > /dev/null && groups="$groups${groups:+,}$g"; done
+  cat <<T
+adds     $name to the groups $groups
+         (video, render: the display; input: the touch panel. A member of input can read every key pressed here.)
+writes   $getty
+         anybody who switches this machine on is logged in as $name, with no password
+writes   $only
+         the shell starts for $name and for nobody else
+links    $wanted
+T
+  [ -n "$yes" ] || { echo "Nothing was changed. To do it: sudo synos-setup kiosk $name --yes"; return 0; }
+  root "kiosk $name --yes"
+  usermod -aG "$groups" "$name" || exit 1
+  mkdir -p "${getty%/*}" "${only%/*}" "${wanted%/*}" || exit 1
+  printf '%s\n' "# Written by synos-setup kiosk; synos-setup kiosk --off removes it." "[Service]" "ExecStart=" \
+    "ExecStart=-/sbin/agetty --autologin $name --noclear %I \$TERM" > "$getty" || exit 1
+  printf '%s\n' "# Written by synos-setup kiosk." "[Unit]" "ConditionUser=$name" > "$only" || exit 1
+  ln -sf "$unit" "$wanted" || exit 1
+  if running; then systemctl daemon-reload; fi
+  echo "Done. It shows from the next start: sudo reboot"
+}
+
+# ── for the package's own scripts and install.sh ─────────────────────────────────────────────
+# Puts the system files in force. "first" on a first install only, so that an administrator who switched the unit
+# off is not overruled by an update.
+system_on() {
+  getent group synos > /dev/null || { command -v systemd-sysusers > /dev/null && systemd-sysusers synos.conf; } \
+    || groupadd --system synos || exit 1
+  if command -v systemctl > /dev/null && [ "${1:-}" = first ]; then systemctl --quiet enable synos-cpufreq.service || true; fi
+  running || return 0
+  systemctl daemon-reload || true
+  systemctl restart synos-cpufreq.service || true   # runs systemd-tmpfiles on our file
+  if command -v udevadm > /dev/null; then
+    udevadm control --reload || true
+    udevadm trigger --name-match=cpu_dma_latency || true
+  fi
+}
+# Before the files go: takes back what they gave, without waiting for a restart.
+system_off() {
+  kiosk_files_off
+  if command -v systemctl > /dev/null; then systemctl --quiet disable synos-cpufreq.service 2> /dev/null || true; fi
+  for file in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor \
+              /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference /dev/cpu_dma_latency; do
+    [ "$(stat -c %G "$file" 2> /dev/null)" = synos ] || continue
+    case $file in /dev/*) mode=0600 ;; *) mode=0644 ;; esac
+    { chgrp root "$file" && chmod $mode "$file"; } || true
+  done
+  if getent group synos > /dev/null; then groupdel synos || echo "synos-setup: the group synos stays (see above)" >&2; fi
+}
+
+command=${1:-}
+[ $# = 0 ] || shift
+case $command in
+  check|user|kiosk) $command "$@" ;;
+  system-on) root system-on; system_on "$@" ;;
+  system-off) root system-off; system_off ;;
+  -h|--help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

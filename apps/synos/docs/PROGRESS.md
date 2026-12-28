@@ -10,16 +10,21 @@ through a live window, dumps compared) is task T2.1.
 
 ## ► NEXT
 
-**T1.1 — run it on a real board with a real touch panel** (Orange Pi or Raspberry Pi, SDL3's
-KMSDRM driver, no desktop underneath) and measure frame times during a launch, a go-home and a
-shade pull. Everything so far was driven by a mouse on a desktop GPU; R-PERF-3 is a goal until this
-number exists, and it decides whether T3.1 (GPU drawing for apps) is urgent.
+**T1.1 — install the package on a real board with a real touch panel** (Orange Pi 5 first):
+`packaging/docs/INSTALL.md`, then `synos-setup check`, a session on KMSDRM, a sound card under
+PipeWire, a camera, MIDI hardware, and the measurements (frame times, wake-up jitter with real-time
+priority granted, MagicYUV speed, the Rockchip coders). Milestone S (the core system and its package)
+is BUILT and every item is `[!]`: proven headless on this x86 desktop and in clean containers, run on
+no board, no touch panel, no real sound card or camera. An arm64 package has never been built.
 
-**Waiting on the founder (2026-12-28):** the synos proposal, `docs/synos/design.html` (R-SYNOS-1…3) —
-eleven decisions listed at the end of that page (R-SYNOS-4 the built-in MCP server and agent console, R-SYNOS-5 the Camera app with LUT and correction, added the same day). Nothing is built from it; T1.1 stays NEXT either way,
-and decision 5 (the first board) feeds it.
+**Open inside what is built** (each in its unit's requirements): nothing links a new app to the main
+output (audio); no unit obeys `background.hold`, units have not adopted `arstro::rt` thread names
+(guard); agent asks-on-screen and pairing (S1.6a); focus loupe and playing a take (video, Camera);
+OSC, controller mapping, Link (control, clock); app tiles are letters; the SDK cannot draw one frame
+only; the idle headless shell used about a third of a core in one measurement; Files, Terminal and
+Visuals are not built; no user app is part of this.
 
-Last updated: 2026-12-28 · the founder accepted the proposal ("implement it … only core system component … a package to install"); milestone S started.
+Last updated: 2026-12-28 · milestone S built: services, shell surfaces, system apps and the package.
 
 ## Milestones
 
@@ -39,7 +44,7 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [!] S2.2 Patchbay and Monitor — `synos.patchbay` (audio, video and MIDI matrix; pending, refused with the service's words, away; R-PATCH-1…14) and `synos.monitor` (sound, drop-outs, cores, clock, real time, threads, check; R-MON-1…14); 6 suites green headless on fake back ends. UNVERIFIED: real PipeWire, MIDI, camera choice, throttling, granted RT, a touch panel, a board. Open: synos-audio `ports` rows carry no node id; no per-node level meters; Monitor costs about 13 % of a core software-rendered
 - [!] S2.3 Camera (`apps/camera`, `synos.camera`) — photo, video and raw, Settings / Look / Monitor and the gallery on `synos-video` (R-CAM-1…18, DR-CAM-1…19); `synos_camera_frame` waits for a starting source and gives the service's reason (DR-MCP-7); 8 suites, 2.2–2.7 ms a frame at 1280x800. Open: R-CAM-19…22 (focus loupe, playing a take, choosing files by touch, remembered monitoring). UNVERIFIED: a real camera, a board, a touch panel. Gaps outside it: `synos-video` sends no event for `lut add` / `jobs hold` / a queued job; the SDK cannot draw a single frame (`invalidate()` starts 700 ms of drawing); the kit cannot draw BGRA memory
 - [!] S2.4 On-screen keyboard and text input (R-TEXT, R-KEYB; also R-SDK-6, waking without drawing) — `synos_shell_keyboard`, `synos_shell_typing`; looked at headless at 1280×800, 1024×600, 800×480 and 480×800. UNVERIFIED: a finger on a panel, a real hardware keyboard. OPEN: two fingers at once, copy and paste, input methods for other scripts
-- [ ] S3.1 The package: `.deb`, units, session, `install.sh`; installed into a clean root and run
+- [!] S3.1 The package (R-PKGS-1…14, DR-PKGS-1…12): `packaging/build-package.sh` makes `synos_<version>_<arch>.deb` and a tarball with `install.sh` / `uninstall.sh`; user units, `synos.target`, session entries, `synos-session`, `synos-setup` — 4 `synos_package_*` suites; installed, run, updated, removed and purged in clean Ubuntu 22.04 / 24.04 and Debian 12 / 13 containers, also under systemd. UNVERIFIED: a real screen, a login screen, KMSDRM, tty1 autologin, governor / udev on hardware, arm64, a board
 
 ### T0 — the stack exists, end to end — DONE
 - [x] T0.1 Service: model, 19 commands, 15 events, 10 settings, one text codec, rejection by name — `synos_shell_core` (138 checks)
@@ -91,6 +96,15 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 
 ## Decisions log (newest first)
 
+- **2026-12-28 — the package (S3.1) and the whole of milestone S built.** One version for all of synos in
+  `apps/synos/VERSION` (raise it for each release: installing the same number again needs
+  `--reinstall`). SDL3 is carried privately in `lib/synos/` when the build's copy is not the
+  distribution's. `synos-session` waits for the shell instead of exec'ing it, so something stops the
+  services it started; in kiosk mode the unit owns the services, so a shell crash does not end a
+  recording. Removing the package deletes the group `synos`; an update keeps it. The kiosk adds its
+  user to `input`, `video` and `render` (`input` can read every key press; the script says so).
+  Whole-tree proof: a fresh Debug build, `ctest -R '^synos_'` 74/74 (2 skipped without a package);
+  the Release build inside `build-package.sh` runs them again before packing.
 - **2026-12-28 — Settings (S2.1) and video (S1.3).** Settings' build rules moved into
   `apps/settings/CMakeLists.txt` (it links `synos_svc` and registers its own tests). Rows with no back
   end are shown disabled with their reason, never as a working fake (Wi-Fi, Bluetooth, SSH, update,
