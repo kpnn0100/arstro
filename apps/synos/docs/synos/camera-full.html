@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>synos Camera — full screen, three options</title>
+<style>
+@font-face{font-family:"Roboto";font-weight:400;src:url(fonts/Roboto/Roboto-Regular.ttf)}
+@font-face{font-family:"Roboto";font-weight:500;src:url(fonts/Roboto/Roboto-Medium.ttf)}
+@font-face{font-family:"Roboto";font-weight:600;src:url(fonts/Roboto/Roboto-SemiBold.ttf)}
+@font-face{font-family:"DM Sans";font-weight:600;src:url(fonts/DMSans/DMSans-SemiBold.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:500;src:url(fonts/JetBrainsMono/JetBrainsMono-Medium.ttf)}
+:root{--bg:#141414;--card:#1C1C1C;--fg:#DBDBDB;--fg2:#AAAAAA;--mut:#7E7E7E;--sec:#252525;--line:rgba(255,255,255,.075);
+ --acc:#4F7EF7;--video:#2FAFC2;--ok:#3FB950;--warn:#E3B341;--rec:#E5534B;--mono:"JetBrains Mono",monospace;
+ --glass:rgba(16,16,18,.62);--glass2:rgba(16,16,18,.82);
+ --io:cubic-bezier(.7,0,.3,1);--out:cubic-bezier(.2,.8,.2,1);--in:cubic-bezier(.6,0,.9,.4);--back:cubic-bezier(.34,1.56,.64,1)}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0A0A0A;color:var(--fg);font:15px/1.55 Roboto,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.num{font-family:var(--mono);font-weight:500;font-variant-numeric:tabular-nums}
+svg.ic{display:block;flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{width:min(1344px,100%);margin:0 auto;padding:0 16px 96px}
+h1{font:600 36px/1.15 "DM Sans",sans-serif;letter-spacing:-.03em;margin:40px 0 10px}
+h2{font-size:22px;font-weight:600;margin:48px 0 8px}
+p{margin:0 0 10px;color:var(--fg2);max-width:92ch}p b,li b,td b{color:var(--fg);font-weight:500}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--mut)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:22px 0 14px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{min-height:40px;padding:0 16px;border-radius:9px;color:var(--fg2);transition:background .18s ease-in-out,color .18s ease-in-out}
+.seg button.on{background:var(--sec);color:#fff}
+.seg button b{font-weight:600;color:var(--acc);margin-right:6px}
+.what{color:var(--fg2);margin:0 0 14px;min-height:48px}
+table{border-collapse:collapse;width:100%;margin-top:10px;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--fg2)}
+th{color:var(--mut);font-weight:500;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+ol{color:var(--fg2);padding-left:20px}ol li{margin:8px 0}
+
+/* ───────── the device ───────── */
+#fit{position:relative;margin:0 auto}
+#dev{position:absolute;left:0;top:0;transform-origin:0 0;background:#000;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 30px 80px rgba(0,0,0,.6);user-select:none}
+#scr{position:absolute;inset:0;overflow:hidden;font-size:14px}
+.pic{position:absolute;inset:0}
+.pic svg{width:100%;height:100%;display:block}
+.tint{position:absolute;inset:0;mix-blend-mode:soft-light;pointer-events:none;opacity:0;transition:opacity .2s ease-in-out}
+.ov{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s ease-in-out}
+#scr.t-guides .ov.guides,#scr.t-zebra .ov.zebra,#scr.t-peak .ov.peak{opacity:1}
+.ov svg{width:100%;height:100%}
+.frame{position:absolute;inset:0;border:3px solid var(--rec);border-radius:14px;pointer-events:none;opacity:0;transition:opacity .24s ease-in-out}
+#scr.rec .frame{opacity:1}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:flash .32s ease-in-out}
+@keyframes flash{0%{opacity:0}30%{opacity:.55}100%{opacity:0}}
+@keyframes zeb{to{transform:translate(12px,0)}}
+.tap{position:absolute;inset:0}
+
+/* shared pieces */
+.hud{position:absolute;inset:0;pointer-events:none;transition:opacity .2s ease-in-out}
+.hud>*{pointer-events:auto}
+#scr.clean .hud .hide{opacity:0;pointer-events:none}
+.hide{transition:opacity .2s ease-in-out}
+.pill{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;background:var(--glass);backdrop-filter:blur(14px);color:var(--fg);white-space:nowrap}
+.pill small{color:var(--fg2);font-size:12px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--rec)}
+#scr.rec .dot{animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.recinfo{opacity:0;transition:opacity .2s ease-in-out}
+#scr.rec .recinfo{opacity:1}
+.ib{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(14px);color:var(--fg);transition:background .18s ease-in-out,color .18s ease-in-out}
+.ib.on{background:var(--acc);color:#fff}
+.ib span{font-size:11px;line-height:1;margin-top:-6px;color:inherit}
+.shut{position:relative;width:84px;height:84px;border-radius:50%;border:4px solid #fff;display:grid;place-items:center;background:rgba(0,0,0,.25)}
+.shut i{position:absolute;display:block;transition:opacity .2s ease-in-out,transform .26s var(--io)}
+.shut .c{width:62px;height:62px;border-radius:50%;background:var(--rec)}
+.shut .s{width:30px;height:30px;border-radius:7px;background:var(--rec);opacity:0;transform:scale(.5)}
+#scr.rec .shut .c{opacity:0;transform:scale(.5)}#scr.rec .shut .s{opacity:1;transform:scale(1)}
+#scr.m-photo .shut .c{background:#fff}
+.modes{display:flex;background:var(--glass);backdrop-filter:blur(14px);border-radius:12px;padding:4px;gap:2px}
+.modes.v{flex-direction:column}
+.modes button{min-width:64px;min-height:44px;padding:0 10px;border-radius:9px;color:var(--fg2);font-weight:500;transition:background .18s ease-in-out,color .18s ease-in-out}
+.modes button.on{background:rgba(255,255,255,.16);color:#fff}
+#scr.rec .modes{opacity:.35;pointer-events:none}
+.thumb{width:56px;height:56px;border-radius:12px;border:2px solid rgba(255,255,255,.8);overflow:hidden;background:linear-gradient(160deg,#39406b,#c7754b 60%,#201a2b)}
+.meter{width:8px;height:120px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden;position:relative}
+.meter i{position:absolute;inset:0;background:linear-gradient(0deg,var(--ok) 0 62%,var(--warn) 62% 86%,var(--rec) 86%)}
+.meter b{position:absolute;left:0;right:0;top:0;height:100%;background:rgba(20,20,22,.92);transform:translateY(-40%);transition:transform .09s linear}
+.scope{background:var(--glass);backdrop-filter:blur(14px);border-radius:12px;padding:8px;opacity:0;transform:translateY(8px);transition:opacity .2s ease-in-out,transform .24s var(--out);pointer-events:none}
+#scr.t-hist .scope.h,#scr.t-wave .scope.w{opacity:1;transform:none}
+.scope svg{display:block;width:168px;height:72px}
+.toast{position:absolute;left:50%;top:64px;transform:translate(-50%,-10px);opacity:0;transition:opacity .2s ease-in-out,transform .24s var(--out)}
+.toast.go{opacity:1;transform:translate(-50%,0)}
+
+/* sheets (A, C, and the gallery everywhere) */
+.sheet{position:absolute;top:0;bottom:0;left:0;width:372px;padding:20px 20px 20px;background:var(--glass2);backdrop-filter:blur(22px);border-right:1px solid var(--line);
+ transform:translateX(-36px);opacity:0;pointer-events:none;transition:opacity .2s ease-in-out,transform .22s var(--in);overflow-y:auto}
+.sheet.open{transform:none;opacity:1;pointer-events:auto;transition:opacity .2s ease-in-out,transform .28s var(--out)}
+.sheet h3{font-size:20px;font-weight:600;margin:0 0 4px}.sheet .sub{color:var(--fg2);font-size:13px;margin:0 0 16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
+.row label{color:var(--fg)}.row .v{color:var(--fg2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.chip{min-height:44px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.08);color:var(--fg2);transition:background .18s ease-in-out,color .18s ease-in-out}
+.chip.on{background:var(--acc);color:#fff}
+.sl{padding:10px 0;border-bottom:1px solid var(--line)}.sl div{display:flex;justify-content:space-between;margin-bottom:2px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:none;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:rgba(255,255,255,.18)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;margin-top:-9px}
+.take{display:flex;gap:12px;align-items:center;min-height:72px;border-bottom:1px solid var(--line)}
+.take .thumb{border-width:0;flex:none}.take b{display:block;font-weight:500}.take small{color:var(--fg2)}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:6px;background:rgba(63,185,80,.18);color:#7fdc8c;margin-top:4px}
+.note{font-size:13px;color:var(--fg2);margin-top:14px}
+
+/* ── A: Glass ── */
+.A .top{position:absolute;left:16px;right:96px;top:14px;display:flex;justify-content:space-between;gap:10px}
+.A .left{position:absolute;left:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
+.A .right{position:absolute;right:16px;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
+.A .scopes{position:absolute;left:84px;bottom:16px;display:flex;gap:10px}
+.A .aud{position:absolute;right:124px;bottom:18px;display:flex;gap:5px}
+/* ── B: Cine ── */
+.B .tl,.B .tr{position:absolute;top:12px;display:flex;gap:8px}.B .tl{left:12px}.B .tr{right:12px}
+.B .mid{position:absolute;top:12px;left:50%;transform:translateX(-50%)}
+.B .strip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:8px;padding:6px;border-radius:18px;background:var(--glass);backdrop-filter:blur(14px)}
+.B .strip .ib{background:none;backdrop-filter:none;width:60px}.B .strip .ib.on{background:var(--acc)}
+.B .br{position:absolute;right:20px;bottom:18px;display:flex;align-items:flex-end;gap:16px}
+.B .bl{position:absolute;left:16px;bottom:16px;display:flex;align-items:flex-end;gap:12px}
+.B .aud{display:flex;gap:5px}
+.B .scopes{position:absolute;left:16px;top:60px;display:flex;flex-direction:column;gap:10px}
+.B .modes{position:absolute;right:16px;top:60px}
+button.pill{cursor:pointer}
+.pop{position:absolute;top:56px;min-width:180px;padding:8px;border-radius:14px;background:var(--glass2);backdrop-filter:blur(22px);border:1px solid var(--line);
+ opacity:0;transform:scale(.96);transform-origin:top left;pointer-events:none;transition:opacity .16s ease-in-out,transform .18s var(--in)}
+.pop.open{opacity:1;transform:none;pointer-events:auto;transition:opacity .18s ease-in-out,transform .22s var(--back)}
+.pop button{display:flex;justify-content:space-between;width:100%;min-height:44px;align-items:center;padding:0 12px;border-radius:9px;color:var(--fg2)}
+.pop button.on{background:rgba(255,255,255,.12);color:#fff}
+/* ── C: Thumb ── */
+.C .rail{position:absolute;right:0;top:0;bottom:0;width:112px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:16px 0;background:linear-gradient(270deg,rgba(0,0,0,.55),rgba(0,0,0,0))}
+.C .rail .modes button{min-width:72px}
+.C .info{position:absolute;left:16px;top:14px;display:flex;gap:8px}
+.C .tray{position:absolute;right:128px;top:14px;display:flex;gap:8px}
+.C .dialbox{position:absolute;left:16px;right:128px;bottom:14px;border-radius:18px;background:var(--glass);backdrop-filter:blur(14px);padding:8px 10px 6px}
+.C .params{display:flex;gap:6px;justify-content:center}
+.C .params button{min-height:44px;padding:0 12px;border-radius:10px;color:var(--fg2);transition:background .18s ease-in-out,color .18s ease-in-out}
+.C .params button.on{background:rgba(255,255,255,.14);color:#fff}
+.C .dial{position:relative;height:44px;overflow:hidden;touch-action:none;cursor:ew-resize;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.C .ruler{position:absolute;left:50%;top:6px;height:26px;width:1600px;margin-left:-800px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.5) 0 2px,transparent 2px 16px);transition:transform .2s var(--out)}
+.C .dial.drag .ruler{transition:none}
+.C .needle{position:absolute;left:50%;top:0;bottom:6px;width:3px;margin-left:-1px;border-radius:2px;background:var(--acc)}
+.C .val{position:absolute;left:16px;bottom:126px}
+.C .scopes{position:absolute;left:16px;top:60px;display:flex;flex-direction:column;gap:10px}
+.C .aud{position:absolute;right:124px;top:50%;transform:translateY(-50%);display:flex;gap:5px}
+/* small panel */
+.s800 .pill{height:32px;font-size:12px;padding:0 9px}.s800 .ib{width:48px;height:48px}.s800 .shut{width:72px;height:72px}.s800 .shut .c{width:52px;height:52px}
+.s800 .sheet{width:320px;padding:14px}.s800 .meter{height:84px}.s800 .B .strip .ib{width:52px}.s800 .C .val{bottom:118px}
+.s800 .B .tl .x,.s800 .A .top .x,.s800 .C .info .x{display:none}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.15s!important;animation:none!important}.sheet,.pop,.scope,.toast{transform:none!important}}
+</style></head><body><main>
+<div class="eyebrow" style="margin-top:28px">synos · Camera · proposal 2026-12-28 · nothing here is built</div>
+<h1>Camera, full screen</h1>
+<p>Today the Camera puts the picture on the left and a panel on the right, so the picture gets about two thirds of the screen. Here the picture takes <b>the whole screen</b> and the controls float on it. Three ways to arrange them, all working below: record, switch mode, turn tools on, open the panels, change the look, tap the picture to hide everything.</p>
+
+<div class="bar">
+ <div class="seg" id="opts"><button data-o="A"><b>A</b>Glass</button><button data-o="B"><b>B</b>Cine</button><button data-o="C"><b>C</b>Thumb</button></div>
+ <div class="seg" id="sizes"><button data-s="1280x800">1280×800</button><button data-s="1024x600">1024×600</button><button data-s="800x480">800×480</button></div>
+ <div class="seg" id="fits"><button data-f="fill">Fill the screen</button><button data-f="fit">Show the whole frame</button></div>
+</div>
+<p class="what" id="what"></p>
+<div id="fit"><div id="dev"><div id="scr"></div></div></div>
+
+<h2>The three, side by side</h2>
+<table>
+<tr><th></th><th>A · Glass</th><th>B · Cine</th><th>C · Thumb</th></tr>
+<tr><td><b>Idea</b></td><td>The least on the picture. Three buttons on the left open a see-through sheet; record on the right.</td><td>A cinema camera's monitor. Every value sits in a corner and is itself the button that changes it. Tools are one tap, in a strip.</td><td>A phone's pro mode. Everything under the right thumb; one dial at the bottom changes the chosen value.</td></tr>
+<tr><td><b>Taps to switch zebra on</b></td><td>2 (Monitor, Zebra)</td><td>1</td><td>1</td></tr>
+<tr><td><b>Taps to change exposure</b></td><td>1 + drag in the sheet</td><td>2 (Look, then the sheet)</td><td>drag the dial</td></tr>
+<tr><td><b>Picture covered while shooting</b></td><td>least</td><td>most (corners and strip), all hidden by one tap</td><td>right edge and a bottom bar</td></tr>
+<tr><td><b>Best for</b></td><td>framing, a calm screen, a small 5-inch panel</td><td>a crew: someone watching focus, exposure and sound at once</td><td>one person holding the device, changing the look while shooting</td></tr>
+<tr><td><b>Weak at</b></td><td>tools are a level down</td><td>busy; tight at 800×480</td><td>settings and gallery still need a sheet; left-handed use needs a mirror switch</td></tr>
+</table>
+
+<h2>The same in all three</h2>
+<ol>
+<li><b>The picture is never stretched.</b> "Fill the screen" scales it evenly until the screen is covered (on a 16:10 panel a 16:9 picture loses about 5 % at each side <b>in the view only</b>; the recording is whole). "Show the whole frame" scales it evenly until all of it is visible, with black above and below.</li>
+<li><b>One tap on the picture hides every control</b> except the record button and, while recording, the red frame, time and timecode. Another tap brings them back.</li>
+<li><b>Recording is unmistakable:</b> a red frame around the whole screen, a blinking dot, the time. The mode switch is locked until the take stops.</li>
+<li><b>Nothing new is asked of <code>synos-video</code>.</b> Every control here sends a command the service already has; the scopes and sound levels are the numbers it already publishes. Focus loupe and playing a take stay open, as today.</li>
+<li>The gallery, the sheets and the motion follow the rules already in force: things slide a short way and fade while they move, nothing changes shape, and with reduced motion they only fade.</li>
+</ol>
+
+<h2>What I need from you</h2>
+<ol>
+<li><b>Which option</b> — A, B or C? My recommendation is <b>B · Cine</b> for the 10-inch panel, because one tap reaches every monitoring tool, with <b>A · Glass</b> as its automatic form on the 5-inch panel where B is tight.</li>
+<li><b>Fill or whole frame</b> as the default? I recommend <b>whole frame while recording raw</b> (what you see is what is kept) and <b>fill</b> otherwise.</li>
+<li><b>Does it replace today's layout</b> (picture left, panel right), or is it a second layout with a switch? I recommend replacing it: one layout to keep right.</li>
+</ol>
+<p>The scene, scopes and sound levels in the mock are drawn for the page; they are not a camera.</p>
+</main>
+<script>
+const $=(q,e=document)=>e.querySelector(q), $$=(q,e=document)=>[...e.querySelectorAll(q)];
+const IC={look:'<circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h8"/>',mon:'<path d="M3 17l4-7 4 4 3-6 4 9"/><path d="M3 20h18"/>',set:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+ guides:'<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M9.3 5v14M14.7 5v14M4 9.7h16M4 14.3h16"/>',zebra:'<path d="M4 20L20 4M4 13l9-9M11 20l9-9"/>',false:'<path d="M12 3a9 9 0 100 18 4 4 0 000-8 4 4 0 010-8"/>',peak:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>',
+ hist:'<path d="M4 20V10M8 20V5M12 20v-8M16 20V8M20 20v-5"/>',wave:'<path d="M3 16c3-9 5 3 8-4s4-2 5 1 3-2 5-6"/><path d="M3 20h18"/>',fit:'<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24">${IC[n]}</svg>`;
+const S={o:'B',w:1280,h:800,fit:'fill',mode:'video',rec:false,clean:false,sheet:'',pop:'',t:0,tools:{},lut:'None',fps:'25',codec:'MagicYUV',param:'exposure',
+ v:{exposure:0,contrast:0,saturation:0,temperature:0,tint:0}};
+const WHAT={A:'<b>A · Glass.</b> The picture and almost nothing else. Look, Monitor and Settings open a see-through sheet from the left; the picture stays live behind it.',
+ B:'<b>B · Cine.</b> Values live in the corners and each one is a button: tap "25 fps", "MagicYUV" or the LUT to change it there. The strip at the bottom switches each monitoring tool with one tap.',
+ C:'<b>C · Thumb.</b> Everything under the right thumb. Pick a value above the dial (exposure, temperature …) and drag the dial; the tools are chips at the top.'};
+const LUTS={None:'',"Rec.709":'contrast(1.12) saturate(1.18)',"Warm film":'sepia(.28) contrast(1.08) saturate(1.1)',"Teal night":'hue-rotate(-14deg) contrast(1.15) saturate(.9)'};
+const TOOLS=[['guides','Guides'],['zebra','Zebra'],['false','False'],['peak','Peaking'],['hist','Histogram'],['wave','Waveform']];
+const scene=()=>`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid ${S.fit=='fill'?'slice':'meet'}" id="scene">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2452"/><stop offset=".55" stop-color="#b4567a"/><stop offset="1" stop-color="#f3a55c"/></linearGradient>
+<linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9805c"/><stop offset="1" stop-color="#191b33"/></linearGradient>
+<filter id="fc" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/>
+<feComponentTransfer><feFuncR type="discrete" tableValues=".35 .1 .45 .25 .55 .95 .98 .9"/><feFuncG type="discrete" tableValues=".1 .3 .45 .7 .55 .55 .9 .15"/><feFuncB type="discrete" tableValues=".5 .8 .45 .3 .55 .65 .3 .12"/></feComponentTransfer></filter></defs>
+<g id="sc"><rect width="1600" height="900" fill="url(#sky)"/><circle cx="1090" cy="470" r="92" fill="#ffe9b8"/><circle cx="1090" cy="470" r="150" fill="#ffd9a0" opacity=".25"/>
+<path d="M0 560L210 380l160 120 190-210 240 250 180-110 260 170 190-120 170 100v360H0z" fill="#3b2f5c"/>
+<path d="M0 640l260-150 220 120 260-170 300 180 240-90 320 130v240H0z" fill="#241d3f"/>
+<rect y="650" width="1600" height="250" fill="url(#lake)"/><rect x="1040" y="660" width="100" height="200" fill="#ffe2a8" opacity=".35"/>
+<path d="M0 900V720c200-30 360 30 560 10s300-50 520-20 320 40 520 0v190z" fill="#0f0f1d"/></g></svg>`;
+const overlays=`<div class="tint" id="tint"></div>
+<div class="ov guides"><svg viewBox="0 0 160 100" preserveAspectRatio="none"><g fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".25"><path d="M53.3 0v100M106.7 0v100M0 33.3h160M0 66.7h160"/><rect x="8" y="5" width="144" height="90" stroke-dasharray="1.5 1.5"/></g></svg></div>
+<div class="ov zebra"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs><pattern id="zb" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="rgba(0,0,0,.75)"/></pattern></defs><circle cx="1090" cy="470" r="92" fill="url(#zb)"/><rect x="1040" y="660" width="100" height="60" fill="url(#zb)"/></svg></div>
+<div class="ov peak"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><path d="M0 640l260-150 220 120 260-170 300 180 240-90 320 130" fill="none" stroke="#5CFF7A" stroke-width="3"/></svg></div>
+<div class="frame"></div><div class="flash" id="flash"></div>`;
+const meters=`<div class="aud hide"><div class="meter"><i></i><b></b></div><div class="meter"><i></i><b></b></div></div>`;
+const scopes=`<div class="scopes hide"><div class="scope h"><svg viewBox="0 0 168 72"><path d="M0 72C10 60 16 20 30 30s10 30 24 22 12-44 30-40 14 40 28 36 16-30 30-26 14 44 26 50z" fill="rgba(255,255,255,.75)"/></svg></div>
+<div class="scope w"><svg viewBox="0 0 168 72"><g fill="none" stroke="#7fdc8c" stroke-width="1.2" opacity=".9"><path d="M0 52c20-6 30 4 50-10s30-24 48-26 26 18 40 22 20-8 30-6"/><path d="M0 60c24 2 40-6 60-4s40 6 60 2 30-8 48-4" opacity=".6"/></g><path d="M0 8h168" stroke="rgba(229,83,75,.7)" stroke-dasharray="3 3"/></svg></div></div>`;
+const shut=`<button class="shut" data-a="rec" aria-label="Record"><i class="c"></i><i class="s"></i></button>`;
+const modes=v=>`<div class="modes ${v?'v':''} hide">${['photo','video','raw'].map(m=>`<button data-a="mode:${m}" data-m="${m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>`;
+const recpill=`<span class="pill recinfo"><i class="dot"></i><span class="num" id="rt">00:00</span><small class="num x" id="tc">14:33:26:00</small></span>`;
+const tool=(k,l)=>`<button class="ib" data-a="tool:${k}" data-t="${k}" aria-label="${l}">${ic(k)}</button>`;
+function sheet(k){
+ if(k=='look') return `<h3>Look</h3><p class="sub">Changes the viewfinder. Raw and lossless takes are never altered.</p><div class="eyebrow">LUT</div><div class="chips">${Object.keys(LUTS).map(l=>`<button class="chip" data-a="lut:${l}" data-l="${l}">${l}</button>`).join('')}</div>
+ ${Object.keys(S.v).map(p=>`<div class="sl"><div><span>${p[0].toUpperCase()+p.slice(1)}</span><span class="num" data-pv="${p}">0</span></div><input type="range" min="-100" max="100" value="${S.v[p]}" data-p="${p}"></div>`).join('')}`;
+ if(k=='mon') return `<h3>Monitor</h3><p class="sub">Drawn on the viewfinder only.</p>${TOOLS.map(([t,l])=>`<div class="row"><label>${l}</label><button class="chip" data-a="tool:${t}" data-t="${t}">On</button></div>`).join('')}`;
+ if(k=='set') return `<h3>Settings</h3><p class="sub">Only what this source offers can be chosen.</p>${[['Source','Test pattern'],['Size','1920 × 1080'],['Rate',S.fps+' fps'],['Pixels','NV12'],['Lossless copy',S.codec],['Copy','While recording'],['Delete checked raw','On'],['Sound','Test sound']].map(([a,b])=>`<div class="row"><label>${a}</label><span class="v">${b}</span></div>`).join('')}`;
+ return `<h3>Gallery</h3><p class="sub">Today · 3 takes</p>${[['S12A_SH3_T02','1920 × 1080 · 25 · 0:42','MagicYUV · 1.9 GB · checked'],['S12A_SH3_T01','1920 × 1080 · 25 · 0:04','MagicYUV · 180 MB · checked'],['IMG_143423','1920 × 1080','PNG · 2.1 MB']].map(t=>`<div class="take"><div class="thumb"></div><div><b>${t[0]}</b><small>${t[1]}</small><br><span class="tag">${t[2]}</span></div></div>`).join('')}<p class="note">Rename, note, check, convert, export and remove stay as they are today.</p>`;
+}
+const sheets=`<div class="sheet" id="sheet"></div><div class="pill toast" id="toast"></div>`;
+const HUD={
+A:()=>`<div class="hud A"><div class="top hide"><span class="pill"><b>Test pattern</b><small class="num x">1920×1080 · <span data-fps></span> · NV12</small></span>${recpill}<span class="pill"><span class="num">33 min</span><small class="x">left · 0 dropped</small></span></div>
+ <div class="left hide"><button class="ib" data-a="sheet:look" data-s="look" aria-label="Look">${ic('look')}</button><button class="ib" data-a="sheet:mon" data-s="mon" aria-label="Monitor">${ic('mon')}</button><button class="ib" data-a="sheet:set" data-s="set" aria-label="Settings">${ic('set')}</button><button class="ib" data-a="fit" aria-label="Fill or fit">${ic('fit')}</button></div>
+ ${scopes}${meters}<div class="right">${modes(1)}${shut}<button class="thumb hide" data-a="sheet:gal" aria-label="Gallery"></button></div>${sheets}</div>`,
+B:()=>`<div class="hud B"><div class="tl hide"><button class="pill" data-a="pop:src"><b>Test pattern</b></button><button class="pill num" data-a="pop:fps"><span data-fps></span> fps</button><button class="pill x" data-a="pop:codec"><span data-codec></span></button><button class="pill" data-a="sheet:look">LUT <small data-lut></small></button></div>
+ <div class="mid">${recpill}</div><div class="tr hide"><span class="pill"><span class="num">8.8</span><small>MB/s</small></span><span class="pill"><span class="num">33 min</span><small class="x">left</small></span><span class="pill"><span class="num">0</span><small>dropped</small></span></div>
+ ${scopes}${modes(1)}<div class="bl hide">${meters.replace(' hide','')}<button class="thumb" data-a="sheet:gal" aria-label="Gallery"></button></div>
+ <div class="strip hide">${TOOLS.map(([k,l])=>tool(k,l)).join('')}<button class="ib" data-a="fit" aria-label="Fill or fit">${ic('fit')}</button><button class="ib" data-a="sheet:set" data-s="set" aria-label="Settings">${ic('set')}</button></div>
+ <div class="br">${shut}</div>
+ <div class="pop" id="pop-fps" style="left:150px">${['24','25','30','50','60'].map(f=>`<button data-a="pick:fps:${f}" data-k="fps" data-val="${f}"><span class="num">${f} fps</span></button>`).join('')}</div>
+ <div class="pop" id="pop-codec" style="left:236px">${['MagicYUV','FFV1','Off'].map(f=>`<button data-a="pick:codec:${f}" data-k="codec" data-val="${f}">${f}<small>${f=='MagicYUV'?'fast':f=='FFV1'?'smaller':'raw only'}</small></button>`).join('')}</div>
+ <div class="pop" id="pop-src" style="left:12px"><button class="on">Test pattern</button><button>HDMI in</button><button>USB camera</button></div>${sheets}</div>`,
+C:()=>`<div class="hud C"><div class="info hide"><span class="pill"><b>Test pattern</b><small class="num x">1920×1080 · <span data-fps></span></small></span>${recpill}</div>
+ <div class="tray hide">${TOOLS.slice(0,4).map(([k,l])=>tool(k,l)).join('')}<button class="ib" data-a="tool:hist" data-t="hist" aria-label="Histogram">${ic('hist')}</button></div>
+ ${scopes}${meters}<div class="val pill hide"><small data-pn></small><span class="num" data-pcur></span></div>
+ <div class="dialbox hide"><div class="params">${Object.keys(S.v).map(p=>`<button data-a="param:${p}" data-pp="${p}">${p[0].toUpperCase()+p.slice(1)}</button>`).join('')}<button data-a="sheet:look">LUT</button></div><div class="dial" id="dial"><div class="ruler" id="ruler"></div><div class="needle"></div></div></div>
+ <div class="rail"><div style="display:flex;flex-direction:column;gap:10px;align-items:center" class="hide"><button class="ib" data-a="sheet:set" data-s="set" aria-label="Settings">${ic('set')}</button><button class="ib" data-a="fit" aria-label="Fill or fit">${ic('fit')}</button></div>${modes(1)}${shut}<button class="thumb hide" data-a="sheet:gal" aria-label="Gallery"></button></div>${sheets}</div>`};
+function build(){
+ const scr=$('#scr'); scr.innerHTML=`<div class="pic" id="pic">${scene()}</div>${overlays}<div class="tap" data-a="clean"></div>${HUD[S.o]()}`;
+ const d=$('#dial'); if(d){let x0=null,v0=0;
+  d.onpointerdown=e=>{x0=e.clientX;v0=S.v[S.param];d.classList.add('drag');d.setPointerCapture(e.pointerId)};
+  d.onpointermove=e=>{if(x0===null)return;const k=$('#dev').getBoundingClientRect().width/S.w;S.v[S.param]=Math.max(-100,Math.min(100,Math.round(v0-(e.clientX-x0)/k/4)));update()};
+  d.onpointerup=d.onpointercancel=()=>{x0=null;d.classList.remove('drag')}}
+ layout(); update();
+}
+function layout(){const box=$('#fit'),k=Math.min(1,box.parentElement.clientWidth/S.w*.999,(S.w>1100?1:1));box.style.width=S.w*k+'px';box.style.height=S.h*k+'px';const d=$('#dev');d.style.width=S.w+'px';d.style.height=S.h+'px';d.style.transform=`scale(${k})`}
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+function update(){
+ const scr=$('#scr'); scr.className=[S.rec?'rec':'',S.clean?'clean':'','m-'+S.mode,S.h<=480?'s800':'',...Object.keys(S.tools).filter(t=>S.tools[t]).map(t=>'t-'+t)].join(' ');
+ $$('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==S.mode));
+ $$('[data-t]').forEach(b=>{b.classList.toggle('on',!!S.tools[b.dataset.t]);if(b.classList.contains('chip'))b.textContent=S.tools[b.dataset.t]?'On':'Off'});
+ $$('[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s==S.sheet));
+ $$('[data-l]').forEach(b=>b.classList.toggle('on',b.dataset.l==S.lut));
+ $$('[data-fps]').forEach(e=>e.textContent=S.fps); $$('[data-codec]').forEach(e=>e.textContent=S.codec); $$('[data-lut]').forEach(e=>e.textContent=S.lut);
+ $$('[data-k]').forEach(b=>b.classList.toggle('on',S[b.dataset.k]==b.dataset.val));
+ $$('[data-pp]').forEach(b=>b.classList.toggle('on',b.dataset.pp==S.param));
+ $$('[data-pv]').forEach(e=>e.textContent=(S.v[e.dataset.pv]>0?'+':'')+S.v[e.dataset.pv]);
+ $$('[data-pn]').forEach(e=>e.textContent=S.param); $$('[data-pcur]').forEach(e=>e.textContent=(S.v[S.param]>0?'+':'')+S.v[S.param]);
+ const r=$('#ruler'); if(r) r.style.transform=`translateX(${-S.v[S.param]*4}px)`;
+ $$('.pop').forEach(p=>p.classList.toggle('open',p.id=='pop-'+S.pop));
+ const sh=$('#sheet'); if(sh){sh.classList.toggle('open',!!S.sheet); if(S.sheet&&sh.dataset.k!=S.sheet){sh.dataset.k=S.sheet;sh.innerHTML=sheet(S.sheet);update();return}}
+ const v=S.v,pic=$('#sc'); if(pic){pic.setAttribute('filter',S.tools.false?'url(#fc)':'');
+  $('#pic').style.filter=`brightness(${1+v.exposure/160}) contrast(${1+v.contrast/200}) saturate(${1+v.saturation/100}) ${LUTS[S.lut]}`;
+  const t=$('#tint'),w=v.temperature,g=v.tint;t.style.background=`rgb(${128+w*1.2},${128-g*1.2+w*.3},${128-w*1.2})`;t.style.opacity=Math.min(.7,(Math.abs(w)+Math.abs(g))/140)}
+ const rt=$('#rt'); if(rt) rt.textContent=fmt(S.t);
+ $('#what').innerHTML=WHAT[S.o];
+ $$('#opts button').forEach(b=>b.classList.toggle('on',b.dataset.o==S.o));
+ $$('#sizes button').forEach(b=>b.classList.toggle('on',b.dataset.s==S.w+'x'+S.h));
+ $$('#fits button').forEach(b=>b.classList.toggle('on',b.dataset.f==S.fit));
+}
+function toast(t){const e=$('#toast');if(!e)return;e.textContent=t;e.classList.add('go');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('go'),1600)}
+function act(a){const [k,x,y]=a.split(':');
+ if(k=='clean'){ if(S.sheet||S.pop){S.sheet='';S.pop=''} else S.clean=!S.clean }
+ else if(k=='rec'){ if(S.mode=='photo'){const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');toast('Photo saved')} else {S.rec=!S.rec;if(S.rec){S.t=0;S.sheet='';S.pop=''}else toast(S.mode=='raw'?'Take saved · copying to '+S.codec:'Take saved')} }
+ else if(k=='mode'){ if(!S.rec)S.mode=x }
+ else if(k=='tool') S.tools[x]=!S.tools[x];
+ else if(k=='sheet'){ if(S.rec&&x!='look'&&x!='mon'){toast('Stop the take first');} else {S.sheet=S.sheet==x?'':x;S.pop=''} }
+ else if(k=='pop'){ S.pop=S.pop==x?'':x;S.sheet='' }
+ else if(k=='pick'){ if(S.rec)toast('Stop the take first'); else S[x]=y; S.pop='' }
+ else if(k=='lut') S.lut=x;
+ else if(k=='param') S.param=x;
+ else if(k=='fit'){ S.fit=S.fit=='fill'?'fit':'fill'; $('#scene').setAttribute('preserveAspectRatio','xMidYMid '+(S.fit=='fill'?'slice':'meet')) }
+ update()}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]'); if(b&&$('#scr').contains(b)){act(b.dataset.a);return}
+ const o=e.target.closest('#opts button'),s=e.target.closest('#sizes button'),f=e.target.closest('#fits button');
+ if(o){S.o=o.dataset.o;S.sheet='';S.pop='';S.clean=false;build()} if(s){[S.w,S.h]=s.dataset.s.split('x').map(Number);build()} if(f&&f.dataset.f!=S.fit)act('fit')});
+document.addEventListener('input',e=>{const p=e.target.dataset.p;if(p){S.v[p]=+e.target.value;update()}});
+setInterval(()=>{if(S.rec){S.t++;const e=$('#rt');if(e)e.textContent=fmt(S.t)}},1000);
+setInterval(()=>{$$('.meter b').forEach((b,i)=>b.style.transform=`translateY(${-(30+Math.random()*45+i*4)}%)`);const tc=$('#tc');if(tc&&S.rec){const d=new Date();tc.textContent=d.toTimeString().slice(0,8)+':'+String(Math.floor(d.getMilliseconds()/40)).padStart(2,'0')}},90);
+addEventListener('resize',layout);
+// ?do=o:A,size:800x480,rec,tool:zebra,sheet:look,clean — open a state
+const q=new URLSearchParams(location.search).get('do')||''; const pre=q.split(',').filter(Boolean);
+pre.forEach(c=>{const [k,x]=c.split(':');if(k=='o')S.o=x;if(k=='size')[S.w,S.h]=x.split('x').map(Number);if(k=='fit')S.fit=x});
+build(); pre.forEach(c=>{const k=c.split(':')[0];if(!['o','size','fit'].includes(k))act(c)});
+</script></body></html>

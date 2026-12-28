@@ -55,3 +55,13 @@ Camera of [`../../docs/synos/design.html`](../../docs/synos/design.html). Everyt
 - **R-CAM-20** *(open)* **Playing a take** in the gallery. The service has no decode path to the preview.
 - **R-CAM-21** *(open)* Choosing a `.cube` file or an export folder by touch waits for the Files app; until then the path is typed.
 - **R-CAM-22** *(open)* Remembering the app's own monitoring choices (guides, histogram) between starts.
+
+## R-CAM-23 — The picture takes the whole screen — 📝 PROPOSED (2026-12-28), nothing built
+
+- **R-CAM-23** The founder: *"propose me a full screen camera app design"*. Three options are
+  proposed as one working page, `apps/synos/docs/synos/camera-full.html` (A Glass, B Cine, C Thumb):
+  the picture covers the screen, never stretched (fill = scaled evenly until covered; whole frame =
+  scaled evenly until all of it shows), and the controls float on it; one tap on the picture hides
+  them all but the record button and the recording marks. Nothing new is asked of `synos-video`.
+  **Not in force until the founder chooses**: the option, fill or whole frame as the default, and
+  whether it replaces today's layout (R-CAM-1…18 stay as built until then).

@@ -17,6 +17,10 @@ priority granted, MagicYUV speed, the Rockchip coders). Milestone S (the core sy
 is BUILT and every item is `[!]`: proven headless on this x86 desktop and in clean containers, run on
 no board, no touch panel, no real sound card or camera. An arm64 package has never been built.
 
+**Waiting on the founder (2026-12-28):** the full-screen Camera proposal,
+`docs/synos/camera-full.html` (R-CAM-23): option A, B or C; fill or whole frame as the default;
+replace today's layout or add a second. Nothing is built from it.
+
 **Open inside what is built** (each in its unit's requirements): nothing links a new app to the main
 output (audio); no unit obeys `background.hold`, units have not adopted `arstro::rt` thread names
 (guard); agent asks-on-screen and pairing (S1.6a); focus loupe and playing a take (video, Camera);
