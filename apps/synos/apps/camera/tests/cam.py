@@ -85,7 +85,7 @@ class Cam(Rig):
             if top + 24 <= middle <= top + high - 24:
                 return r
             by = max(-high * 0.6, min(high * 0.6, top + high / 2 - middle))
-            x = int(s["x"]) + 6  # beside the controls, so that a slider is not moved
+            x = int(s["x"]) + int(s["w"]) - 4  # beside the controls, so that a slider is not moved
             y = top + high * (0.8 if by < 0 else 0.2)
             self.ui.send(f"swipe {x} {y:.0f} {x} {y + by:.0f} 350")
             still = 0
@@ -103,24 +103,35 @@ class Cam(Rig):
         self.until("the control " + name, lambda: (self.find("control", id=name) or {}).get("enabled") == "true")
         self.press(self.find("control", id=name))
 
-    def mode(self, i):
-        """0 photo, 1 video, 2 raw."""
-        self.nth("modes", i, lambda w: w * (2 * i + 1) // 6)
+    def held(self):
+        self.until("the held jobs", lambda: self.find("held", id="held"))
+        self.press(self.find("held", id="held"))
 
-    def panel(self, i):
-        self.nth("paneltabs", i, lambda w: (44, 121, 196)[i])   # as wide as their words
-        self.until("the panel", lambda: self.find("control", id="paneltabs")["value"] == str(i))
+    def screen(self, key):
+        return (self.find("screen") or {}).get(key, "")
+
+    def alpha(self, name):
+        return float((self.find("seen", id=name) or {"alpha": -1})["alpha"])
+
+    def mode(self, name):
+        self.control(name)
+        self.until("the mode " + name, lambda: self.screen("mode") == name)
+
+    def bare(self):
+        """A tap on the picture where no control and no sheet is."""
+        self.tap(self.width - 240, self.height // 2)
+
+    def sheet(self, name):
+        """Open one of look, monitor, settings, gallery; `none` closes the one that is open."""
+        if self.screen("sheet") == name:
+            return
+        if self.screen("sheet") != "none":
+            self.bare()
+            self.until("the sheet closes", lambda: self.screen("sheet") == "none" and self.alpha("look") == 1.0)
+        if name != "none":
+            self.control(name)
+            self.until("the sheet " + name, lambda: self.screen("sheet") == name and self.find("control", id="scroll"))
         time.sleep(0.5)
-
-    def tab(self, i):
-        self.nth("tabs", i, lambda w: (30, 98)[i])
-        self.until("the page", lambda: self.page() == ("gallery" if i else "live"))
-        time.sleep(0.6)
-
-    def nth(self, name, i, at):
-        self.until("the control " + name, lambda: (self.find("control", id=name) or {}).get("enabled") == "true")
-        r = self.find("control", id=name)
-        self.tap(int(r["x"]) + at(int(r["w"])), int(r["y"]) + int(r["h"]) // 2)
 
     def picture(self):
         """The live picture's place on the screen, once it shows."""

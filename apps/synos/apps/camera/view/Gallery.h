@@ -11,7 +11,32 @@ namespace arstro
 {
 namespace camera
 {
-    /** A button in a take: a quiet pill, 40 dp seen and 48 to touch. */
+    /** A little picture that fills its tile and is cut, never stretched; without one the tile is dark. */
+    inline void paintCovering(artboard::IRenderTarget &t, cairo_surface_t *picture, const artboard::Rect &b, double r)
+    {
+        fillRounded(t, b, r, surface::field());
+        auto *cairo = dynamic_cast<artboard::CairoTarget *>(&t);
+        if (!picture || !cairo) return;
+        const double iw = cairo_image_surface_get_width(picture), ih = cairo_image_surface_get_height(picture), k = std::max(b.w / iw, b.h / ih);
+        t.save();
+        roundedRectPath(t, b, r);
+        t.clipPath();
+        cairo_t *c = cairo->context();
+        cairo_translate(c, b.x + (b.w - iw * k) * 0.5, b.y + (b.h - ih * k) * 0.5);
+        cairo_scale(c, k, k);
+        cairo_set_source_surface(c, picture, 0, 0);
+        cairo_paint(c);
+        t.restore();
+    }
+    inline cairo_surface_t *loadPicture(const std::string &file)
+    {
+        cairo_surface_t *s = cairo_image_surface_create_from_png(file.c_str());
+        if (cairo_surface_status(s) == CAIRO_STATUS_SUCCESS && cairo_image_surface_get_width(s) > 0) return s;
+        cairo_surface_destroy(s);
+        return nullptr;
+    }
+
+    /** A button in a take: a quiet pill, 44 dp seen and 56 to touch. */
     class TakeButton : public Pressable
     {
     public:
@@ -20,13 +45,13 @@ namespace camera
         void setLabel(const std::string &s) { mLabel = s; }
         const std::string &label() const { return mLabel; }
         bool outlined = false, danger = false;
-        double wide() const { return ruler().measureText(mLabel, type::label(), font::sansMedium()) + 32.0; }
+        double wide() const { return std::max(look::press(), ruler().measureText(mLabel, type::label(), font::sansMedium()) + 32.0); }
 
     protected:
         void onPaint(artboard::IRenderTarget &t) const override
         {
             const double a = 1.0 - (1.0 - look::disabled()) * disabledAmount(), k = 1.0 - 0.03 * pressAmount(), w = width.value(), h = height.value();
-            const artboard::Rect r{w * (1 - k) * 0.5, (h - 40.0 * k) * 0.5, w * k, 40.0 * k};
+            const artboard::Rect r{w * (1 - k) * 0.5, (h - 44.0 * k) * 0.5, w * k, 44.0 * k};
             fillRounded(t, r, radius::chip(), withAlpha(palette::whiteAlpha((outlined ? 0.0 : 0.07) + 0.07 * pressAmount()), a));
             if (outlined)
             {
@@ -45,7 +70,7 @@ namespace camera
     {
     public:
         std::function<void(const std::string &take, const std::string &what, int job)> onAct;
-        bool compact = false, open = false, firstOfDay = false;
+        bool open = false;
         std::string heading;  // "TODAY · 3 TAKES", for the first of its day
         double target = 0;    // the height it needs, from arrange()
         double goal = 0;      // the height it travels to
@@ -84,12 +109,11 @@ namespace camera
 
         void arrange(double w)
         {
-            const double pad = space::pad(), thumbW = compact ? 64.0 : 88.0;
-            mThumbBox = {pad, 0, thumbW, compact ? 40.0 : 54.0};
-            mX = pad + thumbW + 14.0;
-            const double copyW = mTake.canCopy ? mCopy->wide() + 12.0 : 0.0, right = w - pad;
-            mTextW = right - mX - copyW;
-            double y = top() + (compact ? 9.0 : 12.0);
+            const double right = w;
+            mThumbBox = {0, 0, look::press(), look::press()};
+            mX = mThumbBox.w + 12.0;
+            mTextW = right - mX;
+            double y = top() + 10.0;
             const double begin = y;
             mNameY = y + 10.0;
             mInfoY = y + 30.0;
@@ -114,10 +138,10 @@ namespace camera
                 y = mNoteY + 18.0 * (double)mNote.size();
             }
             mCopy->width.set(mCopy->wide());
-            mCopy->height.set(metric::touchTarget());
-            mCopy->x.set(right - mCopy->wide());
-            mCopy->y.set(top() + ((y - top() + 12.0) - metric::touchTarget()) * 0.5);
-            mThumbBox.y = begin + std::max(0.0, (y - begin - mThumbBox.h) * 0.5);
+            mCopy->height.set(look::press());
+            mCopy->x.set(mX);
+            if (mTake.canCopy) { mCopy->y.set(y + 2.0); y += 2.0 + look::press(); }  // where it was while it fades
+            mThumbBox.y = begin;
 
             // the jobs: a running one is a bar, a failed one says why, whole
             mJobs.resize(mTake.jobs.size());
@@ -133,13 +157,13 @@ namespace camera
                 j.button->onTap = [this, what, id] { if (onAct) onAct(mTake.name, what, id); };
                 const double bw = j.button->wide(), textW = right - mX - bw - 12.0;
                 j.lines = linesOf(l.text, textW, look::subSize());
-                const double words = (l.running ? 14.0 : 0.0) + look::subLine() * (double)j.lines.size(), h = std::max(48.0, words + 8.0);
+                const double words = (l.running ? 14.0 : 0.0) + look::subLine() * (double)j.lines.size(), h = std::max(look::press(), words + 8.0);
                 j.y = y + 6.0 + (h - words) * 0.5;
                 j.w = textW;
                 j.button->width.set(bw);
-                j.button->height.set(metric::touchTarget());
+                j.button->height.set(look::press());
                 j.button->x.set(right - bw);
-                j.button->y.set(y + 6.0 + (h - metric::touchTarget()) * 0.5);
+                j.button->y.set(y + 6.0 + (h - look::press()) * 0.5);
                 y += 6.0 + h;
             }
             if (mShownJobs != mTake.jobs.size()) { mShownJobs = mTake.jobs.size(); adopt(); }
@@ -155,30 +179,29 @@ namespace camera
                     for (size_t i = 0; i < mTake.markers.size(); ++i) more += (i ? ", " : "") + mTake.markers[i];
                 }
                 if (mWait) more += "\nWhat asks a question waits until the recording has ended.";
-                mMore = linesOf(more, right - mX, look::subSize());
+                mMore = linesOf(mTake.name + "\n" + more, right - mX, look::subSize());  // the name whole: above it may be cut
                 mMoreY = y + 10.0;
                 y = mMoreY + look::subLine() * (double)mMore.size() + 4.0;
-                double ax = mX;
+                double ax = 0;
                 for (auto &b : mActions)
                 {
                     const double bw = b->wide();
-                    if (ax > mX && ax + bw > right) { ax = mX; y += metric::touchTarget(); }
+                    if (ax > 0 && ax + bw > right) { ax = 0; y += look::press(); }
                     b->x.set(ax);
                     b->y.set(y);
                     b->width.set(bw);
-                    b->height.set(metric::touchTarget());
+                    b->height.set(look::press());
                     ax += bw + space::gap();
                 }
-                y += metric::touchTarget() - 4.0;
+                y += look::press() - 4.0;
             }
-            target = std::max(y, begin + mThumbBox.h) + (compact ? 9.0 : 12.0);
+            target = std::max(y, begin + mThumbBox.h) + 10.0;
         }
         void loadThumb()
         {
             if (mThumb || mThumbTried || mTake.thumb.empty()) return;
             mThumbTried = true;
-            mThumb = cairo_image_surface_create_from_png(mTake.thumb.c_str());
-            if (cairo_surface_status(mThumb) != CAIRO_STATUS_SUCCESS || cairo_image_surface_get_width(mThumb) < 1) { cairo_surface_destroy(mThumb); mThumb = nullptr; }
+            mThumb = loadPicture(mTake.thumb);
         }
         bool wantsThumb() const { return !mThumb && !mThumbTried && !mTake.thumb.empty(); }
 
@@ -230,11 +253,11 @@ namespace camera
         {
             const double w = width.value(), h = height.value();
             t.clipRect(0, 0, w, h);  // while it opens and closes
-            if (!heading.empty()) drawLabel(t, heading, space::pad(), 17.0, w - 2 * space::pad(), type::micro(), font::sansSemiBold(), look::small(), Align::Left, 0.13 * type::micro());
+            if (!heading.empty()) drawLabel(t, heading, 0, 17.0, w, type::micro(), font::sansSemiBold(), look::small(), Align::Left, 0.13 * type::micro());
             if (pressAmount() > 0) fillRounded(t, {0, top(), w, h - top()}, radius::tile(), palette::whiteAlpha(0.04 * pressAmount()));
-            if (heading.empty()) fillRounded(t, {space::pad(), 0, w - 2 * space::pad(), 1.0}, 0.0, surface::hairline());
+            if (heading.empty()) fillRounded(t, {0, 0, w, 1.0}, 0.0, surface::hairline());
             paintThumb(t);
-            const double nameW = std::min(mTextW - 60.0, ruler().measureText(mTake.name, type::body(), font::sansMedium()) + 1.0);
+            const double nameW = std::min(mTextW - 62.0 * mGood.value(), ruler().measureText(mTake.name, type::body(), font::sansMedium()) + 1.0);
             drawLabel(t, mTake.name, mX, mNameY, nameW, type::body(), font::sansMedium(), palette::foreground());
             if (mGood.value() > 0)
             {
@@ -245,11 +268,11 @@ namespace camera
             drawLabel(t, mTake.info, mX, mInfoY, mTextW, look::subSize(), font::sans(), look::small());
             for (const Chip &c : mChips)
             {
-                fillRounded(t, c.box, look::pillRadius(), c.checked ? mix(palette::card(), palette::success(), 0.26) : surface::tile());
-                drawLabel(t, c.text, c.box.x + 9.0, c.box.y + 12.0, c.box.w - 17.0, type::caption(), font::sans(), c.checked ? palette::white() : palette::secondaryForeground());
+                fillRounded(t, c.box, look::pillRadius(), c.checked ? mix(palette::card(), palette::success(), 0.26) : palette::whiteAlpha(0.08));
+                drawLabel(t, c.text, c.box.x + 9.0, c.box.y + 12.0, c.box.w - 17.0, type::caption(), font::sans(), c.checked ? palette::white() : look::onGlass());
             }
             for (size_t i = 0; i < mNote.size(); ++i)
-                drawLabel(t, mNote[i], mX, mNoteY + 9.0 + 18.0 * (double)i, mTextW, type::label(), font::sans(), palette::secondaryForeground());
+                drawLabel(t, mNote[i], mX, mNoteY + 9.0 + 18.0 * (double)i, mTextW, type::label(), font::sans(), look::onGlass());
             for (size_t i = 0; i < mJobs.size() && i < mTake.jobs.size(); ++i)
             {
                 const JobBox &j = mJobs[i];
@@ -263,12 +286,12 @@ namespace camera
                 }
                 for (const std::string &l : j.lines)
                 {
-                    drawLabel(t, l, mX, y + look::subLine() * 0.5, j.w + 1.0, look::subSize(), font::sans(), mTake.jobs[i].failed ? artboard::Color::hex(0xF08A84) : palette::secondaryForeground());
+                    drawLabel(t, l, mX, y + look::subLine() * 0.5, j.w + 1.0, look::subSize(), font::sans(), mTake.jobs[i].failed ? artboard::Color::hex(0xF08A84) : look::onGlass());
                     y += look::subLine();
                 }
             }
             for (size_t i = 0; i < mMore.size(); ++i)
-                drawLabel(t, mMore[i], mX, mMoreY + look::subLine() * ((double)i + 0.5), w - mX - space::pad() + 1.0, look::subSize(), font::sans(), withAlpha(look::small(), mMoreIn.value()));
+                drawLabel(t, mMore[i], mX, mMoreY + look::subLine() * ((double)i + 0.5), w - mX + 1.0, look::subSize(), font::sans(), withAlpha(look::small(), mMoreIn.value()));
         }
 
     private:
@@ -297,21 +320,7 @@ namespace camera
         }
         void paintThumb(artboard::IRenderTarget &t) const
         {
-            const artboard::Rect &b = mThumbBox;
-            fillRounded(t, b, 10.0, surface::field());
-            auto *cairo = dynamic_cast<artboard::CairoTarget *>(&t);
-            if (!mThumb || !cairo) return;
-            const double iw = cairo_image_surface_get_width(mThumb), ih = cairo_image_surface_get_height(mThumb);
-            const double k = std::max(b.w / iw, b.h / ih);  // it fills the tile and is cut, like the design's
-            t.save();
-            roundedRectPath(t, b, 10.0);
-            t.clipPath();
-            cairo_t *c = cairo->context();
-            cairo_translate(c, b.x + (b.w - iw * k) * 0.5, b.y + (b.h - ih * k) * 0.5);
-            cairo_scale(c, k, k);
-            cairo_set_source_surface(c, mThumb, 0, 0);
-            cairo_paint(c);
-            t.restore();
+            paintCovering(t, mThumb, mThumbBox, 10.0);
         }
 
         Take mTake;
@@ -332,8 +341,6 @@ namespace camera
     {
     public:
         std::function<void(const std::string &take, const std::string &what, int job)> onAct;
-        bool compact = false;
-
         void show(const std::vector<Take> &takes, bool recording, double w, bool loose, double nowMs)
         {
             bool same = takes.size() == mRows.size();
@@ -384,7 +391,6 @@ namespace camera
                 if (!t) continue;
                 r->heading = t->day == day ? "" : upper(t->day) + " \xC2\xB7 " + std::to_string(count[t->day]) + (count[t->day] == 1 ? " TAKE" : " TAKES");
                 day = t->day;
-                r->compact = compact;
                 r->show(*t, recording);
                 r->arrange(w);
                 if (r->height.value() < 0 || (!placed)) { r->height.set(r->target); }
@@ -412,34 +418,30 @@ namespace camera
                 y += h;
             }
             mMissing = loaded;
-            height.set(y + kFootH);
-            return y + kFootH;
+            mFootY = y;
+            y += 12.0 + 19.0 * (double)foot().size();
+            height.set(y);
+            return y;
         }
         bool busy() const { return mMissing; }
 
     protected:
         void onPaint(artboard::IRenderTarget &t) const override
         {
-            // One grey group for each day, behind its rows.
-            for (size_t i = 0; i < mAll.size(); ++i)
+            double y = mFootY + 21.0;
+            for (const std::string &l : foot())
             {
-                if (mAll[i]->heading.empty() && i > 0) continue;
-                const double y0 = mAll[i]->y.value() + mAll[i]->top();
-                double y1 = mAll[i]->y.value() + mAll[i]->height.value();
-                for (size_t k = i + 1; k < mAll.size() && mAll[k]->heading.empty(); ++k) y1 = mAll[k]->y.value() + mAll[k]->height.value();
-                fillRounded(t, {0, y0, width.value(), y1 - y0}, radius::tile(), look::group());
-            }
-            double y = height.value() - kFootH + 20.0;
-            for (const std::string &l : linesOf("A take keeps every version of itself together. A raw is deleted only after its lossless copy was decoded and found identical.",
-                                                width.value() - 2 * space::pad(), type::label()))
-            {
-                drawLabel(t, l, space::pad(), y, width.value() - 2 * space::pad() + 1.0, type::label(), font::sans(), look::small());
+                drawLabel(t, l, 0, y, width.value() + 1.0, type::label(), font::sans(), look::small());
                 y += 19.0;
             }
         }
 
     private:
-        static constexpr double kFootH = 64.0;
+        const std::vector<std::string> &foot() const
+        {
+            return linesOf("A take keeps every version of itself together. A raw is deleted only after its lossless copy was decoded and found identical.", width.value(), type::label());
+        }
+        double mFootY = 0;
         static std::string upper(std::string s) { for (char &c : s) c = (char)std::toupper((unsigned char)c); return s; }
         std::vector<std::shared_ptr<TakeRow>> mRows, mAll;
         bool mPlaced = false, mAgain = false, mMissing = false;

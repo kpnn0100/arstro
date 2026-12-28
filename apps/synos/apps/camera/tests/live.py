@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 from cam import Cam, pixel
 
-r = Cam(sys.argv[1], frames="320x180", rate=30)
+r = Cam(sys.argv[1], "800x480", frames="320x180", rate=30)
 pic = r.run + "/p.png"
 
 
@@ -30,15 +30,46 @@ try:
     v = r.video_on()
     r.until("the page fills untouched", lambda: r.page() == "live")
 
-    # 2. The picture is the test pattern, whole and unstretched (R-CAM-3).
+    # 2. The picture is the test pattern, unstretched, and it covers the 5 inch screen (R-CAM-3, R-CAM-24).
+    WIDE, HIGH = 800, 480
     p = r.picture()
     time.sleep(0.8)  # the veil has gone
     expect("the picture keeps its proportions", abs(p["w"] / p["h"] - 16 / 9) < 0.01, p)
+    expect("and covers the screen", p["x"] <= 0 and p["y"] <= 0 and p["x"] + p["w"] >= WIDE and p["y"] + p["h"] >= HIGH and p["h"] <= HIGH + 1, p)
     r.shot(pic)
-    bar = lambda i: pixel(pic, int(p["x"] + p["w"] * (i + 0.5) / 8), int(p["y"] + p["h"] * 0.25))
-    got = [tuple(int(c > 128) for c in bar(i)) for i in range(8)]
-    want = [(1, 1, 1), (1, 1, 0), (0, 1, 1), (0, 1, 0), (1, 0, 1), (1, 0, 0), (0, 0, 1), (0, 0, 0)]
-    expect("eight bars, in order", got == want, got)
+    bar = lambda i: pixel(pic, min(WIDE - 1, max(0, int(p["x"] + p["w"] * (i + 0.5) / 8))), int(p["y"] + p["h"] * 0.19))
+    got = [tuple(int(c > 128) for c in bar(i)) for i in range(7)]  # over the eighth, black, stand the modes
+    want = [(1, 1, 1), (1, 1, 0), (0, 1, 1), (0, 1, 0), (1, 0, 1), (1, 0, 0), (0, 0, 1)]
+    expect("the bars, in order", got == want, got)
+
+    # 2b. A tap on the picture hides the controls, another brings them back; the large button stays (R-CAM-25).
+    hidden = ("look", "monitor", "settings", "fit", "photo", "gallery", "source", "room")
+    r.bare()
+    r.until("the controls go", lambda: all(r.alpha(n) == 0.0 for n in hidden))
+    expect("the button stays", r.alpha("record") == 1.0 and r.find("control", id="record")["enabled"] == "true")
+    r.bare()
+    r.until("the controls come back", lambda: all(r.alpha(n) == 1.0 for n in hidden))
+    # A tap with a sheet open closes the sheet and hides nothing (R-CAM-26); Back closes it too.
+    r.sheet("monitor")
+    r.bare()
+    r.until("the sheet closes", lambda: r.screen("sheet") == "none")
+    expect("and nothing is hidden", r.screen("clean") == "false")
+    r.sheet("look")
+    ui.send("nav back")
+    r.until("Back closes the sheet", lambda: r.screen("sheet") == "none")
+    expect("and the app stays", r.page() == "live")
+    # Raw shows the whole frame; leaving it brings back what there was; a choice in Raw is Raw's (R-CAM-24).
+    r.mode("raw")
+    r.until("the whole frame", lambda: float(r.find("picture")["whole"]) == 1.0)
+    p = r.picture()
+    expect("all of it is on the screen", p["x"] >= 0 and p["y"] >= 0 and p["w"] == WIDE and abs(p["h"] - 450) <= 1, p)
+    r.control("fit")
+    r.until("filled by hand", lambda: r.screen("fit") == "fill")
+    r.mode("video")
+    r.mode("raw")
+    r.until("Raw begins whole again", lambda: r.screen("fit") == "whole")
+    r.mode("video")
+    r.until("and Video still fills", lambda: float(r.find("picture")["whole"]) == 0.0)
 
     # 3. It draws once for each picture of the source, not for each of the screen (R-CAM-4).
     time.sleep(3)
@@ -48,24 +79,41 @@ try:
     expect("only new pictures are drawn", share < 0.75, c)
 
     # 4. A photo is a file.
-    r.mode(0)
+    r.mode("photo")
     r.control("record")
     photo = r.event("take.saved").split("take=")[1].split(" ")[0]
     expect("the photo is on the disk", any(f.endswith(".png") for f in files(photo)), files(photo))
 
     # 5. A short raw take: the copy is compared with the raw, and only then the raw goes.
-    r.mode(2)
+    # It is started and stopped with the controls hidden (R-CAM-25).
+    r.mode("raw")
     r.until("the service is in raw", lambda: r.value("mode") == "raw")
+    r.until("the page is ready", lambda: r.screen("fit") == "whole" and r.alpha("look") == 1.0)
+    r.bare()
+    r.until("the controls go", lambda: r.alpha("look") == 0.0)
     r.video.events.clear()
     r.control("record")
     r.event("recording.started")
     r.until("the red frame", lambda: float(r.find("picture")["tally"]) == 1.0)
+    r.shot(pic)
+    edges = [pixel(pic, *at) for at in ((WIDE // 2, 1), (WIDE // 2, HIGH - 2), (1, HIGH // 2), (WIDE - 2, HIGH // 2))]
+    expect("red on all four sides", all(c[0] > 180 and c[1] < 120 and c[2] < 120 for c in edges), edges)
     expect("the button stops", r.find("control", id="record")["value"] == "Stop recording")
+    r.until("the time and the timecode are seen", lambda: r.alpha("take") == 1.0 and len(r.find("control", id="take")["value"].split()) == 2)
+    expect("the rest is hidden", r.alpha("room") == 0.0 and r.alpha("marker") == 0.0)
+    r.bare()
     r.control("marker")
     marker = r.event("marker.added")
     r.until("the page says it, not a toast", lambda: r.words().startswith("Marker at "))
     ui.events.clear()
+    r.tap(int(r.find("control", id="photo")["x"]) + 30, int(r.find("control", id="photo")["y"]) + 28)
     time.sleep(0.6)
+    expect("the modes are locked, and still a control", r.screen("mode") == "raw" and r.screen("clean") == "false")
+    r.sheet("settings")
+    expect("a locked row says why", r.find("row", id="size")["enabled"] == "false")
+    r.sheet("none")
+    r.bare()
+    r.until("hidden again", lambda: r.alpha("look") == 0.0)
     r.control("record")
     raw = r.event("take.saved").split("take=")[1].split(" ")[0]
     expect("the copy is the same as the raw", "ok=true" in r.event("job.verified"))
@@ -74,11 +122,13 @@ try:
     expect("the marker is in the take", "marker" in v.send("take show " + raw))
     expect("no question came up in the take", not any(e.startswith("dialog.opened") for e in ui.events), ui.events)
 
-    # 6. The gallery says it: this version, compared, and no raw (R-CAM-12). In there the source rests (R-CAM-4).
-    r.tab(1)
+    # 6. The gallery says it: this version, compared, and no raw (R-CAM-12). The picture stays live behind it.
+    r.bare()
+    r.sheet("gallery")
     r.until("the gallery shows the checked copy", lambda: "MagicYUV" in (r.find("take", take=raw) or {"value": ""})["value"] and "checked" in r.find("take", take=raw)["value"])
     expect("and no raw", "RAW" not in r.find("take", take=raw)["value"], r.find("take", take=raw))
-    r.until("the source closes when nobody looks", lambda: r.value("capturing") == "false", 20)
+    n = r.picture()["frames"]
+    r.until("the picture goes on behind the sheet", lambda: r.picture()["frames"] > n + 10)
 
     # 7. A version is made from the gallery, and the page hears that it is ready.
     r.press(r.reach("take", take=raw))
@@ -107,12 +157,18 @@ try:
     ui.send("dialog answer {} cancel".format(asked("rename")[-1].split("id=")[1].split(" ")[0]))
     expect("cancel renames nothing", os.path.isdir(f"{r.store}/{photo}"))
 
-    # 10. Back in Live the picture comes back, and the Settings tab changes the service.
-    r.tab(0)
-    r.until("the source runs again", lambda: r.value("capturing") == "true")
+    # 10. The Settings sheet changes the service.
+    r.sheet("settings")
     r.pick("lossless", "ffv1")
     r.until("lossless is FFV1", lambda: r.value("lossless") == "ffv1")
     r.until("the page shows the answer", lambda: r.find("row", id="lossless")["value"] == "ffv1")
+    r.sheet("none")
+
+    # 10b. Behind another app nobody looks: the source closes (R-CAM-4), and comes back with the app.
+    ui.send("nav home")
+    r.until("the source closes when nobody looks", lambda: r.value("capturing") == "false", 20)
+    ui.send("app launch synos.camera")
+    r.until("the source runs again", lambda: r.value("capturing") == "true")
 
     # 11. The service ends in the middle, and comes back with everything.
     r.stop("video")

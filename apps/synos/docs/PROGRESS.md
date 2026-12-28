@@ -17,9 +17,8 @@ priority granted, MagicYUV speed, the Rockchip coders). Milestone S (the core sy
 is BUILT and every item is `[!]`: proven headless on this x86 desktop and in clean containers, run on
 no board, no touch panel, no real sound card or camera. An arm64 package has never been built.
 
-**Waiting on the founder (2026-12-28):** the full-screen Camera proposal,
-`docs/synos/camera-full.html` (R-CAM-23): option A, B or C; fill or whole frame as the default;
-replace today's layout or add a second. Nothing is built from it.
+**The Camera is full screen (2026-12-28, R-CAM-23 accepted as option A · Glass):** built and proven
+headless at 800×480 and 1024×600; no finger, panel or camera has touched it. See S2.3.
 
 **Open inside what is built** (each in its unit's requirements): nothing links a new app to the main
 output (audio); no unit obeys `background.hold`, units have not adopted `arstro::rt` thread names
@@ -46,7 +45,7 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [ ] S1.6a Agent: ask on screen before delete/install/shut down; pairing for network access
 - [!] S2.1 Settings: ten pages wired to audio, video, clock, control, guard and the shell (R-SET-4…23, DR-SET-1…11) — 9 `synos_settings_*` green, looked at headless at 1280x800 and 800x480; not run on a real screen or real back ends. Gap: the rail does not scroll to a page opened from outside
 - [!] S2.2 Patchbay and Monitor — `synos.patchbay` (audio, video and MIDI matrix; pending, refused with the service's words, away; R-PATCH-1…14) and `synos.monitor` (sound, drop-outs, cores, clock, real time, threads, check; R-MON-1…14); 6 suites green headless on fake back ends. UNVERIFIED: real PipeWire, MIDI, camera choice, throttling, granted RT, a touch panel, a board. Open: synos-audio `ports` rows carry no node id; no per-node level meters; Monitor costs about 13 % of a core software-rendered
-- [!] S2.3 Camera (`apps/camera`, `synos.camera`) — photo, video and raw, Settings / Look / Monitor and the gallery on `synos-video` (R-CAM-1…18, DR-CAM-1…19); `synos_camera_frame` waits for a starting source and gives the service's reason (DR-MCP-7); 8 suites, 2.2–2.7 ms a frame at 1280x800. Open: R-CAM-19…22 (focus loupe, playing a take, choosing files by touch, remembered monitoring). UNVERIFIED: a real camera, a board, a touch panel. Gaps outside it: `synos-video` sends no event for `lut add` / `jobs hold` / a queued job; the SDK cannot draw a single frame (`invalidate()` starts 700 ms of drawing); the kit cannot draw BGRA memory
+- [!] S2.3 Camera (`apps/camera`, `synos.camera`) — photo, video and raw, Settings / Look / Monitor and the gallery on `synos-video` (R-CAM-1…18, DR-CAM-1…19); `synos_camera_frame` waits for a starting source and gives the service's reason (DR-MCP-7); 8 suites, 2.2–2.7 ms a frame at 1280x800. FULL SCREEN since 2026-12-28 (R-CAM-23 option A Glass, R-CAM-24…28, DR-CAM-20…25): the live picture covers the screen, the controls float on it, a tap on the picture hides them, Look / Monitor / Settings / Gallery are see-through sheets, Raw shows the whole frame; drawn for 800×480 and 1024×600 with nothing to press under 56 dp; 1.4–1.7 ms a frame at 800×480, 1.5–2.2 at 1024×600 on the desktop. Open: R-CAM-19…22 (focus loupe, playing a take, choosing files by touch, remembered monitoring). UNVERIFIED: a real camera, a board, a touch panel. Gaps outside it: `synos-video` sends no event for `lut add` / `jobs hold` / a queued job; the SDK cannot draw a single frame (`invalidate()` starts 700 ms of drawing); the kit cannot draw BGRA memory; an app cannot hide the shell's clock strip and home bar, so they lie over the picture; the kit has no blur (the glass is a dark see-through fill instead); the shell's dialog buttons are 48 dp and a toast can cover the Camera's top strip
 - [!] S2.4 On-screen keyboard and text input (R-TEXT, R-KEYB; also R-SDK-6, waking without drawing) — `synos_shell_keyboard`, `synos_shell_typing`; looked at headless at 1280×800, 1024×600, 800×480 and 480×800. UNVERIFIED: a finger on a panel, a real hardware keyboard. OPEN: two fingers at once, copy and paste, input methods for other scripts
 - [!] S3.1 The package (R-PKGS-1…14, DR-PKGS-1…12): `packaging/build-package.sh` makes `synos_<version>_<arch>.deb` and a tarball with `install.sh` / `uninstall.sh`; user units, `synos.target`, session entries, `synos-session`, `synos-setup` — 4 `synos_package_*` suites; installed, run, updated, removed and purged in clean Ubuntu 22.04 / 24.04 and Debian 12 / 13 containers, also under systemd. UNVERIFIED: a real screen, a login screen, KMSDRM, tty1 autologin, governor / udev on hardware, arm64, a board
 
@@ -99,6 +98,19 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [ ] AB-10 One pointer only: `RawPointer` has no pointer id.
 
 ## Decisions log (newest first)
+
+- **2026-12-28 — the Camera is full screen, option A · Glass (R-CAM-23 accepted; R-CAM-24…28;
+  R-CAM-3, 4, 6, 8, 12, 16, 18 amended; DR-CAM-20…25).** The founder answered the proposal with
+  "nice, implement it" and named no option, so the three recommendations on the page were taken:
+  A · Glass; the picture fills the screen and Raw shows the whole frame; it replaces the old layout
+  (no second one is kept). Departures from the drawn proposal, each in the DR entries: Settings and
+  Gallery still open during a take, with the rows a take locks shown locked; a Marker button beside
+  the record button while recording; a pill naming the look in force; Photo and Video share one
+  fill / whole choice. The glass is a dark see-through fill (76 % and 88 %), not a blur — the kit
+  has none, and the darker fill is what keeps the text readable over a bright picture. Proven by
+  the 8 Camera / MCP suites (model 278 checks, view 291, live by touch at 800×480), nine deliberate
+  breaks each caught, and frames looked at for both sizes. Not verified: a real panel, a finger, a
+  camera, a board.
 
 - **2026-12-28 — a chosen display and starting at login (R-HOST-9, R-HOST-10, R-SET-24).** The
   founder asked for "a setting to make it run at full screen mode on boot to take up a specify

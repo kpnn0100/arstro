@@ -47,8 +47,6 @@ namespace camera
         bool digits = false;
     };
 
-    struct Stat { std::string value, caption; };
-
     struct Live
     {
         Mode mode = Mode::Video;
@@ -56,17 +54,18 @@ namespace camera
         bool recording = false, finishing = false, photoBusy = false;
         std::string button;            // the words on the large button
         bool buttonEnabled = false;
-        std::string source;            // "HDMI in · 3840 × 2160 · 60 · NV12"
+        std::string source, format;    // "HDMI in", "3840 × 2160 · 60 · NV12"
         std::string clock;             // timecode
         std::string elapsed;           // "0:12" while recording
-        Stat stats[4];
+        std::string room, dropped, dataRate;  // "33 min", "0", "8.8 MB/s" (empty for a photo)
+        std::string thumb;             // the newest take's little picture, a file
         std::string look;              // "Look: S-Log3 · viewfinder only"; empty when there is none
         std::string blocked;           // why there is no picture, in words; empty when there should be one
         std::string previewPath;
         std::string overlay;           // off, false_color, zebra, peaking
         // drawn by the app (R-CAM-8)
         double guide = 0;              // width : height, 0 = none
-        bool safe = false, grid = false, histogram = false, waveform = false, sound = false, tally = true;
+        bool safe = false, grid = false, histogram = false, waveform = false, sound = false, tally = true;  // sound: only when there is some
         double buffer = 0;             // 0..1
     };
 
@@ -122,6 +121,8 @@ namespace camera
         Live live() const;
         std::vector<Row> panel(Tab t) const;
         std::vector<Take> gallery() const;
+        /** The words under a sheet's name. */
+        std::string about(Tab t) const;
         bool jobsHeld() const { return flag("jobs_held"); }
         bool recording() const { return flag("recording"); }
         /** Good news since the last call, for the shell's toast. Never while a take is recorded (R-CAM-7). */
@@ -144,7 +145,7 @@ namespace camera
         void answered(const std::string &name, const std::string &answer);
         void answeredText(const std::string &name, const std::string &text);
         /** What is looked at: live, what changes by itself is read (timecode, room left, buffer); in the gallery the
-         *  whole state, slowly, because the service has no event for a job that begins to wait. */
+         *  whole state too, slowly, because the service has no event for a job that begins to wait. */
         enum class Front { Nothing, Live, Gallery };
         void front(Front f) { mFront = f; }
 
@@ -199,7 +200,7 @@ namespace camera
         std::map<std::string, Files> mFiles;
         std::map<std::string, Wanted> mWanted;                      // set, and not answered
         std::map<std::string, std::string> mOwn{{"guide", "off"}, {"safe", "false"}, {"grid", "false"}, {"histogram", "false"},
-                                                {"waveform", "false"}, {"sound", "false"}, {"tally", "true"}};
+                                                {"waveform", "false"}, {"sound", "true"}, {"tally", "true"}};
         std::vector<feed::Ask> mAsks;
         std::vector<std::string> mToasts;
         Notice mStrip;

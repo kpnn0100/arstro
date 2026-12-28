@@ -4,7 +4,8 @@
  *
  *    synos_camera_model_tests <dumps dir>
  */
-#include "../model/CameraModel.h"
+#include "../model/Screen.h"
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -112,9 +113,18 @@ static void live()  // R-CAM-5, R-CAM-6, R-CAM-8
     CHECK_EQ(l.button, "Record");
     CHECK_EQ(l.previewPath, "/run/synos/r/video.preview");
     CHECK_EQ(l.look, "");
-    CHECK_EQ(l.stats[0].value, "25");
-    CHECK_EQ(l.stats[2].value, "8.8 MB/s");
-    CHECK(l.stats[3].value.find("min") != std::string::npos);
+    CHECK_EQ(l.source, "Test pattern");
+    CHECK_EQ(l.format, "640 \xC3\x97 360 \xC2\xB7 25 \xC2\xB7 NV12");
+    CHECK_EQ(l.dataRate, "8.8 MB/s");
+    CHECK_EQ(l.dropped, "0");
+    CHECK(l.room.find("min") != std::string::npos);
+    CHECK(l.thumb.find("S12A_SH3_T02") != std::string::npos);  // the newest take's
+    // Sound levels show by themselves where there is sound, and can be switched off (R-CAM-8).
+    CHECK(l.sound);
+    b.m.pick("sound", "false");
+    CHECK(!b.m.live().sound);
+    b.m.pick("sound", "true");
+    CHECK(!Bench("state-takes.txt", {{"setting audio=", "setting audio=off"}}).m.live().sound);
 
     b.m.press();
     CHECK_EQ(b.settle(), "record start mode=raw");
@@ -143,6 +153,7 @@ static void modes()
     b.m.setMode(Mode::Photo);
     CHECK_EQ(b.settle(), "");  // a photo needs no setting
     CHECK_EQ(b.m.live().button, "Take photo");
+    CHECK(b.m.live().room.find("GB") != std::string::npos && b.m.live().dataRate.empty() && !b.m.live().sound);
     b.m.press();
     CHECK_EQ(b.settle(), "photo");
     CHECK(b.m.live().photoBusy && !b.m.live().buttonEnabled);
@@ -204,7 +215,13 @@ static void sizeTakesWhatNoLongerFits()
 static void lockedWhileRecording()  // R-CAM-7, R-CAM-8
 {
     Bench b("state-recording.txt");
-    for (const char *id : {"source", "size", "rate", "audio", "disktest"}) CHECK(!b.row(Tab::Settings, id).enabled);
+    for (const char *id : {"source", "size", "rate", "audio", "disktest"})
+    {
+        CHECK(!b.row(Tab::Settings, id).enabled);
+        CHECK(b.row(Tab::Settings, id).sub.find("Not while a take is recorded.") != std::string::npos);  // locked, and why (R-CAM-26)
+    }
+    CHECK(b.row(Tab::Settings, "scene").enabled);
+    CHECK_EQ(b.m.about(Tab::Settings), "What is dimmed waits until the take has ended.");
     b.m.act(kPhoto, "remove");
     b.m.act(kPhoto, "rename");
     CHECK_EQ(b.asked(), "");
@@ -375,7 +392,15 @@ static void comesAndGoes()  // R-CAM-15, R-CAM-4
 }
 static void clockWakesNobody()  // R-CAM-4: a running number is not a change of the page
 {
-    Bench b("state-takes.txt");
+    {
+        // With no take the timecode is not on the page, so nobody asks for it.
+        Bench quiet("state-takes.txt");
+        quiet.m.tick(quiet.now += 5000);
+        bool asked = false;
+        for (const feed::Ask &a : quiet.m.take()) asked = asked || a.line == "get timecode";
+        CHECK(!asked);
+    }
+    Bench b("state-recording.txt");
     b.now += 5000;
     b.m.tick(b.now);
     bool asked = false;
@@ -385,6 +410,10 @@ static void clockWakesNobody()  // R-CAM-4: a running number is not a change of 
     b.m.reply("video", "get timecode", ok({"timecode=11:22:33:04"}));
     CHECK(b.m.revision() == page && b.m.ticks() == ticks + 1);
     CHECK_EQ(b.m.live().clock, "11:22:33:04");
+    b.load("state-takes.txt");
+    b.event("recording.stopped take=" + kRaw + " reason=user");
+    b.settle();
+    const unsigned still = b.m.revision();
     b.m.front(CameraModel::Front::Nothing);
     CameraModel idle;
     b.settle();
@@ -393,15 +422,150 @@ static void clockWakesNobody()  // R-CAM-4: a running number is not a change of 
     CHECK(b.m.take().empty());  // behind another app nothing is asked for
     b.m.front(CameraModel::Front::Gallery);
     b.m.tick(b.now += 1);
-    const auto list = b.m.take();
-    CHECK(list.size() == 1 && list[0].line == "state --full");  // a held job has no event
+    int whole = 0;
+    for (const feed::Ask &a : b.m.take()) whole += a.line == "state --full";
+    CHECK(whole == 1);  // a held job has no event
+    {
+        // The picture is live behind the gallery, and what stands on it is read there too (R-CAM-26).
+        Bench g("state-takes.txt");
+        g.m.front(CameraModel::Front::Gallery);
+        g.m.tick(g.now += 5000);
+        std::string lines;
+        for (const feed::Ask &a : g.m.take()) lines += a.line + " | ";
+        CHECK(lines.find("state --full") != std::string::npos && lines.find("get time_left_s") != std::string::npos);
+    }
     // The same state again is no change of the page; another one is (R-CAM-16).
     std::vector<std::string> again = dump("state-takes.txt");
     for (std::string &l : again) if (l.compare(0, 9, "timecode=") == 0) l = "timecode=1";
     b.m.reply("video", "state --full", ok(again));
-    CHECK(b.m.revision() == page);
+    CHECK(b.m.revision() == still);
     b.m.reply("video", "state --full", ok(dump("state-held.txt")));
-    CHECK(b.m.revision() == page + 1 && b.m.jobsHeld());
+    CHECK(b.m.revision() == still + 1 && b.m.jobsHeld());
+}
+
+// ── the screen as numbers ────────────────────────────────────────────────────────────────────
+static const char *const kNames[kParts] = {"source", "take", "room", "look", "monitor", "settings", "fit", "photo", "video", "raw", "record", "gallery", "marker",
+                                           "histogram", "waveform", "sound", "lookwords", "legend", "sheet"};
+static Screen screen(double w, double h)
+{
+    Screen s;
+    s.w = w; s.h = h; s.top = 28; s.bottom = 20;
+    s.source[0] = 300; s.source[1] = 110;  // "USB camera  1920 x 1080 . 29.97 . MJPG"
+    s.room[0] = 262; s.room[1] = 184; s.room[2] = 144;
+    s.take = 172; s.lookWords = 280; s.marker = 80;
+    return s;
+}
+static bool meet(const artboard::Rect &a, const artboard::Rect &b)
+{
+    return a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+}
+static void everythingHasItsPlace()  // R-CAM-27, in every state there is
+{
+    int states = 0, bad = 0;
+    for (const auto &size : {std::pair<double, double>{800, 480}, {1024, 600}, {1280, 800}})
+        for (int sheet = 0; sheet <= kSheets; ++sheet)
+            for (int bits = 0; bits < 256; ++bits)
+            {
+                Screen s = screen(size.first, size.second);
+                s.sheet = (Sheet)sheet;
+                s.recording = bits & 1; s.finishing = bits & 2; s.clean = bits & 4;
+                s.histogram = bits & 8; s.waveform = bits & 16; s.sound = bits & 32; s.look = bits & 64; s.legend = bits & 128;
+                if (s.clean && sheet) continue;  // a sheet brings the controls back
+                ++states;
+                const Layout l = place(s);
+                const auto fail = [&](const char *why, int a, int b) {
+                    if (++bad < 12) std::printf("  %gx%g sheet %d bits %d: %s: %s %s\n", s.w, s.h, sheet, bits, why, kNames[a], b < 0 ? "" : kNames[b]);
+                };
+                for (int i = 0; i < kParts; ++i)
+                {
+                    const Place &a = l.at[i];
+                    if (!a.shown) continue;
+                    if (a.press && (a.r.w < 56 || a.r.h < 56)) fail("under 56 dp", i, -1);
+                    const bool sheetItself = i == (int)Part::Sheet;
+                    if (a.r.x < 0 || a.r.y < (sheetItself ? 0 : s.top) || a.r.x + a.r.w > s.w || a.r.y + a.r.h > s.h - (sheetItself ? 0 : s.bottom)) fail("outside", i, -1);
+                    if (a.r.w < 1 || a.r.h < 1) fail("no room", i, -1);
+                    for (int k = 0; k < i; ++k) if (l.at[k].shown && meet(a.r, l.at[k].r)) fail("over each other", i, k);
+                }
+                if (!l[Part::Record].shown) fail("no large button", (int)Part::Record, -1);
+                if ((s.recording || s.finishing) && (!l[Part::Take].shown || l[Part::Take].r.w < s.take)) fail("the time of the take is cut", (int)Part::Take, -1);
+            }
+    CHECK(states > 2000);
+    CHECK(bad == 0);
+}
+static void tapHides()  // R-CAM-25
+{
+    Screen s = screen(800, 480);
+    s.recording = s.histogram = s.waveform = s.sound = s.look = s.legend = true;
+    s.clean = true;
+    Layout l = place(s);
+    for (int i = 0; i < kParts; ++i) CHECK(l.at[i].shown == (i == (int)Part::Record || i == (int)Part::Take));
+    CHECK(l[Part::Record].press);
+    CHECK(tapOnPicture(s, l, 400, 240) == Tap::Show);
+    CHECK(tapOnPicture(s, l, 44, 140) == Tap::Show);  // where a button was
+    s.clean = false;
+    l = place(s);
+    CHECK(tapOnPicture(s, l, 400, 240) == Tap::Hide);
+    const auto on = [&](Part p) { const artboard::Rect &r = l[p].r; return tapOnPicture(s, l, r.x + r.w * 0.5, r.y + r.h * 0.5); };
+    CHECK(!l[Part::Photo].press && on(Part::Photo) == Tap::Nothing);  // locked, and still not the picture
+    CHECK(on(Part::Source) == Tap::Nothing && on(Part::Look) == Tap::Nothing);
+    s.sheet = Sheet::Look;
+    l = place(s);
+    CHECK(tapOnPicture(s, l, 500, 240) == Tap::CloseSheet);
+    CHECK(tapOnPicture(s, l, 100, 240) == Tap::Nothing);
+    CHECK(!l[Part::Look].shown && !l[Part::Source].shown && l[Part::Take].shown && l[Part::Marker].shown);
+}
+static void wordsGiveWay()  // the top strip: the format is said as long as there is room, the time of the take always
+{
+    Screen s = screen(1024, 600);
+    CHECK(place(s).sourceForm == 0 && place(s).roomForm == 0);
+    s = screen(800, 480);
+    CHECK(place(s).sourceForm == 0 && place(s).roomForm == 0);
+    s.recording = true;
+    CHECK(place(s).sourceForm == 0 && place(s).roomForm > 0);
+    s.source[0] = 420;
+    CHECK(place(s).sourceForm == 1);
+}
+static void fillOrWhole()  // R-CAM-24
+{
+    for (const auto &size : {std::pair<double, double>{800, 480}, {1024, 600}, {1280, 800}, {480, 800}})
+        for (const auto &pic : {std::pair<double, double>{960, 540}, {640, 480}, {540, 960}})
+        {
+            const double w = size.first, h = size.second;
+            for (double k : {0.0, 0.3, 1.0})
+            {
+                const artboard::Rect r = pictureRect(w, h, pic.first, pic.second, k);
+                CHECK(std::fabs(r.w / pic.first - r.h / pic.second) < 0.6 / std::min(pic.first, pic.second) * 2);  // one scale
+                CHECK(std::fabs(r.x * 2 + r.w - w) <= 1 && std::fabs(r.y * 2 + r.h - h) <= 1);                      // in the middle
+                if (k == 0.0) CHECK(r.x <= 0 && r.y <= 0 && r.x + r.w >= w && r.y + r.h >= h && (r.w == w || r.h == h));
+                if (k == 1.0) CHECK(r.x >= 0 && r.y >= 0 && r.w <= w && r.h <= h && (r.w == w || r.h == h));
+            }
+        }
+    FitChoice f;
+    f.mode(Mode::Video);
+    CHECK(f.now() == Fit::Fill);
+    f.mode(Mode::Raw);
+    CHECK(f.now() == Fit::Whole);
+    f.toggle();
+    f.mode(Mode::Raw);  // said every frame
+    CHECK(f.now() == Fit::Fill);
+    f.mode(Mode::Video);
+    CHECK(f.now() == Fit::Fill);
+    f.toggle();
+    f.mode(Mode::Raw);
+    CHECK(f.now() == Fit::Whole);
+    f.toggle();
+    f.mode(Mode::Video);
+    CHECK(f.now() == Fit::Whole);  // what the person had before Raw
+    f.toggle();
+    f.mode(Mode::Raw);
+    CHECK(f.now() == Fit::Whole);  // the choice made in Raw ended with it
+}
+static void dotIsALoop()  // R-CAM-6
+{
+    CHECK(blink(0) == 1.0 && std::fabs(blink(1200) - 1.0) < 1e-9 && std::fabs(blink(600) - 0.25) < 1e-9);
+    double most = 0;
+    for (double ms = 0; ms < 2400; ms += 8) most = std::max(most, std::fabs(blink(ms + 8) - blink(ms)));
+    CHECK(most < 0.06);
 }
 
 int main(int argc, char **argv)
@@ -423,6 +587,11 @@ int main(int argc, char **argv)
     actions();
     comesAndGoes();
     clockWakesNobody();
+    everythingHasItsPlace();
+    tapHides();
+    wordsGiveWay();
+    fillOrWhole();
+    dotIsALoop();
     std::printf("%d checks, %d failed\n", gChecks, gFailed);
     return gFailed ? 1 : 0;
 }

@@ -1,12 +1,12 @@
 /*
- *  synos.camera — the rows of the side panel and their controls: a few values side by side, many as chips, a range
+ *  synos.camera — the rows of a sheet and their controls: a few values side by side, many as chips, a range
  *  on a line, a switch, a button, a level, a text (R-CAM-8, R-CAM-10).
  *
  *  A row shows a camera::Row and gives a touch back through `onPick`. It holds no value of its own, except what a
  *  finger is moving at that moment. The design's sizes that are not kit tokens are named in `look`.
  */
 #pragma once
-#include "../model/CameraModel.h"
+#include "../model/Screen.h"
 #include "Parts.h"
 #include "TextField.h"
 #include "adapter/native/CairoTarget.h"
@@ -24,9 +24,14 @@ namespace camera
     {
         inline artboard::Color track() { return surface::field(); }                       // the well of a choice
         inline artboard::Color highlight() { return artboard::Color::hex(0x34353A); }     // the chosen part of it
-        inline artboard::Color group() { return palette::whiteAlpha(0.045); }
-        inline artboard::Color small() { return artboard::Color::hex(0x7E7E7E); }         // the design's small text
-        inline artboard::Color onPicture() { return artboard::Color{0, 0, 0, 0.55}; }     // under words on the picture
+        // Glass is a dark fill: nothing here blurs, so it is darker than the design's, whose blur did part of the work.
+        // A test holds every pair of words and glass to 4.5 : 1 with pure white behind it (R-CAM-28).
+        inline artboard::Color glass() { return artboard::Color{16 / 255.0, 16 / 255.0, 18 / 255.0, 0.76}; }
+        inline artboard::Color sheet() { return artboard::Color{16 / 255.0, 16 / 255.0, 18 / 255.0, 0.88}; }
+        inline artboard::Color onGlass() { return artboard::Color::hex(0xD6D6D6); }       // the quieter words on glass
+        inline artboard::Color small() { return artboard::Color::hex(0xB0B0B0); }         // the small words on a sheet
+        inline constexpr double press() { return 56.0; }                                  // nothing to press is smaller (R-CAM-27)
+        inline double glassRadius() { return 14.0; }
         inline double choiceRadius() { return 14.0; }
         inline double choiceInner() { return 10.0; }
         inline double pillRadius() { return 8.0; }
@@ -34,7 +39,7 @@ namespace camera
         inline constexpr double disabled() { return 0.45; }
         inline constexpr double subSize() { return 12.5; }
         inline constexpr double subLine() { return 17.0; }
-        inline constexpr double chipH() { return 36.0; }      // seen; 48 to touch
+        inline constexpr double chipH() { return 48.0; }      // seen; 56 to touch
         inline constexpr double reflow() { return 260.0; }
         /** Under a bar or a line: from silence to full scale. */
         inline double level(double dbfs) { return std::clamp((dbfs + 60.0) / 60.0, 0.0, 1.0); }
@@ -52,6 +57,24 @@ namespace camera
         static Held *h = new Held;  // for the life of the process, like the fonts it uses
         return h->t;
     }
+    /** A word that is wider than a line (a path in a reason) goes on on the next one: the kit's wrapText would cut its end
+     *  off, and a reason is shown whole (R-CAM-11). */
+    inline std::string broken(const std::string &s, double w, double size)
+    {
+        std::string out, word;
+        const auto wide = [&](const std::string &x) { return ruler().measureText(x, size, font::sans()) > w; };
+        for (size_t i = 0; i <= s.size();)
+        {
+            if (i == s.size() || s[i] == ' ') { out += word; if (i < s.size()) out += ' '; word.clear(); ++i; continue; }
+            size_t n = 1;
+            while (i + n < s.size() && ((unsigned char)s[i + n] & 0xC0) == 0x80) ++n;  // a whole letter
+            const std::string letter = s.substr(i, n);
+            if (!word.empty() && wide(word + letter)) { out += word + ' '; word.clear(); }
+            word += letter;
+            i += n;
+        }
+        return out;
+    }
     /** Words on as many lines as they need; '\n' begins a new one. Remembered: a page asks every frame. */
     inline const std::vector<std::string> &linesOf(const std::string &s, double w, double size, size_t most = 12)
     {
@@ -64,7 +87,7 @@ namespace camera
         while (i < s.size())
         {
             const size_t e = std::min(s.find('\n', i), s.size());
-            for (std::string &l : wrapText(ruler(), s.substr(i, e - i), w, size, font::sans(), most)) out.push_back(std::move(l));
+            for (std::string &l : wrapText(ruler(), broken(s.substr(i, e - i), w, size), w, size, font::sans(), most)) out.push_back(std::move(l));
             i = e + 1;
         }
         return out;
@@ -75,7 +98,7 @@ namespace camera
     public:
         std::function<void(const std::string &)> onPick;
         virtual void show(const Row &r, bool animate) = 0;
-        virtual double measure(double) { return metric::touchTarget(); }
+        virtual double measure(double) { return look::press(); }
         /** Where option `i` stands, for the trace (R-CAM-17). */
         virtual artboard::Rect part(size_t) const { return localBounds(); }
 
@@ -146,7 +169,7 @@ namespace camera
             {
                 const double near = std::clamp(1.0 - std::fabs(pos - (double)i), 0.0, 1.0) * k;
                 drawLabel(t, mOptions[i].label, 4.0 + cell() * (double)i + 3.0, h * 0.5, cell() - 6.0, type::label(), font::sans(),
-                          withAlpha(mix(palette::secondaryForeground(), palette::white(), near), mOptions[i].enabled ? 1.0 : look::disabled()), Align::Center);
+                          withAlpha(mix(look::onGlass(), palette::white(), near), mOptions[i].enabled ? 1.0 : look::disabled()), Align::Center);
             }
         }
 
@@ -182,12 +205,12 @@ namespace camera
             double x = 0, y = 0;
             for (Chip &c : mChips)
             {
-                const double cw = std::min(w, std::max(metric::touchTarget(), ruler().measureText(c.option.label, type::label(), font::sans()) + 28.0));
-                if (x > 0 && x + cw > w + 0.5) { x = 0; y += metric::touchTarget(); }
-                c.box = {x, y, cw, metric::touchTarget()};
-                x += cw + 6.0;
+                const double cw = std::min(w, std::max(look::press(), ruler().measureText(c.option.label, type::label(), font::sans()) + 28.0));
+                if (x > 0 && x + cw > w + 0.5) { x = 0; y += look::press(); }
+                c.box = {x, y, cw, look::press()};
+                x += cw + 8.0;
             }
-            return y + metric::touchTarget();
+            return y + look::press();
         }
         artboard::Rect part(size_t i) const override { return i < mChips.size() ? mChips[i].box : artboard::Rect{}; }
         void advance(double nowMs) override
@@ -215,9 +238,9 @@ namespace camera
             {
                 const artboard::Rect b{c.box.x, c.box.y + (c.box.h - look::chipH()) * 0.5, c.box.w, look::chipH()};
                 const double on = c.on.value(), a = c.option.enabled ? 1.0 : look::disabled();
-                fillRounded(t, b, radius::chip(), withAlpha(mix(surface::tile(), withAlpha(palette::primary(), 0.34), on), a));
+                fillRounded(t, b, radius::chip(), withAlpha(mix(palette::whiteAlpha(0.08), palette::primary(), on), a));
                 drawLabel(t, c.option.label, b.x + 6.0, b.y + b.h * 0.5, b.w - 12.0, type::label(), font::sans(),
-                          withAlpha(mix(palette::secondaryForeground(), palette::white(), on), a), Align::Center);
+                          withAlpha(mix(look::onGlass(), palette::white(), on), a), Align::Center);
             }
         }
 
@@ -309,6 +332,7 @@ namespace camera
         {
             mField = std::make_shared<kit::TextField>();
             mField->clearButton = false;
+            mField->height.set(look::press());  // the kit's own is 48
             mField->onFocus = [this](bool on) { if (!on && mField->text() != mShown) pick(mField->text()); };
             addChild(mField);
         }
@@ -378,7 +402,7 @@ namespace camera
         void arrange(double w)
         {
             using K = Row::Kind;
-            const double inner = w - 2 * space::pad();
+            const double inner = w;
             double right = 0;
             if (mRow.kind == K::Switch) right = kSwitchW;
             else if (mRow.kind == K::Buffer || mRow.kind == K::Sound) right = 80.0;
@@ -389,7 +413,7 @@ namespace camera
             const double words = 20.0 + look::subLine() * (double)linesOf(mRow.sub, mSubW, look::subSize()).size();
             if (!mControl) { target = std::max(64.0, words + 24.0); return; }
             const double top = 12.0 + words + (mRow.kind == K::Slider ? 0.0 : space::gap()), h = mControl->measure(inner);
-            mControl->x.set(space::pad());
+            mControl->x.set(0.0);
             mControl->y.set(top);
             mControl->width.set(inner);
             mControl->height.set(h);
@@ -445,7 +469,7 @@ namespace camera
         void onPaint(artboard::IRenderTarget &t) const override
         {
             using K = Row::Kind;
-            const double w = width.value(), a = mDim.value(), x = space::pad(), press = pressAmount();
+            const double w = width.value(), a = mDim.value(), x = 0.0, press = pressAmount();
             const double h = height.value();
             if (!first) fillRounded(t, {x, 0, w - 2 * x, 1.0}, 0.0, surface::hairline());
             const double words = 20.0 + look::subLine() * (double)linesOf(mRow.sub, mSubW, look::subSize()).size();
@@ -457,11 +481,11 @@ namespace camera
                 double y = top + 20.0 + look::subLine() * 0.5;
                 for (const std::string &l : linesOf(s, mSubW, look::subSize()))
                 {
-                    drawLabel(t, l, x, y, mSubW + 1.0, look::subSize(), font::sans(), withAlpha(look::small(), a * k));
+                    drawLabel(t, l, x, y, mSubW + 1.0, look::subSize(), font::sans(), withAlpha(look::small(), k));  // the reason of a dimmed row is not dimmed
                     y += look::subLine();
                 }
             });
-            const artboard::Color ink = withAlpha(palette::secondaryForeground(), a);
+            const artboard::Color ink = withAlpha(look::onGlass(), a);
             const double cy = h * 0.5;
             if (beside) drawLabel(t, mRow.value, end - valueW, top + 10.0, valueW, type::label(), font::mono(), ink, Align::Right);
             else if (mRow.kind == K::Text)
@@ -474,7 +498,7 @@ namespace camera
             }
             else if (mRow.kind == K::Button)
             {
-                const double k = 1.0 - 0.03 * press, bw = mRight * k, bh = 40.0 * k;
+                const double k = 1.0 - 0.03 * press, bw = mRight * k, bh = 44.0 * k;
                 fillRounded(t, {end - mRight * 0.5 - bw * 0.5, cy - bh * 0.5, bw, bh}, radius::chip(), withAlpha(palette::whiteAlpha(0.07 + 0.07 * press), a));
                 drawLabel(t, mRow.value, end - mRight, cy, mRight, type::label(), font::sansMedium(), withAlpha(palette::foreground(), a), Align::Center);
             }
@@ -503,7 +527,7 @@ namespace camera
     };
 
     /**
-     *  The rows of one tab, one under the other on the design's grey group. Rows that stay move to their new place, rows
+     *  The rows of one sheet, one under the other. Rows that stay move to their new place, rows
      *  that come fade in there, rows that go fade while the others close the gap.
      */
     class PanelView : public artboard::Segment
@@ -573,9 +597,6 @@ namespace camera
             mLeaving.erase(std::remove_if(mLeaving.begin(), mLeaving.end(), [](const auto &r) { return r->isFadedOut(); }), mLeaving.end());
         }
         const std::vector<std::shared_ptr<RowView>> &rows() const { return mRows; }
-
-    protected:
-        void onPaint(artboard::IRenderTarget &t) const override { fillRounded(t, localBounds(), radius::tile(), look::group()); }
 
     private:
         void adopt()

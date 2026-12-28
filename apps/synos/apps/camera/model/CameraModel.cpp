@@ -301,13 +301,12 @@ namespace camera
         if (mAgain) { mAgain = false; mAgainAt = nowMs + kSettleMs; }
         if (mAgainAt >= 0 && nowMs >= mAgainAt) { mAgainAt = -1; mStateDue = true; }
         if (mService == Service::Ready && mFront == Front::Gallery && nowMs - mListAt >= kListMs) { mListAt = nowMs; mStateDue = true; }
-        if (mService != Service::Ready || mFront != Front::Live || mFastOpen > 0) return;
+        if (mService != Service::Ready || mFront == Front::Nothing || mFastOpen > 0) return;
         std::vector<const char *> keys;
-        if (nowMs - mFastAt >= kFastMs)
+        if (recording() && nowMs - mFastAt >= kFastMs)  // the timecode is on the page only with a take
         {
             mFastAt = nowMs;
-            keys = {"timecode"};
-            if (recording()) for (const char *k : {"elapsed_s", "drops", "buffer_percent"}) keys.push_back(k);
+            keys = {"timecode", "elapsed_s", "drops", "buffer_percent"};
         }
         if (nowMs - mSlowAt >= kSlowMs)
         {
@@ -380,14 +379,14 @@ namespace camera
         l.button = l.finishing ? "Writing the take\xE2\x80\xA6" : l.recording ? "Stop recording" : l.mode == Mode::Photo ? "Take photo" : "Record";
         l.buttonEnabled = mService == Service::Ready && !l.finishing && !mPhotoBusy && mPressed.empty() && (l.recording || flag("available"));
         l.source = sourceName(text("source"));
-        if (number("width") > 0) l.source += kDot + text("width") + " \xC3\x97 " + text("height") + kDot + text("fps") + kDot + text("format");
+        if (number("width") > 0) l.format = text("width") + " \xC3\x97 " + text("height") + kDot + text("fps") + kDot + text("format");
         l.clock = text("timecode");
         if (l.recording) l.elapsed = durationText(number("elapsed_s"));
-        l.stats[0] = {text("fps"), "frames / s"};
-        l.stats[1] = {l.recording ? text("drops") : "0", "dropped"};
-        l.stats[2] = {l.mode == Mode::Photo ? "\xE2\x80\x93" : format(number("data_rate_mb") >= 10 ? "%.0f MB/s" : "%.1f MB/s", number("data_rate_mb")), "data rate"};
-        l.stats[3] = l.mode == Mode::Photo ? Stat{format("%.0f GB", number("disk_free_gb")), "room left"}
-                                           : Stat{roomText(number("time_left_s")), "room left" + kDot + format("%.0f GB", number("disk_free_gb"))};
+        l.dropped = l.recording ? text("drops") : "0";
+        if (l.mode != Mode::Photo) l.dataRate = format(number("data_rate_mb") >= 10 ? "%.0f MB/s" : "%.1f MB/s", number("data_rate_mb"));
+        l.room = l.mode == Mode::Photo ? format("%.0f GB", number("disk_free_gb")) : roomText(number("time_left_s"));
+        const auto &takes = rows("takes");
+        for (size_t i = takes.size(); i-- > 0 && l.thumb.empty();) l.thumb = takes[i].text("thumb");
         const bool corrected = number("exposure") != 0 || number("contrast") != 1 || number("saturation") != 1 || number("temperature") != 0 || number("tint") != 0;
         const std::string lut = text("lut");
         if ((!lut.empty() && lut != "none") || corrected)
@@ -403,7 +402,7 @@ namespace camera
         const std::string g = mOwn.at("guide");
         l.guide = g == "2.39" ? 2.39 : g == "1.78" ? 16.0 / 9 : g == "1" ? 1.0 : 0.0;
         const auto on = [&](const char *k) { return mOwn.at(k) == "true"; };
-        l.safe = on("safe"); l.grid = on("grid"); l.histogram = on("histogram"); l.waveform = on("waveform"); l.sound = on("sound"); l.tally = on("tally");
+        l.safe = on("safe"); l.grid = on("grid"); l.histogram = on("histogram"); l.waveform = on("waveform"); l.sound = on("sound") && text("audio") != "off" && l.mode != Mode::Photo; l.tally = on("tally");
         l.buffer = std::clamp(number("buffer_percent") / 100, 0.0, 1.0);
         return l;
     }
@@ -458,6 +457,12 @@ namespace camera
         r.kind = Kind::Switch;
         return r;
     }
+    std::string CameraModel::about(Tab t) const
+    {
+        if (t == Tab::Look) return "Changes the viewfinder. Raw and lossless takes are never altered.";
+        if (t == Tab::Monitor) return "Drawn on the viewfinder only.";
+        return recording() || flag("finishing") ? "What is dimmed waits until the take has ended." : "Only what this source offers can be chosen.";
+    }
     std::vector<Row> CameraModel::panel(Tab t) const
     {
         std::vector<Row> r;
@@ -509,6 +514,7 @@ namespace camera
             r.kind = Kind::Chips;
             r.enabled = !l.modeLocked;
             if (r.current == "auto") r.value = now;
+            if (l.modeLocked) r.sub = locked;
             out.push_back(r);
         };
         const bool open = number("width") > 0;
@@ -572,7 +578,7 @@ namespace camera
         {
             std::vector<Option> a{{"off", "Off"}};
             for (const Record &s : rows("audio_sources")) a.push_back({s.text("id"), upTo(s.text("name"), " (")});
-            Row r = choice("audio", "Sound", a, text("audio_reason"));
+            Row r = choice("audio", "Sound", a, l.modeLocked && text("audio_reason").empty() ? locked : text("audio_reason"));
             r.kind = Kind::Chips;
             r.enabled = !l.modeLocked;
             out.push_back(r);
@@ -612,6 +618,8 @@ namespace camera
         d.id = "disktest";
         d.title = "Disk";
         d.sub = text("takes_path") + (number("disk_speed_mb") > 0 ? "\nWrites " + format("%.0f", number("disk_speed_mb")) + " MB/s." : "\nIts speed has not been measured.");
+        if (!l.dataRate.empty()) d.sub += " This format makes " + l.dataRate + ".";
+        if (l.modeLocked) d.sub += "\n" + locked;
         d.kind = Kind::Button;
         d.value = "Measure";
         d.enabled = !l.modeLocked;
