@@ -1,0 +1,60 @@
+{
+  "app": "synos-clock",
+  "help": "One tempo and one transport for every program on this machine.",
+  "grammar": "One command per line. A value with a space, `=` or `\"` is written `key=\"two words\"`; inside the quotes `\\\"`, `\\\\` and `\\n` stand for a quote, a backslash and a line break. `bool` also takes `on|off` and `1|0`.",
+  "reply": "A client sends one line. The service answers zero or more payload lines, then `ok` or `error: <message>`. After `watch`, `[evt] <event>` lines come between replies, never inside one. A payload line that is `ok`, or starts with `error:`, `[evt] ` or a backslash, is sent with one backslash in front; take one off.",
+  "commands": [
+    {"name": "api", "args": "[--json]", "params": [{"name": "json", "type": "bool", "form": "flag", "required": false, "help": "The machine form."}], "readsOnly": true, "help": "This document, from the running service."},
+    {"name": "state", "args": "[--full]", "params": [{"name": "full", "type": "bool", "form": "flag", "required": false, "help": "Also the fields marked transient."}], "readsOnly": true, "help": "The whole model, one line for each fact."},
+    {"name": "get", "args": "<key>", "params": [{"name": "key", "type": "text", "form": "positional", "required": true, "help": "A model field, a settable key or a list."}], "readsOnly": true, "help": "One of them, as key=value; a list gives one line for each row."},
+    {"name": "set", "args": "<key>=<value> ...", "params": [], "readsOnly": false, "help": "Change settable keys, all of them or none."},
+    {"name": "watch", "args": "", "params": [], "readsOnly": true, "help": "Send every event on this connection from now on, until it closes."},
+    {"name": "ping", "args": "", "params": [], "readsOnly": true, "help": "Answers pong."},
+    {"name": "version", "args": "", "params": [], "readsOnly": true, "help": "The name and version of the service."},
+    {"name": "help", "args": "", "params": [], "readsOnly": true, "help": "Every command, one line each."},
+    {"name": "play", "args": "", "params": [], "readsOnly": false, "help": "Start from the current position. Nothing when it plays already."},
+    {"name": "stop", "args": "", "params": [], "readsOnly": false, "help": "Stop and stay at this position."},
+    {"name": "locate", "args": "<position>", "params": [{"name": "position", "type": "text", "form": "positional", "required": true, "help": "<bar> or <bar>.<beat>, both from 1."}], "readsOnly": false, "help": "Go to a bar and beat, playing or not."},
+    {"name": "tap", "args": "[at=<n>]", "params": [{"name": "at", "type": "int", "form": "key", "required": false, "unit": "ns", "help": "When the finger landed, on CLOCK_MONOTONIC. Left out: now."}], "readsOnly": false, "help": "Tap the tempo. It is set from the second tap on; a pause of 3.2 s starts again."},
+    {"name": "nudge", "args": "<ms>", "params": [{"name": "ms", "type": "number", "form": "positional", "required": true, "unit": "ms", "min": -500, "max": 500, "help": "Above zero: ahead."}], "readsOnly": false, "help": "Move the position a little while it plays, to meet something that is not on this clock."},
+    {"name": "midi tick", "args": "<at>", "params": [{"name": "at", "type": "int", "form": "positional", "required": true, "unit": "ns", "help": "When it arrived, on CLOCK_MONOTONIC."}], "readsOnly": false, "help": "One MIDI clock message (24 for each quarter note). synos-control sends these."},
+    {"name": "midi start", "args": "", "params": [], "readsOnly": false, "help": "MIDI start: the next tick is the first beat."},
+    {"name": "midi continue", "args": "", "params": [], "readsOnly": false, "help": "MIDI continue: the next tick goes on from this position."},
+    {"name": "midi stop", "args": "", "params": [], "readsOnly": false, "help": "MIDI stop."},
+    {"name": "midi position", "args": "<sixteenths>", "params": [{"name": "sixteenths", "type": "int", "form": "positional", "required": true, "min": 0, "max": 16383, "help": ""}], "readsOnly": false, "help": "MIDI song position, in sixteenth notes from the beginning."}
+  ],
+  "events": [
+    {"name": "rejected", "fields": "line=<text> message=<text>", "params": [{"name": "line", "type": "text", "required": true, "help": ""}, {"name": "message", "type": "text", "required": true, "help": ""}], "help": "A command was refused. The message is also kept in lastError."},
+    {"name": "error", "fields": "message=<text>", "params": [{"name": "message", "type": "text", "required": true, "help": ""}], "help": "Something went wrong that no command caused. Also kept in lastError."},
+    {"name": "setting.changed", "fields": "key=<text> value=<text>", "params": [{"name": "key", "type": "text", "required": true, "help": ""}, {"name": "value", "type": "text", "required": true, "help": ""}], "help": "A settable key has a new value."},
+    {"name": "setting.ignored", "fields": "key=<text> reason=<text>", "params": [{"name": "key", "type": "text", "required": true, "help": ""}, {"name": "reason", "type": "text", "required": true, "help": ""}], "help": "A line of the settings file was not used."},
+    {"name": "client.dropped", "fields": "client=<n> reason=stalled|line-too-long", "params": [{"name": "client", "type": "int", "required": true, "help": ""}, {"name": "reason", "type": "choice", "required": true, "values": ["stalled", "line-too-long"], "help": ""}], "help": "The service closed a connection."},
+    {"name": "transport.changed", "fields": "playing=true|false bar=<n> beat=<n> why=play|stop|locate|nudge|midi|restart", "params": [{"name": "playing", "type": "bool", "required": true, "help": ""}, {"name": "bar", "type": "int", "required": true, "help": ""}, {"name": "beat", "type": "int", "required": true, "help": ""}, {"name": "why", "type": "choice", "required": true, "values": ["play", "stop", "locate", "nudge", "midi", "restart"], "help": ""}], "help": "It started, stopped or moved."},
+    {"name": "tempo.changed", "fields": "bpm=<n> source=internal|midi", "params": [{"name": "bpm", "type": "number", "required": true, "unit": "bpm", "help": ""}, {"name": "source", "type": "choice", "required": true, "values": ["internal", "midi"], "help": ""}], "help": "The tempo is another one."},
+    {"name": "midi.locked", "fields": "bpm=<n> jitter_ms=<n>", "params": [{"name": "bpm", "type": "number", "required": true, "unit": "bpm", "help": ""}, {"name": "jitter_ms", "type": "number", "required": true, "unit": "ms", "help": ""}], "help": "The incoming clock is being followed."},
+    {"name": "midi.lost", "fields": "bpm=<n>", "params": [{"name": "bpm", "type": "number", "required": true, "unit": "bpm", "help": "The tempo that goes on."}], "help": "No incoming clock for half a second."}
+  ],
+  "model": [
+    {"name": "lastError", "type": "text", "required": true, "stable": true, "help": "Why the last command was refused, or the last error. Cleared by the next command that changes something."},
+    {"name": "available", "type": "bool", "required": true, "stable": true, "help": "The shared page is there for other programs to read."},
+    {"name": "reason", "type": "text", "required": false, "stable": true, "help": "Why not."},
+    {"name": "playing", "type": "bool", "required": true, "stable": true, "help": ""},
+    {"name": "bar", "type": "int", "required": true, "stable": false, "help": "From 1."},
+    {"name": "beat", "type": "int", "required": true, "stable": false, "help": "From 1, in the unit of the signature's lower number."},
+    {"name": "beats_total", "type": "number", "required": true, "unit": "quarter notes", "stable": false, "help": "Since the beginning."},
+    {"name": "page", "type": "text", "required": false, "stable": true, "help": "The file other programs map (arstro::clock)."},
+    {"name": "rt_granted", "type": "bool", "required": true, "stable": true, "help": "The timing thread has real-time scheduling."},
+    {"name": "rt_reason", "type": "text", "required": false, "stable": true, "help": "Why not. Everything works, but a wake-up may be later."},
+    {"name": "wake_late_us", "type": "number", "required": true, "unit": "us", "stable": false, "help": "The latest wake-up of the timing thread in the last 10 s."},
+    {"name": "midi_locked", "type": "bool", "required": true, "stable": true, "help": "source=midi and the incoming clock is steady enough to follow."},
+    {"name": "midi_bpm", "type": "number", "required": true, "unit": "bpm", "stable": false, "help": "The incoming tempo, smoothed; 0 with none."},
+    {"name": "midi_jitter_ms", "type": "number", "required": true, "unit": "ms", "stable": false, "help": "How far the incoming ticks lie from an even spacing (RMS), over at most 96 ticks."},
+    {"name": "midi_jitter_peak_ms", "type": "number", "required": true, "unit": "ms", "stable": false, "help": "The same, the worst tick."}
+  ],
+  "lists": [],
+  "settings": [
+    {"key": "bpm", "type": "number", "unit": "bpm", "min": 20, "max": 300, "default": "120", "help": "Quarter notes per minute. With source=midi it follows the incoming clock, in steps of 0.1."},
+    {"key": "signature", "type": "text", "default": "4/4", "help": "Beats in a bar (1 to 32) / the note that is one beat (1, 2, 4, 8 or 16)."},
+    {"key": "source", "type": "choice", "values": ["internal", "midi"], "default": "internal", "help": "Who leads: this service, or the MIDI clock that synos-control hands over."}
+  ]
+}
