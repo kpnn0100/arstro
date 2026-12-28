@@ -36,7 +36,7 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [!] S1.6 `synos-cc` over every service, and its MCP server (R-MCP-1…16): services discovered, merged api/state/watch, eight tools, Live mode read-only, `--read-only`, rate limit, agent log — 4 suites. UNVERIFIED: a real MCP client session, ssh, the real audio/guard/control
 - [ ] S1.6a Agent: ask on screen before delete/install/shut down; pairing for network access
 - [!] S2.1 Settings: ten pages wired to audio, video, clock, control, guard and the shell (R-SET-4…23, DR-SET-1…11) — 9 `synos_settings_*` green, looked at headless at 1280x800 and 800x480; not run on a real screen or real back ends. Gap: the rail does not scroll to a page opened from outside
-- [ ] S2.2 Patchbay and Monitor
+- [!] S2.2 Patchbay and Monitor — `synos.patchbay` (audio, video and MIDI matrix; pending, refused with the service's words, away; R-PATCH-1…14) and `synos.monitor` (sound, drop-outs, cores, clock, real time, threads, check; R-MON-1…14); 6 suites green headless on fake back ends. UNVERIFIED: real PipeWire, MIDI, camera choice, throttling, granted RT, a touch panel, a board. Open: synos-audio `ports` rows carry no node id; no per-node level meters; Monitor costs about 13 % of a core software-rendered
 - [ ] S2.3 Camera
 - [!] S2.4 On-screen keyboard and text input (R-TEXT, R-KEYB; also R-SDK-6, waking without drawing) — `synos_shell_keyboard`, `synos_shell_typing`; looked at headless at 1280×800, 1024×600, 800×480 and 480×800. UNVERIFIED: a finger on a panel, a real hardware keyboard. OPEN: two fingers at once, copy and paste, input methods for other scripts
 - [ ] S3.1 The package: `.deb`, units, session, `install.sh`; installed into a clean root and run

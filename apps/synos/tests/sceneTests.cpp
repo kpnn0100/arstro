@@ -341,6 +341,21 @@ static void test_home_has_room_for_every_time_and_date()
         const double room = d.stacked ? z[0] - 2 * d.padX : d.clockW;
         CHECK(kit::ellipsize(t, "00:00", room, d.clock, kit::displayFont(), -0.03 * d.clock) == "00:00");
         CHECK(kit::ellipsize(t, "Wednesday, 30 September", room, d.date, kit::font::sans()) == "Wednesday, 30 September");
+        // Shortened text is still whole characters: a two-byte one ("°", "é") is never cut in half.
+        for (double w = 4; w < 200; w += 3)
+        {
+            const std::string cut = kit::ellipsize(t, "slows down at 85 \xC2\xB0""C caf\xC3\xA9", w, 14, kit::font::sans());
+            bool whole = true;
+            for (size_t i = 0; i < cut.size();)
+            {
+                const unsigned char c = (unsigned char)cut[i];
+                const size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 0;
+                if (n == 0 || i + n > cut.size()) { whole = false; break; }
+                for (size_t k = 1; k < n; ++k) if (((unsigned char)cut[i + k] & 0xC0) != 0x80) whole = false;
+                i += n;
+            }
+            CHECK(whole);
+        }
         CHECK(d.cards.right() <= z[0] && d.gridTop < z[1] * 0.6);
     }
     t.setContext(nullptr);

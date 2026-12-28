@@ -1,0 +1,13 @@
+lastError=""
+available=true
+reason=""
+backend=fake
+clock_out="Blofeld, desk, Drum"
+clock_in=Launchkey
+rt_granted=false
+rt_reason="SCHED_FIFO 70 was refused: Operation not permitted (this user may ask for at most 0)"
+monitor_port=""
+ports id=128:0 name=Launchkey direction=in
+ports id=129:0 name="Blofeld, desk" direction=both
+routes from=Launchkey to="Blofeld, desk" active=true mine=true
+routes from=Drum to="Blofeld, desk" active=false mine=true reason="'Drum' is not there"

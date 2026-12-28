@@ -78,8 +78,11 @@ namespace kit
         std::string cut = s;
         while (!cut.empty())
         {
-            cut.pop_back();
-            while (!cut.empty() && ((unsigned char)cut.back() & 0xC0) == 0x80) cut.pop_back();  // whole UTF-8 chars
+            // Remove one whole UTF-8 character: its continuation bytes first, then its lead byte. Removing
+            // the last byte first left the lead of a two-byte character ("°", "é") behind — invalid
+            // UTF-8, which puts cairo in an error state and loses the rest of the frame.
+            while (!cut.empty() && ((unsigned char)cut.back() & 0xC0) == 0x80) cut.pop_back();
+            if (!cut.empty()) cut.pop_back();
             const std::string trial = cut + "\xE2\x80\xA6";
             if (t.measureText(trial, size, family, tracking) <= maxW) return trial;
         }

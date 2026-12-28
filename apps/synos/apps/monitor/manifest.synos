@@ -1,0 +1,6 @@
+id = synos.monitor
+name = Monitor
+version = 1.0.0
+exec = bin/synos-app-monitor
+accent = #8A93A6
+category = system
