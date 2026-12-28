@@ -1,5 +1,5 @@
 # arstro-shell — the Arstro touch stack: a shell that owns the screen, an SDK apps are written
-# against, and the apps themselves (apps/launcher/shell/REQUIREMENTS.md).
+# against, and the apps themselves (apps/synos/REQUIREMENTS.md).
 #
 #   arstro_shell_core   the service: commands in, model + events out. No display, no toolkit.
 #   arstro_kit          tokens, fonts, icons and touch controls shared by the shell and every app.
@@ -18,8 +18,8 @@ pkg_check_modules(SHELL_SDL3 IMPORTED_TARGET sdl3)
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
 set(SHELL_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-set(COSMO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../cosmo)
-set(ARTBOARD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/Artboard)
+set(COSMO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../cosmo)
+set(ARTBOARD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../core/Artboard)
 
 # ── the service ──────────────────────────────────────────────────────────────────────────────
 add_library(arstro_shell_core STATIC
@@ -120,3 +120,15 @@ if(SHELL_SDL3_FOUND)
   add_test(NAME arstro_shell_live
     COMMAND ${SHELL_DIR}/tests/live.sh $<TARGET_FILE:arstro-shell> ${SHELL_BUNDLES} ${CMAKE_CURRENT_BINARY_DIR}/live)
 endif()
+
+# ── synos units ──────────────────────────────────────────────────────────────────────────────
+# Every other part of synos is its own folder with its own CMakeLists.txt, so two people (or two
+# agents) adding units never edit this file. A folder listed here that does not exist yet is
+# skipped. Order matters only where one unit links another: svc is first.
+set(SYNOS_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+foreach(unit svc clock control audio video guard mcp
+             apps/patchbay apps/monitor apps/camera apps/files packaging)
+  if(EXISTS ${SYNOS_DIR}/${unit}/CMakeLists.txt)
+    add_subdirectory(${unit})
+  endif()
+endforeach()

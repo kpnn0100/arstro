@@ -252,6 +252,33 @@ orange pi · also design the layers for me to review · the goal is real time, h
   and lists what is not drawn yet (zebras, waveform, timecode, slate, markers, GPIO).) The page's decision 2 changed accordingly (GStreamer with the Rockchip elements plus
   FFmpeg, as proven there).
 
+- **R-SYNOS-6** **ACCEPTED (2026-12-28).** The founder: *"implement it, right now it don't have user
+  app solaris pulsar, drum .... i will add later, only core system component, make it like it will be
+  a package to install so that i can install it on other computer easily"*. The page's eleven
+  recommendations are taken as chosen, since the founder gave no other answer: PipeWire with a
+  synos-audio manager; the controller's proven video pipeline; only synos apps (R-SCOPE-2 kept);
+  a Debian-family base first; three live cards on Home (**R-HOME-1 is AMENDED by this**: Home is a
+  clock, the date, the three live cards and the installed apps); the synos names; one accent plus
+  three signal colours; no logo; one MCP server for the device; Camera with MagicYUV as its lossless
+  copy.
+- **R-SYNOS-7** **Scope of this build: the core system only.** The shell and its surfaces; the
+  services synos-audio, synos-video, synos-clock, synos-control, synos-guard; `synos-cc` with its MCP
+  server; the system apps Settings, Patchbay, Camera, Monitor and Clock. No user app (solaris,
+  pulsar, drum factory, aether, cosmo, interstellar, Visuals) is part of it; Files and Terminal come
+  after. Each unit writes its own `R-` entries in its own folder before its code.
+- **R-SYNOS-8** **It installs as one package.** One command on the build machine makes a
+  `synos_<version>_<arch>.deb` (and a tarball with `install.sh` for a machine without `dpkg`) holding
+  every binary, the system apps, the systemd user units and a session entry; installing it on
+  another computer needs nothing from this repository. Removing it leaves the machine as it was.
+- **R-SYNOS-9** **Every service runs on any Linux machine** (the controller's ARC-08): only standard
+  interfaces, and what a feature needs but the machine lacks switches that feature off **with a
+  reason in the model**, never by failing the service. No service needs root at run time; what
+  needs a privilege (real-time priority, cpusets, the governor) is granted once by the package and
+  reported as missing when it is not there.
+- **R-SYNOS-10** **One shape for every service** (`arstro.rule` §1, §5): a process with commands in,
+  a model and events out, one text codec, a control socket `<runtime>/synos/<name>.sock`, a
+  generated and drift-tested API document. `synos-cc` reaches all of them; so does the MCP server.
+
 ## Open areas with no requirement written yet
 
 On-screen keyboard and text input · a lock screen · power (sleep, shutdown, battery) · rotation ·

@@ -1,6 +1,6 @@
 ---
 name: arstro.launcher.implement
-description: Use to implement or resume ANY work on the Arstro touch stack (apps/launcher/shell) — the shell that owns the screen (arstro-shell: service, system gestures, scene and compositor, home, status bar, shade, recents), the app protocol and SDK, the shared touch kit, arstro-pm and packages, and the stack's apps (Settings, Clock). Resume-driven from its committed ledger; verifies headlessly with real app processes and by looking at frames. Invoke for "continue the launcher", "add a gesture", "add a shell command", "the shade/recents/home does X", "write a touch app", "/arstro.launcher.implement". Replaces the withdrawn GNOME/Plasma Android theme.
+description: Use to implement or resume ANY work on the Arstro touch stack (apps/synos) — the shell that owns the screen (arstro-shell: service, system gestures, scene and compositor, home, status bar, shade, recents), the app protocol and SDK, the shared touch kit, arstro-pm and packages, and the stack's apps (Settings, Clock). Resume-driven from its committed ledger; verifies headlessly with real app processes and by looking at frames. Invoke for "continue the launcher", "add a gesture", "add a shell command", "the shade/recents/home does X", "write a touch app", "/arstro.launcher.implement". Replaces the withdrawn GNOME/Plasma Android theme.
 ---
 # arstro.launcher.implement
 
@@ -9,20 +9,20 @@ description: Use to implement or resume ANY work on the Arstro touch stack (apps
 > satisfy — except on the architecture, requirement and agent-drivability laws, where
 > `arstro.rule` wins.
 
-The workflow for **the Arstro touch stack** — `apps/launcher/shell/`: a shell that owns the screen
+The workflow for **the Arstro touch stack** — `apps/synos/`: a shell that owns the screen
 (`arstro-shell`, SDL3), the SDK apps are written against (`arstro_app`), the shared touch kit
 (`arstro_kit`), the package tool (`arstro-pm`) and the apps (`apps/`).
 
 **(REPLACED 2026-11-27.** This skill used to drive the Android theme for GNOME/Plasma
 (`apps/launcher/android-shell`, plan `apps/launcher/docs/android-theme-plan.md`, milestones M0–M9).
 That plan is withdrawn — the founder: *"this will replace gnome/plasma version"*, *"only arstro
-app"*. Do not resume it. The post-mortem is in `apps/launcher/shell/REQUIREMENTS.md`, *Withdrawn*.**)**
+app"*. Do not resume it. The post-mortem is in `apps/synos/REQUIREMENTS.md`, *Withdrawn*.**)**
 
 ## Orient — every invocation
 
-1. `apps/launcher/shell/docs/PROGRESS.md` — **NEXT**, the milestone list, the decisions log, the
+1. `apps/synos/docs/PROGRESS.md` — **NEXT**, the milestone list, the decisions log, the
    honesty ledger. Reconcile it to the repo first if they disagree, and say so.
-2. The requirement that governs the task: `apps/launcher/shell/REQUIREMENTS.md` (intent, `R-`) and
+2. The requirement that governs the task: `apps/synos/REQUIREMENTS.md` (intent, `R-`) and
    `docs/requirements.md` (as built, `DR-`). No requirement → write it before the code. The ledger
    lists areas that have **none yet** (keyboard, lock screen, power): those start with requirements.
 3. `docs/DEVELOPING.md` — build, run, drive, test, and the table of which document decides what.
@@ -58,7 +58,7 @@ ctest --test-dir build -R arstro_shell --output-on-failure
   mid-flight differs from its target; a finger moves it exactly; opacity never steps more than 0.06
   in 8 ms; a leaving card is still moving while it fades). Never settle and then look.
 - **The real host with real apps, no display** — `tests/live.sh`, or by hand:
-  `arstro-shell --headless --size 1920x1080 --script s.script --apps build/apps/launcher/shell/bundles`
+  `arstro-shell --headless --size 1920x1080 --script s.script --apps build/apps/synos/bundles`
   with `tap`, `swipe`, `wait`, `shot f.png`, `state`, `scene` (coordinates in dp).
 - **Look.** Read the PNGs: every state, **mid-transition and at rest**, at 1920×1080 **and**
   800×480 **and** portrait 480×800. A design change is not done until a frame has been seen.

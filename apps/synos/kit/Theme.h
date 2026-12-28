@@ -9,7 +9,7 @@
  *  Everything is in dp. Tokens are inline functions, never namespace-scope constants.
  */
 #pragma once
-#include "../../../cosmo/Theme.h"
+#include "../../cosmo/Theme.h"
 
 namespace arstro
 {

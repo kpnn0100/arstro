@@ -19,9 +19,26 @@ number exists, and it decides whether T3.1 (GPU drawing for apps) is urgent.
 eleven decisions listed at the end of that page (R-SYNOS-4 the built-in MCP server and agent console, R-SYNOS-5 the Camera app with LUT and correction, added the same day). Nothing is built from it; T1.1 stays NEXT either way,
 and decision 5 (the first board) feeds it.
 
-Last updated: 2026-12-28 · the synos proposal page.
+Last updated: 2026-12-28 · the founder accepted the proposal ("implement it … only core system component … a package to install"); milestone S started.
 
 ## Milestones
+
+### S — synos, the core system (R-SYNOS-6…10) — IN PROGRESS, started 2026-12-28
+Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Units and conventions*.
+- [x] S0.1 The stack moved to `apps/synos`, per-unit build hook; 5 suites green after the move
+- [ ] S0.2 The synos names: programs, libraries, bundles, `manifest.synos`, `.synos`, tests
+- [ ] S0.3 `svc/` — the shape every service shares
+- [ ] S1.1 `clock/` + `control/`
+- [ ] S1.2 `audio/`
+- [ ] S1.3 `video/`
+- [ ] S1.4 `guard/`
+- [ ] S1.5 Shell: Live mode, lock, home cards and groups, status indicators, quick panel, toast and dialog
+- [ ] S1.6 `synos-cc` over every service, and its MCP server
+- [ ] S2.1 Settings: the media pages, wired to the services
+- [ ] S2.2 Patchbay and Monitor
+- [ ] S2.3 Camera
+- [ ] S2.4 On-screen keyboard and text input
+- [ ] S3.1 The package: `.deb`, units, session, `install.sh`; installed into a clean root and run
 
 ### T0 — the stack exists, end to end — DONE
 - [x] T0.1 Service: model, 19 commands, 15 events, 10 settings, one text codec, rejection by name — `arstro_shell_core` (138 checks)
