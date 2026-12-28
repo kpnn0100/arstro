@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — ShellService: THE application (R-CORE-1..5).
+ *  synos-shell — ShellService: THE application (R-CORE-1..5).
  *
  *  Commands in, a plain-data Model and an Event stream out. It decides everything a second front
  *  end would otherwise have to decide again: which task is in front, what a gesture means, when a

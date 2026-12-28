@@ -1,5 +1,5 @@
 /*
- *  arstro.settings — the system's settings, as a list of categories and one page for each.
+ *  synos.settings — the system's settings, as a list of categories and one page for each.
  *
  *  Settings owns no state. Every value lives in the shell: the app asks for a change with one
  *  command line (`set brightness=0.4`) and shows whatever the shell then reports in a
@@ -481,10 +481,10 @@ private:
         auto c = card(kAbout);
         // Read-only until the stack has an on-screen keyboard; a disabled row shows no press.
         mDeviceName = std::make_shared<ListRow>("Device name", ListRow::Trailing::Value);
-        mDeviceName->value = "Arstro";
+        mDeviceName->value = "synos";
         mDeviceName->enabled = false;
         c->add(mDeviceName);
-        auto version = std::make_shared<ListRow>("Arstro shell", ListRow::Trailing::Value);
+        auto version = std::make_shared<ListRow>("synos shell", ListRow::Trailing::Value);
         version->value = "Version 0.1";
         version->divider = false;
         version->enabled = false;
@@ -559,5 +559,5 @@ private:
 int main()
 {
     SettingsApp app;
-    return app::run(app, "arstro.settings");
+    return app::run(app, "synos.settings");
 }

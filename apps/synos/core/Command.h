@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — Command and Event: the one way in and the one way out (R-CORE-2, R-CORE-3).
+ *  synos-shell — Command and Event: the one way in and the one way out (R-CORE-2, R-CORE-3).
  *
  *  Both are described by a TABLE (commandSpecs / eventSpecs / settingSpecs). The parser, the
  *  formatter and the API document are all generated from those tables, so the document cannot

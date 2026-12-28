@@ -1,5 +1,5 @@
 /*
- *  arstro.settings — the few controls Settings needs that the kit does not have yet.
+ *  synos.settings — the few controls Settings needs that the kit does not have yet.
  *
  *  A card that groups rows, a titled block that holds one control, a segmented choice, a row of
  *  accent swatches and a wrapped note. They live here, not in the kit, because only one app uses

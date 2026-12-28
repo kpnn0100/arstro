@@ -1,12 +1,12 @@
 /*
- *  arstro-shell-cc — the shell without a screen (R-CORE-4, R-CORE-5).
+ *  synos-cc — the shell without a screen (R-CORE-4, R-CORE-5).
  *
- *    arstro-shell-cc api [--json]          the API document, generated from the code
- *    arstro-shell-cc run <script|->        run command lines against a fresh service; prints
+ *    synos-cc api [--json]          the API document, generated from the code
+ *    synos-cc run <script|->        run command lines against a fresh service; prints
  *                                          every event and the final state
- *    arstro-shell-cc send <socket> <line>  send one control line to a running shell
+ *    synos-cc send <socket> <line>  send one control line to a running shell
  *
- *  `run` uses the real ShellService with the installed apps (or $ARSTRO_APPS): it is the whole
+ *  `run` uses the real ShellService with the installed apps (or $SYNOS_APPS): it is the whole
  *  application minus pixels and processes.
  */
 #include "../core/AppRegistry.h"
@@ -23,9 +23,9 @@ using namespace arstro::shell;
 
 static int usage()
 {
-    std::fputs("usage: arstro-shell-cc api [--json]\n"
-               "       arstro-shell-cc run <script|->\n"
-               "       arstro-shell-cc send <socket> <control line…>\n", stderr);
+    std::fputs("usage: synos-cc api [--json]\n"
+               "       synos-cc run <script|->\n"
+               "       synos-cc send <socket> <control line…>\n", stderr);
     return 2;
 }
 

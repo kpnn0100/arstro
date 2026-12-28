@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — the entry point (R-HOST-1, R-HOST-7).
+ *  synos-shell — the entry point (R-HOST-1, R-HOST-7).
  *
  *  Two ways to run the same host:
  *    - in a window (or borderless across a whole display) — what a device shows, and what a
@@ -8,6 +8,7 @@
  *      plain surface, so a PNG from a test is what a screen would have shown.
  */
 #include "ShellHost.h"
+#include "../core/Paths.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,19 +22,21 @@ using namespace arstro::shell;
 static void usage()
 {
     std::puts(
-        "arstro-shell — the Arstro touch shell\n"
+        "synos-shell — the synos touch shell\n"
         "\n"
-        "  arstro-shell [--display N] [--fullscreen | --size WxH] [--scale S]\n"
+        "  synos-shell [--display N] [--fullscreen | --size WxH] [--scale S]\n"
         "               [--apps DIR[:DIR…]] [--config FILE] [--control SOCKET] [--script FILE]\n"
-        "  arstro-shell --headless --size WxH --script FILE [--scale S] [--apps DIR]\n"
+        "  synos-shell --headless --size WxH --script FILE [--scale S] [--apps DIR]\n"
         "\n"
         "  --display N     put the window on display N (0 is the first)\n"
         "  --fullscreen    cover that display, borderless\n"
         "  --size WxH      window size in pixels (default 1280x800)\n"
         "  --scale S       pixels per dp (default: from the screen size)\n"
-        "  --apps DIRS     where app bundles are installed (default: ~/.local/share/arstro/apps, /opt/arstro/apps)\n"
-        "  --config FILE   settings file (default: ~/.config/arstro/shell.conf; headless: none)\n"
-        "  --control PATH  listen for control lines on this socket (see arstro-shell-cc api)\n"
+        "  --apps DIRS     where app bundles are installed (default: ~/.local/share/synos/apps, then\n"
+        "                  <prefix>/lib/synos/apps beside this program, then /opt/synos/apps)\n"
+        "  --config FILE   settings file (default: ~/.config/synos/shell.conf; headless: none)\n"
+        "  --control PATH  listen for control lines on this socket (see synos-cc api; default:\n"
+        "                  $SYNOS_RUNTIME_DIR or $XDG_RUNTIME_DIR/synos, shell.sock; headless: none)\n"
         "  --script FILE   run control lines from a file; `wait <ms>` lets time pass\n"
         "  --headless      no window: draw into memory on a virtual clock (needs --script)\n"
         "\n"
@@ -58,7 +61,7 @@ int main(int argc, char **argv)
     bool fullscreen = false, headless = false;
     std::string script;
     HostOptions opt;
-    bool configGiven = false;
+    bool configGiven = false, controlGiven = false;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -69,7 +72,7 @@ int main(int argc, char **argv)
         else if (a == "--size") { if (std::sscanf(next().c_str(), "%dx%d", &w, &h) != 2) { usage(); return 2; } }
         else if (a == "--scale") opt.scale = std::atof(next().c_str());
         else if (a == "--config") { opt.configPath = next(); configGiven = true; }
-        else if (a == "--control") opt.controlPath = next();
+        else if (a == "--control") { opt.controlPath = next(); controlGiven = true; }
         else if (a == "--socket") opt.socketPath = next();
         else if (a == "--script") script = next();
         else if (a == "--apps")
@@ -80,23 +83,27 @@ int main(int argc, char **argv)
                 else part += dirs[p];
         }
         else if (a == "--help" || a == "-h") { usage(); return 0; }
-        else { std::fprintf(stderr, "arstro-shell: unknown option '%s'\n\n", a.c_str()); usage(); return 2; }
+        else { std::fprintf(stderr, "synos-shell: unknown option '%s'\n\n", a.c_str()); usage(); return 2; }
     }
-    if (headless && script.empty()) { std::fprintf(stderr, "arstro-shell: --headless needs --script\n"); return 2; }
-    if (!configGiven && !headless)
-        if (const char *home = std::getenv("HOME")) opt.configPath = std::string(home) + "/.config/arstro/shell.conf";
+    if (headless && script.empty()) { std::fprintf(stderr, "synos-shell: --headless needs --script\n"); return 2; }
+    if (!configGiven && !headless) opt.configPath = configFile();
+    if (!controlGiven && !headless)
+    {
+        const std::string dir = runtimeDir();
+        if (!dir.empty()) opt.controlPath = dir + "/shell.sock";
+    }
 
     std::vector<std::string> lines;
     if (!script.empty())
     {
         std::ifstream in(script);
-        if (!in) { std::fprintf(stderr, "arstro-shell: cannot read script %s\n", script.c_str()); return 2; }
+        if (!in) { std::fprintf(stderr, "synos-shell: cannot read script %s\n", script.c_str()); return 2; }
         for (std::string l; std::getline(in, l);)
             if (!l.empty() && l[0] != '#') lines.push_back(l);
     }
 
     // Headless needs no SDL at all: frames are composited with Cairo.
-    if (!headless && !SDL_Init(SDL_INIT_VIDEO)) { std::fprintf(stderr, "arstro-shell: SDL: %s\n", SDL_GetError()); return 1; }
+    if (!headless && !SDL_Init(SDL_INIT_VIDEO)) { std::fprintf(stderr, "synos-shell: SDL: %s\n", SDL_GetError()); return 1; }
 
     SDL_Window *window = nullptr;
     SDL_Renderer *renderer = nullptr;
@@ -124,7 +131,7 @@ int main(int argc, char **argv)
             flags |= SDL_WINDOW_RESIZABLE;
             if (haveDisplay) { x = bounds.x + (bounds.w - w) / 2; y = bounds.y + (bounds.h - h) / 2; }
         }
-        window = SDL_CreateWindow("Arstro", w, h, flags);
+        window = SDL_CreateWindow("synos", w, h, flags);
         if (window)
         {
             SDL_SetWindowPosition(window, x, y);
@@ -132,7 +139,7 @@ int main(int argc, char **argv)
             if (renderer) SDL_SetRenderVSync(renderer, 1);
         }
     }
-    if (!renderer && !headless) { std::fprintf(stderr, "arstro-shell: cannot create a renderer: %s\n", SDL_GetError()); SDL_Quit(); return 1; }
+    if (!renderer && !headless) { std::fprintf(stderr, "synos-shell: cannot create a renderer: %s\n", SDL_GetError()); SDL_Quit(); return 1; }
 
     int exitCode = 0;
     {
@@ -215,7 +222,7 @@ int main(int argc, char **argv)
                 cairo_surface_t *cv = host.canvas();
                 const bool ok = headless ? (cv && cairo_surface_write_to_png(cv, shot.c_str()) == CAIRO_STATUS_SUCCESS)
                                          : saveShot(renderer, shot);
-                if (!ok) { std::fprintf(stderr, "arstro-shell: cannot write %s\n", shot.c_str()); exitCode = 1; }
+                if (!ok) { std::fprintf(stderr, "synos-shell: cannot write %s\n", shot.c_str()); exitCode = 1; }
             }
             if (renderer) SDL_RenderPresent(renderer);
             host.presented(now);

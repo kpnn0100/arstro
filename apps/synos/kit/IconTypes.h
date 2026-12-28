@@ -1,5 +1,5 @@
 /*
- *  arstro kit — icon path-table types.
+ *  synos kit — icon path-table types.
  *
  *  An icon is a flattened vector path in a square coordinate system of side `viewSize` (24).
  *  kit/icons-svg-to-header.py turns each SVG in kit/icons-src into a static table of these ops at

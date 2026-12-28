@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — Scene: where everything is, this frame (R-NAV-1..7, R-ANIM-1..4).
+ *  synos-shell — Scene: where everything is, this frame (R-NAV-1..7, R-ANIM-1..4).
  *
  *  The model says WHAT is in front (home, an app, recents; shade open or not). The Scene turns
  *  that into poses — a rectangle, a corner radius and an opacity per app card, plus a handful of

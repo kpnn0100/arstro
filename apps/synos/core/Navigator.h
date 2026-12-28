@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — Navigator: the system gestures (R-GEST-1..6).
+ *  synos-shell — Navigator: the system gestures (R-GEST-1..6).
  *
  *  The one place that decides whether a touch belongs to the system or to whatever is under the
  *  finger. It lives in the core, not in a view, because a second front end would otherwise have

@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — ShellHost: the front end that owns the screen (R-HOST-1..8).
+ *  synos-shell — ShellHost: the front end that owns the screen (R-HOST-1..8).
  *
  *  It is a CLIENT of ShellService like any other front end: it turns touches into `touch`
  *  commands, draws what the model says, and does the things only a host may do — start and reap
@@ -54,7 +54,7 @@ namespace shell
         std::vector<std::string> appRoots;
         std::string configPath;           // "" = settings are not persisted
         std::string socketPath;           // the app socket; "" = pick one in the runtime dir
-        std::string controlPath;          // "" = no control socket
+        std::string controlPath;          // "" = no control socket; one that answers is left alone
     };
 
     class ShellHost

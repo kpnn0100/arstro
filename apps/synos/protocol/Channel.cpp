@@ -190,7 +190,7 @@ namespace wire
 
     int createShm(size_t size)
     {
-        const int fd = ::memfd_create("arstro-surface", MFD_CLOEXEC);
+        const int fd = ::memfd_create("synos-surface", MFD_CLOEXEC);
         if (fd < 0) return -1;
         if (::ftruncate(fd, (off_t)size) < 0)
         {

@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — Scene tests: the motion law, MEASURED (arstro.rule.design §1, arstro.rule.animation).
+ *  synos-shell — Scene tests: the motion law, MEASURED (arstro.rule.design §1, arstro.rule.animation).
  *
  *  A transition that is correct at rest passes any test that settles and then looks. These step
  *  one frame at a time and assert on the LIVE values: that they differ from their targets

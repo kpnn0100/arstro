@@ -174,7 +174,7 @@ namespace shell
         {
             drawLabel(t, "No apps installed", space::margin(), h * 0.62, w - 2 * space::margin(), type::title(),
                       font::sansMedium(), withAlpha(palette::foreground(), e), Align::Center);
-            drawLabel(t, "Install a bundle with  arstro-pm install <bundle>", space::margin(), h * 0.62 + 30.0,
+            drawLabel(t, "Install a bundle with  synos-pm install <bundle>", space::margin(), h * 0.62 + 30.0,
                       w - 2 * space::margin(), type::label(), font::sans(), withAlpha(palette::mutedForeground(), e), Align::Center);
         }
     }

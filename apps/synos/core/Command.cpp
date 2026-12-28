@@ -66,7 +66,7 @@ namespace shell
             {"clock24", "bool", "true", 0, 0, "24-hour clock."},
             {"scale", "number", "1", 0.75, 2.0, "Size of everything on screen, on top of the display's own density."},
             {"accent", "color", "#4F7EF7", 0, 0, "The one accent colour, #RRGGBB."},
-            {"device-name", "text", "Arstro", 0, 0, "The name of this device."},
+            {"device-name", "text", "synos", 0, 0, "The name of this device."},
         };
         return specs;
     }

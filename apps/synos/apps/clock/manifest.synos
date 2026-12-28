@@ -1,6 +1,6 @@
 # The bundle manifest: `key = value`. id, name and exec are required.
-id = arstro.clock
+id = synos.clock
 name = Clock
 version = 1.0.0
-exec = bin/arstro-clock
+exec = bin/synos-app-clock
 accent = #E3B341

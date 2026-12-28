@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — L2 tests: the real service, driven by text lines, no display (arstro.rule §4).
+ *  synos-shell — L2 tests: the real service, driven by text lines, no display (arstro.rule §4).
  *  Plain asserts in the suite's existing style; no framework.
  */
 #include "../core/AppRegistry.h"
@@ -24,9 +24,9 @@ struct Rig
         svc.subscribe([this](const Event &e) { events.push_back(formatEvent(e)); });
         svc.setScanner([] {
             std::vector<AppInfo> a(3);
-            a[0].id = "arstro.settings"; a[0].name = "Settings"; a[0].exec = "/x/settings"; a[0].system = true;
-            a[1].id = "arstro.clock"; a[1].name = "Clock"; a[1].exec = "/x/clock";
-            a[2].id = "arstro.notes"; a[2].name = "Notes"; a[2].exec = "/x/notes";
+            a[0].id = "synos.settings"; a[0].name = "Settings"; a[0].exec = "/x/settings"; a[0].system = true;
+            a[1].id = "synos.clock"; a[1].name = "Clock"; a[1].exec = "/x/clock";
+            a[2].id = "synos.notes"; a[2].name = "Notes"; a[2].exec = "/x/notes";
             return a;
         });
         svc.run("screen 1280 800");
@@ -66,18 +66,18 @@ struct Rig
 static void test_launch_focus_and_lifecycle()
 {
     Rig r;
-    CHECK(r.svc.run("app launch arstro.clock"));
-    CHECK(r.saw("task.spawn task=1 app=arstro.clock"));
+    CHECK(r.svc.run("app launch synos.clock"));
+    CHECK(r.saw("task.spawn task=1 app=synos.clock"));
     CHECK(r.saw("nav.changed state=app task=1"));
     CHECK(r.svc.model().tasks[0].state == TaskState::Starting);
     CHECK(r.svc.run("task connected 1"));
     CHECK(r.saw("task.state task=1 state=running"));
     // A second app pauses the first; launching the first again focuses it, it does not respawn.
-    r.svc.run("app launch arstro.notes");
+    r.svc.run("app launch synos.notes");
     r.svc.run("task connected 2");
     CHECK(r.svc.model().task(1)->state == TaskState::Paused);
     r.events.clear();
-    CHECK(r.svc.run("app launch arstro.clock"));
+    CHECK(r.svc.run("app launch synos.clock"));
     CHECK(!r.saw("task.spawn"));
     CHECK(r.svc.model().focusedTask == 1);
     CHECK(r.svc.model().tasks[0].id == 1);  // most recently used first
@@ -88,8 +88,8 @@ static void test_launch_focus_and_lifecycle()
 static void test_unknown_input_is_rejected_by_name()
 {
     Rig r;
-    CHECK(!r.svc.run("app launch arstro.nope"));
-    CHECK(r.svc.model().lastError.find("arstro.nope") != std::string::npos);
+    CHECK(!r.svc.run("app launch synos.nope"));
+    CHECK(r.svc.model().lastError.find("synos.nope") != std::string::npos);
     CHECK(r.saw("error message="));
     CHECK(!r.svc.run("set brightnes=0.5"));
     CHECK(r.svc.model().lastError.find("brightnes") != std::string::npos);
@@ -111,7 +111,7 @@ static void test_unknown_input_is_rejected_by_name()
 static void test_home_gesture_fast_goes_home_slow_goes_recents()
 {
     Rig r;
-    r.svc.run("app launch arstro.clock");
+    r.svc.run("app launch synos.clock");
     r.svc.run("task connected 1");
     r.events.clear();
     // A fast flick from the bottom edge: home.
@@ -140,7 +140,7 @@ static void test_home_gesture_fast_goes_home_slow_goes_recents()
 static void test_a_tap_or_a_sideways_drag_on_the_edge_stays_the_apps()
 {
     Rig r;
-    r.svc.run("app launch arstro.clock");
+    r.svc.run("app launch synos.clock");
     r.svc.run("task connected 1");
     r.events.clear();
     r.svc.run("touch down 640 795 10");
@@ -166,7 +166,7 @@ static void test_a_tap_or_a_sideways_drag_on_the_edge_stays_the_apps()
 static void test_back_gesture_and_back_routing()
 {
     Rig r;
-    r.svc.run("app launch arstro.clock");
+    r.svc.run("app launch synos.clock");
     r.svc.run("task connected 1");
     r.events.clear();
     r.swipe(4, 400, 120, 404, 180);
@@ -220,20 +220,20 @@ static void test_shade_gestures()
 static void test_close_and_exit()
 {
     Rig r;
-    r.svc.run("app launch arstro.clock");
-    r.svc.run("app launch arstro.notes");
+    r.svc.run("app launch synos.clock");
+    r.svc.run("app launch synos.notes");
     r.svc.run("nav recents");
     r.events.clear();
     CHECK(r.svc.run("app close 2"));
     CHECK(r.saw("task.kill task=2"));
-    CHECK(r.saw("task.closed task=2 app=arstro.notes"));
+    CHECK(r.saw("task.closed task=2 app=synos.notes"));
     CHECK(r.svc.model().nav == NavState::Recents);  // a card is left, so recents stays
     CHECK(r.svc.model().focusedTask == 1);
     CHECK(r.svc.run("app close 1"));
     CHECK(r.svc.model().nav == NavState::Home);
     CHECK(r.svc.model().tasks.empty());
     // A process that dies on its own is removed without a kill.
-    r.svc.run("app launch arstro.clock");
+    r.svc.run("app launch synos.clock");
     r.events.clear();
     CHECK(r.svc.run("task exited 3"));
     CHECK(!r.saw("task.kill"));
@@ -244,7 +244,7 @@ static void test_close_and_exit()
 static void test_notifications()
 {
     Rig r;
-    CHECK(r.svc.run("notify post title=\"Build finished\" body=\"cosmo 2.1 is ready\" app=arstro.settings"));
+    CHECK(r.svc.run("notify post title=\"Build finished\" body=\"cosmo 2.1 is ready\" app=synos.settings"));
     CHECK(r.svc.run("notify post title=Second"));
     CHECK(r.svc.model().notifications.size() == 2);
     CHECK(r.svc.model().notifications[0].title == "Second");  // newest first
@@ -259,7 +259,7 @@ static void test_notifications()
 
 static void test_codec_round_trip_and_dump_is_stable()
 {
-    for (const char *line : {"app launch arstro.clock", "app close 3", "apps rescan", "nav home", "nav back",
+    for (const char *line : {"app launch synos.clock", "app close 3", "apps rescan", "nav home", "nav back",
                              "nav recents", "task focus 2", "task connected 2", "task exited 2",
                              "task back-unhandled 2", "shade open", "shade close", "shade toggle",
                              "set brightness=0.5 device-name=\"My Pi\"", "notify post title=\"a b\" body=c",
@@ -276,21 +276,21 @@ static void test_codec_round_trip_and_dump_is_stable()
     Rig a, b;
     for (Rig *r : {&a, &b})
     {
-        r->svc.run("app launch arstro.clock");
+        r->svc.run("app launch synos.clock");
         r->svc.run("set dnd=true");
     }
     // A gesture in flight and extra revisions must not show in the dump.
     b.svc.run("touch down 640 795 10");
     b.svc.run("touch move 640 700 30");
     CHECK(a.svc.dump() == b.svc.dump());
-    CHECK(a.svc.dump().find("task 1 app=arstro.clock state=starting") != std::string::npos);
+    CHECK(a.svc.dump().find("task 1 app=synos.clock state=starting") != std::string::npos);
 }
 
 static void test_manifest()
 {
     AppInfo a;
     std::string err;
-    CHECK(parseManifest("# c\nid = arstro.clock\nname = Clock\nexec = bin/clock\nicon = icon.png\naccent = #FF8800\npermissions = system\n",
+    CHECK(parseManifest("# c\nid = synos.clock\nname = Clock\nexec = bin/clock\nicon = icon.png\naccent = #FF8800\npermissions = system\n",
                         "/apps/clock", a, err));
     CHECK(a.exec == "/apps/clock/bin/clock" && a.icon == "/apps/clock/icon.png" && a.system);
     CHECK(!parseManifest("id = bad id\nname = x\nexec = y\n", "/d", a, err));

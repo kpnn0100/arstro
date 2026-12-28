@@ -1,5 +1,5 @@
 /*
- *  arstro kit — the touch stack's design tokens (R-UI-1).
+ *  synos kit — the touch stack's design tokens (R-UI-1).
  *
  *  Colour, type and the motion vocabulary are the family's: this file ALIASES cosmo's token
  *  namespaces rather than copying them, because a forked token file is a divergence with a delay

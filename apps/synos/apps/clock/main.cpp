@@ -1,5 +1,5 @@
 /*
- *  arstro.clock — the smallest real app on the stack: the time, large, and a stopwatch.
+ *  synos.clock — the smallest real app on the stack: the time, large, and a stopwatch.
  *
  *  It exists to prove the SDK end to end (a tree, a tap, an animation that keeps running, Back
  *  left to the shell) and to be the second card in recents. It is also the example to copy.
@@ -82,5 +82,5 @@ private:
 int main()
 {
     ClockApp app;
-    return app::run(app, "arstro.clock");
+    return app::run(app, "synos.clock");
 }

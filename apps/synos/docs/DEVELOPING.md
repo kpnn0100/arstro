@@ -1,4 +1,4 @@
-# arstro-shell — developing
+# synos — developing
 
 Status is in [`PROGRESS.md`](PROGRESS.md). If this file and the ledger disagree, the ledger wins
 and this file is the bug.
@@ -6,13 +6,13 @@ and this file is the bug.
 ## Build and run
 
 ```sh
-cmake -S . -B build && cmake --build build --target arstro-shell arstro-shell-cc arstro-pm -j
+cmake -S . -B build && cmake --build build --target synos-shell synos-cc synos-pm -j
 B=build/apps/synos
 
-$B/arstro-shell --apps $B/bundles                          # a 1280x800 window; the mouse is a finger
-$B/arstro-shell --display 1 --fullscreen --apps $B/bundles # cover the second display
-$B/arstro-shell --size 800x480 --apps $B/bundles           # a 5" panel's pixels
-$B/arstro-shell-cc api                                     # the grammar, events, settings, thresholds
+$B/synos-shell --apps $B/bundles                          # a 1280x800 window; the mouse is a finger
+$B/synos-shell --display 1 --fullscreen --apps $B/bundles # cover the second display
+$B/synos-shell --size 800x480 --apps $B/bundles           # a 5" panel's pixels
+$B/synos-cc api                                           # the grammar, events, settings, thresholds
 ```
 
 Needs SDL3, Cairo and FreeType. Without SDL3 the host is skipped and everything else still builds.
@@ -20,18 +20,18 @@ Needs SDL3, Cairo and FreeType. Without SDL3 the host is skipped and everything 
 ## Drive it without touching it
 
 ```sh
-$B/arstro-shell --control $XDG_RUNTIME_DIR/arstro-shell.sock --apps $B/bundles &
-$B/arstro-shell-cc send $XDG_RUNTIME_DIR/arstro-shell.sock app launch arstro.clock
-$B/arstro-shell-cc send $XDG_RUNTIME_DIR/arstro-shell.sock swipe 480 536 480 300 120   # dp
-$B/arstro-shell-cc send $XDG_RUNTIME_DIR/arstro-shell.sock scene                       # live eased values
-$B/arstro-shell-cc send $XDG_RUNTIME_DIR/arstro-shell.sock shot /tmp/frame.png
+$B/synos-shell --apps $B/bundles &     # a shell with a screen listens on shell.sock by itself
+$B/synos-cc send $XDG_RUNTIME_DIR/synos/shell.sock app launch synos.clock
+$B/synos-cc send $XDG_RUNTIME_DIR/synos/shell.sock swipe 480 536 480 300 120   # dp
+$B/synos-cc send $XDG_RUNTIME_DIR/synos/shell.sock scene                       # live eased values
+$B/synos-cc send $XDG_RUNTIME_DIR/synos/shell.sock shot /tmp/frame.png
 ```
 
 Headless, on a virtual clock, with the real app processes — what the tests use:
 
 ```sh
 printf 'clock 09:41 Friday, 27 November\ntap 428 422\nwait 120\nshot mid.png\nwait 1200\nshot app.png\nstate\n' > s.script
-$B/arstro-shell --headless --size 1920x1080 --script s.script --apps $B/bundles
+$B/synos-shell --headless --size 1920x1080 --script s.script --apps $B/bundles
 ```
 
 Script and control lines are any service command plus the host verbs `state`, `scene`,
@@ -41,25 +41,26 @@ Script and control lines are any service command plus the host verbs `state`, `s
 ## Test
 
 ```sh
-ctest --test-dir build -R arstro_shell --output-on-failure
+ctest --test-dir build -R synos_shell --output-on-failure
 ```
 
-`arstro_shell_core` (the service by text lines) · `arstro_shell_api_doc` (the committed API
+`synos_shell_core` (the service by text lines) · `synos_shell_api_doc` (the committed API
 document equals the generated one — after changing a table, regenerate with
-`arstro-shell-cc api > docs/API.md; arstro-shell-cc api --json > docs/api.json`) ·
-`arstro_shell_scene` (the motion law, measured) · `arstro_shell_live` (headless host, real apps) ·
-`arstro_shell_pm` (pack, install, update, remove).
+`synos-cc api > docs/API.md; synos-cc api --json > docs/api.json`) ·
+`synos_shell_scene` (the motion law, measured) · `synos_shell_live` (headless host, real apps) ·
+`synos_shell_pm` (pack, install, update, remove) · `synos_shell_relocate` (an installed tree in any
+prefix, with an empty environment).
 
 ## Write an app
 
-Copy `apps/clock/`: a `manifest.arstro`, one `App` subclass, `arstro::app::run`. Link `arstro_app`.
+Copy `apps/clock/`: a `manifest.synos`, one `App` subclass, `arstro::app::run`. Link `synos_app`.
 Sizes are dp; keep controls out of `ctx.insetTop` / `ctx.insetBottom`; return `true` from `back()`
 only if you used it; call `ctx.setContinuous(true)` while something animates on its own. Draw with
 `kit/` so the app is one of the family.
 
 ```sh
-arstro-pm pack <bundle-dir>            # -> <id>-<version>.arstro
-arstro-pm install <file.arstro>        # into ~/.local/share/arstro/apps
+synos-pm pack <bundle-dir>            # -> <id>-<version>.synos
+synos-pm install <file.synos>         # into ~/.local/share/synos/apps
 ```
 
 ## Which document decides what
@@ -93,7 +94,8 @@ apps/`). Every other part is **its own folder with its own `CMakeLists.txt`**, p
 | `packaging/` | the `.deb`, units, session, `install.sh` | |
 
 **Names.** Programs `synos-shell`, `synos-cc`, `synos-pm`, `synos-<service>`. Libraries
-`synos_shell_core`, `synos_kit`, `synos_app`, `synos_svc`. Bundles `synos.<name>` with
+`synos_shell_core`, `synos_kit`, `synos_app`, `synos_svc`. A system app's program is
+`synos-app-<name>` (`synos-clock` is the tempo service, not the Clock app). Bundles `synos.<name>` with
 `manifest.synos`; a package is `<id>-<version>.synos`. Tests `synos_<unit>_<what>`. C++ stays in
 the family's `arstro::` namespace (`arstro::svc`, `arstro::audio`, …).
 
@@ -105,6 +107,13 @@ bytes). State that persists is under `$XDG_STATE_HOME/synos/<service>/`, setting
 **Install.** Every target and bundle carries `COMPONENT synos` so the package holds synos and
 nothing else of the suite: programs to `${CMAKE_INSTALL_BINDIR}`, system bundles to
 `lib/synos/apps/<id>/`, data to `share/synos/`. Units and the session are `packaging/`'s.
+A system app's `CMakeLists.txt` calls `synos_bundle(<target> synos.<name> ${CMAKE_CURRENT_SOURCE_DIR})`,
+which builds the bundle and installs it. An installed tree finds its own apps in
+`<prefix>/lib/synos/apps`, from where the program itself is (R-SYNOS-12).
+
+```sh
+DESTDIR=/dev/shm/root cmake --install <build> --component synos --prefix /usr
+```
 
 **Documents per unit.** `<unit>/REQUIREMENTS.md` (intent, `R-<UNIT>-n`, written BEFORE the code),
 `<unit>/docs/requirements.md` (as built, `DR-`), `<unit>/docs/API.md` + `api.json` generated by the

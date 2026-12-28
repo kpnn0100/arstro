@@ -1,4 +1,7 @@
-# arstro-shell — requirements (intent tier)
+# synos — requirements (intent tier)
+
+*(Named arstro-shell until 2026-12-28; R-SYNOS-11 gives the names. Text quoted from the founder and
+the* Withdrawn *section keep the names of their day.)*
 
 What was asked for, why, and what happened to it. Normative: *shall / must / may not*. Ids are
 stable, never renumbered, never reused. What the code does today is in
@@ -45,10 +48,10 @@ stable, never renumbered, never reused. What the code does today is in
   all of them or none.
 - **R-CORE-3** Every change is observable as an event line whose shape is an interface: fields are
   added at the end, never reordered or renamed.
-- **R-CORE-4** `arstro-shell-cc api [--json]` prints the API document from the same tables the
+- **R-CORE-4** `synos-cc api [--json]` prints the API document from the same tables the
   parser uses; `docs/API.md` and `docs/api.json` are committed and a test fails when they drift.
-- **R-CORE-5** The whole shell is drivable with no display: `arstro-shell-cc run` (service only),
-  `arstro-shell --headless --script` (the real host, real app processes, PNG frames), and a control
+- **R-CORE-5** The whole shell is drivable with no display: `synos-cc run` (service only),
+  `synos-shell --headless --script` (the real host, real app processes, PNG frames), and a control
   socket on a running shell that takes the same lines.
 - **R-CORE-6** A stable state dump: two dumps of the same state are identical. It leaves out only
   what is a property of *when* it was taken — the revision counter and a gesture in flight.
@@ -151,11 +154,12 @@ them.
 
 ## R-PKG — Packages
 
-- **R-PKG-1** A bundle is a directory with `manifest.arstro` — `key = value` lines: `id`, `name`,
+- **R-PKG-1** A bundle is a directory with `manifest.synos` — `key = value` lines: `id`, `name`,
   `exec` required; `version`, `icon`, `accent`, `permissions` optional. An unknown key is an error.
 - **R-PKG-2** The shell lists the bundles under the per-user directory, then the system one; the
-  first wins. `$ARSTRO_APPS` overrides both.
-- **R-PKG-3** A package (`.arstro`) is a gzip-compressed tar of a bundle. `arstro-pm` packs,
+  first wins. `$SYNOS_APPS` overrides both. **AMENDED (R-SYNOS-12, 2026-12-28):** the system
+  directories are two, in this order: the one installed beside the shell, then `/opt/synos/apps`.
+- **R-PKG-3** A package (`.synos`) is a gzip-compressed tar of a bundle. `synos-pm` packs,
   installs, removes, lists and inspects.
 - **R-PKG-4** An install is all-or-nothing: unpacked beside its destination, checked, moved into
   place with one rename.
@@ -278,6 +282,26 @@ orange pi · also design the layers for me to review · the goal is real time, h
 - **R-SYNOS-10** **One shape for every service** (`arstro.rule` §1, §5): a process with commands in,
   a model and events out, one text codec, a control socket `<runtime>/synos/<name>.sock`, a
   generated and drift-tested API document. `synos-cc` reaches all of them; so does the MCP server.
+
+- **R-SYNOS-11** **One name everywhere** (R-SYNOS-6: "the synos names"; the table is in
+  [`docs/DEVELOPING.md`](docs/DEVELOPING.md), *Units and conventions*). Programs, libraries, tests,
+  bundle ids, the manifest file, the package extension, environment variables, and every directory
+  and socket the stack makes are named synos. No old name is still accepted: nothing was ever
+  shipped under one, and two spellings of a path are two places to look. C++ namespaces stay
+  `arstro::`. A system app's program is `synos-app-<name>`, because `synos-<name>` is a service's
+  (`synos-clock` is the tempo service, not the Clock app).
+- **R-SYNOS-12** **An installed tree works from any prefix with no environment variable** (R-SYNOS-8).
+  `synos-shell`, `synos-cc` and `synos-pm` find the system apps in `<prefix>/lib/synos/apps`, where
+  `<prefix>` is worked out from where the running program itself is. An app of the same id in the
+  per-user directory still wins. A program that ships with the stack is found beside the shell: an
+  app the shell starts finds `synos-cc` and the others by name, whatever the prefix. `synos-pm`
+  lists the system apps too, and never writes to a system directory unless told to with `--root`.
+- **R-SYNOS-13** **Run time and settings directories.** Sockets are in `$SYNOS_RUNTIME_DIR`, else
+  `$XDG_RUNTIME_DIR/synos`, else `/tmp/synos-<uid>`; the directory is private to the user, and one
+  that belongs to somebody else is refused. A shell with a screen listens for control lines on
+  `shell.sock` there without being asked (R-SYNOS-10); a second shell must not take the socket from
+  one that is still answering. A headless run opens a control socket only when told to. Settings
+  are in `$XDG_CONFIG_HOME/synos/shell.conf`, a user's own apps in `$XDG_DATA_HOME/synos/apps`.
 
 ## Open areas with no requirement written yet
 

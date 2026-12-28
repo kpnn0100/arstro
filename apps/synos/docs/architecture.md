@@ -1,9 +1,9 @@
-# arstro-shell — architecture
+# synos — architecture (the shell unit)
 
 ```
    host        SDL3 window · GPU · input · processes · sockets · files          knows everything
    ─────────────────────────────── seam ───────────────────────────────
-   front ends  arstro-shell (host/) · arstro-shell-cc · control socket · tests  peers, not layers
+   front ends  synos-shell (host/) · synos-cc · control socket · tests      peers, not layers
    ─────────────────────────────── seam ───────────────────────────────
    service     core/  Command in · Model + Event out                            THE shell
    ─────────────────────────────── seam: protocol/ ─────────────────────
@@ -53,6 +53,7 @@ app: advance · layout · render (Cairo ─▶ shm) ─▶ Commit ─▶ shell c
 | `core/Navigator.{h,cpp}` | service | system gestures | R-GEST-1..6 |
 | `core/ShellService.{h,cpp}` | service | the application; the API document | R-CORE-1..6, R-NAV-1..5 |
 | `core/AppRegistry.{h,cpp}` | host-side helper | manifests, bundle roots | R-PKG-1, R-PKG-2 |
+| `core/Paths.{h,cpp}` | host-side helper | where the programs, bundles, settings and sockets are | R-SYNOS-12, R-SYNOS-13 |
 | `protocol/Wire.h` | seam | the app protocol's messages | R-APP-1..5 |
 | `protocol/Channel.{h,cpp}` | seam | framing, descriptor passing, shared memory | R-APP-6 |
 | `kit/Theme.h` | kit | tokens (aliases cosmo's) | R-UI-1, R-UI-2 |
@@ -65,13 +66,14 @@ app: advance · layout · render (Cairo ─▶ shm) ─▶ Commit ─▶ shell c
 | `host/Views.{h,cpp}` | front end | home, status bar, shade | R-HOME, R-BAR, R-SHADE |
 | `host/ShellHost.{h,cpp}` | front end | compositor, input routing, app server, control socket | R-HOST-1..8, R-PERF-1..2 |
 | `host/main.cpp` | host | window or headless; the script runner | R-HOST-2, R-CORE-5 |
-| `cli/main.cpp` | front end | `arstro-shell-cc` | R-CORE-4, R-CORE-5 |
-| `pm/main.cpp` | tool | `arstro-pm` | R-PKG-3..5 |
+| `cli/main.cpp` | front end | `synos-cc` | R-CORE-4, R-CORE-5 |
+| `pm/main.cpp` | tool | `synos-pm` | R-PKG-3..5 |
 | `apps/clock/` | app | the example app | R-SDK-1 |
 | `apps/settings/main.cpp` | app | Settings: pages, navigation, the event parser | R-SET-2 |
 | `apps/settings/Controls.h` | app | Card, Block, Segmented, Swatches, Note | R-SET-2, R-UI-3 |
 | `tests/coreTests.cpp` | test | L2: the service by text lines; API drift | R-CORE, R-GEST, R-NAV |
 | `tests/sceneTests.cpp` | test | the motion law, measured | R-ANIM |
 | `tests/live.sh` · `tests/pm.sh` | test | L5 headless with real apps; the package round trip | R-APP, R-PKG |
+| `tests/relocate.sh` | test | an installed tree in any prefix, with an empty environment | R-SYNOS-12, R-SYNOS-13 |
 
 The class diagram is [`architecture.puml`](architecture.puml).

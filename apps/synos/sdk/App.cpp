@@ -85,11 +85,11 @@ namespace app
 
     int run(App &app, const std::string &appId)
     {
-        const char *sock = std::getenv("ARSTRO_SHELL_SOCKET");
+        const char *sock = std::getenv("SYNOS_SHELL_SOCKET");
         if (!sock || !*sock)
         {
-            std::fprintf(stderr, "%s: this is an Arstro touch app. Start it from the shell (arstro-shell); "
-                                 "ARSTRO_SHELL_SOCKET is not set.\n", appId.c_str());
+            std::fprintf(stderr, "%s: this is a synos app. Start it from the shell (synos-shell); "
+                                 "SYNOS_SHELL_SOCKET is not set.\n", appId.c_str());
             return 2;
         }
         Runtime rt;
@@ -102,7 +102,7 @@ namespace app
         }
         wire::Hello hello{};
         hello.version = wire::kVersion;
-        hello.task = std::getenv("ARSTRO_TASK") ? std::atoi(std::getenv("ARSTRO_TASK")) : 0;
+        hello.task = std::getenv("SYNOS_TASK") ? std::atoi(std::getenv("SYNOS_TASK")) : 0;
         std::snprintf(hello.appId, sizeof hello.appId, "%s", appId.c_str());
         rt.channel.send(wire::Msg::Hello, hello);
 

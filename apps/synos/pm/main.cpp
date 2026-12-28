@@ -1,14 +1,15 @@
 /*
- *  arstro-pm — the package manager of the touch stack (R-PKG-1..6).
+ *  synos-pm — the package manager of the touch stack (R-PKG-1..6).
  *
- *    arstro-pm pack <bundle-dir> [-o <file.arstro>]   make a package from a bundle directory
- *    arstro-pm install <file.arstro | bundle-dir>     install or replace an app
- *    arstro-pm remove <app-id>                        remove an app
- *    arstro-pm list                                   what is installed
- *    arstro-pm info <file.arstro | bundle-dir>        read a manifest without installing
- *    (every command takes --root <dir>; default: the per-user app directory)
+ *    synos-pm pack <bundle-dir> [-o <file.synos>]   make a package from a bundle directory
+ *    synos-pm install <file.synos | bundle-dir>     install or replace an app
+ *    synos-pm remove <app-id>                        remove an app
+ *    synos-pm list                                   what is installed
+ *    synos-pm info <file.synos | bundle-dir>        read a manifest without installing
+ *    (every command takes --root <dir>. Without it install and remove use the per-user app
+ *    directory, and list shows the system apps as well.)
  *
- *  A package is a gzip-compressed tar of a bundle directory, manifest.arstro at its top. Nothing
+ *  A package is a gzip-compressed tar of a bundle directory, manifest.synos at its top. Nothing
  *  more: a board must be able to install an app with the tools it already has, and a developer
  *  must be able to look inside one with `tar tzf`.
  *
@@ -17,7 +18,9 @@
  *  sees the old app or the new one, never half of either.
  */
 #include "../core/AppRegistry.h"
+#include "../core/Paths.h"
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <ftw.h>
@@ -32,17 +35,17 @@ using namespace arstro::shell;
 
 static int usage()
 {
-    std::fputs("usage: arstro-pm pack <bundle-dir> [-o <file.arstro>]\n"
-               "       arstro-pm install <file.arstro | bundle-dir> [--root <dir>]\n"
-               "       arstro-pm remove <app-id> [--root <dir>]\n"
-               "       arstro-pm list [--root <dir>]\n"
-               "       arstro-pm info <file.arstro | bundle-dir>\n", stderr);
+    std::fputs("usage: synos-pm pack <bundle-dir> [-o <file.synos>]\n"
+               "       synos-pm install <file.synos | bundle-dir> [--root <dir>]\n"
+               "       synos-pm remove <app-id> [--root <dir>]\n"
+               "       synos-pm list [--root <dir>]\n"
+               "       synos-pm info <file.synos | bundle-dir>\n", stderr);
     return 2;
 }
 
 static int fail(const std::string &why)
 {
-    std::fprintf(stderr, "arstro-pm: %s\n", why.c_str());
+    std::fprintf(stderr, "synos-pm: %s\n", why.c_str());
     return 1;
 }
 
@@ -86,18 +89,18 @@ static void makeDirs(const std::string &path)
 
 static bool readManifest(const std::string &dir, AppInfo &app, std::string &error)
 {
-    std::ifstream f(dir + "/manifest.arstro");
-    if (!f) { error = "no manifest.arstro in " + dir; return false; }
+    std::ifstream f(dir + "/manifest.synos");
+    if (!f) { error = "no manifest.synos in " + dir; return false; }
     std::stringstream ss;
     ss << f.rdbuf();
-    if (!parseManifest(ss.str(), dir, app, error)) { error = "manifest.arstro: " + error; return false; }
+    if (!parseManifest(ss.str(), dir, app, error)) { error = "manifest.synos: " + error; return false; }
     // The program and the icon must be inside the bundle: a manifest may not point an app's
     // launch at an arbitrary file on the device.
     for (const std::string *p : {&app.exec, &app.icon})
     {
         if (p->empty()) continue;
         if (p->compare(0, dir.size() + 1, dir + "/") != 0 || p->find("/../") != std::string::npos)
-        { error = "manifest.arstro: '" + *p + "' is outside the bundle"; return false; }
+        { error = "manifest.synos: '" + *p + "' is outside the bundle"; return false; }
     }
     if (::access(app.exec.c_str(), X_OK) != 0) { error = "the program " + app.exec + " is missing or not executable"; return false; }
     if (!app.icon.empty() && !exists(app.icon)) { error = "the icon " + app.icon + " is missing"; return false; }
@@ -122,23 +125,31 @@ int main(int argc, char **argv)
         else args.push_back(a);
     }
     if (args.empty()) return usage();
+    // Listing looks everywhere the shell does; writing goes to one place, and never to a system
+    // directory unless it was named.
+    std::vector<std::string> listed{root};
     if (root.empty())
     {
-        const std::vector<std::string> roots = defaultAppRoots();
-        if (roots.empty()) return fail("no app directory: set --root");
-        root = roots.front();
+        listed = defaultAppRoots();
+        root = std::getenv("SYNOS_APPS") && !listed.empty() ? listed.front() : userAppRoot();
     }
     const std::string cmd = args[0];
     std::string error;
     AppInfo app;
+    if (root.empty() && cmd != "list" && cmd != "pack") return fail("no app directory: set --root");
 
     if (cmd == "list" && args.size() == 1)
     {
         std::vector<std::string> problems;
-        const std::vector<AppInfo> apps = scanApps({root}, &problems);
+        const std::vector<AppInfo> apps = scanApps(listed, &problems);
         for (const AppInfo &a : apps) printApp(a);
-        for (const std::string &p : problems) std::fprintf(stderr, "arstro-pm: skipped %s\n", p.c_str());
-        if (apps.empty()) std::printf("No apps installed in %s\n", root.c_str());
+        for (const std::string &p : problems) std::fprintf(stderr, "synos-pm: skipped %s\n", p.c_str());
+        if (apps.empty())
+        {
+            std::string where;
+            for (const std::string &r : listed) where += (where.empty() ? "" : ", ") + r;
+            std::printf("No apps installed in %s\n", where.c_str());
+        }
         return 0;
     }
     if (cmd == "remove" && args.size() == 2)
@@ -155,7 +166,7 @@ int main(int argc, char **argv)
         const std::string dir = args[1];
         if (!isDir(dir)) return fail(dir + " is not a directory");
         if (!readManifest(dir, app, error)) return fail(error);
-        if (out.empty()) out = app.id + "-" + (app.version.empty() ? "0" : app.version) + ".arstro";
+        if (out.empty()) out = app.id + "-" + (app.version.empty() ? "0" : app.version) + ".synos";
         if (!run({"tar", "-czf", out, "-C", dir, "."})) return fail("tar could not write " + out);
         std::printf("Packed %s %s -> %s\n", app.id.c_str(), app.version.c_str(), out.c_str());
         return 0;
@@ -177,7 +188,7 @@ int main(int argc, char **argv)
         ::mkdir(stage.c_str(), 0755);
         const bool unpacked = isDir(src) ? run({"cp", "-a", src + "/.", stage})
                                          : run({"tar", "-xzf", src, "-C", stage, "--no-same-owner"});
-        if (!unpacked) { removeTree(stage); return fail("could not read " + src + " — is it an .arstro package?"); }
+        if (!unpacked) { removeTree(stage); return fail("could not read " + src + " — is it a .synos package?"); }
         if (!readManifest(stage, app, error)) { removeTree(stage); return fail(error); }
         if (cmd == "info") { printApp(app); removeTree(stage); return 0; }
         const std::string dest = root + "/" + app.id, old = dest + ".old-" + std::to_string(getpid());

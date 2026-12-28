@@ -1,5 +1,5 @@
 @startuml
-' arstro-shell — every public type has a box (arstro.rule §3.1).
+' synos, the shell unit — every public type has a box (arstro.rule §3.1).
 skinparam shadowing false
 package core {
   class Model { apps; tasks; nav; focusedTask; shadeOpen; gesture; settings; notifications; lastError }
@@ -16,6 +16,8 @@ package core {
   class TouchSample
   class ShellService { dispatch(Command); run(line); model(); dump(); lastTouch() }
   class AppRegistry <<functions>> { parseManifest; scanApps; defaultAppRoots }
+  class Paths <<functions>> { programDir; installedAppRoot; userAppRoot; configFile; runtimeDir }
+  AppRegistry ..> Paths
   ShellService *-- Model
   ShellService *-- Navigator
   Model *-- AppInfo

@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — the app protocol (R-APP-1..6).
+ *  synos-shell — the app protocol (R-APP-1..6).
  *
  *  What an app process and the shell say to each other over one local stream socket. An app
  *  never touches the display: it draws into a shared-memory buffer and says "commit"; the shell
@@ -51,7 +51,7 @@ namespace wire
     struct Hello
     {
         uint32_t version;
-        int32_t task;       // from $ARSTRO_TASK
+        int32_t task;       // from $SYNOS_TASK
         char appId[96];
     };
 

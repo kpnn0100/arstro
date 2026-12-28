@@ -1,5 +1,5 @@
 /*
- *  arstro app SDK — what an application is, to the touch stack (R-APP-1..6, R-SDK-1..4).
+ *  synos app SDK — what an application is, to the touch stack (R-APP-1..6, R-SDK-1..4).
  *
  *  An app is an Artboard Segment tree plus five moments in its life. It never opens a window,
  *  never reads an input device and never knows what is drawing it: `arstro::app::run` connects to

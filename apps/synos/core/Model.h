@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — the observable model (R-CORE-1).
+ *  synos-shell — the observable model (R-CORE-1).
  *
  *  Plain data only: no pixels, no toolkit types, no file handles. Every front end (the SDL
  *  host, the CLI, a test) reads this and nothing else, so a behaviour that is not visible here
@@ -20,7 +20,7 @@ namespace shell
     /** An installed application, as its manifest describes it (R-PKG-1). */
     struct AppInfo
     {
-        std::string id;       // reverse-dns, the stable key ("arstro.settings")
+        std::string id;       // reverse-dns, the stable key ("synos.settings")
         std::string name;     // shown under the icon
         std::string version;
         std::string exec;     // absolute path of the executable

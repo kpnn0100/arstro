@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — Channel: one end of the app socket.
+ *  synos-shell — Channel: one end of the app socket.
  *
  *  Framing, partial reads and descriptor passing in one place, used unchanged by the shell and by
  *  the app SDK, so the two cannot disagree about how a message is cut. Non-blocking: `pump()`

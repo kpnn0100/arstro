@@ -1,4 +1,4 @@
-# arstro-shell — progress ledger
+# synos — progress ledger
 
 **The only authority on status.** Read **NEXT** first; update this file in the same commit as the
 work. Legend: `[ ]` not started · `[~]` in progress · `[x]` done and verified · `[!]` done but
@@ -26,7 +26,7 @@ Last updated: 2026-12-28 · the founder accepted the proposal ("implement it …
 ### S — synos, the core system (R-SYNOS-6…10) — IN PROGRESS, started 2026-12-28
 Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Units and conventions*.
 - [x] S0.1 The stack moved to `apps/synos`, per-unit build hook; 5 suites green after the move
-- [ ] S0.2 The synos names: programs, libraries, bundles, `manifest.synos`, `.synos`, tests
+- [x] S0.2 The synos names: programs, libraries, bundles, `manifest.synos`, `.synos`, tests; run-time directories, and an installed tree that works from any prefix (R-SYNOS-11…13) — `synos_shell_relocate` and the five suites
 - [ ] S0.3 `svc/` — the shape every service shares
 - [ ] S1.1 `clock/` + `control/`
 - [ ] S1.2 `audio/`
@@ -41,14 +41,14 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [ ] S3.1 The package: `.deb`, units, session, `install.sh`; installed into a clean root and run
 
 ### T0 — the stack exists, end to end — DONE
-- [x] T0.1 Service: model, 19 commands, 15 events, 10 settings, one text codec, rejection by name — `arstro_shell_core` (138 checks)
+- [x] T0.1 Service: model, 19 commands, 15 events, 10 settings, one text codec, rejection by name — `synos_shell_core` (138 checks)
 - [x] T0.2 System gestures in the service: home / recents / back / shade, claim-after-slop — same suite
-- [x] T0.3 API document generated and drift-tested — `arstro_shell_api_doc`
+- [x] T0.3 API document generated and drift-tested — `synos_shell_api_doc`
 - [x] T0.4 App protocol (socket + shared memory), SDK (`arstro::app::run`), kit (tokens, fonts, icons, touch controls)
-- [x] T0.5 Scene: spring poses, finger-follows-exactly, icon launch/return, recents row, flick to close — `arstro_shell_scene` (632 checks; it found the opacity pop recorded in the decisions log)
+- [x] T0.5 Scene: spring poses, finger-follows-exactly, icon launch/return, recents row, flick to close — `synos_shell_scene` (632 checks; it found the opacity pop recorded in the decisions log)
 - [x] T0.6 Host: SDL3 GPU compositor + Cairo headless compositor, home, status bar, shade, app server, process spawn/reap, control socket, script runner
-- [x] T0.7 Headless host with real app processes — `arstro_shell_live`
-- [x] T0.8 `arstro-pm` pack / install / update / remove / list / info and its refusals — `arstro_shell_pm`
+- [x] T0.7 Headless host with real app processes — `synos_shell_live`
+- [x] T0.8 `synos-pm` pack / install / update / remove / list / info and its refusals — `synos_shell_pm`
 - [x] T0.9 Apps: Clock (the example), Settings
 - [x] T0.10 Looked at: home, shade, recents, launch and go-home mid-transition at 1920×1080, 1280×800, 800×480 and 480×800 (headless PNGs); run full-screen on a second desktop monitor with the GPU renderer and driven by mouse
 - [!] T0.11 Touch hardware — **UNVERIFIED**: no touch panel on the development machine. SDL turns a touch into the mouse events the host handles, but no real finger has driven it.
@@ -56,8 +56,8 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 
 ### T1 — a device boots into it
 - [ ] T1.1 Run on a board under KMSDRM with a touch panel; measure; record the numbers here ← **NEXT**
-- [ ] T1.2 A session: autologin → `arstro-shell` (systemd unit, no display manager); restart on crash
-- [ ] T1.3 Install rules: `arstro-shell`, `arstro-pm`, the system apps into `/opt/arstro/apps`
+- [ ] T1.2 A session: autologin → `synos-shell` (systemd unit, no display manager); restart on crash
+- [x] T1.3 Install rules: the programs, and the system apps into `<prefix>/lib/synos/apps` — done as S0.2
 - [ ] T1.4 Present only when something changed (R-PERF-4)
 - [ ] T1.5 Rotation and portrait panels that report landscape
 
@@ -89,6 +89,12 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [ ] AB-10 One pointer only: `RawPointer` has no pointer id.
 
 ## Decisions log (newest first)
+
+- **2026-12-28 — the synos names (S0.2).** Entries below this one keep the names of their day:
+  arstro-shell is `synos-shell`, arstro-shell-cc is `synos-cc`, arstro-pm is `synos-pm`, and
+  `apps/launcher/shell` is `apps/synos`. The two apps' programs are `synos-app-clock` and
+  `synos-app-settings`, not `synos-clock`: that name is the tempo service's. Old settings
+  (`~/.config/arstro/shell.conf`) and old bundles are not read or migrated: nothing was shipped.
 
 - **2026-12-28 — the Camera proposal corrected to MagicYUV.** The founder's controller checkout on
   disk was stale; its remote makes MagicYUV the default lossless copy (74 fps encode / 200 fps decode

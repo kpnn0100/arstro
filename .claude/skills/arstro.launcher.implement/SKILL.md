@@ -1,6 +1,6 @@
 ---
 name: arstro.launcher.implement
-description: Use to implement or resume ANY work on the Arstro touch stack (apps/synos) — the shell that owns the screen (arstro-shell: service, system gestures, scene and compositor, home, status bar, shade, recents), the app protocol and SDK, the shared touch kit, arstro-pm and packages, and the stack's apps (Settings, Clock). Resume-driven from its committed ledger; verifies headlessly with real app processes and by looking at frames. Invoke for "continue the launcher", "add a gesture", "add a shell command", "the shade/recents/home does X", "write a touch app", "/arstro.launcher.implement". Replaces the withdrawn GNOME/Plasma Android theme.
+description: Use to implement or resume ANY work on synos, the Arstro touch stack (apps/synos) — the shell that owns the screen (synos-shell: service, system gestures, scene and compositor, home, status bar, shade, recents), the app protocol and SDK, the shared touch kit, synos-pm and packages, and the stack's apps (Settings, Clock). Resume-driven from its committed ledger; verifies headlessly with real app processes and by looking at frames. Invoke for "continue the launcher", "add a gesture", "add a shell command", "the shade/recents/home does X", "write a touch app", "/arstro.launcher.implement". Replaces the withdrawn GNOME/Plasma Android theme.
 ---
 # arstro.launcher.implement
 
@@ -9,9 +9,9 @@ description: Use to implement or resume ANY work on the Arstro touch stack (apps
 > satisfy — except on the architecture, requirement and agent-drivability laws, where
 > `arstro.rule` wins.
 
-The workflow for **the Arstro touch stack** — `apps/synos/`: a shell that owns the screen
-(`arstro-shell`, SDL3), the SDK apps are written against (`arstro_app`), the shared touch kit
-(`arstro_kit`), the package tool (`arstro-pm`) and the apps (`apps/`).
+The workflow for **synos, the Arstro touch stack** — `apps/synos/`: a shell that owns the screen
+(`synos-shell`, SDL3), the SDK apps are written against (`synos_app`), the shared touch kit
+(`synos_kit`), the package tool (`synos-pm`) and the apps (`apps/`).
 
 **(REPLACED 2026-11-27.** This skill used to drive the Android theme for GNOME/Plasma
 (`apps/launcher/android-shell`, plan `apps/launcher/docs/android-theme-plan.md`, milestones M0–M9).
@@ -48,8 +48,8 @@ the API document. **Add a setting:** one row in `settingSpecs()`. **Add an event
 ## Verify — in this order, lowest level that proves it
 
 ```sh
-cmake --build build --target arstro-shell arstro-shell-cc arstro-pm -j
-ctest --test-dir build -R arstro_shell --output-on-failure
+cmake --build build --target synos-shell synos-cc synos-pm -j
+ctest --test-dir build -R synos_shell --output-on-failure
 ```
 
 - **The service** — `tests/coreTests.cpp`: text lines in, events and dump out. A new behaviour gets
@@ -58,15 +58,15 @@ ctest --test-dir build -R arstro_shell --output-on-failure
   mid-flight differs from its target; a finger moves it exactly; opacity never steps more than 0.06
   in 8 ms; a leaving card is still moving while it fades). Never settle and then look.
 - **The real host with real apps, no display** — `tests/live.sh`, or by hand:
-  `arstro-shell --headless --size 1920x1080 --script s.script --apps build/apps/synos/bundles`
+  `synos-shell --headless --size 1920x1080 --script s.script --apps build/apps/synos/bundles`
   with `tap`, `swipe`, `wait`, `shot f.png`, `state`, `scene` (coordinates in dp).
 - **Look.** Read the PNGs: every state, **mid-transition and at rest**, at 1920×1080 **and**
   800×480 **and** portrait 480×800. A design change is not done until a frame has been seen.
-- **Live** — on a screen: `arstro-shell --display N --fullscreen --control $XDG_RUNTIME_DIR/arstro-shell.sock`,
-  then `arstro-shell-cc send <sock> …`. The control socket path must be under 108 bytes. The desktop
+- **Live** — on a screen: `synos-shell --display N --fullscreen`
+  (it listens on `$XDG_RUNTIME_DIR/synos/shell.sock`), then `synos-cc send <sock> …`. The control socket path must be under 108 bytes. The desktop
   at `:1` is the founder's; put a window there only when asked.
 - After changing a command, event or setting table:
-  `arstro-shell-cc api > docs/API.md; arstro-shell-cc api --json > docs/api.json`.
+  `synos-cc api > docs/API.md; synos-cc api --json > docs/api.json`.
 
 ## Rules this unit adds
 

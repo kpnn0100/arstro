@@ -1,5 +1,5 @@
 /*
- *  arstro kit — the touch controls the shell and every app share (R-UI-2, R-UI-3).
+ *  synos kit — the touch controls the shell and every app share (R-UI-2, R-UI-3).
  *
  *  One file, a handful of small self-drawn Segments: a press surface, a quick-settings tile, a
  *  thick slider, a list row, a scroller, a title bar. They are sized for a finger (nothing

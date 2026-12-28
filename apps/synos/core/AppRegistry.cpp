@@ -1,4 +1,5 @@
 #include "AppRegistry.h"
+#include "Paths.h"
 #include <cstdlib>
 #include <dirent.h>
 #include <fstream>
@@ -58,7 +59,7 @@ namespace shell
     std::vector<std::string> defaultAppRoots()
     {
         std::vector<std::string> roots;
-        if (const char *env = std::getenv("ARSTRO_APPS"))
+        if (const char *env = std::getenv("SYNOS_APPS"))
         {
             std::istringstream in(env);
             std::string part;
@@ -66,8 +67,8 @@ namespace shell
                 if (!part.empty()) roots.push_back(part);
             return roots;
         }
-        if (const char *home = std::getenv("HOME")) roots.push_back(std::string(home) + "/.local/share/arstro/apps");
-        roots.push_back("/opt/arstro/apps");
+        for (const std::string &root : {userAppRoot(), installedAppRoot(), std::string("/opt/synos/apps")})
+            if (!root.empty()) roots.push_back(root);
         return roots;
     }
 
@@ -83,7 +84,7 @@ namespace shell
                 const std::string name = e->d_name;
                 if (name == "." || name == "..") continue;
                 const std::string dir = root + "/" + name;
-                std::ifstream f(dir + "/manifest.arstro");
+                std::ifstream f(dir + "/manifest.synos");
                 if (!f) continue;
                 std::stringstream ss;
                 ss << f.rdbuf();

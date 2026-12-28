@@ -1,5 +1,5 @@
 {
-  "app": "arstro-shell",
+  "app": "synos-shell",
   "commands": [
     {"name": "app launch", "args": "<app-id>", "help": "Bring the app to the front, starting it if it is not running."},
     {"name": "app close", "args": "<task>", "help": "End a task and remove it from recents."},
@@ -48,7 +48,7 @@
     {"key": "clock24", "type": "bool", "default": "true", "help": "24-hour clock."},
     {"key": "scale", "type": "number", "default": "1", "min": 0.75, "max": 2, "help": "Size of everything on screen, on top of the display's own density."},
     {"key": "accent", "type": "color", "default": "#4F7EF7", "help": "The one accent colour, #RRGGBB."},
-    {"key": "device-name", "type": "text", "default": "Arstro", "help": "The name of this device."}
+    {"key": "device-name", "type": "text", "default": "synos", "help": "The name of this device."}
   ],
   "gestures": {"unit": "dp", "bottomZone": 24, "sideZone": 20, "topZone": 32, "shadeCloseZone": 72, "slop": 10, "backCommit": 56, "minTravel": 28, "flingSpeed": 700, "recentsFraction": 0.12, "homeFraction": 0.45},
   "dump": ["screen", "nav", "shade", "app", "task", "notification", "setting", "error"],

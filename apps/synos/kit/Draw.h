@@ -1,5 +1,5 @@
 /*
- *  arstro kit — the small drawing vocabulary every touch view shares.
+ *  synos kit — the small drawing vocabulary every touch view shares.
  *
  *  Header-only helpers over the render HAL: a rounded rectangle, measured and aligned text, and an
  *  icon from the generated tables. They exist so a view states WHAT it draws (a tile, a centred

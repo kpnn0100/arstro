@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-arstro kit icon codegen.
+synos kit icon codegen.
 
 Turns each SVG in a source dir into a static C++ IconPath table (kit/IconTypes.h),
 flattening every segment to Move/Line/Cubic/Close ops — arcs and quadratics become cubics,
@@ -294,5 +294,5 @@ if __name__ == '__main__':
         sys.stderr.write('usage: icons-svg-to-header.py <src-dir> <out-header>\n')
         sys.exit(2)
     generated = emit(sys.argv[1], sys.argv[2])
-    sys.stderr.write('arstro kit: generated %d icons -> %s\n' %
+    sys.stderr.write('synos kit: generated %d icons -> %s\n' %
                      (len(generated), sys.argv[2]))

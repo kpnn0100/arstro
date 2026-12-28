@@ -1,5 +1,5 @@
 /*
- *  arstro-shell — the shell's own surfaces: home, the status bar, the shade (R-HOME, R-BAR, R-SHADE).
+ *  synos-shell — the shell's own surfaces: home, the status bar, the shade (R-HOME, R-BAR, R-SHADE).
  *
  *  Each is an Artboard tree drawn into its own layer; the compositor moves the layers. A view
  *  reads the model and dispatches text commands — it never changes the model and never decides

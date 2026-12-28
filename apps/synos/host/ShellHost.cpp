@@ -1,4 +1,5 @@
 #include "ShellHost.h"
+#include "../core/Paths.h"
 #include "../kit/Fonts.h"
 #include <algorithm>
 #include <cerrno>
@@ -126,15 +127,21 @@ namespace shell
         mSocketPath = mOptions.socketPath;
         if (mSocketPath.empty())
         {
-            const char *rt = std::getenv("XDG_RUNTIME_DIR");
-            mSocketPath = std::string(rt && *rt ? rt : "/tmp") + "/arstro-shell-" + std::to_string(getpid()) + ".sock";
+            const std::string dir = runtimeDir();
+            if (dir.empty()) SDL_Log("synos-shell: no private runtime directory (set SYNOS_RUNTIME_DIR)");
+            else mSocketPath = dir + "/shell-apps-" + std::to_string(getpid()) + ".sock";
         }
-        mListen = wire::listenOn(mSocketPath);
-        if (mListen < 0) SDL_Log("arstro-shell: cannot listen on %s — apps will not be able to attach", mSocketPath.c_str());
+        mListen = mSocketPath.empty() ? -1 : wire::listenOn(mSocketPath);
+        if (mListen < 0) SDL_Log("synos-shell: cannot listen on %s — apps will not be able to attach", mSocketPath.c_str());
         if (!mOptions.controlPath.empty())
         {
-            mControlListen = wire::listenOn(mOptions.controlPath);
-            if (mControlListen < 0) SDL_Log("arstro-shell: cannot open the control socket %s", mOptions.controlPath.c_str());
+            // Listening replaces whatever is at the path, so look first: a socket that answers
+            // belongs to a shell that is running, and stays its own.
+            const int other = wire::connectTo(mOptions.controlPath);
+            if (other >= 0) ::close(other);
+            else mControlListen = wire::listenOn(mOptions.controlPath);
+            if (other >= 0) SDL_Log("synos-shell: another shell answers on %s — this one has no control socket", mOptions.controlPath.c_str());
+            else if (mControlListen < 0) SDL_Log("synos-shell: cannot open the control socket %s", mOptions.controlPath.c_str());
         }
     }
 
@@ -323,9 +330,12 @@ namespace shell
         const pid_t pid = ::fork();
         if (pid == 0)
         {
-            ::setenv("ARSTRO_SHELL_SOCKET", mSocketPath.c_str(), 1);
-            ::setenv("ARSTRO_TASK", std::to_string(task).c_str(), 1);
-            ::setenv("ARSTRO_APP_ID", app.id.c_str(), 1);
+            ::setenv("SYNOS_SHELL_SOCKET", mSocketPath.c_str(), 1);
+            ::setenv("SYNOS_TASK", std::to_string(task).c_str(), 1);
+            ::setenv("SYNOS_APP_ID", app.id.c_str(), 1);
+            // The programs that ship with the stack are beside this one, whatever the prefix.
+            const char *path = std::getenv("PATH");
+            ::setenv("PATH", (programDir() + ":" + (path && *path ? path : "/usr/local/bin:/usr/bin:/bin")).c_str(), 1);
             if (::chdir(app.dir.c_str()) != 0) { /* run where we are */ }
             ::execl(app.exec.c_str(), app.exec.c_str(), (char *)nullptr);
             ::_exit(127);
