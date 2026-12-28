@@ -11,6 +11,7 @@ namespace shell
     ShellService::ShellService()
     {
         for (const SettingSpec &s : settingSpecs()) mModel.settings[s.key] = s.def;
+        mModel.keyboard = mKeyboard.model();
     }
 
     void ShellService::emit(const std::string &name, Fields fields)
@@ -73,6 +74,7 @@ namespace shell
         if (!same)
         {
             changed();
+            if (mModel.field.task && !(nav == NavState::App && mModel.field.task == focused)) dropField(true);
             dropDialogsNotInFront();
             emit("nav.changed", {{"state", navName(nav)}, {"task", std::to_string(focused)}});
         }
@@ -143,6 +145,11 @@ namespace shell
         if (mModel.locked == on) return;
         if (on) setShade(false);
         mModel.locked = on;
+        // An app behind the lock is paused, so its field lets go; a dialog's is only covered.
+        if (on && mModel.field.task) dropField(true);
+        else if (on) mKeyboard.hide();
+        else if (mModel.field.dialog) showKeyboard();
+        keysChanged();
         changed();
         syncTaskStates();
         emit("lock.changed", {{"locked", on ? "true" : "false"}});
@@ -220,7 +227,8 @@ namespace shell
 
     bool ShellService::needsTick() const
     {
-        return mModel.toast.id || (!mModel.toastQueue.empty() && !mModel.locked) || mNavigator.gesture().kind == GestureKind::Leave;
+        return mModel.toast.id || (!mModel.toastQueue.empty() && !mModel.locked) || mNavigator.gesture().kind == GestureKind::Leave ||
+               mKeyboard.needsTick();
     }
 
     // ── dialogs ──────────────────────────────────────────────────────────────────────────────
@@ -237,7 +245,7 @@ namespace shell
     bool ShellService::askDialog(const Command &c)
     {
         Dialog d;
-        std::string error;
+        std::string error, value, only;
         for (const auto &f : c.fields)
         {
             const std::string v = plain(f.second);
@@ -249,14 +257,28 @@ namespace shell
             else if (f.first == "option") d.options.push_back(v);
             else if (f.first == "style")
             {
-                if (v != "primary" && v != "danger") return reject("style must be primary or danger, got '" + v + "'");
+                if (v != "primary" && v != "danger" && v != "text") return reject("style must be primary, danger or text, got '" + v + "'");
                 d.danger = v == "danger";
+                d.asksText = v == "text";
+            }
+            else if (f.first == "kind") { only = f.first; if (!text::kindFrom(v, d.edit.kind)) return reject("kind must be plain, password, number, email or url, got '" + v + "'"); }
+            else if (f.first == "enter") { only = f.first; if (!text::enterFrom(v, d.enter)) return reject("enter must be done, next, search or go, got '" + v + "'"); }
+            else if (f.first == "value") { only = f.first; value = f.second; }
+            else if (f.first == "placeholder") { only = f.first; d.placeholder = v; }
+            else if (f.first == "max")
+            {
+                only = f.first;
+                d.edit.maxLength = std::atoi(v.c_str());
+                if (d.edit.maxLength <= 0) return reject("max must be a number above 0, got '" + v + "'");
             }
             else if (f.first == "task") { if (!frontTask(v, d.task, error)) return reject(error); }
             else return reject("unknown dialog field '" + f.first + "'");
         }
         if (d.title.empty()) return reject("a dialog needs a title");
         if (d.ok.empty() || d.cancel.empty()) return reject("a dialog button needs a label");
+        if (!d.asksText && !only.empty()) return reject(only + " belongs to style=text");
+        if (d.asksText && !d.options.empty()) return reject("a dialog asks for a text or for a choice, not both");
+        d.edit.set(value);
         if (d.options.size() == 1 || d.options.size() > 6) return reject("a choice has 2 to 6 options");
         for (const Dialog &o : mModel.dialogs)
             if (d.task && o.task == d.task) return reject("task " + str(d.task) + " is already asking");
@@ -265,6 +287,7 @@ namespace shell
         mModel.dialogs.push_back(d);
         changed();
         emit("dialog.opened", {{"id", str(d.id)}, {"task", str(d.task)}, {"name", d.name}, {"title", d.title}});
+        syncDialogField();
         return true;
     }
 
@@ -273,7 +296,16 @@ namespace shell
         const Dialog d = mModel.dialogs[index];
         mModel.dialogs.erase(mModel.dialogs.begin() + (long)index);
         changed();
-        emit("dialog.closed", {{"id", str(d.id)}, {"task", str(d.task)}, {"name", d.name}, {"answer", answer}});
+        Fields f = {{"id", str(d.id)}, {"task", str(d.task)}, {"name", d.name}, {"answer", answer}};
+        if (d.asksText && answer == "ok")
+        {
+            mAnswerText = d.edit.text;
+            f.push_back({"length", str(d.edit.length())});
+            if (d.edit.kind != text::Kind::Password) f.push_back({"text", d.edit.text});
+        }
+        emit("dialog.closed", f);
+        mAnswerText.clear();
+        syncDialogField();
     }
 
     void ShellService::dropDialogsNotInFront()
@@ -282,6 +314,192 @@ namespace shell
         {
             const int t = mModel.dialogs[i].task;
             if (t && !(mModel.nav == NavState::App && mModel.focusedTask == t)) closeDialog(i, "cancel");
+        }
+    }
+
+    // ── the text field and the keyboard (R-TEXT, R-KEYB) ─────────────────────────────────────
+
+    void ShellService::keysChanged()
+    {
+        mModel.keyboard = mKeyboard.model();
+        changed();
+    }
+
+    void ShellService::showKeyboard()
+    {
+        if (!mModel.field.focused() || mModel.locked || mKeysAway || mModel.keyboard.hardware) return;
+        mKeyboard.show();
+        keysChanged();
+    }
+
+    void ShellService::dropField(bool tell)
+    {
+        if (!mModel.field.focused()) return;
+        const FieldModel f = mModel.field;
+        mModel.field = FieldModel{};
+        mKeyboard.hide();
+        keysChanged();
+        if (tell && f.task && mTextSink) mTextSink(f.task, "blur", "");
+        emit("text.blur", {{"task", str(f.task)}, {"dialog", str(f.dialog)}});
+    }
+
+    void ShellService::syncDialogField()
+    {
+        const Dialog *d = mModel.dialogs.empty() ? nullptr : &mModel.dialogs.front();
+        const int want = d && d->asksText ? d->id : 0;
+        if (!d && !mModel.field.dialog) return;            // no dialog: the focus is an app's, or nobody's
+        if (want && mModel.field.dialog == want) return;
+        // From one field to the next the keyboard stays where it is.
+        if (!want) { dropField(true); return; }
+        if (mModel.field.task && mTextSink) mTextSink(mModel.field.task, "blur", "");
+        FieldModel f;
+        f.dialog = want;
+        f.kind = d->edit.kind;
+        f.enter = d->enter;
+        f.length = d->edit.length();
+        if (f.kind != text::Kind::Password) f.value = d->edit.text;
+        mModel.field = f;
+        mKeysAway = false;
+        mKeyboard.setField(f.kind, f.enter);
+        keysChanged();
+        emit("text.focus", {{"task", "0"}, {"dialog", str(want)}, {"kind", text::kindName(f.kind)}, {"enter", text::enterName(f.enter)}});
+        showKeyboard();
+    }
+
+    /** x, y, w, h, length and text of a field, as `text focus` and `text report` have them. */
+    static bool fieldPart(FieldModel &f, const Fields::value_type &v, std::string &error)
+    {
+        double *const place = v.first == "x" ? &f.x : v.first == "y" ? &f.y : v.first == "w" ? &f.w : v.first == "h" ? &f.h : nullptr;
+        if (place || v.first == "length")
+        {
+            char *end = nullptr;
+            const double n = std::strtod(v.second.c_str(), &end);
+            if (v.second.empty() || *end || !std::isfinite(n)) { error = "the field's " + v.first + " must be a number"; return false; }
+            if (place) *place = n;
+            else f.length = (int)std::clamp(n, 0.0, 1e9);
+            return true;
+        }
+        if (v.first == "text") { f.value = text::clean(v.second); return true; }
+        error = "unknown text field key '" + v.first + "'";
+        return false;
+    }
+
+    bool ShellService::focusField(const Command &c)
+    {
+        FieldModel f;
+        std::string error;
+        for (const auto &v : c.fields)
+        {
+            if (v.first == "task") { if (!frontTask(v.second, f.task, error)) return reject(error); }
+            else if (v.first == "kind") { if (!text::kindFrom(v.second, f.kind)) return reject("kind must be plain, password, number, email or url, got '" + v.second + "'"); }
+            else if (v.first == "enter") { if (!text::enterFrom(v.second, f.enter)) return reject("enter must be done, next, search or go, got '" + v.second + "'"); }
+            else if (!fieldPart(f, v, error)) return reject(error);
+        }
+        if (!f.task) return reject("text focus needs a task");
+        if (!mModel.dialogs.empty()) return reject("a dialog is open");
+        if (mModel.locked) return reject("the screen is locked");
+        if (f.kind == text::Kind::Password) f.value.clear();
+        const bool same = mModel.field.task == f.task && mModel.field.kind == f.kind && mModel.field.enter == f.enter && mModel.field.x == f.x &&
+                          mModel.field.y == f.y && mModel.keyboard.up();
+        mModel.field = f;
+        mKeysAway = false;
+        // Tapping about in one field must not throw its shift or its symbols away.
+        if (!same) mKeyboard.setField(f.kind, f.enter);
+        keysChanged();
+        emit("text.focus", {{"task", str(f.task)}, {"dialog", "0"}, {"kind", text::kindName(f.kind)}, {"enter", text::enterName(f.enter)}});
+        showKeyboard();
+        return true;
+    }
+
+    bool ShellService::reportField(const Command &c)
+    {
+        FieldModel f = mModel.field;
+        std::string error;
+        int task = 0;
+        bool holds = false;
+        for (const auto &v : c.fields)
+        {
+            if (v.first == "task") { task = std::atoi(v.second.c_str()); continue; }
+            if (v.first == "text" && f.kind == text::Kind::Password) return reject("a password's text is not for the shell");
+            holds = holds || v.first == "length" || v.first == "text";
+            if (!fieldPart(f, v, error)) return reject(error);
+        }
+        if (!mModel.field.focused() || task != mModel.field.task) return reject("task " + str(task) + " has no text field with the focus");
+        // A dialog's text is the service's own; only its place comes from the host.
+        if (holds && f.dialog) return reject("the text of a dialog is typed, not reported");
+        const bool other = f.length != mModel.field.length || f.value != mModel.field.value;
+        mModel.field = f;
+        changed();
+        if (holds && other) fieldChanged();
+        return true;
+    }
+
+    void ShellService::fieldChanged()
+    {
+        const FieldModel &f = mModel.field;
+        Fields out = {{"task", str(f.task)}, {"dialog", str(f.dialog)}, {"length", str(f.length)}};
+        if (f.kind != text::Kind::Password) out.push_back({"text", f.value});
+        emit("text.changed", out);
+    }
+
+    bool ShellService::insertText(const std::string &given)
+    {
+        const std::string s = text::clean(given);
+        if (s.empty()) return true;
+        if (mModel.field.task) { if (mTextSink) mTextSink(mModel.field.task, "insert", s); return true; }
+        if (!mModel.field.dialog) return false;
+        text::TextEdit &e = mModel.dialogs.front().edit;
+        if (!e.insert(s)) return false;
+        mModel.field.length = e.length();
+        if (e.kind != text::Kind::Password) mModel.field.value = e.text;
+        changed();
+        fieldChanged();
+        return true;
+    }
+
+    bool ShellService::editKey(const std::string &name)
+    {
+        bool known = name == "enter" || name == "tab";
+        text::TextEdit probe;
+        if (!known) probe.key(name, known);
+        if (!known) return false;
+        if (mModel.field.task) { if (mTextSink) mTextSink(mModel.field.task, "key", name); return true; }
+        if (!mModel.field.dialog || name == "tab") return true;
+        if (name == "enter") { closeDialog(0, "ok"); return true; }
+        text::TextEdit &e = mModel.dialogs.front().edit;
+        const bool other = e.key(name, known);
+        mModel.field.length = e.length();
+        if (e.kind != text::Kind::Password) mModel.field.value = e.text;
+        changed();
+        if (other) fieldChanged();
+        return true;
+    }
+
+    void ShellService::apply(const std::vector<KeyAct> &acts)
+    {
+        keysChanged();
+        for (const KeyAct &a : acts)
+        {
+            // Enter may close the field; what came after it was meant for that field too.
+            if (!mModel.field.focused()) return;
+            switch (a.role)
+            {
+            case KeyRole::Char:
+            case KeyRole::Space: insertText(a.text); break;
+            case KeyRole::Backspace: editKey("backspace"); break;
+            case KeyRole::Enter: editKey("enter"); break;
+            case KeyRole::Hide: mKeysAway = true; mKeyboard.hide(); keysChanged(); break;
+            case KeyRole::Layout:
+            {
+                const std::vector<KeyLayout> &all = keyLayouts();
+                size_t i = 0;
+                while (i < all.size() && std::string(mKeyboard.layout()) != all[i].id) ++i;
+                std::string error;
+                applySetting("keyboard-layout", all[(i + 1) % all.size()].id, error);
+                break;
+            }
+            default: break;
+            }
         }
     }
 
@@ -417,6 +635,7 @@ namespace shell
         s.live = mModel.live;
         s.locked = mModel.locked;
         s.modal = !mModel.dialogs.empty();
+        s.held = mModel.keyboard.popup.open;
         s.shadeExtent = mModel.shadeExtent;
         s.w = mModel.screenW;
         s.h = mModel.screenH;
@@ -426,6 +645,7 @@ namespace shell
     void ShellService::back()
     {
         if (mModel.locked) return;
+        if (mModel.keyboard.up() && !mModel.shadeOpen) { apply({{KeyRole::Hide, ""}}); return; }
         if (!mModel.dialogs.empty()) { closeDialog(0, "cancel"); return; }
         if (mModel.shadeOpen) { setShade(false); return; }
         if (mModel.nav == NavState::Recents)
@@ -478,10 +698,17 @@ namespace shell
                 for (size_t i = 1; ok && i < v.size(); ++i) ok = std::isxdigit((unsigned char)v[i]) != 0;
                 if (!ok) { error = key + " must be #RRGGBB, got '" + value + "'"; return false; }
             }
+            else if (type == "choice" && (v.empty() || v.find('|') != std::string::npos ||
+                                          ("|" + std::string(s.choices) + "|").find("|" + v + "|") == std::string::npos))
+            {
+                error = key + " must be one of " + s.choices + ", got '" + value + "'";
+                return false;
+            }
             if (mModel.settings[key] != v)
             {
                 mModel.settings[key] = v;
                 changed();
+                if (key == "keyboard-layout") { mKeyboard.setLayout(v); keysChanged(); }
                 emit("setting.changed", {{"key", key}, {"value", v}});
             }
             return true;
@@ -520,7 +747,11 @@ namespace shell
     void ShellService::afterTouch(GestureKind before)
     {
         if (mLastTouch.claimedNow)
+        {
             emit("gesture.begin", {{"kind", gestureName(mNavigator.gesture().kind)}});
+            // The app is about to shrink or go; a keyboard left standing over that would belong to nothing.
+            if (mNavigator.gesture().kind == GestureKind::Home && mModel.keyboard.up()) apply({{KeyRole::Hide, ""}});
+        }
         if (mLastTouch.ended)
         {
             // Clear the live gesture BEFORE applying its result, so the nav.changed a view
@@ -549,7 +780,9 @@ namespace shell
             const bool mark = c.kind == CommandKind::AgentAttach || c.kind == CommandKind::AgentDetach;
             if (mModel.live && !mark) return refuseAgent(name(), "live");
             if (c.kind == CommandKind::DialogAnswer) return refuseAgent(name(), "screen");
-            if (c.kind == CommandKind::Touch && !mModel.dialogs.empty()) return refuseAgent(name(), "screen");
+            const bool types = c.kind == CommandKind::KeyboardKey || c.kind == CommandKind::KeyboardType || c.kind == CommandKind::HardwareKey ||
+                               c.kind == CommandKind::HardwareType || c.kind == CommandKind::TextSelect || c.kind == CommandKind::TextReport;
+            if ((types || c.kind == CommandKind::Touch) && !mModel.dialogs.empty()) return refuseAgent(name(), "screen");
         }
         // A touch sample, the time and a service's report are not user-level commands; they must not
         // clear the error a previous command left for whoever comes to read it.
@@ -695,6 +928,13 @@ namespace shell
         case CommandKind::ServiceReport: return serviceReport(c);
         case CommandKind::Tick:
         {
+            mNowMs = c.timeMs;
+            const KeyboardPhase phase = mModel.keyboard.phase;
+            std::vector<KeyAct> acts;
+            if (mKeyboard.needsTick() && mKeyboard.tick(c.timeMs, acts)) apply(acts);
+            if (mModel.keyboard.phase != phase && mModel.keyboard.phase == KeyboardPhase::Shown)
+                emit("keyboard.shown", {{"layer", layerName(mModel.keyboard.layer)}, {"height", str((int)mModel.keyboard.height)}});
+            if (mModel.keyboard.phase != phase && mModel.keyboard.phase == KeyboardPhase::Hidden) emit("keyboard.hidden");
             const GestureKind before = mNavigator.gesture().kind;
             if (before == GestureKind::Leave)
             {
@@ -723,7 +963,13 @@ namespace shell
             bool ok = true;
             for (const auto &f : c.fields) ok = ok && applySetting(f.first, f.second, error);
             mSinks.swap(held);
-            if (!ok) { mModel.settings = before; return reject(error); }
+            if (!ok)
+            {
+                mModel.settings = before;
+                mKeyboard.setLayout(before.at("keyboard-layout"));
+                keysChanged();
+                return reject(error);
+            }
             for (const auto &kv : mModel.settings)
                 if (before.at(kv.first) != kv.second)
                     emit("setting.changed", {{"key", kv.first}, {"value", kv.second}});
@@ -765,9 +1011,29 @@ namespace shell
         case CommandKind::Touch:
         {
             GestureKind before = mNavigator.gesture().kind;
+            mNowMs = c.touch.tMs;
+            const bool down = c.touch.kind == TouchSample::Kind::Down;
+            if (down)
+            {
+                mKeyboard.setHardware(false);
+                // A keyboard on its way out still takes the finger, or a second tap on Done would
+                // press what has just come out from under it.
+                mOnKeys = mModel.keyboard.phase != KeyboardPhase::Hidden && !mModel.locked && !mModel.shadeOpen &&
+                          c.touch.y >= mModel.screenH - mModel.keyboard.height;
+                keysChanged();
+            }
             mLastTouch = mNavigator.feed(c.touch, systemState());
             if (mLastTouch.claimedNow) before = mNavigator.gesture().kind;
             const bool swipe = std::hypot(mModel.gesture.dx, mModel.gesture.dy) > gesture::kSlop;
+            if (mOnKeys)
+            {
+                std::vector<KeyAct> acts;
+                if (mLastTouch.consumed || c.touch.kind == TouchSample::Kind::Cancel) mKeyboard.cancel();
+                else if (down) { if (mModel.keyboard.up()) mKeyboard.down(c.touch.x, c.touch.y, c.touch.tMs, acts); }
+                else if (c.touch.kind == TouchSample::Kind::Move) mKeyboard.move(c.touch.x, c.touch.y, c.touch.tMs);
+                else mKeyboard.up(c.touch.x, c.touch.y, c.touch.tMs, acts);
+                apply(acts);
+            }
             afterTouch(before);
             // The bar was let go too early, or swiped: say what does work.
             if (mLastTouch.ended && before == GestureKind::Leave && mLastTouch.result == GestureResult::Cancelled &&
@@ -779,8 +1045,69 @@ namespace shell
             if (c.w < 200 || c.h < 200) return reject("screen must be at least 200 by 200");
             mModel.screenW = c.w;
             mModel.screenH = c.h;
-            changed();
+            mKeyboard.setScreen(c.w, c.h);
+            keysChanged();
             emit("screen.changed", {{"w", std::to_string((int)c.w)}, {"h", std::to_string((int)c.h)}});
+            return true;
+        case CommandKind::KeyboardShow:
+            if (!mModel.field.focused()) return reject("no text field has the focus");
+            if (mModel.locked) return reject("the screen is locked");
+            mKeysAway = false;
+            mKeyboard.setHardware(false);
+            keysChanged();
+            showKeyboard();
+            return true;
+        case CommandKind::KeyboardHide:
+            mKeysAway = mModel.field.focused();
+            mKeyboard.hide();
+            keysChanged();
+            return true;
+        case CommandKind::KeyboardLayout:
+        {
+            std::string error;
+            return applySetting("keyboard-layout", c.id, error) || reject(error);
+        }
+        case CommandKind::KeyboardKey:
+        case CommandKind::KeyboardType:
+        case CommandKind::HardwareKey:
+        case CommandKind::HardwareType:
+        {
+            if (!mModel.field.focused() || mModel.locked) return reject("no text field has the focus");
+            if (c.kind == CommandKind::HardwareKey || c.kind == CommandKind::HardwareType)
+            {
+                mKeyboard.setHardware(true);
+                mKeyboard.hide();
+                keysChanged();
+                // Named, not typed: a rejection must not repeat what may be a password.
+                if (c.kind == CommandKind::HardwareKey) return editKey(c.id) || reject("no such key '" + c.id + "'");
+                insertText(c.id);
+                return true;
+            }
+            if (c.kind == CommandKind::KeyboardKey)
+            {
+                std::vector<KeyAct> acts;
+                if (mKeyboard.press(c.id, mNowMs, acts)) { apply(acts); return true; }
+                if (c.id != "tab" && editKey(c.id)) return true;
+                return reject(std::string("no such key") + (mModel.field.kind == text::Kind::Password ? "" : " '" + c.id + "'") + " on the " +
+                              layerName(mModel.keyboard.layer) + " layer");
+            }
+            for (size_t i = 0; i < c.id.size() && mModel.field.focused();)
+            {
+                const size_t e = text::stepAfter(c.id, i);
+                if (!insertText(c.id.substr(i, e - i))) return reject("this field does not take that text");
+                i = e;
+            }
+            return true;
+        }
+        case CommandKind::TextFocus: return focusField(c);
+        case CommandKind::TextBlur:
+            if (mModel.field.task == c.number && c.number) dropField(false);
+            return true;
+        case CommandKind::TextReport: return reportField(c);
+        case CommandKind::TextSelect:
+            if (!mModel.field.dialog) return reject("no dialog asks for a text");
+            mModel.dialogs.front().edit.select((size_t)std::max(0.0, c.w), (size_t)std::max(0.0, c.h));
+            changed();
             return true;
         }
         return reject("unhandled command");
@@ -824,9 +1151,22 @@ namespace shell
         {
             o << "dialog id=" << d.id << " task=" << d.task << " name=" << quoteValue(d.name) << " title=" << quoteValue(d.title)
               << " body=" << quoteValue(d.body) << " ok=" << quoteValue(d.ok) << " cancel=" << quoteValue(d.cancel) << " danger=" << yes(d.danger);
+            if (d.asksText) o << " style=text kind=" << text::kindName(d.edit.kind);
             for (const std::string &v : d.options) o << " option=" << quoteValue(v);
             o << "\n";
         }
+        const FieldModel &f = mModel.field;
+        const KeyboardModel &kb = mModel.keyboard;
+        o << "keyboard=" << phaseName(kb.phase) << "\nkeyboard.layer=" << layerName(kb.layer) << "\nkeyboard.shift=" << shiftName(kb.shift)
+          << "\nkeyboard.layout=" << mKeyboard.layout() << "\nkeyboard.hardware=" << yes(kb.hardware) << "\n";
+        o << "text.task=" << f.task << "\ntext.dialog=" << f.dialog << "\ntext.kind=" << (f.focused() ? text::kindName(f.kind) : "none") << "\n";
+        if (f.focused())
+        {
+            o << "text.enter=" << text::enterName(f.enter) << "\ntext.length=" << f.length << "\n";
+            if (f.kind != text::Kind::Password) o << "text.value=" << quoteValue(f.value) << "\n";
+            if (full) o << "text.rect=\"" << f.x << " " << f.y << " " << f.w << " " << f.h << "\"\n";
+        }
+        if (full) o << "keyboard.height=" << kb.height << "\n";
         // Positions depend on when you look, so only the full form has them.
         const auto service = [&](const char *name, const ServiceState &s, const std::string &rest) {
             o << "service name=" << name << " running=" << yes(s.running);
@@ -905,6 +1245,7 @@ namespace shell
             o << "    {\"key\": " << jsonStr(ss[i].key) << ", \"type\": " << jsonStr(ss[i].type)
               << ", \"default\": " << jsonStr(ss[i].def);
             if (std::string(ss[i].type) == "number") o << ", \"min\": " << ss[i].min << ", \"max\": " << ss[i].max;
+            if (ss[i].choices[0]) o << ", \"choices\": " << jsonStr(ss[i].choices);
             o << ", \"help\": " << jsonStr(ss[i].help) << "}" << (i + 1 < ss.size() ? "," : "") << "\n";
         }
         o << "  ],\n  \"gestures\": {\"unit\": \"dp\", \"bottomZone\": " << gesture::kBottomZone
@@ -915,8 +1256,8 @@ namespace shell
           << ", \"homeFraction\": " << gesture::kHomeFraction
           << ", \"leaveHoldMs\": " << gesture::kLeaveHoldMs << ", \"leaveDrift\": " << gesture::kLeaveDrift
           << ", \"unlockCommit\": " << gesture::kUnlockCommit << ", \"shadeHandle\": " << gesture::kShadeHandle << "},\n";
-        o << "  \"dump\": [\"screen\", \"nav\", \"shade\", \"app\", \"task\", \"notification\", \"live\", \"locked\", \"agent\", \"held\", \"toast\", \"dialog\", \"service\", \"setting\", \"error\"],\n";
-        o << "  \"excludedFromDump\": [\"revision\", \"gesture\", \"video.elapsed_s\", \"clock.bar\", \"clock.beat\"]\n}\n";
+        o << "  \"dump\": [\"screen\", \"nav\", \"shade\", \"app\", \"task\", \"notification\", \"live\", \"locked\", \"agent\", \"held\", \"toast\", \"dialog\", \"keyboard\", \"keyboard.layer\", \"keyboard.shift\", \"keyboard.layout\", \"keyboard.hardware\", \"text.task\", \"text.dialog\", \"text.kind\", \"text.enter\", \"text.length\", \"text.value\", \"service\", \"setting\", \"error\"],\n";
+        o << "  \"excludedFromDump\": [\"revision\", \"gesture\", \"video.elapsed_s\", \"clock.bar\", \"clock.beat\", \"text.rect\", \"keyboard.height\"]\n}\n";
         return o.str();
     }
 
@@ -936,7 +1277,8 @@ namespace shell
              "`--origin agent app launch synos.clock`. The mark belongs to the line, not to the connection, so it survives a reconnect. "
              "While `live=true` every line so marked is refused, except the queries above, `agent attach` / `agent detach`, and a `shot` "
              "to a new file inside the runtime directory (so an agent can look, and cannot overwrite anything). "
-             "At any time an agent may not send `dialog answer`, or a scripted finger or `touch` while a dialog is open.\n\n"
+             "At any time an agent may not send `dialog answer`, nor type, touch or use a scripted finger while a dialog is open. "
+             "It may type into an app's field.\n\n"
              "The refusal is one line, and an `agent.refused` event:\n\n"
              "```\nerror: app launch refused reason=live (Live mode is on: an agent may read, not change)\n"
              "error: dialog answer refused reason=screen (only the person at the screen may do this)\n```\n\n"
@@ -949,6 +1291,7 @@ namespace shell
         {
             o << "| `" << s.key << "` | " << s.type << " | `" << s.def << "` | ";
             if (std::string(s.type) == "number") o << s.min << " to " << s.max;
+            for (const char *p = s.choices; *p; ++p) o << (*p == '|' ? std::string(" or ") : std::string(1, *p));
             o << " | " << s.help << " |\n";
         }
         o << "\n## System gestures\n\n| Threshold | Value |\n|---|---|\n"
@@ -966,7 +1309,10 @@ namespace shell
           << "| Height that lifts the lock screen | " << gesture::kUnlockCommit << " of the screen, or a tap |\n"
           << "| Strip at the panel's lower end that pushes it up | " << gesture::kShadeHandle << " dp |\n";
         o << "\n## State dump\n\n`synos-cc run` ends with it and `state` on a running shell's control socket replies with it, one line per fact: `screen`, `nav`, `shade`, `app`, `task`, "
-             "`notification`, `live=`, `locked=`, `agent=`, `held`, `toast`, `dialog`, `service`, `setting`, `error`. The revision counter, a gesture in flight and positions (video `elapsed_s`, clock `bar` and `beat`) are left out, so two dumps "
+             "`notification`, `live=`, `locked=`, `agent=`, `held`, `toast`, `dialog`, `keyboard=hidden|rising|shown|leaving`, `keyboard.layer=`, "
+             "`keyboard.shift=off|once|locked`, `keyboard.layout=`, `keyboard.hardware=`, `text.task=`, `text.dialog=`, `text.kind=` (`none` when no field has the focus), "
+             "`service`, `setting`, `error`. A field with the focus adds `text.enter=`, `text.length=` and `text.value=`; **a password has no `text.value`**. "
+             "The revision counter, a gesture in flight and positions (video `elapsed_s`, clock `bar` and `beat`, `text.rect`, `keyboard.height`) are left out, so two dumps "
              "of the same state are identical.\n";
         return o.str();
     }

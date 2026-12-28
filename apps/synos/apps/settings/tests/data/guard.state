@@ -1,0 +1,66 @@
+lastError=""
+available=true
+reason=""
+live=false
+cpu_percent=""
+temp_c=52.3
+governor=schedutil,ondemand
+rt_granted=true
+rt_reason=""
+mem_used_mb=2000
+mem_total_mb=8000
+disk_free_gb=20.7
+load=1.25
+throttled=false
+throttle_reason=""
+kernel=6.12.0-rt
+kernel_rt=true
+rtprio_limit=89
+memlock_limit=unlimited
+isolated_cores=""
+cores_kept=true
+big_little=true
+idle_held=false
+background_held=false
+speed_reason=""
+recovered=""
+measuring=false
+cores id=0 kind=small audio=false isolated=false capacity=530 mhz=1008
+cores id=1 kind=small audio=false isolated=false capacity=530 mhz=1008
+cores id=2 kind=small audio=false isolated=false capacity=530 mhz=1008
+cores id=3 kind=small audio=false isolated=false capacity=530 mhz=1008
+cores id=4 kind=fast audio=false isolated=false capacity=1024 mhz=2208
+cores id=5 kind=fast audio=false isolated=false capacity=1024 mhz=2208
+cores id=6 kind=fast audio=true isolated=false capacity=1024 mhz=2208
+cores id=7 kind=fast audio=true isolated=false capacity=1024 mhz=2208
+policies id=policy0 cpus=0-3 governor=schedutil governors=conservative,ondemand,userspace,powersave,performance,schedutil energy="" driver=fake writable=true max_mhz=2400 mhz=1200
+policies id=policy4 cpus=4-5 governor=ondemand governors=conservative,ondemand,userspace,powersave,performance,schedutil energy="" driver=fake writable=true max_mhz=2400 mhz=1200
+policies id=policy6 cpus=6-7 governor=schedutil governors=conservative,ondemand,userspace,powersave,performance,schedutil energy="" driver=fake writable=true max_mhz=2400 mhz=1200
+temps name=package-thermal cpu=true c=48.5
+temps name=bigcore0-thermal cpu=true limit_c=85 c=52.3
+temps name=gpu-thermal cpu=false c=61
+threads pid=50 tid=50 program=kernel thread=irq/57-xhci-hcd role=irq scheduling="fifo 50" cores=0-7 wanted="fifo 90" wanted_cores=6-7 as_wanted=false on=3
+threads pid=100 tid=100 program=synos-clock thread=synos-clock role="" scheduling=normal cores=0-7 wanted="" wanted_cores="" as_wanted=true on=3
+threads pid=100 tid=101 program=synos-clock thread=clock role=clock scheduling=normal cores=0-7 wanted="fifo 75" wanted_cores=6 as_wanted=false on=3
+threads pid=200 tid=200 program=synos-shell thread=synos-shell role=compositor scheduling=normal cores=0-7 wanted="fifo 20" wanted_cores=4-5 as_wanted=false on=3
+threads pid=300 tid=300 program=synos-video thread=synos-video role="" scheduling=normal cores=0-7 wanted="" wanted_cores="" as_wanted=true on=3
+threads pid=300 tid=301 program=synos-video thread=video:cam0 role=video scheduling="normal nice 5" cores=0-7 wanted="normal nice -10" wanted_cores=4-5 as_wanted=false on=3
+threads pid=300 tid=302 program=synos-video thread=background:enc role=background scheduling=normal cores=0-7 wanted=idle wanted_cores=0-3 as_wanted=false on=3
+roles role=irq scheduling="fifo 90" cores=6-7 what="Sound card interrupt (USB, I2S)"
+roles role=audio scheduling="fifo 80" cores=6-7 what="Audio graph and every app's audio thread"
+roles role=clock scheduling="fifo 75" cores=6 what=synos-clock
+roles role=midi scheduling="fifo 70" cores=4-5 what="MIDI and control input"
+roles role=compositor scheduling="fifo 20" cores=4-5 what="Shell: touch input and compositor"
+roles role=video scheduling="normal nice -10" cores=4-5 what="Video capture and encode"
+roles role=app scheduling=normal cores=0-5 what="App screens"
+roles role=background scheduling=idle cores=0-3 what="Background: packages, files, network"
+background work=packages who="synos-pm: installs and updates" held=false
+background work="video jobs" who="synos-video: conversions of finished takes" held=false
+background work=indexing who="Files: indexing and thumbnails" held=false
+background work=network who="Settings: Wi-Fi and Bluetooth scans" held=false
+setting sample_ms=1000
+setting stats_ms=2000
+setting live_ms=5000
+setting media_dir=""
+setting audio_cores=auto
+setting speed=system

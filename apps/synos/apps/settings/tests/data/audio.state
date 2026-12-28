@@ -1,0 +1,64 @@
+lastError=""
+backend=fake
+available=true
+reason=""
+notice=""
+read_only=false
+rate_now=48000
+quantum_now=1024
+clock_from=settings
+block_ms=21.33
+latency_ms=22.33
+latency_from=device
+round_trip_ms=43.66
+xruns=0
+xruns_measured=true
+last_xrun=""
+last_xrun_node=""
+load_percent=0
+output=alsa_output.scarlett
+input=alsa_input.scarlett
+measuring=false
+devices id=30 name=alsa_card.scarlett description="Scarlett 2i2" profile=duplex
+devices id=39 name=alsa_card.codec description="Built-in codec" profile=duplex
+profiles device=alsa_card.scarlett name=off description=Off active=false available=true
+profiles device=alsa_card.scarlett name=duplex description="Stereo duplex" active=true available=true
+profiles device=alsa_card.scarlett name=surround description="Surround 5.1" active=false available=false
+profiles device=alsa_card.codec name=off description=Off active=false available=true
+profiles device=alsa_card.codec name=duplex description="Stereo duplex" active=true available=true
+profiles device=alsa_card.codec name=surround description="Surround 5.1" active=false available=false
+nodes id=31 name=alsa_output.scarlett description="Scarlett 2i2 output" kind=sink class=Audio/Sink device=alsa_card.scarlett inputs=2 outputs=0 volume=1 mute=false state=running error=""
+nodes id=36 name=alsa_input.scarlett description="Scarlett 2i2 input" kind=source class=Audio/Source device=alsa_card.scarlett inputs=0 outputs=2 volume=1 mute=false state=running error=""
+nodes id=40 name=alsa_output.codec description="Built-in codec output" kind=sink class=Audio/Sink device=alsa_card.codec inputs=2 outputs=0 volume=1 mute=false state=running error=""
+nodes id=45 name=alsa_input.codec description="Built-in codec input" kind=source class=Audio/Source device=alsa_card.codec inputs=0 outputs=1 volume=1 mute=false state=running error=""
+nodes id=47 name=synth description=synth kind=filter class="" device="" inputs=0 outputs=2 state=running error=""
+nodes id=50 name=fx description=fx kind=filter class="" device="" inputs=2 outputs=2 state=running error=""
+nodes id=55 name=verb description=verb kind=filter class="" device="" inputs=2 outputs=2 state=running error=""
+nodes id=60 name=recorder description=recorder kind=recording class=Stream/Input/Audio device="" inputs=2 outputs=0 volume=1 mute=false state=running error=""
+ports id=32 name=alsa_output.scarlett:playback_FL direction=in channel=FL monitor=false
+ports id=33 name=alsa_output.scarlett:playback_FR direction=in channel=FR monitor=false
+ports id=34 name=alsa_output.scarlett:monitor_FL direction=out channel=FL monitor=true
+ports id=35 name=alsa_output.scarlett:monitor_FR direction=out channel=FR monitor=true
+ports id=37 name=alsa_input.scarlett:capture_FL direction=out channel=FL monitor=false
+ports id=38 name=alsa_input.scarlett:capture_FR direction=out channel=FR monitor=false
+ports id=41 name=alsa_output.codec:playback_FL direction=in channel=FL monitor=false
+ports id=42 name=alsa_output.codec:playback_FR direction=in channel=FR monitor=false
+ports id=43 name=alsa_output.codec:monitor_FL direction=out channel=FL monitor=true
+ports id=44 name=alsa_output.codec:monitor_FR direction=out channel=FR monitor=true
+ports id=46 name=alsa_input.codec:capture_MONO direction=out channel=MONO monitor=false
+ports id=48 name=synth:output_FL direction=out channel=FL monitor=false
+ports id=49 name=synth:output_FR direction=out channel=FR monitor=false
+ports id=51 name=fx:input_FL direction=in channel=FL monitor=false
+ports id=52 name=fx:input_FR direction=in channel=FR monitor=false
+ports id=53 name=fx:output_FL direction=out channel=FL monitor=false
+ports id=54 name=fx:output_FR direction=out channel=FR monitor=false
+ports id=56 name=verb:input_FL direction=in channel=FL monitor=false
+ports id=57 name=verb:input_FR direction=in channel=FR monitor=false
+ports id=58 name=verb:output_FL direction=out channel=FL monitor=false
+ports id=59 name=verb:output_FR direction=out channel=FR monitor=false
+ports id=61 name=recorder:input_FL direction=in channel=FL monitor=false
+ports id=62 name=recorder:input_FR direction=in channel=FR monitor=false
+setting rate=auto
+setting quantum=auto
+setting watch_xruns=true
+setting routes_auto=true

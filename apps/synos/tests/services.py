@@ -78,7 +78,9 @@ def expect(what, ok):
 
 try:
     apps = work + "/apps"
-    shutil.copytree(bundles, apps)
+    # Only these two: with Patchbay or Camera installed a card opens that instead of Settings (R-HOME-5).
+    for name in ("synos.clock", "synos.settings"):
+        shutil.copytree(f"{bundles}/{name}", f"{apps}/{name}")
     os.makedirs(apps + "/test.ask/bin")
     shutil.copy(ask, apps + "/test.ask/bin/ask")
     with open(apps + "/test.ask/manifest.synos", "w") as f:

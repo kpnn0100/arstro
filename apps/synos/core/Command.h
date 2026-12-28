@@ -30,14 +30,18 @@ namespace shell
         AgentAttach, AgentDetach,
         ToastShow, DialogAsk, DialogAnswer,
         CardOpen, Transport,
-        ServiceReport, ShadeExtent, Tick
+        ServiceReport, ShadeExtent, Tick,
+        // R-TEXT, R-KEYB (2026-12-28): the keyboard and the text field that has the focus
+        KeyboardShow, KeyboardHide, KeyboardKey, KeyboardType, KeyboardLayout,
+        HardwareKey, HardwareType,
+        TextFocus, TextBlur, TextReport, TextSelect
     };
 
     /** Who a line comes from. An agent may be refused what a person may do (R-LIVE-6). */
     enum class Origin { User, Agent };
 
     /** How a command's arguments are written; one parser per shape, shared by every command. */
-    enum class ArgShape { None, Id, IdPage, Number, Fields, Touch, Size, OnOff, Answer, Time };
+    enum class ArgShape { None, Id, IdPage, Number, Fields, Touch, Size, OnOff, Answer, Time, Text };
 
     struct CommandSpec
     {
@@ -54,7 +58,7 @@ namespace shell
     {
         CommandKind kind = CommandKind::NavHome;
         Origin origin = Origin::User;
-        std::string id;      // ArgShape::Id, IdPage; the answer of ArgShape::Answer
+        std::string id;      // ArgShape::Id, IdPage; the answer of ArgShape::Answer; the text of Text
         std::string page;    // ArgShape::IdPage, "" when none was given
         int number = 0;      // ArgShape::Number, Answer
         bool on = false;     // ArgShape::OnOff
@@ -102,10 +106,11 @@ namespace shell
     struct SettingSpec
     {
         const char *key;
-        const char *type;   // "bool" | "number" | "color" | "text"
+        const char *type;   // "bool" | "number" | "color" | "text" | "choice"
         const char *def;
         double min, max;    // number only
         const char *help;
+        const char *choices = "";  // choice only: "a|b"
     };
     const std::vector<SettingSpec> &settingSpecs();
 

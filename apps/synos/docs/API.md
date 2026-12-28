@@ -33,13 +33,24 @@ Lengths are dp. One command per line; a value with a space is written `key="two 
 | `agent attach` |  | One more agent is connected. On the control socket it lasts as long as the connection that sent it. |
 | `agent detach` |  | One agent less. |
 | `toast show` | `text=<text> [kind=info|warning|error] [task=<n>]` | A short message at the top. task: the app that asks; it must be in front. |
-| `dialog ask` | `title=<text> [body=<text>] [ok=<label>] [cancel=<label>] [style=primary|danger] [option=<label> ...] [name=<text>] [task=<n>]` | Ask the user. With option= (2 to 6 times) it is a choice, otherwise ok or cancel. task: the app that asks; it must be in front. name comes back in the answer. |
+| `dialog ask` | `title=<text> [body=<text>] [ok=<label>] [cancel=<label>] [style=primary|danger|text] [option=<label> ...] [name=<text>] [task=<n>] [kind=plain|password|number|email|url] [value=<text>] [placeholder=<text>] [max=<n>] [enter=done|next|search|go]` | Ask the user. With option= (2 to 6 times) it is a choice, with style=text a text (kind, value, placeholder, max and enter belong to that), otherwise ok or cancel. task: the app that asks; it must be in front. name comes back in the answer. |
 | `dialog answer` | `<id> ok|cancel|<option number>` | Answer a dialog. An agent may not. |
 | `card open` | `audio|video|clock` | What a tap on a Home card does: open the app for it, else the page of Settings. |
 | `transport` | `play|stop|toggle` | Start or stop the musical clock (synos-clock). |
 | `service report` | `service=audio|video|clock|guard running=<bool> [<key>=<value> ...]` | Host: what a service says about itself. Keys left out keep their value; running=false forgets them all. |
 | `shade extent` | `<dp>` | Host: how far down the open quick panel reaches. |
 | `tick` | `<time-ms>` | Host: time passes, on the clock of touch. Ends a hold and a toast. |
+| `keyboard show` |  | Bring the keyboard up for the field that has the focus. |
+| `keyboard hide` |  | Take the keyboard away. The field keeps the focus. |
+| `keyboard key` | `<name>` | Press one key of the layer that is on: a letter or one of its other letters as it is written, or space, shift, backspace, enter, letters, symbols, more, layout, hide. Also left, right, home, end, delete, select-all and shift-left, shift-right, shift-home, shift-end, which move the caret. |
+| `keyboard type` | `<text>` | Type a text into the field that has the focus, one letter after the other, as its keys do. Two spaces in a row need quotes. |
+| `keyboard layout` | `en|vi` | Change the layout. The same as set keyboard-layout=. |
+| `hardware key` | `<name>` | Host: a key of a real keyboard: enter, tab, backspace, delete, left, right, home, end, select-all, shift-left and so on. |
+| `hardware type` | `<text>` | Host: a text from a real keyboard. The one on the screen stays away until the screen is touched. |
+| `text focus` | `task=<n> [kind=plain|password|number|email|url] [enter=done|next|search|go] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]` | Host: a field of this app has the focus. The app must be in front, under no dialog. |
+| `text blur` | `<task>` | Host: that field gave up the focus. |
+| `text report` | `[task=<n>] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]` | Host: where the field with the focus is now and what it holds. A password's text is refused. |
+| `text select` | `<anchor> <caret>` | Host: the selection in the field of the open dialog, in bytes. |
 
 ## Verbs of a running shell
 
@@ -64,7 +75,7 @@ The control socket and `--script` take these too. They act on the host, so `syno
 
 ## An agent's lines
 
-A program that acts for an agent puts `--origin agent ` in front of **every** line it sends: `--origin agent app launch synos.clock`. The mark belongs to the line, not to the connection, so it survives a reconnect. While `live=true` every line so marked is refused, except the queries above, `agent attach` / `agent detach`, and a `shot` to a new file inside the runtime directory (so an agent can look, and cannot overwrite anything). At any time an agent may not send `dialog answer`, or a scripted finger or `touch` while a dialog is open.
+A program that acts for an agent puts `--origin agent ` in front of **every** line it sends: `--origin agent app launch synos.clock`. The mark belongs to the line, not to the connection, so it survives a reconnect. While `live=true` every line so marked is refused, except the queries above, `agent attach` / `agent detach`, and a `shot` to a new file inside the runtime directory (so an agent can look, and cannot overwrite anything). At any time an agent may not send `dialog answer`, nor type, touch or use a scripted finger while a dialog is open. It may type into an app's field.
 
 The refusal is one line, and an `agent.refused` event:
 
@@ -93,6 +104,11 @@ error: dialog answer refused reason=screen (only the person at the screen may do
 | `notify.dismissed` | `id=<n>` | A notification was removed. |
 | `apps.changed` | `count=<n>` | The list of installed apps was read again. |
 | `screen.changed` | `w=<dp> h=<dp>` | The screen size changed. |
+| `text.focus` | `task=<n> dialog=<n> kind=plain|password|number|email|url enter=done|next|search|go` | A text field has the focus: an app's (task) or a dialog's. |
+| `text.blur` | `task=<n> dialog=<n>` | No field has it any more. |
+| `text.changed` | `task=<n> dialog=<n> length=<n> [text=<text>]` | What the field holds. For a password only how long it is. |
+| `keyboard.shown` | `layer=letters|symbols|more|number height=<dp>` | The keyboard has come up. |
+| `keyboard.hidden` | `` | The keyboard has gone. |
 | `error` | `message=<text>` | A command was rejected. Also kept in lastError. |
 | `live.changed` | `on=true|false` | Live mode was switched. |
 | `live.hint` | `reason=tap|swipe|back` | In Live mode something tried to leave the app without the hold; it stays. |
@@ -104,7 +120,7 @@ error: dialog answer refused reason=screen (only the person at the screen may do
 | `toast.hidden` | `id=<n>` | Its time is over. |
 | `toast.held` | `id=<n> app=<app-id> text=<text>` | Live mode keeps this toast; toast.shown follows when it ends. |
 | `dialog.opened` | `id=<n> task=<n> name=<text> title=<text>` | A dialog is waiting for an answer. |
-| `dialog.closed` | `id=<n> task=<n> name=<text> answer=ok|cancel|<option number>` | It was answered. The app leaving the front counts as cancel. |
+| `dialog.closed` | `id=<n> task=<n> name=<text> answer=ok|cancel|<option number> [length=<n>] [text=<text>]` | It was answered. The app leaving the front counts as cancel. length and text: a text was asked for and OK; a password has only the length. |
 | `app.page` | `task=<n> app=<app-id> page=<name>` | This app should show that page. Every app hears its own. |
 | `service.changed` | `service=<name> running=true|false` | A service came or went. |
 | `service.send` | `service=<name> line=<command>` | The host must send this line to that service. |
@@ -123,6 +139,7 @@ error: dialog answer refused reason=screen (only the person at the screen may do
 | `scale` | number | `1` | 0.75 to 2 | Size of everything on screen, on top of the display's own density. |
 | `accent` | color | `#4F7EF7` |  | The one accent colour, #RRGGBB. |
 | `device-name` | text | `synos` |  | The name of this device. |
+| `keyboard-layout` | choice | `en` | en or vi | The keyboard's letters. |
 
 ## System gestures
 
@@ -144,4 +161,4 @@ error: dialog answer refused reason=screen (only the person at the screen may do
 
 ## State dump
 
-`synos-cc run` ends with it and `state` on a running shell's control socket replies with it, one line per fact: `screen`, `nav`, `shade`, `app`, `task`, `notification`, `live=`, `locked=`, `agent=`, `held`, `toast`, `dialog`, `service`, `setting`, `error`. The revision counter, a gesture in flight and positions (video `elapsed_s`, clock `bar` and `beat`) are left out, so two dumps of the same state are identical.
+`synos-cc run` ends with it and `state` on a running shell's control socket replies with it, one line per fact: `screen`, `nav`, `shade`, `app`, `task`, `notification`, `live=`, `locked=`, `agent=`, `held`, `toast`, `dialog`, `keyboard=hidden|rising|shown|leaving`, `keyboard.layer=`, `keyboard.shift=off|once|locked`, `keyboard.layout=`, `keyboard.hardware=`, `text.task=`, `text.dialog=`, `text.kind=` (`none` when no field has the focus), `service`, `setting`, `error`. A field with the focus adds `text.enter=`, `text.length=` and `text.value=`; **a password has no `text.value`**. The revision counter, a gesture in flight and positions (video `elapsed_s`, clock `bar` and `beat`, `text.rect`, `keyboard.height`) are left out, so two dumps of the same state are identical.

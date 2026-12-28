@@ -156,6 +156,7 @@ namespace shell
             return out;
         }
         if (!mPressed) return out;
+        if (state.held && mGesture.kind == GestureKind::None) mCandidate = GestureKind::None;
 
         mSamples.push_back(s);
         if (mSamples.size() > 64) mSamples.erase(mSamples.begin());

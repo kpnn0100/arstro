@@ -28,6 +28,9 @@ namespace kit
         inline artboard::Color tilePressed() { return palette::whiteAlpha(0.11); }
         inline artboard::Color appBackground() { return palette::background(); }
         inline artboard::Color scrim(double a) { return artboard::Color{0, 0, 0, a}; }
+        inline artboard::Color field() { return artboard::Color::hex(0x0E0E10); }    // a text field
+        inline artboard::Color key() { return artboard::Color::hex(0x26272B); }      // a key of the keyboard
+        inline artboard::Color keyPressed() { return artboard::Color::hex(0x44464D); }
         inline artboard::Color toast() { return artboard::Color::hex(0x2A2B30); }
         inline artboard::Color hairline() { return palette::whiteAlpha(0.08); }
     }
@@ -58,6 +61,7 @@ namespace kit
     namespace radius
     {
         inline double chip() { return 12.0; }
+        inline double key() { return 10.0; }
         inline double tile() { return 20.0; }   // tiles, list groups, recents cards
         inline double sheet() { return 28.0; }  // sheets and dialogs
         inline double icon() { return 0.29; }   // app icon: a FRACTION of its side, so it scales

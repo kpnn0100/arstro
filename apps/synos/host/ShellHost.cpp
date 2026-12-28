@@ -122,6 +122,13 @@ namespace shell
         mToast = std::make_shared<ToastView>();
         mDialog = std::make_shared<DialogView>(send);
         mLock = std::make_shared<LockView>();
+        mKeys = std::make_shared<KeyboardView>();
+        mService.setTextSink([this](int task, const std::string &what, const std::string &data) {
+            Client *c = clientFor(task);
+            if (!c) return;
+            if (what == "blur") c->channel.send(wire::Msg::FieldRelease);
+            else c->channel.sendText(what == "insert" ? wire::Msg::TextInsert : wire::Msg::TextKey, data);
+        });
         for (artboard::GestureRecognizer *r : {&mHomeInput, &mShadeInput, &mCardsInput, &mDialogInput})
         {
             r->setDoubleClickMs(0.0);  // touch has no double-click: every tap is a tap
@@ -175,8 +182,9 @@ namespace shell
         }
         if (mCanvas) cairo_surface_destroy(mCanvas);
         for (Layer *l : {&mHomeLayer, &mCardsLayer, &mStatusLayer, &mShadeLayer, &mToastLayer, &mDialogLayer, &mLockLayer, &mWallpaper,
-                         &mPill, &mPillLit, &mBackBubble, &mEmptyText})
+                         &mPill, &mPillLit, &mBackBubble, &mEmptyText, &mKeysLayer, &mOthersLayer})
             l->release();
+        for (Layer &l : mBubbleLayers) l.release();
         if (mListen >= 0) { ::close(mListen); ::unlink(mSocketPath.c_str()); }
         if (mControlListen >= 0) { ::close(mControlListen); ::unlink(mOptions.controlPath.c_str()); }
         for (ControlPeer &p : mControl) ::close(p.fd);
@@ -340,7 +348,11 @@ namespace shell
         else if (e.name == "dialog.closed")
         {
             if (Client *c = task ? clientFor(task) : nullptr)
-                c->channel.sendText(wire::Msg::DialogAnswer, field(e, "name") + "\n" + field(e, "answer"));
+            {
+                // The text goes to the one who asked; the event has only its length when it is a password.
+                const bool text = !field(e, "length").empty();
+                c->channel.sendText(wire::Msg::DialogAnswer, field(e, "name") + "\n" + field(e, "answer") + (text ? "\n" + mService.answerText() : ""));
+            }
         }
         // System apps and control peers see the stream. A gesture in flight is not forwarded to
         // apps: it is sixty lines a second about something that is not theirs.
@@ -519,10 +531,83 @@ namespace shell
             runDeferred();
             break;
         }
+        case wire::Msg::FieldFocus:
+        case wire::Msg::FieldBlur:
+        case wire::Msg::FieldMoved:
+        case wire::Msg::FieldChanged:
+            if (c.task) fieldMessage(c, m);
+            break;
         case wire::Msg::Finish:
             if (c.task) dispatch("app close " + std::to_string(c.task));
             break;
         default: break;
+        }
+    }
+
+    void ShellHost::fieldMessage(Client &c, const wire::Message &m)
+    {
+        // What an app says about its field after the focus has gone elsewhere is late, not wrong.
+        const bool has = mService.model().field.task == c.task;
+        const auto rect = [&](const wire::FieldRect &r) {
+            return Fields{{"x", std::to_string(r.x / mScale)}, {"y", std::to_string(r.y / mScale)}, {"w", std::to_string(r.w / mScale)}, {"h", std::to_string(r.h / mScale)}};
+        };
+        Command cmd;
+        cmd.kind = CommandKind::TextReport;
+        if (m.type == wire::Msg::FieldFocus)
+        {
+            wire::FieldFocus f;
+            if (!m.as(f)) return;
+            cmd.kind = CommandKind::TextFocus;
+            cmd.fields = rect(f.rect);
+            const text::Kind kind = f.kind >= 0 && f.kind <= (int)text::Kind::Url ? (text::Kind)f.kind : text::Kind::Plain;
+            const text::Enter enter = f.enter >= 0 && f.enter <= (int)text::Enter::Go ? (text::Enter)f.enter : text::Enter::Done;
+            cmd.fields.push_back({"kind", text::kindName(kind)});
+            cmd.fields.push_back({"enter", text::enterName(enter)});
+            cmd.fields.push_back({"length", std::to_string(f.length)});
+        }
+        else if (!has) return;
+        else if (m.type == wire::Msg::FieldBlur)
+        {
+            cmd.kind = CommandKind::TextBlur;
+            cmd.number = c.task;
+        }
+        else if (m.type == wire::Msg::FieldMoved)
+        {
+            wire::FieldRect r;
+            if (!m.as(r)) return;
+            cmd.fields = rect(r);
+        }
+        else
+        {
+            const std::string s = m.text();
+            const size_t nl = s.find('\n');
+            cmd.fields = {{"length", s.substr(0, nl)}};
+            if (nl != std::string::npos) cmd.fields.push_back({"text", s.substr(nl + 1)});
+        }
+        if (cmd.kind != CommandKind::TextBlur) cmd.fields.push_back({"task", std::to_string(c.task)});
+        // Under a dialog, behind the lock or not in front: the field must not look as if it had the focus.
+        if (!mService.dispatch(cmd) && cmd.kind == CommandKind::TextFocus) c.channel.send(wire::Msg::FieldRelease);
+        runDeferred();
+    }
+
+    void ShellHost::hardware(CommandKind kind, const std::string &what)
+    {
+        Command c;
+        c.kind = kind;
+        c.id = what;
+        mService.dispatch(c);
+        runDeferred();
+    }
+
+    void ShellHost::tellKeyboard()
+    {
+        const Model &m = mService.model();
+        for (auto &c : mClients)
+        {
+            const int px = m.field.task && m.field.task == c->task && m.keyboard.up() ? (int)std::lround(m.keyboard.height * mScale) : 0;
+            if (c->dead || px == c->keyboard) continue;
+            c->keyboard = px;
+            c->channel.send(wire::Msg::Keyboard, wire::KeyboardArea{px});
         }
     }
 
@@ -674,7 +759,7 @@ namespace shell
             std::ostringstream o;
             o << "zoom=" << mScene.zoom() << " home=" << mScene.home() << " shade=" << mScene.shade()
               << " scroll=" << mScene.scroll() << " lock=" << mScene.lock() << " hold=" << mScene.hold()
-              << " toast=" << mToast->pose(mNow).alpha << " dialog=" << mDialog->pose(mNow).alpha << " scale=" << mScale << " animating=" << (mScene.animating() ? "true" : "false") << "\n";
+              << " toast=" << mToast->pose(mNow).alpha << " dialog=" << mDialog->pose(mNow).alpha << " keyboard=" << mKeys->pose(mNow).up << " keyboard-alpha=" << mKeys->pose(mNow).alpha << " scale=" << mScale << " animating=" << (mScene.animating() ? "true" : "false") << "\n";
             for (const CardPose &c : mScene.cards())
                 o << "card task=" << c.task << " x=" << c.rect.x << " y=" << c.rect.y << " w=" << c.rect.w << " h=" << c.rect.h
                   << " alpha=" << c.alpha << " radius=" << c.radius << "\n";
@@ -782,7 +867,7 @@ namespace shell
         runDeferred();
         const Navigator::Feed feed = mService.lastTouch();
         if (feed.claimedNow) cancelTarget();
-        if (feed.consumed) return;
+        if (feed.consumed || mService.touchOnKeyboard()) return;
 
         const Model &m = mService.model();
         if (kind == TouchSample::Kind::Down)
@@ -810,6 +895,8 @@ namespace shell
             p.kind = kind == TouchSample::Kind::Down ? artboard::RawPointer::Kind::Down
                      : kind == TouchSample::Kind::Move ? artboard::RawPointer::Kind::Move
                                                        : artboard::RawPointer::Kind::Up;
+            // The dialog's picture is moved up above the keyboard; its own layout is not.
+            if (mTarget_ == Target::Dialog) p.pos.y += dialogLift();
             if (kind == TouchSample::Kind::Cancel) p.pos = artboard::Point{-1e7, -1e7};
             if (mTarget_ == Target::Home) { mHomeInput.feed(p); mHome->touched(mNow); }
             else if (mTarget_ == Target::Cards) { mCardsInput.feed(p); mCards->touched(mNow); }
@@ -956,7 +1043,7 @@ namespace shell
         const auto paint = [&](Layer &l, artboard::Segment &root, int w, int h, bool force) { paintAt(l, root, w, h, force, dp); };
         if (mViewsFresh)
         {
-            mHomeStale = mStatusStale = mShadeStale = mCardsStale = mLockStale = mToastStale = mDialogStale = true;
+            mHomeStale = mStatusStale = mShadeStale = mCardsStale = mLockStale = mToastStale = mDialogStale = mKeysStale = true;
             mViewsFresh = false;
         }
         // A hidden layer is not redrawn at all — the home screen under a running app, the shade
@@ -998,6 +1085,25 @@ namespace shell
             paint(mDialogLayer, *mDialog, mPxW, mPxH, mDialogStale || mDialog->busy(nowMs));
             mDialogStale = false;
         }
+        // Drawn at their own corner: each picture holds nothing but itself.
+        const auto alone = [&](Layer &l, artboard::Segment &v, bool force) {
+            paintAt(l, v, (int)std::ceil(v.width.value() * s), (int)std::ceil(v.height.value() * s), force,
+                    dp.mul(artboard::Transform::translation(-v.x.value(), -v.y.value())));
+        };
+        if (mKeys->pose(nowMs).alpha > 0.0)
+        {
+            alone(mKeysLayer, *mKeys, mKeysStale || mKeys->busy(nowMs));
+            mKeysStale = false;
+        }
+        mBubbleLayers.resize(mKeys->bubbles().size());
+        for (size_t i = 0; i < mBubbleLayers.size(); ++i)
+        {
+            KeyBubble &b = *mKeys->bubbles()[i];
+            if (b.stale) alone(mBubbleLayers[i], b, true);
+            b.stale = false;
+        }
+        KeyOthersView &others = mKeys->others();
+        if (others.pose(nowMs).alpha > 0.0 || others.busy(nowMs)) alone(mOthersLayer, others, others.busy(nowMs));
         if (mScene.lock() > 0.003)
         {
             paint(mLockLayer, *mLock, mPxW, mPxH, mLockStale || mLock->busy(nowMs));
@@ -1166,6 +1272,18 @@ namespace shell
                      full, 0, c.header);
         }
 
+        const pose::KeyboardPose keys = mKeys->pose(mNow);
+        const auto drawKeys = [&] {
+            if (keys.alpha > 0.0 && mKeysLayer.surface)
+                quad(mKeysLayer, {0, H - mKeysLayer.h * keys.up, W, (double)mKeysLayer.h}, full, 0, keys.alpha);
+            const auto above = [&](const Layer &l, const artboard::Segment &v, const pose::Pose &p) {
+                if (p.alpha > 0.0 && l.surface) quad(l, {std::round(v.x.value() * s), (v.y.value() + p.dy) * s, (double)l.w, (double)l.h}, full, 0, p.alpha * keys.alpha);
+            };
+            for (size_t i = 0; i < mBubbleLayers.size(); ++i) above(mBubbleLayers[i], *mKeys->bubbles()[i], mKeys->bubbles()[i]->pose(mNow));
+            above(mOthersLayer, mKeys->others(), mKeys->others().pose(mNow));
+        };
+        if (!mKeysOverDialog) drawKeys();
+
         const double shade = clamp01(mScene.shade());
         if (shade > 0.0)
         {
@@ -1196,7 +1314,12 @@ namespace shell
         if (ask.alpha > 0.0 && mDialogLayer.surface)
         {
             quad(none, {0, 0, W, H}, full, 0, 0.55 * ask.alpha, Color{0, 0, 0, 1});
-            quad(mDialogLayer, {W * (1 - ask.scale) * 0.5, H * (1 - ask.scale) * 0.5, W * ask.scale, H * ask.scale}, full, 0, ask.alpha);
+            quad(mDialogLayer, {W * (1 - ask.scale) * 0.5, H * (1 - ask.scale) * 0.5 - dialogLift() * s, W * ask.scale, H * ask.scale}, full, 0, ask.alpha);
+        }
+        if (mKeysOverDialog)
+        {
+            drawKeys();
+            quad(mPill, pill, full, 0, pillAlpha * keys.alpha);
         }
         const pose::Pose say = mToast->pose(mNow);
         if (say.alpha > 0.0 && mToastLayer.surface)
@@ -1303,7 +1426,28 @@ namespace shell
         mToastStale = mToastStale || newToast || sized;
         mDialogStale = mDialogStale || newDialog || sized;
         mDialog->advance(nowMs);
-        mDialog->layout(m.screenW, m.screenH);
+        mDialog->edit(m.dialogs.empty() ? nullptr : &m.dialogs.front(), m.field.dialog != 0, nowMs);
+        mDialog->layout(m.screenW, m.screenH, m.keyboard.height);
+
+        mKeys->y.set(m.screenH - m.keyboard.height);
+        mKeys->sync(m.keyboard, m.screenW, nowMs);
+        mKeys->advance(nowMs);
+        if (m.keyboard.up()) mKeysOverDialog = m.field.dialog != 0;
+        if (m.field.dialog)
+        {
+            // Where it will stand: the model speaks of the rest position, not of a frame on the way.
+            const Rect r = mDialog->fieldRect();
+            const double y = r.y - (m.keyboard.up() ? mDialog->lift() : 0.0);
+            if (std::fabs(m.field.x - r.x) + std::fabs(m.field.y - y) + std::fabs(m.field.w - r.w) + std::fabs(m.field.h - r.h) > 0.01)
+            {
+                Command c;
+                c.kind = CommandKind::TextReport;
+                c.fields = {{"x", std::to_string(r.x)}, {"y", std::to_string(y)}, {"w", std::to_string(r.w)}, {"h", std::to_string(r.h)}};
+                mService.dispatch(c);
+                runDeferred();
+            }
+        }
+        tellKeyboard();
 
         // The Navigator must know where the open panel ends: a push up can start on its handle.
         const int extent = (int)std::lround(mShade->sheetHeight());

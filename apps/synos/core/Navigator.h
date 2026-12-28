@@ -58,6 +58,7 @@ namespace shell
         NavState nav = NavState::Home;
         bool shadeOpen = false, live = false, locked = false;
         bool modal = false;        // a dialog is open: nothing under it can be reached
+        bool held = false;         // the finger is choosing a letter: the rest of this press is no gesture
         double shadeExtent = 0;    // dp; 0 = the whole screen
         double w = 0, h = 0;       // the screen, dp
     };

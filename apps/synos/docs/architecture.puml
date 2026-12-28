@@ -2,7 +2,7 @@
 ' synos, the shell unit — every public type has a box (arstro.rule §3.1).
 skinparam shadowing false
 package core {
-  class Model { apps; tasks; nav; focusedTask; shadeOpen; gesture; settings; notifications; live; locked; agents; held; toast; dialogs; audio; video; clock; guard; lastError }
+  class Model { apps; tasks; nav; focusedTask; shadeOpen; gesture; settings; notifications; live; locked; agents; held; toast; dialogs; field; keyboard; audio; video; clock; guard; lastError }
   class AppInfo
   class Task
   class GestureModel
@@ -25,6 +25,25 @@ package core {
   class Media <<functions>> { audioCard; videoCard; clockCard; audioStatus; beatAt }
   Media ..> Model
   Media ..> CardText
+  class FieldModel
+  class TextEdit { insert(); key(); select() }
+  class Keyboard { down; move; up; tick; press; setField }
+  class KeyboardModel { phase; layer; shift; keys; pressed; popup }
+  class Key
+  class KeyPopup
+  class KeyLayout <<data>>
+  class KeyOthers <<data>>
+  class KeyAct
+  ShellService *-- Keyboard
+  Model *-- FieldModel
+  Model *-- KeyboardModel
+  Dialog *-- TextEdit
+  Keyboard *-- KeyboardModel
+  Keyboard ..> KeyLayout
+  Keyboard ..> KeyAct
+  KeyLayout *-- KeyOthers
+  KeyboardModel *-- Key
+  KeyboardModel *-- KeyPopup
   class Command
   class Event
   class CommandSpec
@@ -51,7 +70,7 @@ package core {
   ShellService ..> Event
 }
 package protocol {
-  class Wire <<messages>> { Hello; Configure; BufferInfo; FrameDone; TouchEvent; Lifecycle; BackResult }
+  class Wire <<messages>> { Hello; Configure; BufferInfo; FrameDone; TouchEvent; Lifecycle; BackResult; FieldFocus; FieldRect; KeyboardArea }
   class Channel { send; pump }
   class Message
 }
@@ -63,6 +82,10 @@ package kit {
   class TouchSlider
   class ListRow
   class TouchScroll
+  class TextField { text(); setText(); onChange; onEnter; next }
+  class InputFocus
+  TextField ..> InputFocus
+  TouchScroll ..> InputFocus
   class IconButton
   class TextButton
   class LineSlider
@@ -75,8 +98,8 @@ package kit {
   TextButton --|> Pressable
 }
 package sdk {
-  class App <<interface>> { create; root; layout; back; paused; resumed; shellEvent; answered }
-  class Context { width; height; scale; insets; accent; invalidate; request; notify; toast; ask; finish }
+  class App <<interface>> { create; root; layout; back; paused; resumed; shellEvent; answered; answeredText; tick }
+  class Context { width; height; scale; insets; accent; invalidate; request; notify; toast; ask; finish; wakeEvery; watchFd; unwatchFd; keyboard }
   class Question
   Context ..> Question
   App ..> Context
@@ -96,7 +119,15 @@ package host {
   class ToastView
   class DialogView
   class LockView
-  class Poses <<functions>> { toast; dialog; lock; holdFill }
+  class KeyboardView
+  class KeyBubble
+  class KeyOthersView
+  class HardwareKeys <<functions>>
+  KeyboardView *-- KeyBubble
+  KeyboardView *-- KeyOthersView
+  KeyboardView ..> Poses
+  ShellHost *-- KeyboardView
+  class Poses <<functions>> { toast; dialog; keyboard; keyBubble; lock; holdFill }
   class ServiceLink { poll; live; volume; send }
   class BusyClock
   class Layer

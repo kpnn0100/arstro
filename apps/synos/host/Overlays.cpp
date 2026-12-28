@@ -74,7 +74,18 @@ namespace shell
         mScroll->setContent(mOptions);
         mOk->onTap = [this] { answer("ok"); };
         mCancel->onTap = [this] { answer("cancel"); };
+        mField = std::make_shared<TextField>();
+        mField->onSelect = [this](size_t anchor, size_t caret) {
+            if (mOut < 0.0) mDispatch("text select " + std::to_string(anchor) + " " + std::to_string(caret));
+        };
+        mField->onAsk = [this] { if (mOut < 0.0) mDispatch("keyboard show"); };
+        mField->onClear = [this] {
+            if (mOut >= 0.0) return;
+            mDispatch("text select 0 " + std::to_string(mField->text().size()));
+            mDispatch("keyboard key backspace");
+        };
         addChild(mScroll);
+        addChild(mField);
         addChild(mCancel);
         addChild(mOk);
     }
@@ -111,6 +122,8 @@ namespace shell
             b->onTap = [this, n] { answer(n); };
             mOptions->addChild(b);
         }
+        mField->placeholder = mShown.placeholder;
+        mField->visible = mShown.asksText;
         mScroll->resetToTop();
         mBusy.touch(nowMs);
         return true;
@@ -126,14 +139,32 @@ namespace shell
         mCancelW = std::clamp(PushButton::widthFor(t, mShown.cancel), 80.0, most);
     }
 
-    void DialogView::layout(double w, double h)
+    void DialogView::edit(const Dialog *front, bool focused, double nowMs)
+    {
+        if (!mShown.asksText) { mField->show(mShown.edit, false); return; }
+        const text::TextEdit &e = front && front->id == mShown.id ? front->edit : mShown.edit;
+        const text::TextEdit &had = mField->edit();
+        if (e.text != had.text || e.caret != had.caret || e.anchor != had.anchor || focused != mField->focused()) mBusy.touch(nowMs, 400.0);
+        mShown.edit = e;
+        mField->show(e, focused);
+    }
+
+    void DialogView::layout(double w, double h, double covered)
     {
         width.set(w);
         height.set(h);
         const double pad = space::margin(), line = 22.0, row = metric::touchTarget() + space::gap();
         const double cw = std::min(metric::dialogMax(), w - 2 * pad);
         double y = pad + 26.0 + space::gap();
-        if (!mBody.empty()) y += (double)mBody.size() * line + space::gap();
+        const double fieldH = mShown.asksText ? metric::touchTarget() + space::gap() : 0.0;
+        // Above a keyboard on a low screen there is room for less of the text.
+        size_t lines = mBody.size();
+        if (mShown.asksText)
+            lines = std::min(lines, (size_t)std::max(1.0, std::floor((h - covered - y - 2 * space::gap() - fieldH - metric::touchTarget() - pad - 4.0) / line)));
+        mLines = (int)lines;
+        if (lines) y += (double)lines * line + space::gap();
+        const double fieldY = y;
+        y += fieldH;
         y += space::gap();
         const size_t n = mShown.options.size();
         const double buttons = metric::touchTarget() + pad;
@@ -143,6 +174,11 @@ namespace shell
         const double shown = n ? std::max(row, std::min(listH, room)) : 0.0;
         const double ch = y + shown + (n ? space::pad() : 0.0) + buttons;
         mCard = {std::floor((w - cw) * 0.5), std::floor((h - ch) * 0.5), cw, ch};
+        // In the middle of what the keyboard leaves, and always clear of it.
+        mLift = mShown.asksText ? mCard.y - std::max(4.0, std::floor((h - covered - ch) * 0.5)) : 0.0;
+        mField->x.set(mCard.x + pad);
+        mField->y.set(mCard.y + fieldY);
+        mField->width.set(cw - 2 * pad);
         mScroll->x.set(mCard.x + pad);
         mScroll->y.set(mCard.y + y);
         mScroll->width.set(cw - 2 * pad);
@@ -185,8 +221,9 @@ namespace shell
         double y = mCard.y + pad + 13.0;
         drawLabel(t, mShown.title, mCard.x + pad, y, mCard.w - 2 * pad, type::title(), font::sansSemiBold(), palette::foreground());
         y += 13.0 + space::gap() + 11.0;
-        for (const std::string &l : mBody)
+        for (int i = 0; i < mLines; ++i)
         {
+            const std::string l = i + 1 == mLines && mLines < (int)mBody.size() ? mBody[i] + " …" : mBody[i];
             drawLabel(t, l, mCard.x + pad, y, mCard.w - 2 * pad + 1.0, type::body(), font::sans(), palette::secondaryForeground());
             y += 22.0;
         }

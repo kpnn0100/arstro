@@ -65,6 +65,8 @@ said leaves it as an event. So every rule about Live mode, cards and transport i
 | `core/Command.{h,cpp}` | service | command, event and setting tables; the text codec | R-CORE-2, R-CORE-3, R-SET-1 |
 | `core/Navigator.{h,cpp}` | service | system gestures | R-GEST-1..6 |
 | `core/ShellService.{h,cpp}` | service | the application; the API document | R-CORE-1..6, R-NAV-1..5 |
+| `core/TextEdit.h` | service, kit | one line of text being edited: caret, selection, kinds | R-TEXT-1, R-TEXT-3 |
+| `core/Keyboard.{h,cpp}` | service | the keyboard's layouts, where its keys are, what a finger does | R-KEYB-2..6 |
 | `core/Media.{h,cpp}` | service | the words of the cards and the status bar; the beat carried forward | R-HOME-5, R-BAR-2 |
 | `core/AppRegistry.{h,cpp}` | host-side helper | manifests, bundle roots | R-PKG-1, R-PKG-2 |
 | `core/Paths.{h,cpp}` | host-side helper | where the programs, bundles, settings and sockets are | R-SYNOS-12, R-SYNOS-13 |
@@ -73,13 +75,16 @@ said leaves it as an event. So every rule about Live mode, cards and transport i
 | `kit/Theme.h` | kit | tokens (aliases cosmo's) | R-UI-1, R-UI-2 |
 | `kit/Draw.h` · `kit/IconTypes.h` | kit | rounded rect, measured text, icons | R-UI-1 |
 | `kit/Widgets.h` | kit | touch controls | R-UI-3, R-SDK-4 |
+| `kit/TextField.h` · `kit/InputFocus.h` | kit | the text field; who has the focus and where the keyboard begins | R-TEXT-1, R-KEYB-7 |
 | `kit/Fonts.{h,cpp}` | kit | the embedded typeface | R-UI-4 |
 | `kit/icons-src/` · `kit/icons-svg-to-header.py` | kit | icon sources and generator | R-SDK-4 |
-| `sdk/App.{h,cpp}` | sdk | the app interface and run loop | R-SDK-1..3 |
+| `sdk/App.{h,cpp}` | sdk | the app interface and run loop | R-SDK-1..3, R-SDK-6 |
 | `host/Scene.{h,cpp}` | front end | poses and springs | R-ANIM-1..5, R-NAV-3 |
-| `host/Poses.h` | front end | how a toast, a dialog, the lock and the hold bar move: time in, pose out | R-ANIM |
+| `host/Poses.h` | front end | how a toast, a dialog, the keyboard, the lock and the hold bar move: time in, pose out | R-ANIM |
 | `host/Views.{h,cpp}` | front end | home and its cards, status bar, quick panel | R-HOME, R-BAR, R-SHADE |
 | `host/Overlays.{h,cpp}` | front end | toast, dialog, lock screen | R-TOAST, R-DIALOG, R-LOCK |
+| `host/KeyboardView.{h,cpp}` | front end | the keyboard's sheet, the letter over the finger, the other letters | R-KEYB-1, R-KEYB-8 |
+| `host/HardwareKeys.h` | front end | a real key's name | R-TEXT-6 |
 | `host/Services.{h,cpp}` | front end | the clients of synos-audio, -video, -clock and -guard | R-SVCLINK, R-LIVE-5 |
 | `host/ShellHost.{h,cpp}` | front end | compositor, input routing, app server, control socket | R-HOST-1..8, R-PERF-1..2 |
 | `host/main.cpp` | host | window or headless; the script runner | R-HOST-2, R-CORE-5 |
@@ -90,6 +95,8 @@ said leaves it as an event. So every rule about Live mode, cards and transport i
 | `apps/settings/Controls.h` | app | Card, Block, Segmented, Swatches, Note | R-SET-2, R-UI-3 |
 | `tests/coreTests.cpp` | test | L2: the service by text lines; API drift | R-CORE, R-GEST, R-NAV |
 | `tests/sceneTests.cpp` | test | the motion law, measured | R-ANIM |
+| `tests/keyboardTests.cpp` | test | L2: text, layouts, fingers, focus, secrecy, the kit's field, the motion | R-TEXT, R-KEYB |
+| `tests/typing.py` · `tests/fieldsApp.cpp` · `tests/wakeApp.cpp` | test | L5: real apps typed into and woken | R-TEXT, R-KEYB, R-SDK-6 |
 | `tests/live.sh` · `tests/pm.sh` | test | L5 headless with real apps; the package round trip | R-APP, R-PKG |
 | `tests/services.py` · `tests/fakeService.cpp` · `tests/askApp.cpp` | test | the host beside stand-in services, an agent, and an app that asks | R-SVCLINK, R-LIVE, R-AGENT, R-DIALOG |
 | `tests/relocate.sh` | test | an installed tree in any prefix, with an empty environment | R-SYNOS-12, R-SYNOS-13 |

@@ -35,13 +35,24 @@ namespace shell
             {CommandKind::AgentAttach, "agent attach", ArgShape::None, "", "One more agent is connected. On the control socket it lasts as long as the connection that sent it."},
             {CommandKind::AgentDetach, "agent detach", ArgShape::None, "", "One agent less."},
             {CommandKind::ToastShow, "toast show", ArgShape::Fields, "text=<text> [kind=info|warning|error] [task=<n>]", "A short message at the top. task: the app that asks; it must be in front."},
-            {CommandKind::DialogAsk, "dialog ask", ArgShape::Fields, "title=<text> [body=<text>] [ok=<label>] [cancel=<label>] [style=primary|danger] [option=<label> ...] [name=<text>] [task=<n>]", "Ask the user. With option= (2 to 6 times) it is a choice, otherwise ok or cancel. task: the app that asks; it must be in front. name comes back in the answer."},
+            {CommandKind::DialogAsk, "dialog ask", ArgShape::Fields, "title=<text> [body=<text>] [ok=<label>] [cancel=<label>] [style=primary|danger|text] [option=<label> ...] [name=<text>] [task=<n>] [kind=plain|password|number|email|url] [value=<text>] [placeholder=<text>] [max=<n>] [enter=done|next|search|go]", "Ask the user. With option= (2 to 6 times) it is a choice, with style=text a text (kind, value, placeholder, max and enter belong to that), otherwise ok or cancel. task: the app that asks; it must be in front. name comes back in the answer."},
             {CommandKind::DialogAnswer, "dialog answer", ArgShape::Answer, "<id> ok|cancel|<option number>", "Answer a dialog. An agent may not."},
             {CommandKind::CardOpen, "card open", ArgShape::Id, "audio|video|clock", "What a tap on a Home card does: open the app for it, else the page of Settings."},
             {CommandKind::Transport, "transport", ArgShape::Id, "play|stop|toggle", "Start or stop the musical clock (synos-clock)."},
             {CommandKind::ServiceReport, "service report", ArgShape::Fields, "service=audio|video|clock|guard running=<bool> [<key>=<value> ...]", "Host: what a service says about itself. Keys left out keep their value; running=false forgets them all."},
             {CommandKind::ShadeExtent, "shade extent", ArgShape::Number, "<dp>", "Host: how far down the open quick panel reaches."},
             {CommandKind::Tick, "tick", ArgShape::Time, "<time-ms>", "Host: time passes, on the clock of touch. Ends a hold and a toast."},
+            {CommandKind::KeyboardShow, "keyboard show", ArgShape::None, "", "Bring the keyboard up for the field that has the focus."},
+            {CommandKind::KeyboardHide, "keyboard hide", ArgShape::None, "", "Take the keyboard away. The field keeps the focus."},
+            {CommandKind::KeyboardKey, "keyboard key", ArgShape::Text, "<name>", "Press one key of the layer that is on: a letter or one of its other letters as it is written, or space, shift, backspace, enter, letters, symbols, more, layout, hide. Also left, right, home, end, delete, select-all and shift-left, shift-right, shift-home, shift-end, which move the caret."},
+            {CommandKind::KeyboardType, "keyboard type", ArgShape::Text, "<text>", "Type a text into the field that has the focus, one letter after the other, as its keys do. Two spaces in a row need quotes."},
+            {CommandKind::KeyboardLayout, "keyboard layout", ArgShape::Id, "en|vi", "Change the layout. The same as set keyboard-layout=."},
+            {CommandKind::HardwareKey, "hardware key", ArgShape::Text, "<name>", "Host: a key of a real keyboard: enter, tab, backspace, delete, left, right, home, end, select-all, shift-left and so on."},
+            {CommandKind::HardwareType, "hardware type", ArgShape::Text, "<text>", "Host: a text from a real keyboard. The one on the screen stays away until the screen is touched."},
+            {CommandKind::TextFocus, "text focus", ArgShape::Fields, "task=<n> [kind=plain|password|number|email|url] [enter=done|next|search|go] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]", "Host: a field of this app has the focus. The app must be in front, under no dialog."},
+            {CommandKind::TextBlur, "text blur", ArgShape::Number, "<task>", "Host: that field gave up the focus."},
+            {CommandKind::TextReport, "text report", ArgShape::Fields, "[task=<n>] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]", "Host: where the field with the focus is now and what it holds. A password's text is refused."},
+            {CommandKind::TextSelect, "text select", ArgShape::Size, "<anchor> <caret>", "Host: the selection in the field of the open dialog, in bytes."},
         };
         return specs;
     }
@@ -63,6 +74,11 @@ namespace shell
             {"notify.dismissed", "id=<n>", "A notification was removed."},
             {"apps.changed", "count=<n>", "The list of installed apps was read again."},
             {"screen.changed", "w=<dp> h=<dp>", "The screen size changed."},
+            {"text.focus", "task=<n> dialog=<n> kind=plain|password|number|email|url enter=done|next|search|go", "A text field has the focus: an app's (task) or a dialog's."},
+            {"text.blur", "task=<n> dialog=<n>", "No field has it any more."},
+            {"text.changed", "task=<n> dialog=<n> length=<n> [text=<text>]", "What the field holds. For a password only how long it is."},
+            {"keyboard.shown", "layer=letters|symbols|more|number height=<dp>", "The keyboard has come up."},
+            {"keyboard.hidden", "", "The keyboard has gone."},
             {"error", "message=<text>", "A command was rejected. Also kept in lastError."},
             {"live.changed", "on=true|false", "Live mode was switched."},
             {"live.hint", "reason=tap|swipe|back", "In Live mode something tried to leave the app without the hold; it stays."},
@@ -74,7 +90,7 @@ namespace shell
             {"toast.hidden", "id=<n>", "Its time is over."},
             {"toast.held", "id=<n> app=<app-id> text=<text>", "Live mode keeps this toast; toast.shown follows when it ends."},
             {"dialog.opened", "id=<n> task=<n> name=<text> title=<text>", "A dialog is waiting for an answer."},
-            {"dialog.closed", "id=<n> task=<n> name=<text> answer=ok|cancel|<option number>", "It was answered. The app leaving the front counts as cancel."},
+            {"dialog.closed", "id=<n> task=<n> name=<text> answer=ok|cancel|<option number> [length=<n>] [text=<text>]", "It was answered. The app leaving the front counts as cancel. length and text: a text was asked for and OK; a password has only the length."},
             {"app.page", "task=<n> app=<app-id> page=<name>", "This app should show that page. Every app hears its own."},
             {"service.changed", "service=<name> running=true|false", "A service came or went."},
             {"service.send", "service=<name> line=<command>", "The host must send this line to that service."},
@@ -95,6 +111,7 @@ namespace shell
             {"scale", "number", "1", 0.75, 2.0, "Size of everything on screen, on top of the display's own density."},
             {"accent", "color", "#4F7EF7", 0, 0, "The one accent colour, #RRGGBB."},
             {"device-name", "text", "synos", 0, 0, "The name of this device."},
+            {"keyboard-layout", "choice", "en", 0, 0, "The keyboard's letters.", "en|vi"},
         };
         return specs;
     }
@@ -224,6 +241,11 @@ namespace shell
                 out.page = a[1].substr(5);
             }
             break;
+        case ArgShape::Text:
+            // The rest of the line: words that were not quoted are put together again.
+            if (a.empty()) { error = usage; return false; }
+            for (const std::string &t : a) out.id += (out.id.empty() ? "" : " ") + t;
+            break;
         case ArgShape::OnOff:
             if (a.size() != 1 || (a[0] != "on" && a[0] != "off")) { error = usage; return false; }
             out.on = a[0] == "on";
@@ -290,7 +312,8 @@ namespace shell
             switch (s.shape)
             {
             case ArgShape::None: break;
-            case ArgShape::Id: out += " " + quoteValue(c.id); break;
+            case ArgShape::Id:
+            case ArgShape::Text: out += " " + quoteValue(c.id); break;
             case ArgShape::IdPage: out += " " + quoteValue(c.id) + (c.page.empty() ? "" : " page=" + quoteValue(c.page)); break;
             case ArgShape::OnOff: out += c.on ? " on" : " off"; break;
             case ArgShape::Answer: out += " " + std::to_string(c.number) + " " + quoteValue(c.id); break;

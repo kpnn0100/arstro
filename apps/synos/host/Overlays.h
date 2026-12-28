@@ -9,6 +9,7 @@
  *  its text: `measure()` is called by the host with one, once, when the content changes.
  */
 #pragma once
+#include "../kit/TextField.h"
 #include "Poses.h"
 #include "Views.h"
 
@@ -41,10 +42,17 @@ namespace shell
         /** `front` = the dialog to show, or null. True when there is something new to measure. */
         bool sync(const Dialog *front, double nowMs);
         void measure(artboard::IRenderTarget &t);
-        void layout(double w, double h);
+        /** `covered` = dp at the bottom that the keyboard takes when it is up. */
+        void layout(double w, double h, double covered);
+        /** A field's text and selection are the service's: shown again whenever they change. */
+        void edit(const Dialog *front, bool focused, double nowMs);
+        /** How far the whole card goes up to stand above the keyboard; the host moves the finished picture. */
+        double lift() const { return mLift; }
+        bool asksText() const { return mShown.asksText; }
+        artboard::Rect fieldRect() const { return {mField->x.value(), mField->y.value(), mField->width.value(), mField->height.value()}; }
         pose::Pose pose(double nowMs) const;
         bool visible(double nowMs) const { return mShown.id && pose(nowMs).alpha > 0.0; }
-        bool busy(double nowMs) const { return mBusy.busy(nowMs) || mScroll->moving(); }
+        bool busy(double nowMs) const { return mBusy.busy(nowMs) || mScroll->moving() || mField->animating(nowMs); }
         void touched(double nowMs) { mBusy.touch(nowMs); }
         artboard::Rect card() const { return mCard; }
 
@@ -60,6 +68,9 @@ namespace shell
         std::shared_ptr<kit::PushButton> mOk, mCancel;
         std::shared_ptr<kit::TouchScroll> mScroll;
         std::shared_ptr<artboard::Segment> mOptions;
+        std::shared_ptr<kit::TextField> mField;
+        double mLift = 0;
+        int mLines = 0;   // of the body, as many as there is room for
         std::vector<std::string> mBody;
         double mOkW = 0, mCancelW = 0, mMeasuredW = -1;
         artboard::Rect mCard;

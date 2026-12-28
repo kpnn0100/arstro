@@ -269,7 +269,10 @@ static void test_codec_round_trip_and_dump_is_stable()
                              "agent attach", "agent detach", "toast show text=\"a b\" kind=warning",
                              "dialog ask title=\"Delete it?\" ok=Delete style=danger", "dialog answer 3 ok", "dialog answer 3 2",
                              "card open audio", "transport toggle", "service report service=clock running=true bpm=120",
-                             "shade extent 420", "tick 1500"})
+                             "shade extent 420", "tick 1500",
+                             "keyboard show", "keyboard hide", "keyboard key shift", "keyboard type \"a  b\"", "keyboard layout vi",
+                             "hardware key left", "hardware type é", "text focus task=1 kind=email", "text blur 1",
+                             "text report task=1 length=4", "text select 0 3"})
     {
         Command c;
         std::string err;
@@ -277,7 +280,7 @@ static void test_codec_round_trip_and_dump_is_stable()
         CHECK(formatCommand(c) == line);
     }
     // Every kind in the table is covered above: the table and the test cannot drift apart.
-    CHECK(commandSpecs().size() == 32);
+    CHECK(commandSpecs().size() == 43);
     Rig a, b;
     for (Rig *r : {&a, &b})
     {

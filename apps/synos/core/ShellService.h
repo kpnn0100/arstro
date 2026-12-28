@@ -41,6 +41,17 @@ namespace shell
          *  whether to deliver that sample to the app or cancel the touch there. */
         const Navigator::Feed &lastTouch() const { return mLastTouch; }
 
+        /** Did the keyboard take the last `touch`? Then the host delivers it to nobody. */
+        bool touchOnKeyboard() const { return mOnKeys; }
+
+        /** Where typed text goes when the field with the focus is an app's: to that app and nowhere
+         *  else. It is not an event, because every listener would read a password there (R-TEXT-4).
+         *  `what`: insert (data is UTF-8), key (data is its name) or blur (the focus is taken away). */
+        using TextSink = std::function<void(int task, const std::string &what, const std::string &data)>;
+        void setTextSink(TextSink s) { mTextSink = std::move(s); }
+        /** While `dialog.closed` is being told: the text that was answered, a password too. */
+        const std::string &answerText() const { return mAnswerText; }
+
         /** May this origin use a host verb (hostVerbSpecs)? False = refused, like a command. */
         bool allowVerb(const std::string &name, Origin origin);
 
@@ -87,10 +98,28 @@ namespace shell
         bool launch(const std::string &appId, const std::string &page);
         void tellPage(Task &t);
         void back();
+        void showKeyboard();
+        /** Give the focus up. `tell`: the app does not know yet. */
+        void dropField(bool tell);
+        /** The dialog in front decides who has the focus while one is open. */
+        void syncDialogField();
+        bool focusField(const Command &c);
+        bool reportField(const Command &c);
+        void fieldChanged();
+        bool insertText(const std::string &s);
+        bool editKey(const std::string &name);
+        void apply(const std::vector<KeyAct> &acts);
+        void keysChanged();
 
         Model mModel;
         Navigator mNavigator;
         Navigator::Feed mLastTouch;
+        Keyboard mKeyboard;
+        bool mOnKeys = false;       // the finger that is down landed on the keyboard
+        bool mKeysAway = false;     // it was sent away; the field keeps the focus
+        double mNowMs = 0;          // of the last touch or tick
+        TextSink mTextSink;
+        std::string mAnswerText;
         std::vector<Sink> mSinks;
         Scanner mScanner;
         int mNextTask = 1;

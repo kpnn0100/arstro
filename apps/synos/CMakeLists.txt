@@ -24,7 +24,8 @@ set(ARTBOARD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../core/Artboard)
 
 # ── the service ──────────────────────────────────────────────────────────────────────────────
 add_library(synos_shell_core STATIC
-  core/Command.cpp core/Navigator.cpp core/ShellService.cpp core/AppRegistry.cpp core/Paths.cpp core/Media.cpp)
+  core/Command.cpp core/Navigator.cpp core/ShellService.cpp core/AppRegistry.cpp core/Paths.cpp core/Media.cpp
+  core/Keyboard.cpp)
 target_include_directories(synos_shell_core PUBLIC ${SHELL_DIR})
 
 # ── the kit ──────────────────────────────────────────────────────────────────────────────────
@@ -96,9 +97,6 @@ function(synos_bundle target id dir)
   install(FILES ${dir}/manifest.synos DESTINATION lib/synos/apps/${id} COMPONENT synos)
 endfunction()
 
-add_executable(synos-app-settings apps/settings/main.cpp apps/settings/Controls.h)
-target_link_libraries(synos-app-settings PRIVATE synos_app)
-synos_bundle(synos-app-settings synos.settings ${SHELL_DIR}/apps/settings)
 add_executable(synos-app-clock apps/clock/main.cpp)
 target_link_libraries(synos-app-clock PRIVATE synos_app)
 synos_bundle(synos-app-clock synos.clock ${SHELL_DIR}/apps/clock)
@@ -106,7 +104,7 @@ synos_bundle(synos-app-clock synos.clock ${SHELL_DIR}/apps/clock)
 # ── the host ─────────────────────────────────────────────────────────────────────────────────
 if(SHELL_SDL3_FOUND)
   add_executable(synos-shell host/main.cpp host/ShellHost.cpp host/Scene.cpp host/Views.cpp host/Overlays.cpp
-    host/Services.cpp protocol/Channel.cpp)
+    host/KeyboardView.cpp host/Services.cpp protocol/Channel.cpp)
   target_link_libraries(synos-shell PRIVATE synos_shell_core synos_kit synos_svc PkgConfig::SHELL_SDL3)
   add_dependencies(synos-shell synos-app-settings synos-app-clock)
 else()
@@ -132,6 +130,15 @@ add_executable(synos_shell_scene_tests tests/sceneTests.cpp host/Scene.cpp host/
 target_link_libraries(synos_shell_scene_tests PRIVATE synos_shell_core synos_kit)
 add_test(NAME synos_shell_scene COMMAND synos_shell_scene_tests)
 
+# The text field and the keyboard: the rules, the layouts, the kit's field and how it all moves.
+add_executable(synos_shell_keyboard_tests tests/keyboardTests.cpp host/KeyboardView.cpp host/Overlays.cpp host/Views.cpp)
+target_link_libraries(synos_shell_keyboard_tests PRIVATE synos_shell_core synos_kit)
+if(SHELL_SDL3_FOUND)
+  target_compile_definitions(synos_shell_keyboard_tests PRIVATE SYNOS_HAVE_SDL)
+  target_link_libraries(synos_shell_keyboard_tests PRIVATE PkgConfig::SHELL_SDL3)
+endif()
+add_test(NAME synos_shell_keyboard COMMAND synos_shell_keyboard_tests)
+
 add_test(NAME synos_shell_pm
   COMMAND ${SHELL_DIR}/tests/pm.sh $<TARGET_FILE:synos-pm> ${SHELL_BUNDLES} ${CMAKE_CURRENT_BINARY_DIR}/pmtest)
 
@@ -141,8 +148,18 @@ target_link_libraries(synos_shell_fake_service PRIVATE synos_svc)
 # An app that asks a question, for the test of what the shell offers any app.
 add_executable(synos_shell_ask_app tests/askApp.cpp)
 target_link_libraries(synos_shell_ask_app PRIVATE synos_app)
+# An app that is all text fields, for the test of the keyboard.
+add_executable(synos_shell_fields_app tests/fieldsApp.cpp)
+target_link_libraries(synos_shell_fields_app PRIVATE synos_app)
+# An app that is woken without drawing.
+add_executable(synos_shell_wake_app tests/wakeApp.cpp)
+target_link_libraries(synos_shell_wake_app PRIVATE synos_app)
 
 if(SHELL_SDL3_FOUND)
+  # A real app process typed into through the real shell.
+  add_test(NAME synos_shell_typing
+    COMMAND ${Python3_EXECUTABLE} ${SHELL_DIR}/tests/typing.py $<TARGET_FILE:synos-shell> $<TARGET_FILE:synos_shell_fields_app>
+            $<TARGET_FILE:synos_shell_wake_app> ${SHELL_BUNDLES} ${CMAKE_CURRENT_BINARY_DIR}/typing)
   # The real host, headless, with real app processes attached: launch, gestures, lifecycle.
   add_test(NAME synos_shell_live
     COMMAND ${SHELL_DIR}/tests/live.sh $<TARGET_FILE:synos-shell> ${SHELL_BUNDLES} ${CMAKE_CURRENT_BINARY_DIR}/live)
@@ -161,7 +178,7 @@ endif()
 # skipped. Order matters only where one unit links another: svc is first.
 set(SYNOS_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 foreach(unit svc clock control audio video guard mcp
-             apps/patchbay apps/monitor apps/camera apps/files packaging)
+             apps/settings apps/patchbay apps/monitor apps/camera apps/files packaging)
   if(EXISTS ${SYNOS_DIR}/${unit}/CMakeLists.txt)
     add_subdirectory(${unit})
   endif()

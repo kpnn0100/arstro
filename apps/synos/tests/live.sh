@@ -8,7 +8,10 @@
 # to the app first, a paused app keeping its picture. It needs no display.
 set -eu
 SHELL_BIN=$1; BUNDLES=$2; WORK=$3
-rm -rf "$WORK"; mkdir -p "$WORK"; cd "$WORK"
+rm -rf "$WORK"; mkdir -p "$WORK/apps"; cd "$WORK"
+# Only these two: the script taps icons by their place, and every new system app moves them.
+cp -r "$BUNDLES/synos.clock" "$BUNDLES/synos.settings" apps/
+BUNDLES=$WORK/apps
 fail() { echo "FAIL: $1"; echo "--- output ---"; cat out.txt; exit 1; }
 expect() { grep -q -- "$1" out.txt || fail "expected: $1"; }
 

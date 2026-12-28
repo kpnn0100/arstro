@@ -1,0 +1,11 @@
+check name=kernel_rt result=fail reason="6.8.0-generic is not PREEMPT_RT, so a driver can hold up an audio thread" fix="install a PREEMPT_RT kernel (Debian: linux-image-rt-<arch>); without one use a larger buffer"
+check name=rtprio result=fail reason="real-time priority 80 needs RLIMIT_RTPRIO 80 and it is 0 (join the group synos and log in again)" fix="add yourself to the group synos (sudo usermod -aG synos $USER), then log out and in"
+check name=memlock result=fail reason="RLIMIT_MEMLOCK is 8192 KiB; it must be unlimited to lock a whole program safely" fix="add yourself to the group synos (sudo usermod -aG synos $USER), then log out and in"
+check name=nice result=warn reason="RLIMIT_NICE is 0 and the video role needs 30" fix="add yourself to the group synos (sudo usermod -aG synos $USER), then log out and in"
+check name=governor result=fail reason="scaling_governor is not writable for this user on 4 policies, so Live mode cannot hold full speed" fix="add yourself to the group synos (sudo usermod -aG synos $USER), then log out and in; the package's tmpfiles.d/synos-cpufreq.conf gives the group the right at boot"
+check name=thermal result=unknown reason="k10temp Tctl is 44 °C and the kernel does not say at what temperature it slows down" fix=""
+check name=swap result=warn reason="swap is on (/swapfile) and memory cannot be locked, so an audio thread may wait for the disk" fix="fix memlock, or turn swap off"
+check name=isolated_cores result=warn reason="no core is kept for audio" fix="for very small buffers, isolate one or two cores with isolcpus= on the kernel's command line"
+check name=usb_autosuspend result=warn reason="the kernel may put this sound device to sleep: Scarlett 2i2" fix="the package's udev rule 90-synos.rules keeps it awake; plug the device in again"
+check name=idle_states result=warn reason="/dev/cpu_dma_latency is not writable for this user, so a sleeping core may wake late in Live mode" fix="add yourself to the group synos (sudo usermod -aG synos $USER), then log out and in; the package's udev rule 90-synos.rules gives the group the right"
+summary pass=0 warn=5 fail=4 unknown=1

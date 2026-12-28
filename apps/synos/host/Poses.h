@@ -9,6 +9,7 @@
  *  The two are multiplied, so something sent away before it had fully arrived leaves from where it is.
  */
 #pragma once
+#include "../core/Keyboard.h"
 #include "artboard/artboard.h"
 #include <algorithm>
 
@@ -29,6 +30,8 @@ namespace shell
         constexpr double kToastIn = 320.0, kToastOut = 260.0, kToastTravel = 14.0;
         constexpr double kDialogIn = 300.0, kDialogOut = 240.0, kDialogScale = 0.94;
         constexpr double kFade = 220.0;
+
+        constexpr double kBubbleTravel = 8.0, kBubbleStay = 160.0;
 
         inline double at(artboard::Easing e, double ms, double length)
         {
@@ -58,6 +61,30 @@ namespace shell
             if (!artboard::reducedMotion())
                 p.scale = 1.0 - (1.0 - kDialogScale) * (1.0 - at(artboard::Easing::EaseOutCubic, in, kDialogIn)) -
                           (1.0 - kDialogScale) * at(artboard::Easing::EaseInCubic, out, kDialogOut);
+            return p;
+        }
+
+        /** The keyboard's sheet: `up` 0 = below the screen, 1 = in its place. */
+        struct KeyboardPose { double up = 0.0, alpha = 0.0; };
+        /** `ms` after it was told to rise or to leave, from wherever it was then. From rest it arrives slowing
+         *  down and leaves speeding up; turned round on its way it eases at both ends, having no speed to keep. */
+        inline KeyboardPose keyboard(const KeyboardPose &from, bool rising, double ms)
+        {
+            using E = artboard::Easing;
+            const double to = rising ? 1.0 : 0.0, a = at(E::EaseInOutSine, ms, kFade);
+            const bool rest = from.up == 1.0 - to;
+            const double k = at(!rest ? E::EaseInOutCubic : rising ? E::EaseOutCubic : E::EaseInCubic, ms, rising ? keyb::kRiseMs : keyb::kLeaveMs);
+            return {artboard::reducedMotion() ? 1.0 : from.up + (to - from.up) * k, from.alpha + (to - from.alpha) * a};
+        }
+
+        /** The letter over a finger, and a held key's other letters: a short way up, and on up as it leaves. */
+        inline Pose keyBubble(double in, double out)
+        {
+            Pose p;
+            p.alpha = fade(in, out);
+            if (!artboard::reducedMotion())
+                p.dy = kBubbleTravel * (1.0 - at(artboard::Easing::EaseOutCubic, in, kFade)) -
+                       kBubbleTravel * at(artboard::Easing::EaseInCubic, out, kFade);
             return p;
         }
 

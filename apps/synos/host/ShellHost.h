@@ -22,6 +22,7 @@
 #include "../core/AppRegistry.h"
 #include "../core/ShellService.h"
 #include "../protocol/Channel.h"
+#include "KeyboardView.h"
 #include "Overlays.h"
 #include "Scene.h"
 #include "Services.h"
@@ -74,6 +75,10 @@ namespace shell
         void resize(int pxW, int pxH);
         /** One touch sample in output pixels. */
         void touch(TouchSample::Kind kind, double pxX, double pxY, double tMs);
+        /** A real keyboard: a text (HardwareType) or an editing key by its name (HardwareKey). */
+        void hardware(CommandKind kind, const std::string &what);
+        /** Somebody is writing: a real keyboard's keys belong to the field. */
+        bool writing() const { return mService.model().field.focused() && !mService.model().locked; }
         /** Advance everything to `nowMs` and draw one frame into the renderer (no present). */
         void frame(double nowMs);
         /** Call after the frame has been presented: tells the apps their frames are on screen. */
@@ -116,6 +121,7 @@ namespace shell
             int w = 0, h = 0, stride = 0;
             bool committed = false;   // a frame is waiting to be uploaded
             bool owesDone = false;    // a FrameDone is owed after the next present
+            int keyboard = 0;         // pixels of its screen it was told are covered
             bool dead = false;
         };
         struct TaskView
@@ -154,6 +160,10 @@ namespace shell
         void releaseTask(TaskView &tv);
         void timeStrings(std::string &time, std::string &date) const;
         void cancelTarget();
+        void fieldMessage(Client &c, const wire::Message &m);
+        void tellKeyboard();
+        /** dp the dialog stands above its own layout now. It goes with the keyboard, on the same curve. */
+        double dialogLift() const { return mDialog->lift() * (mKeysOverDialog ? mKeys->pose(mNow).up : 0.0); }
         void measureOverlays(bool toast, bool dialog);
         /** An app's `key=value` lines as a command's fields, with the task that sent them. */
         static Fields appFields(const std::string &payload, int task);
@@ -177,13 +187,17 @@ namespace shell
         std::shared_ptr<ToastView> mToast;
         std::shared_ptr<DialogView> mDialog;
         std::shared_ptr<LockView> mLock;
+        std::shared_ptr<KeyboardView> mKeys;
         artboard::GestureRecognizer mHomeInput, mShadeInput, mCardsInput, mDialogInput;
         Layer mHomeLayer, mCardsLayer, mStatusLayer, mShadeLayer, mToastLayer, mDialogLayer, mLockLayer;
+        Layer mKeysLayer, mOthersLayer;
+        std::vector<Layer> mBubbleLayers;
+        bool mKeysOverDialog = false;  // which one it rose for, until it has left
         Layer mWallpaper, mPill, mPillLit, mBackBubble, mEmptyText;
         int mCardsX = 0, mCardsY = 0;  // where the cards' layer starts, pixels
         std::unique_ptr<ServiceLink> mServices;
         bool mSpritesDrawn = false, mViewsFresh = true;
-        bool mHomeStale = true, mStatusStale = true, mShadeStale = true, mCardsStale = true, mToastStale = true, mDialogStale = true, mLockStale = true;
+        bool mHomeStale = true, mStatusStale = true, mShadeStale = true, mCardsStale = true, mToastStale = true, mDialogStale = true, mLockStale = true, mKeysStale = true;
         artboard::Spring mDim{0.0}, mScaleSpring{1.0};
 
         // input

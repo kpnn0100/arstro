@@ -64,7 +64,9 @@ document equals the generated one — after changing a table, regenerate with
 `synos_shell_scene` (the motion law, measured) · `synos_shell_live` (headless host, real apps) ·
 `synos_shell_pm` (pack, install, update, remove) · `synos_shell_relocate` (an installed tree in any
 prefix, with an empty environment) · `synos_shell_services` (the host beside stand-in services: they
-come, stop and restart; the guard, the volume, the transport, an agent, an app's dialog).
+come, stop and restart; the guard, the volume, the transport, an agent, an app's dialog) ·
+`synos_shell_keyboard` (the text field and the keyboard, measured) · `synos_shell_typing` (real apps, typed into
+and woken).
 
 ## Write an app
 
@@ -74,6 +76,44 @@ only if you used it; call `ctx.setContinuous(true)` while something animates on 
 `kit/` so the app is one of the family. `category = sound | picture | system` in the manifest is its group
 on Home. While the app is in front, `ctx.toast(text)` shows a line and `ctx.ask({…})` a dialog, answered in
 `answered(name, answer)`. `shellEvent("app.page … page=audio")` says which page it was opened at.
+
+An app that has to look at something by itself (a level, a service's socket) does not draw for that:
+
+```cpp
+ctx.wakeEvery(50);        // tick() every 50 ms; 0 stops it
+ctx.watchFd(socket);      // tick() when there is something to read; unwatchFd() before you close it
+void tick(app::Context &ctx) override { if (readAll()) ctx.invalidate(); }   // no frame unless you ask
+```
+
+While the app is not in front `tick` comes at most once a second. Read all there is, without blocking.
+
+### Use a text field
+
+```cpp
+#include "TextField.h"
+auto name = std::make_shared<kit::TextField>();   // 48 dp high; you set x, y and width
+name->placeholder = "Device name";
+name->setKind(kit::TextField::Kind::Plain);       // Plain, Password, Number, Email, Url
+name->enter = kit::TextField::Enter::Next;        // Done, Next, Search, Go: the word on the enter key
+name->next = email;                               // where Next goes
+name->setMaxLength(32);
+name->onChange = [&](const std::string &s) { … }; // the person's changes, not setText()
+name->onEnter = [&] { save(name->text()); };
+```
+
+That is all: a tap takes the focus, the keyboard rises, and a `TouchScroll` around the field brings it above the
+keyboard. What does not scroll can move by `ctx.keyboard` (dp covered, eased). A page that goes away calls
+`blur()`. A password reaches your app only. For one text and nothing else, ask the shell:
+
+```cpp
+app::Context::Question q;
+q.name = "wifi"; q.title = "Studio 5G"; q.ok = "Join";
+q.asksText = true; q.kind = text::Kind::Password;
+ctx.ask(q);                                       // answeredText("wifi", text), or answered("wifi", "cancel")
+```
+
+Try it without a finger: `keyboard type "hello"`, `keyboard key enter`, then `state` (`text.value=`).
+A new layout is one entry in `keyLayouts()` (`core/Keyboard.cpp`) and its name in the setting `keyboard-layout`.
 
 ```sh
 synos-pm pack <bundle-dir>            # -> <id>-<version>.synos

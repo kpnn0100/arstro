@@ -1,0 +1,57 @@
+lastError=""
+available=true
+reason=""
+live=false
+cpu_percent=""
+temp_c=44.1
+governor=powersave
+rt_granted=false
+rt_reason="real-time priority 80 needs RLIMIT_RTPRIO 80 and it is 0 (join the group synos and log in again)"
+mem_used_mb=2000
+mem_total_mb=8000
+disk_free_gb=20.7
+load=1.25
+throttled=false
+throttle_reason=""
+kernel=6.8.0-generic
+kernel_rt=false
+rtprio_limit=0
+memlock_limit=8192
+isolated_cores=""
+cores_kept=false
+big_little=false
+idle_held=false
+background_held=false
+speed_reason=""
+recovered=""
+measuring=false
+cores id=0 kind=same audio=false isolated=false
+cores id=1 kind=same audio=false isolated=false
+cores id=2 kind=same audio=false isolated=false
+cores id=3 kind=same audio=false isolated=false
+policies id=policy0 cpus=0 governor=powersave governors=performance,powersave energy=balance_performance driver=fake writable=false max_mhz=2400 mhz=1200
+policies id=policy1 cpus=1 governor=powersave governors=performance,powersave energy=balance_performance driver=fake writable=false max_mhz=2400 mhz=1200
+policies id=policy2 cpus=2 governor=powersave governors=performance,powersave energy=balance_performance driver=fake writable=false max_mhz=2400 mhz=1200
+policies id=policy3 cpus=3 governor=powersave governors=performance,powersave energy=balance_performance driver=fake writable=false max_mhz=2400 mhz=1200
+temps name="k10temp Tctl" cpu=true c=44.1
+threads pid=100 tid=100 program=synos-clock thread=synos-clock role="" scheduling=normal cores=0-3 wanted="" wanted_cores="" as_wanted=true on=3
+threads pid=100 tid=101 program=synos-clock thread=clock role=clock scheduling=normal cores=0-3 wanted="fifo 75" wanted_cores=0-3 as_wanted=false on=3
+threads pid=100 tid=102 program=synos-clock thread=background:x role=background scheduling=normal cores=0-3 wanted=idle wanted_cores=0-3 as_wanted=false on=3
+roles role=irq scheduling="fifo 90" cores=0-3 what="Sound card interrupt (USB, I2S)"
+roles role=audio scheduling="fifo 80" cores=0-3 what="Audio graph and every app's audio thread"
+roles role=clock scheduling="fifo 75" cores=0-3 what=synos-clock
+roles role=midi scheduling="fifo 70" cores=0-3 what="MIDI and control input"
+roles role=compositor scheduling="fifo 20" cores=0-3 what="Shell: touch input and compositor"
+roles role=video scheduling="normal nice -10" cores=0-3 what="Video capture and encode"
+roles role=app scheduling=normal cores=0-3 what="App screens"
+roles role=background scheduling=idle cores=0-3 what="Background: packages, files, network"
+background work=packages who="synos-pm: installs and updates" held=false
+background work="video jobs" who="synos-video: conversions of finished takes" held=false
+background work=indexing who="Files: indexing and thumbnails" held=false
+background work=network who="Settings: Wi-Fi and Bluetooth scans" held=false
+setting sample_ms=1000
+setting stats_ms=2000
+setting live_ms=5000
+setting media_dir=""
+setting audio_cores=auto
+setting speed=system

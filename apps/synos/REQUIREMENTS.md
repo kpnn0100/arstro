@@ -92,7 +92,8 @@ stable, never renumbered, never reused. What the code does today is in
   flicked up to close.
 - **R-NAV-4** Back closes the shade first, then leaves recents, then is offered to the front app.
   **AMENDED (R-SYNOS-6, 2026-12-28):** an open dialog comes before all of them (Back is *not now*), and on the lock
-  screen Back does nothing.
+  screen Back does nothing. **AMENDED (R-KEYB-6, 2026-12-28):** while the keyboard is up, and no shade lies
+  over it, Back only takes the keyboard away, before a dialog and before the app.
 - **R-NAV-5** An app that exits, hangs up, or cannot start is removed from recents; one that could
   not start says so in a notification.
 - **R-NAV-6** *(open)* Under memory pressure the shell stops the least recently used paused task
@@ -194,14 +195,75 @@ For a person on a stage: nothing on the screen may happen by accident, and nothi
 ## R-DIALOG — A question
 
 - **R-DIALOG-1** The shell draws it, over the asking app: a title, a text and two buttons, or two to six
-  choices and Cancel. The button that destroys something is red.
+  choices and Cancel. The button that destroys something is red. **AMENDED (R-TEXT-7, 2026-12-28):** or
+  one text field and two buttons.
 - **R-DIALOG-2** It is modal: until it is answered nothing under it can be touched and no edge is a
   gesture. Back or a tap beside it means Cancel.
 - **R-DIALOG-3** Any app may ask **while it is in front**, one question at a time, and is always
   answered: `ok`, `cancel`, the number of the choice, or `refused` if the question was not shown. An app
-  that leaves the front has been answered `cancel`.
+  that leaves the front has been answered `cancel`. **AMENDED (R-TEXT-7, 2026-12-28):** with `ok` a text
+  question also returns the text, to the app that asked.
 - **R-DIALOG-4** Only the person at the screen answers. An agent may not, in any mode, nor touch the
   screen while one is open.
+
+## R-TEXT — Text input
+
+Added 2026-12-28 (S2.4). One field on the whole device has the focus, or none.
+
+- **R-TEXT-1** The kit has **one text field**, used by apps and by the shell's own dialog: caret,
+  selection by drag, placeholder, a clear button, a longest length, and the kinds *plain*, *password*
+  (dots), *number*, *email* and *url*. Text wider than the field scrolls so the caret is always seen.
+- **R-TEXT-2** The app owns the text of its field. It tells the shell that a field has the focus, with its
+  kind, the word for its enter key and its rectangle; the shell tells the app what was typed. An app that
+  is not in front, or that lies under a dialog, cannot take the focus. The shell can take it away.
+- **R-TEXT-3** Text is UTF-8 from end to end. The caret moves over a whole letter **with** the combining
+  marks that follow it, and backspace removes the same; a field never holds half a character, a control
+  character or a line break. A character its kind cannot hold (a letter in a number, a space in an
+  address) is not taken.
+- **R-TEXT-4** **What is typed into a password field is told to nobody but that field.** No event, model
+  line, error or dump carries it, only its length; an app's SDK does not even send it to the shell.
+- **R-TEXT-5** Every change is an event: `text.focus`, `text.blur`, `text.changed`. The model says which task
+  or dialog has the focus, its kind and its length.
+- **R-TEXT-6** **A hardware keyboard feeds the same path** as the keys on the screen. While one is being typed on the
+  keyboard on the screen stays away, until the screen is touched again.
+- **R-TEXT-7** A shell dialog can ask for a text (`style=text`), for example a Wi-Fi password. Enter is OK. Its
+  answer goes to the app that asked; for a password the event says only how long it is.
+- **R-TEXT-8** An agent may type into an app's field, not into a shell dialog (R-DIALOG-4), and in Live mode
+  into neither (R-LIVE-6).
+- **R-TEXT-9** *(open)* Copy and paste; selecting a word; input methods for scripts that compose (Chinese,
+  Japanese, Korean); right-to-left text.
+
+## R-KEYB — The keyboard on the screen
+
+Added 2026-12-28 (S2.4). The look is the accepted page's (`docs/synos/design.html`): four rows, keys 48 dp
+high (42 on a screen of 520 dp or less) and at most 84 dp wide, on a sheet that rises from below.
+
+- **R-KEYB-1** The shell draws it and decides everything about it; an app can neither draw nor read it. It comes when a
+  field takes the focus and goes when the field loses it.
+- **R-KEYB-2** Its layers: letters, two of symbols, and a number pad for a number field. It has shift (once, or
+  locked by a second quick tap), space, backspace, a hide key, and an enter key that says what the
+  field asked for: Done, Next, Search or Go. An address field gets the characters addresses need.
+  (The page's drawing has no layer, layout or hide key; they stand in its bottom row.)
+- **R-KEYB-3** Every key answers in the frame the finger lands, and a letter also shows above the finger. A letter is
+  typed at the lift, so the finger may slide to the right one first; there is no dead gap between keys.
+  Backspace works at the press and repeats, faster the longer it is held, up to a limit.
+- **R-KEYB-4** **A layout is data**: rows of keys and, for a key, its other letters. Holding a key opens them and sliding
+  chooses. English and **Vietnamese** ship; in Vietnamese each row is a letter's shape and each column a tone.
+  The choice is a setting and survives a restart.
+- **R-KEYB-5** It fits and can be used at 1280×800, 1024×600, 800×480 and portrait 480×800. What a narrow
+  screen cannot hold is left out whole, never squeezed.
+- **R-KEYB-6** It leaves on Back, on its hide key, when the front changes, when the bottom-edge gesture begins, on the lock
+  screen, and when the field loses the focus. After Back or the hide key the field keeps the focus; a tap on it brings the
+  keyboard again. In Live mode it works the same.
+- **R-KEYB-7** **It never covers the field being typed in.** The app is told how much of its screen is covered and the kit's
+  scroller brings the field into what is left, by itself; a dialog moves up above the keyboard, though its keys lie over
+  the dialog's shade.
+- **R-KEYB-8** It moves as one picture: it rises slowing down and leaves speeding up, fading while it moves; a change of
+  mind on the way goes on from where it is. Layers and labels dissolve into each other.
+- **R-KEYB-9** All of it can be driven and asserted without a finger: show, hide, a key by name, a text, a layout; its state,
+  layer and layout are model keys, and `keyboard.shown` / `keyboard.hidden` are events.
+- **R-KEYB-10** *(open)* Two fingers at once (typing with overlapping presses) waits on R-GEST-7. Word suggestions, a
+  one-handed or split keyboard, key sounds: not asked for.
 
 ## R-AGENT — Agents at work
 
@@ -231,7 +293,8 @@ For a person on a stage: nothing on the screen may happen by accident, and nothi
 - **R-APP-5** An app with the `system` permission may send service commands and hears the event
   stream; no other app may. **AMENDED (R-SYNOS-6, 2026-12-28):** any app may ask for a toast or a dialog (R-TOAST-2,
   R-DIALOG-3), through two messages of their own and never as a command line, and hears two things: the
-  answer to its own dialog, and which page it was opened at.
+  answer to its own dialog, and which page it was opened at. **AMENDED (R-TEXT-2, 2026-12-28):** any app may
+  also say that one of its text fields has the focus, and then hears what is typed into it.
 - **R-APP-6** The transport (a local socket, shared memory, descriptor passing) is one file. A
   Windows port replaces that file and nothing above it.
 
@@ -245,6 +308,9 @@ For a person on a stage: nothing on the screen may happen by accident, and nothi
 - **R-SDK-4** The shell's tokens, typeface, icons and touch controls are one kit shared by the
   shell and every app, so an app cannot look like a guest.
 - **R-SDK-5** *(open)* An app started without a shell opens its own window, for development.
+- **R-SDK-6** (added 2026-12-28) An app may be woken on a beat it names, or when a descriptor it names can be read,
+  **and nothing is drawn for that**: it asks for a frame only when what it shows has changed. While it is not in front it
+  is woken at most once a second.
 
 ## R-PKG — Packages
 
@@ -301,7 +367,8 @@ For a person on a stage: nothing on the screen may happen by accident, and nothi
 ## R-SET — Settings
 
 - **R-SET-1** Every setting has a type, a default and, for a number, a range; all are in the API
-  document. An illegal value is rejected and nothing changes.
+  document. An illegal value is rejected and nothing changes. A setting may also be one of a few named
+  choices, which are in the document too (R-KEYB-4).
 - **R-SET-2** The Settings app is an ordinary app with the `system` permission. It follows a change
   made elsewhere and never fights a control the finger is holding.
 - **R-SET-3** *(open)* Brightness, volume, Wi-Fi and Bluetooth drive the hardware (backlight,
@@ -403,7 +470,7 @@ orange pi · also design the layers for me to review · the goal is real time, h
 
 ## Open areas with no requirement written yet
 
-On-screen keyboard and text input · power (sleep, shutdown, battery) · rotation ·
+Power (sleep, shutdown, battery) · rotation ·
 keyboard and controller navigation · the Windows port · accessibility beyond reduced motion. Each
 gets its `R-` entries **before** any code (`arstro.rule` §2).
 

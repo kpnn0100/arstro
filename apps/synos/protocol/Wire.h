@@ -35,6 +35,10 @@ namespace wire
         Finish,         // (empty) the app asks to be closed
         Toast,          // text: `text=` and `kind=` lines (R-APP-5). Shown only while the app is in front
         Dialog,         // text: one `key=value` line for each field of `dialog ask`; answered by DialogAnswer
+        FieldFocus,     // FieldFocus: a text field has the focus, or was tapped again (R-TEXT-2)
+        FieldBlur,      // (empty) it gave the focus up
+        FieldMoved,     // FieldRect: where it is now
+        FieldChanged,   // text: "<length>\n<text>"; a password sends "<length>" alone (R-TEXT-4)
         // shell → app
         Configure = 64, // Configure: size, density, insets, accent — sent first and on every change
         FrameDone,      // FrameDone: the committed frame is on screen; the buffer is the app's again
@@ -42,7 +46,11 @@ namespace wire
         Lifecycle,      // Lifecycle
         Back,           // (empty) the user asked to go back; answer with BackResult
         ShellEvent,     // text: one event line (apps with the "system" permission; `app.page` to any app)
-        DialogAnswer,   // text: "name\nanswer" — ok | cancel | <n> | refused
+        DialogAnswer,   // text: "name\nanswer" — ok | cancel | <n> | refused; a text question's ok has a third line
+        TextInsert,     // text: UTF-8 typed into the field that has the focus
+        TextKey,        // text: the name of an editing key ("backspace", "enter", "shift-left", …)
+        FieldRelease,   // (empty) the focus is taken away: the field lets go and does not answer
+        Keyboard,       // KeyboardArea: how much of the screen the keyboard covers from now on
     };
 
     struct Header
@@ -93,6 +101,26 @@ namespace wire
     struct Lifecycle
     {
         LifecycleState state;
+    };
+
+    struct FieldRect
+    {
+        float x, y, w, h;  // pixels, in the app's buffer
+    };
+
+    struct FieldFocus
+    {
+        int32_t kind;      // text::Kind
+        int32_t enter;     // text::Enter
+        FieldRect rect;
+        int32_t length;    // code points in it now
+    };
+
+    /** Sent when the keyboard begins to rise or to leave, not while it moves. The app that has the field
+     *  is told; its own content moves as it likes. */
+    struct KeyboardArea
+    {
+        int32_t height;    // pixels from the lower edge; 0 = gone
     };
 
     struct BackResult

@@ -1,0 +1,18 @@
+lastError=""
+available=true
+reason=""
+backend=fake
+clock_out="Model D"
+clock_in="Pad Box"
+clock_in_reason="'Pad Box' sends no MIDI clock"
+clock_running=true
+clock_ticks=1
+clock_late_us=0
+clock_late_max_us=0
+rt_granted=false
+rt_reason="SCHED_FIFO 70 was refused: Operation not permitted (this user may ask for at most 0)"
+monitor_port=""
+ports id=128:0 name="Launchkey 49" direction=both
+ports id=129:0 name="Model D" direction=out
+ports id=130:0 name="Pad Box" direction=in
+routes from="Launchkey 49" to="Model D" active=true mine=true

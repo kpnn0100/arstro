@@ -1,0 +1,11 @@
+check name=kernel_rt result=pass reason="6.12.0-rt is PREEMPT_RT" fix=""
+check name=rtprio result=pass reason="real-time priority 80 is granted" fix=""
+check name=memlock result=pass reason="memory can be locked in RAM" fix=""
+check name=nice result=pass reason="video threads can be raised, and background ones brought back" fix=""
+check name=governor result=pass reason="Live mode can set full speed" fix=""
+check name=thermal result=pass reason="bigcore0-thermal is 52 °C, 33 °C below where it slows down" fix=""
+check name=swap result=pass reason="no swap is in use" fix=""
+check name=isolated_cores result=warn reason="cores 6-7 are kept for audio by synos programs only; anything else may still run there" fix="add isolcpus=6-7 to the kernel's command line"
+check name=usb_autosuspend result=pass reason="no USB sound device is connected" fix=""
+check name=idle_states result=pass reason="Live mode can hold off deep idle states" fix=""
+summary pass=9 warn=1 fail=0 unknown=0

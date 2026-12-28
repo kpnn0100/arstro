@@ -30,15 +30,15 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [x] S0.3 `svc/` — the shape every service shares (`synos_svc`: spec tables → codec, API document, control socket, client, settings file; 8 suites, also under address/undefined and thread sanitizers; guide `svc/README.md`)
 - [!] S1.1 `clock/` + `control/` (R-CLOCK-1…15, R-CONTROL-1…13) — 10 suites. UNVERIFIED: a board, a real-time kernel, MIDI hardware, `rt_granted=true`. Not built: OSC, controller mapping, Ableton Link
 - [!] S1.2 `audio/` (R-AUDIO-1…22) — 6 suites on the fake back end; the real back end only against a private PipeWire with null sinks (`audio/tests/private-pipewire.sh`). UNVERIFIED: any real sound card, a real session manager. OPEN: nothing links a new app to the main output
-- [ ] S1.3 `video/`
+- [!] S1.3 `video/` (R-VIDEO, DR-VIDEO-1…22) — 8 suites; `.arh` reads the same both ways against the controller's `arh.py`. UNVERIFIED: Rockchip coders (command text only), real V4L2 streaming / HDMI in, real sound capture, GPIO, a board. Gaps in `video/REQUIREMENTS.md` (focus loupe, playing a take, Live mode holding jobs)
 - [!] S1.4 `guard/` (R-GUARD-1…19) — 6 suites on fake trees. UNVERIFIED: a board, an RT kernel, a granted FIFO, a real governor write. OPEN: nobody obeys `background.hold`; units must adopt `arstro::rt` thread names; interrupt threads need a system unit
 - [!] S1.5 Shell: Live mode, lock, home cards and groups, status indicators, quick panel, toast and dialog — built; 7 `synos_shell_*` suites green, every surface looked at headless at 1280×800, 1024×600 and 800×480. UNVERIFIED: no touch panel, no GPU window, no board; the guard side only against a stand-in; Settings does not act on `app.page` until S2.1
 - [!] S1.6 `synos-cc` over every service, and its MCP server (R-MCP-1…16): services discovered, merged api/state/watch, eight tools, Live mode read-only, `--read-only`, rate limit, agent log — 4 suites. UNVERIFIED: a real MCP client session, ssh, the real audio/guard/control
 - [ ] S1.6a Agent: ask on screen before delete/install/shut down; pairing for network access
-- [ ] S2.1 Settings: the media pages, wired to the services
+- [!] S2.1 Settings: ten pages wired to audio, video, clock, control, guard and the shell (R-SET-4…23, DR-SET-1…11) — 9 `synos_settings_*` green, looked at headless at 1280x800 and 800x480; not run on a real screen or real back ends. Gap: the rail does not scroll to a page opened from outside
 - [ ] S2.2 Patchbay and Monitor
 - [ ] S2.3 Camera
-- [ ] S2.4 On-screen keyboard and text input
+- [!] S2.4 On-screen keyboard and text input (R-TEXT, R-KEYB; also R-SDK-6, waking without drawing) — `synos_shell_keyboard`, `synos_shell_typing`; looked at headless at 1280×800, 1024×600, 800×480 and 480×800. UNVERIFIED: a finger on a panel, a real hardware keyboard. OPEN: two fingers at once, copy and paste, input methods for other scripts
 - [ ] S3.1 The package: `.deb`, units, session, `install.sh`; installed into a clean root and run
 
 ### T0 — the stack exists, end to end — DONE
@@ -90,6 +90,19 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [ ] AB-10 One pointer only: `RawPointer` has no pointer id.
 
 ## Decisions log (newest first)
+
+- **2026-12-28 — Settings (S2.1) and video (S1.3).** Settings' build rules moved into
+  `apps/settings/CMakeLists.txt` (it links `synos_svc` and registers its own tests). Rows with no back
+  end are shown disabled with their reason, never as a working fake (Wi-Fi, Bluetooth, SSH, update,
+  shut down, agent pairing). Noticed, not yet looked into: the headless shell used 32–34 % of a core
+  while idle in Settings' measurement. Video: `frame <out>` is a query that writes only under the
+  runtime folder; the raw is removed once its copy passed the check.
+- **2026-12-28 — text input (S2.4).** An app owns its text and the shell owns the keyboard; typed text goes to
+  the app by a callback and never as an event, so a password has no way into a log. The accepted page's
+  keyboard has no layer, layout or hide key: they were put in its bottom row, and "-" and "_" are left
+  out on a narrow screen. A letter is typed at the lift (the finger may still slide to the right one), backspace at the
+  press. Vietnamese is typed by holding a letter: rows are its shapes, columns the tones (Telex is not built).
+  Keys are the page's size, 42 dp high on a low screen, under the 48 dp of other controls.
 
 - **2026-12-28 — the first wave of services (S1.1, S1.2, S1.4, S1.6), built by parallel agents.**
   `synos-cc api` is the merged document of every service; the shell's own is `synos-cc shell api`.

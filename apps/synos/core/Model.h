@@ -9,6 +9,7 @@
  *  entry point, so a gesture threshold means the same finger travel on a 5" and a 10" panel.
  */
 #pragma once
+#include "Keyboard.h"
 #include <map>
 #include <string>
 #include <vector>
@@ -86,6 +87,23 @@ namespace shell
         std::string title, body, ok = "OK", cancel = "Cancel";
         bool danger = false;
         std::vector<std::string> options;
+        // a question for a text (R-TEXT-7)
+        bool asksText = false;
+        std::string placeholder;
+        text::Enter enter = text::Enter::Done;
+        text::TextEdit edit;   // what stands in its field; never shown when edit.kind is Password
+    };
+
+    /** The one text field that has the focus (R-TEXT-2): an app's, a dialog's, or none. */
+    struct FieldModel
+    {
+        int task = 0, dialog = 0;
+        text::Kind kind = text::Kind::Plain;
+        text::Enter enter = text::Enter::Done;
+        double x = 0, y = 0, w = 0, h = 0;  // on the screen
+        int length = 0;
+        std::string value;                  // always empty for a password
+        bool focused() const { return task || dialog; }
     };
 
     // ── what the media services say about themselves (the contract keys, docs/DEVELOPING.md) ──
@@ -135,6 +153,8 @@ namespace shell
         std::vector<Toast> toastQueue;                 // waiting their turn
         std::vector<Toast> heldToasts;                 // kept back by Live mode
         std::vector<Dialog> dialogs;                   // the first is on the screen
+        FieldModel field;                              // the text field that has the focus
+        KeyboardModel keyboard;
         double shadeExtent = 0;                        // dp the open quick panel reaches; 0 = all
         AudioState audio;
         VideoState video;

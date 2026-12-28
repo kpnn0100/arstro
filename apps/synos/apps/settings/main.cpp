@@ -1,23 +1,24 @@
 /*
- *  synos.settings — the system's settings, as a list of categories and one page for each.
+ *  synos.settings — the settings of the machine (REQUIREMENTS.md).
  *
- *  Settings owns no state. Every value lives in the shell: the app asks for a change with one
- *  command line (`set brightness=0.4`) and shows whatever the shell then reports in a
- *  `setting.changed` event — its own change, or one made elsewhere (the quick-settings shade). So
- *  there is one source of truth and the two surfaces cannot disagree.
+ *  Settings owns no state. A service or the shell has every value; this app shows it and asks for a
+ *  change with one command line of that service.
  *
- *  The tree: a root that paints the background and the title bar, six pages that are always
- *  there, and a back arrow. A page that is not showing is at zero opacity, which Artboard neither
- *  draws nor hit-tests. Changing page is two tweens per page (a fade and a short slide), so a
- *  change of mind half way through simply re-aims them.
+ *      Links (sockets) ──> World (plain data) ──> makePage() ──> Pending ──> PageView (the kit)
+ *                                                     ^                          │ a tap
+ *                                                     └── command line <── commandFor(row, value)
+ *
+ *  This file is the frame around it: the title bar, the rail, which page is open, and where a tapped
+ *  row's command goes.
  */
 #include "App.h"
-#include "Controls.h"
-#include "GeneratedIcons.h"
-#include <array>
-#include <cstdio>
-#include <cstdlib>
-#include <map>
+#include "Facts.h"
+#include "Links.h"
+#include "model/Pages.h"
+#include "view/PageView.h"
+#include <algorithm>
+#include <fstream>
+#include <sstream>
 
 using namespace arstro;
 using namespace arstro::kit;
@@ -25,536 +26,376 @@ using namespace arstro::settings;
 
 namespace
 {
-    enum PageId { kTop, kDisplay, kSound, kNetwork, kDateTime, kAbout, kPageCount };
-
-    /** The display sizes offered. `scale` may hold any number (the shade or a script can set it);
-     *  the nearest step is the one shown. */
-    struct SizeStep
+    /** One page in the rail: 56 dp high, its icon in the accent when it is open. */
+    class RailItem : public Pressable
     {
-        const char *name;
-        double scale;
+    public:
+        RailItem(const PageInfo &p) : info(p) {}
+        const PageInfo info;
+        bool words = true;
+        void setOpen(bool on) { mWanted = on; }
+        double openAmount() const { return mOn.value(); }
+        void advance(double nowMs) override
+        {
+            if (mWanted != mApplied) { mApplied = mWanted; mOn.animateTo(mWanted, motion::fade(), artboard::Easing::EaseInOutSine, nowMs); }
+            mOn.update(nowMs);
+            Pressable::advance(nowMs);
+        }
+
+    protected:
+        void onPaint(artboard::IRenderTarget &t) const override
+        {
+            const double h = height.value(), on = mOn.value(), g = metric::glyph(), x = words ? 14.0 : (width.value() - g) * 0.5;
+            fillRounded(t, localBounds(), 16.0, palette::whiteAlpha(0.06 * std::max(on, pressAmount())));
+            if (const icons::IconPath *i = iconNamed(info.icon)) drawIcon(t, *i, {x, (h - g) * 0.5, g, g}, mix(palette::secondaryForeground(), palette::primary(), on));
+            if (words) drawLabel(t, info.title, x + g + 12.0, h * 0.5, width.value() - x - g - 20.0, h < 50 ? 14.0 : type::body(), font::sans(), mix(palette::secondaryForeground(), palette::white(), on));
+        }
+
+    private:
+        artboard::Property mOn{0.0};
+        bool mWanted = false, mApplied = false;
     };
-    const std::array<SizeStep, 4> kSizes = {{{"Small", 0.85}, {"Default", 1.0}, {"Large", 1.15}, {"Larger", 1.3}}};
 
-    /** One event or command line into words: blanks separate, "double quotes" keep blanks, a
-     *  backslash keeps the next character. The same reading the shell gives a line. */
-    std::vector<std::string> splitWords(const std::string &line)
+    /** The whole window: bar, rail, the pages. It places everything at the beginning of a frame, when text
+     *  can be measured. */
+    class Root : public artboard::Segment
     {
-        std::vector<std::string> words;
-        std::string cur;
-        bool inQuote = false, any = false;
-        for (size_t i = 0; i < line.size(); ++i)
+    public:
+        std::shared_ptr<IconButton> back;
+        std::shared_ptr<TouchScroll> rail;
+        std::shared_ptr<artboard::Segment> railList;
+        std::vector<std::shared_ptr<RailItem>> items;
+        std::map<std::string, std::shared_ptr<PageView>> pages;
+        double insetTop = 0, insetBottom = 0;
+        std::function<void(double)> onFrame;          // before anything moves: read the sockets
+        std::function<void(const std::string &)> onOpened;
+        std::function<void()> onArranged;             // everything is in its place for this frame
+
+        const std::string &open() const { return mWanted; }
+        void go(const std::string &page) { mWanted = page; }
+        bool compact() const { return height.value() < metric::shortScreen(); }
+
+        /** The accent is eased, so nothing drawn in it changes colour in one frame. */
+        void setAccent(const artboard::Color &c, bool animate)
         {
-            const char c = line[i];
-            if (inQuote)
+            if (!animate) { mFrom = mTo = c; mMix.set(1.0); palette::setAccent(c); return; }
+            mNext = c;
+            mAccentAsked = true;
+        }
+
+        void advance(double nowMs) override
+        {
+            if (onFrame) onFrame(nowMs);
+            if (mAccentAsked)
             {
-                if (c == '\\' && i + 1 < line.size()) cur += line[++i];
-                else if (c == '"') inQuote = false;
-                else cur += c;
+                mAccentAsked = false;
+                mFrom = kit::mix(mFrom, mTo, mMix.value());
+                mTo = mNext;
+                mMix.set(0.0);
+                mMix.animateTo(1.0, motion::move(), artboard::Easing::EaseInOutSine, nowMs);
             }
-            else if (c == '"') { inQuote = true; any = true; }
-            else if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+            mMix.update(nowMs);
+            palette::setAccent(kit::mix(mFrom, mTo, mMix.value()));
+            for (const auto &i : items) i->setOpen(mWanted == i->info.id);
+            turn(nowMs);
+            for (auto &p : pages) p.second->enabled = p.first == mShown && p.first == mWanted;
+            mShift.update(nowMs);
+            artboard::Segment::advance(nowMs);
+        }
+
+        void render(artboard::IRenderTarget &t, const artboard::Transform &parent) const override
+        {
+            const_cast<Root *>(this)->arrange(t);
+            if (onArranged) onArranged();
+            artboard::Segment::render(t, parent);
+        }
+
+    protected:
+        void onPaint(artboard::IRenderTarget &t) const override
+        {
+            fillRounded(t, {0, 0, width.value(), height.value()}, 0.0, surface::appBackground());
+            drawLabel(t, "Settings", 62.0, insetTop + barH() * 0.5, width.value() - 80.0, type::title(), font::sansSemiBold(), palette::foreground());
+            const auto p = pages.find(mShown);
+            const double under = p == pages.end() ? 0.0 : std::clamp(p->second->scrolled() / space::pad(), 0.0, 1.0) * p->second->opacity.value();
+            fillRounded(t, {railW(), insetTop + barH() - 1.0, width.value() - railW(), 1.0}, 0.0, withAlpha(surface::hairline(), under));
+        }
+
+    private:
+        double barH() const { return compact() ? 52.0 : metric::topBar(); }
+        /** The design's three widths, and icons alone where the page would get less than 480 dp. */
+        bool narrow() const { return width.value() < 660.0; }
+        double railW() const { return narrow() ? 72.0 : compact() ? 188.0 : width.value() <= 1100.0 ? 224.0 : 272.0; }
+
+        /** The old page fades, then the new one rises into its place while it fades in. */
+        void turn(double nowMs)
+        {
+            if (mShown.empty())
             {
-                if (any) { words.push_back(cur); cur.clear(); any = false; }
+                mShown = mWanted;
+                pages[mShown]->opacity.set(1.0);
+                if (onOpened) onOpened(mShown);
+                return;
             }
-            else { cur += c; any = true; }
-        }
-        if (any) words.push_back(cur);
-        return words;
-    }
-
-    std::string percent(double v)
-    {
-        char b[16];
-        std::snprintf(b, sizeof b, "%d%%", (int)std::lround(std::clamp(v, 0.0, 1.0) * 100.0));
-        return b;
-    }
-
-    std::string number(double v)
-    {
-        char b[32];
-        std::snprintf(b, sizeof b, "%.3f", v);
-        return b;
-    }
-
-    bool sameText(const std::string &a, const std::string &b)
-    {
-        if (a.size() != b.size()) return false;
-        for (size_t i = 0; i < a.size(); ++i)
-            if (std::tolower((unsigned char)a[i]) != std::tolower((unsigned char)b[i])) return false;
-        return true;
-    }
-}
-
-/**
- *  One page: a scroller over a column of cards. The page itself is what fades and slides, as one
- *  group, so its scroll bar fades with it.
- */
-class Page : public artboard::Segment
-{
-public:
-    explicit Page(std::string title) : title(std::move(title))
-    {
-        mScroll = std::make_shared<TouchScroll>();
-        mContent = std::make_shared<artboard::Segment>();
-        mScroll->setContent(mContent);
-        addChild(mScroll);
-    }
-
-    std::string title;
-
-    void add(std::shared_ptr<artboard::Segment> item)
-    {
-        mContent->addChild(item);
-    }
-
-    /** How far it has scrolled — the title bar draws its hairline from this. */
-    double scrolled() const { return mScroll->offset(); }
-    double shift() const { return mShift.value(); }
-
-    /** Fade in while arriving from `from` dp to the side. A page already partly showing (the user
-     *  changed their mind) carries on from where it is. */
-    void enter(double from, double nowMs)
-    {
-        if (isFadedOut())
-        {
-            // Unseen, so it may be placed: off to the side, and back at its top — a fresh visit.
-            mShift.set(from);
-            mScroll->resetToTop();
-        }
-        mShift.animateTo(0.0, motion::move(), artboard::Easing::EaseOutCubic, nowMs);
-        opacity.animateTo(1.0, motion::move(), artboard::Easing::EaseInOutSine, nowMs);
-    }
-
-    /** Fade out WHILE leaving: both tweens end together, so it is never seen standing still. */
-    void leave(double to, double nowMs)
-    {
-        mShift.animateTo(to, motion::move(), artboard::Easing::EaseInCubic, nowMs);
-        opacity.animateTo(0.0, motion::move(), artboard::Easing::EaseInOutSine, nowMs);
-    }
-
-    void advance(double nowMs) override
-    {
-        mShift.update(nowMs);
-        artboard::Segment::advance(nowMs);
-    }
-
-    /** Place the page under the title bar and its cards in the centred column. */
-    void place(double top, double w, double h, double colX, double colW, double bottomPad)
-    {
-        x.set(mShift.value());
-        y.set(top);
-        width.set(w);
-        height.set(h);
-        mScroll->x.set(0.0);
-        mScroll->y.set(0.0);
-        mScroll->width.set(w);
-        mScroll->height.set(h);
-        double cy = space::gap();
-        for (const auto &c : mContent->children())
-        {
-            double ch = metric::rowH();
-            if (auto *laid = dynamic_cast<Laid *>(c.get())) ch = laid->arrange(colW);
-            c->x.set(colX);
-            c->y.set(cy);
-            c->width.set(colW);
-            c->height.set(ch);
-            cy += ch + space::pad();
-        }
-        const double total = cy - space::pad() + bottomPad;
-        mContent->width.set(w);
-        mContent->height.set(total);
-        mScroll->setContentHeight(total);
-    }
-
-private:
-    std::shared_ptr<TouchScroll> mScroll;
-    std::shared_ptr<artboard::Segment> mContent;
-    artboard::Property mShift{0.0};
-};
-
-/**
- *  The root: background, title bar, the pages and the back arrow — and the one place that knows
- *  which page is showing. Navigation is asked for with `go()` from a tap or the Back gesture,
- *  neither of which has a frame clock; `advance` is where the move starts.
- */
-class SettingsRoot : public artboard::Segment
-{
-public:
-    std::array<std::shared_ptr<Page>, kPageCount> pages;
-    std::shared_ptr<IconButton> backButton;
-    double insetTop = 0.0, colX = 0.0, colW = 0.0;
-
-    void go(PageId page) { mWanted = page; }
-    PageId wanted() const { return mWanted; }
-
-    /** The accent the shell chose. The palette is eased toward it here, every frame, so nothing
-     *  drawn in the accent changes colour in one frame — the app is where it is seen. */
-    void setAccent(const artboard::Color &c, bool animate)
-    {
-        if (!animate || !mAccentPlaced)
-        {
-            mAccentFrom = mAccentTo = c;
-            mAccentMix.set(1.0);
-            mAccentPlaced = true;
-            palette::setAccent(c);
-        }
-        else
-        {
-            mAccentNext = c;
-            mAccentPending = true;
-        }
-    }
-
-    void advance(double nowMs) override
-    {
-        if (mWanted != mShown)
-        {
-            // Deeper pages arrive from the right; going back, everything travels the other way.
-            // With reduced motion there is no travel at all — the fade alone carries it.
-            const double d = artboard::reducedMotion() ? 0.0 : space::margin();
-            const double dir = mWanted == kTop ? -1.0 : 1.0;
-            pages[mShown]->leave(-dir * d, nowMs);
-            pages[mWanted]->enter(dir * d, nowMs);
+            PageView &now = *pages[mShown];
+            if (mWanted == mShown)
+            {
+                // The finger changed its mind while the page was leaving: it comes back from where it is.
+                if (mLeaving) { mLeaving = false; now.opacity.animateTo(1.0, 130.0, artboard::Easing::EaseInOutSine, nowMs); }
+                return;
+            }
+            if (!mLeaving) { mLeaving = true; now.opacity.animateTo(0.0, 130.0, artboard::Easing::EaseInOutSine, nowMs); return; }
+            if (now.opacity.value() > 0.0) return;
+            mLeaving = false;
             mShown = mWanted;
+            if (onOpened) onOpened(mShown);
+            PageView &next = *pages[mShown];
+            next.toTop();
+            next.opacity.animateTo(1.0, 130.0, artboard::Easing::EaseInOutSine, nowMs);
+            mShift.set(artboard::reducedMotion() ? 0.0 : 14.0);
+            mShift.animateTo(0.0, motion::move(), artboard::Easing::EaseOutCubic, nowMs);
         }
-        if (mAccentPending)
+
+        void arrange(artboard::IRenderTarget &t)
         {
-            mAccentPending = false;
-            mAccentFrom = shownAccent();
-            mAccentTo = mAccentNext;
-            mAccentMix.set(0.0);
-            mAccentMix.animateTo(1.0, motion::move(), artboard::Easing::EaseInOutSine, nowMs);
+            const double w = width.value(), h = height.value(), top = insetTop + barH(), rw = railW(), pad = compact() ? 8.0 : 12.0, ih = compact() ? 48.0 : 56.0;
+            back->x.set(8.0);
+            back->y.set(insetTop + (barH() - metric::touchTarget()) * 0.5);
+            back->width.set(metric::touchTarget());
+            back->height.set(metric::touchTarget());
+            rail->x.set(0);
+            rail->y.set(top);
+            rail->width.set(rw);
+            rail->height.set(h - top);
+            for (size_t i = 0; i < items.size(); ++i)
+            {
+                items[i]->words = !narrow();
+                items[i]->x.set(pad);
+                items[i]->y.set(ih * (double)i);
+                items[i]->width.set(rw - 2 * pad);
+                items[i]->height.set(ih);
+            }
+            const double total = ih * (double)items.size() + insetBottom + pad;
+            railList->width.set(rw);
+            railList->height.set(total);
+            rail->setContentHeight(total);
+            for (auto &p : pages)
+            {
+                p.second->x.set(rw);
+                p.second->y.set(top + (p.first == mShown ? mShift.value() : 0.0));
+                p.second->width.set(w - rw);
+                p.second->height.set(h - top);
+                if (p.first == mShown) p.second->arrange(t, narrow() ? 0.0 : 12.0, compact() || narrow() ? 14.0 : 24.0, insetBottom + space::margin());
+            }
         }
-        mAccentMix.update(nowMs);
-        if (mAccentPlaced) palette::setAccent(shownAccent());
-        // Only the page being shown takes touches: one fading out under it must not be toggled.
-        for (int i = 0; i < kPageCount; ++i) pages[i]->enabled = i == mWanted;
-        artboard::Segment::advance(nowMs);
-    }
 
-protected:
-    void onPaint(artboard::IRenderTarget &t) const override
+        std::string mWanted = "audio", mShown;
+        bool mLeaving = false, mAccentAsked = false;
+        artboard::Property mShift{0.0}, mMix{1.0};
+        artboard::Color mFrom, mTo, mNext;
+    };
+
+    class SettingsApp : public app::App
     {
-        const double w = width.value(), h = height.value();
-        fillRounded(t, {0, 0, w, h}, 0.0, surface::appBackground());
-        // Each page's title is as visible as its page, so the titles cross-fade in step with the
-        // pages and a change of mind half way needs no bookkeeping. Sub-page titles sit right of
-        // the back arrow, on the same line as the row titles below; the top title sits where the
-        // row icons are.
-        const double cy = insetTop + metric::topBar() * 0.5;
-        const double iconX = colX + space::pad(), textX = iconX + metric::glyph() + space::pad();
-        double hairline = 0.0;
-        for (int i = 0; i < kPageCount; ++i)
+    public:
+        SettingsApp() : mLinks(mWorld, mPending) {}
+
+        void create(app::Context &ctx) override
         {
-            const double a = pages[i]->opacity.value();
-            if (a <= 0.0) continue;
-            const double tx = i == kTop ? iconX : textX;
-            drawLabel(t, pages[i]->title, tx, cy, colX + colW - space::pad() - tx, type::title(), font::sansMedium(),
-                      withAlpha(palette::foreground(), a));
-            // The bar gets an edge only once something has scrolled under it.
-            hairline += a * std::clamp(pages[i]->scrolled() / space::pad(), 0.0, 1.0);
+            mCtx = &ctx;
+            if (const char *f = std::getenv("SYNOS_SETTINGS_TRACE")) mTracePath = f;
+            mWorld.facts = readFacts();
+            mRoot = std::make_shared<Root>();
+            mRoot->setAccent(ctx.accent, false);
+            for (const PageInfo &p : pageList())
+            {
+                auto v = std::make_shared<PageView>();
+                v->opacity.set(0.0);
+                v->onAction = [this](const Row &r, const std::string &value) { act(r, value); };
+                mRoot->pages[p.id] = v;
+                mRoot->addChild(v);
+            }
+            mRoot->railList = std::make_shared<artboard::Segment>();
+            for (const PageInfo &p : pageList())
+            {
+                auto i = std::make_shared<RailItem>(p);
+                const std::string id = p.id;
+                i->onTap = [this, id] { mRoot->go(id); };
+                mRoot->items.push_back(i);
+                mRoot->railList->addChild(i);
+            }
+            mRoot->rail = std::make_shared<TouchScroll>();
+            mRoot->rail->setContent(mRoot->railList);
+            mRoot->addChild(mRoot->rail);
+            mRoot->back = std::make_shared<IconButton>(icons::kBackArrow);
+            mRoot->back->onTap = [this] { mCtx->request("nav back"); };
+            mRoot->addChild(mRoot->back);
+            mRoot->onFrame = [this](double now) { frame(now); };
+            mRoot->onOpened = [this](const std::string &page) {
+                if (!mOpenPage.empty()) mPending.forget(mOpenPage);
+                mOpenPage = page;
+                mFresh = mDirty = true;
+                mSlowAt = -1e9;
+                mShownText.clear();
+                mCtx->invalidate();
+            };
+            if (!mTracePath.empty()) mRoot->onArranged = [this] { trace(); };
+            // Settings looks at the services without drawing, and draws when the page changed (R-SET-23).
+            ctx.wakeEvery(kBeatMs);
         }
-        fillRounded(t, {0, insetTop + metric::topBar() - 1.0, w, 1.0}, 0.0, withAlpha(surface::hairline(), std::min(1.0, hairline)));
-    }
 
-private:
-    artboard::Color shownAccent() const { return mix(mAccentFrom, mAccentTo, mAccentMix.value()); }
+        artboard::Segment &root() override { return *mRoot; }
 
-    PageId mWanted = kTop, mShown = kTop;
-    artboard::Color mAccentFrom, mAccentTo, mAccentNext;
-    artboard::Property mAccentMix{1.0};
-    bool mAccentPlaced = false, mAccentPending = false;
-};
-
-class SettingsApp : public app::App
-{
-public:
-    void create(app::Context &ctx) override
-    {
-        mCtx = &ctx;
-        mRoot = std::make_shared<SettingsRoot>();
-        static const char *const titles[kPageCount] = {"Settings", "Display", "Sound", "Network", "Date & time", "About"};
-        for (int i = 0; i < kPageCount; ++i)
+        void layout(app::Context &ctx) override
         {
-            mRoot->pages[i] = std::make_shared<Page>(titles[i]);
-            if (i != kTop) mRoot->pages[i]->opacity.set(0.0);
-            mRoot->addChild(mRoot->pages[i]);
+            mRoot->insetTop = ctx.insetTop;
+            mRoot->insetBottom = ctx.insetBottom;
         }
-        mRoot->backButton = std::make_shared<IconButton>(icons::kBackArrow);
-        mRoot->backButton->opacity.set(0.0);
-        mRoot->backButton->onTap = [this] { mRoot->go(kTop); };
-        mRoot->addChild(mRoot->backButton);
-        mRoot->setAccent(ctx.accent, false);
 
-        buildTop();
-        buildDisplay();
-        buildSound();
-        buildNetwork();
-        buildDateTime();
-        buildAbout();
-        refreshSummaries();
-    }
-
-    artboard::Segment &root() override { return *mRoot; }
-
-    void layout(app::Context &ctx) override
-    {
-        const double w = ctx.width, h = ctx.height;
-        const double colW = std::max(0.0, std::min(metric::contentMax(), w - 2.0 * space::margin()));
-        const double colX = (w - colW) * 0.5;
-        const double top = ctx.insetTop + metric::topBar();
-        mRoot->insetTop = ctx.insetTop;
-        mRoot->colX = colX;
-        mRoot->colW = colW;
-        // The page runs to the bottom edge and its content ends above the gesture strip: a list
-        // scrolls under the pill, and its last row can always be brought clear of it.
-        for (const auto &p : mRoot->pages) p->place(top, w, std::max(0.0, h - top), colX, colW, ctx.insetBottom + space::margin());
-
-        // The back arrow is there exactly as much as the top page is not. Its glyph stands in the
-        // column the row icons stand in; its 48 dp target is centred on it.
-        const double t = metric::touchTarget();
-        IconButton &back = *mRoot->backButton;
-        back.x.set(colX + space::pad() + metric::glyph() * 0.5 - t * 0.5);
-        back.y.set(ctx.insetTop + (metric::topBar() - t) * 0.5);
-        back.width.set(t);
-        back.height.set(t);
-        back.opacity.set(1.0 - mRoot->pages[kTop]->opacity.value());
-        back.enabled = mRoot->wanted() != kTop;
-        mShown = true;
-    }
-
-    bool back() override
-    {
-        if (mRoot->wanted() == kTop) return false;
-        mRoot->go(kTop);
-        return true;
-    }
-
-    void shellEvent(const std::string &line) override
-    {
-        const std::vector<std::string> words = splitWords(line);
-        if (words.empty() || words[0] != "setting.changed") return;
-        std::string key, value;
-        for (size_t i = 1; i < words.size(); ++i)
+        void tick(app::Context &ctx) override
         {
-            const size_t eq = words[i].find('=');
-            if (eq == std::string::npos) continue;
-            const std::string k = words[i].substr(0, eq), v = words[i].substr(eq + 1);
-            if (k == "key") key = v;
-            else if (k == "value") value = v;
+            look(ctx.nowMs);
+            // A connection that came or went has another descriptor.
+            const std::vector<int> now = mLinks.descriptors();
+            if (now == mWatched) return;
+            for (int fd : mWatched) if (std::find(now.begin(), now.end(), fd) == now.end()) ctx.unwatchFd(fd);
+            for (int fd : now) ctx.watchFd(fd);
+            mWatched = now;
         }
-        if (!key.empty()) apply(key, value);
-    }
 
-private:
-    // ── building ────────────────────────────────────────────────────────────────────────────
-    std::shared_ptr<Card> card(PageId page)
-    {
-        auto c = std::make_shared<Card>();
-        mRoot->pages[page]->add(c);
-        return c;
-    }
-
-    /** A switch row bound to one bool setting. The row flips itself at the tap (the finger gets
-     *  its answer at once); the shell's echo then finds it already there. */
-    std::shared_ptr<ListRow> switchRow(Card &into, const std::string &key, const char *title, const char *subtitle,
-                                       const icons::IconPath &icon, bool initial)
-    {
-        auto row = std::make_shared<ListRow>(title, ListRow::Trailing::Switch);
-        row->icon = &icon;
-        row->subtitle = subtitle;
-        row->setOnImmediate(initial);
-        row->onToggle = [this, key](bool on) {
-            mBools[key] = on;
-            refreshSummaries();
-            mCtx->request("set " + key + "=" + (on ? "true" : "false"));
-        };
-        mBools[key] = initial;
-        mSwitches[key] = row;
-        into.add(row);
-        return row;
-    }
-
-    void buildTop()
-    {
-        struct Entry
+        void answeredText(const std::string &name, const std::string &text) override
         {
-            PageId page;
-            const char *title;
-            const icons::IconPath *icon;
-        };
-        const Entry entries[] = {{kDisplay, "Display", &icons::kDisplay},
-                                 {kSound, "Sound", &icons::kVolume},
-                                 {kNetwork, "Network", &icons::kWifi},
-                                 {kDateTime, "Date & time", &icons::kClock},
-                                 {kAbout, "About", &icons::kInfo}};
-        auto c = card(kTop);
-        for (const Entry &e : entries)
-        {
-            auto row = std::make_shared<ListRow>(e.title, ListRow::Trailing::Chevron);
-            row->icon = e.icon;
-            const PageId page = e.page;
-            row->onTap = [this, page] { mRoot->go(page); };
-            mCategory[e.page] = row;
-            c->add(row);
+            const Page p = makePage(mAskedOn, mWorld);
+            const Row *r = p.find(name);
+            if (!r) return;
+            send(mAskedOn, *r, text);
+            mCtx->invalidate();
         }
-        mCategory[kAbout]->divider = false;
-    }
 
-    void buildDisplay()
-    {
-        mBrightness = std::make_shared<TouchSlider>(icons::kBrightness);
-        mBrightness->setValue(1.0);
-        // The shell refuses a black screen (0.05 is its floor), and so does the request.
-        mBrightness->onChange = [this](double v) {
-            refreshSummaries();
-            mCtx->request("set brightness=" + number(std::max(0.05, v)));
-        };
-        auto brightness = std::make_shared<Block>("Brightness", mBrightness);
-        brightness->readout = [this] { return Block::Readout{percent(mBrightness->shownValue()), "", 0.0}; };
-        card(kDisplay)->add(brightness);
-
-        std::vector<std::string> names;
-        for (const SizeStep &s : kSizes) names.push_back(s.name);
-        mSize = std::make_shared<Segmented>(names);
-        mSize->select(1, false);
-        mSize->onSelect = [this](int i) {
-            refreshSummaries();
-            mCtx->request("set scale=" + number(kSizes[(size_t)i].scale));
-        };
-        auto look = card(kDisplay);
-        auto size = std::make_shared<Block>("Display size", mSize);
-        size->divider = true;
-        look->add(size);
-
-        mAccent = std::make_shared<Swatches>();
-        mAccent->select(0, false);
-        mAccent->onSelect = [this](int i) { mCtx->request(std::string("set accent=") + accents::at(i).hex); };
-        auto accent = std::make_shared<Block>("Accent colour", mAccent);
-        // The colour's name cross-fades as the ring passes from one dot to the next.
-        accent->readout = [this] {
-            const double pos = mAccent->position();
-            const int lo = std::clamp((int)std::floor(pos), 0, accents::count() - 1);
-            Block::Readout r{accents::at(lo).name, accents::at(lo + 1).name, std::clamp(pos - lo, 0.0, 1.0)};
-            // No ring, no name: a colour from elsewhere is not one of these.
-            if (mAccent->ringAmount() < 1.0) { r.b.clear(); r.mixB = 1.0 - mAccent->ringAmount(); }
-            return r;
-        };
-        accent->readoutFont = font::sans();
-        look->add(accent);
-
-        auto motionCard = card(kDisplay);
-        switchRow(*motionCard, "reduced-motion", "Reduce motion", "Replace movement with short fades", icons::kMotion, false)->divider = false;
-    }
-
-    void buildSound()
-    {
-        mVolume = std::make_shared<TouchSlider>(icons::kVolume);
-        mVolume->setValue(0.6);
-        mVolume->onChange = [this](double v) {
-            refreshSummaries();
-            mCtx->request("set volume=" + number(v));
-        };
-        auto volume = std::make_shared<Block>("Volume", mVolume);
-        volume->readout = [this] { return Block::Readout{percent(mVolume->shownValue()), "", 0.0}; };
-        card(kSound)->add(volume);
-        auto c = card(kSound);
-        switchRow(*c, "dnd", "Do not disturb", "Notifications arrive silently", icons::kDndMoon, false)->divider = false;
-    }
-
-    void buildNetwork()
-    {
-        auto c = card(kNetwork);
-        switchRow(*c, "wifi", "Wi-Fi", "", icons::kWifi, true);
-        switchRow(*c, "bluetooth", "Bluetooth", "", icons::kBluetooth, false)->divider = false;
-    }
-
-    void buildDateTime()
-    {
-        auto c = card(kDateTime);
-        switchRow(*c, "clock24", "24-hour clock", "13:00 instead of 1:00 pm", icons::kClock, true)->divider = false;
-    }
-
-    void buildAbout()
-    {
-        auto c = card(kAbout);
-        // Read-only until the stack has an on-screen keyboard; a disabled row shows no press.
-        mDeviceName = std::make_shared<ListRow>("Device name", ListRow::Trailing::Value);
-        mDeviceName->value = "synos";
-        mDeviceName->enabled = false;
-        c->add(mDeviceName);
-        auto version = std::make_shared<ListRow>("synos shell", ListRow::Trailing::Value);
-        version->value = "Version 0.1";
-        version->divider = false;
-        version->enabled = false;
-        c->add(version);
-        mRoot->pages[kAbout]->add(std::make_shared<Note>(
-            "On this build the radios, volume and brightness are not yet connected to hardware. "
-            "The shell stores and shows these settings; the real backends are a later milestone."));
-    }
-
-    // ── following the shell ─────────────────────────────────────────────────────────────────
-    /** One setting as the shell now has it. Before the first frame there is nowhere to travel
-     *  from, so values are placed; after it, every change is eased by the control that shows it. */
-    void apply(const std::string &key, const std::string &value)
-    {
-        const bool animate = mShown;
-        const auto sw = mSwitches.find(key);
-        if (sw != mSwitches.end())
+        void shellEvent(const std::string &line) override
         {
-            const bool on = value == "true" || value == "1" || value == "on";
-            mBools[key] = on;
-            if (animate) sw->second->setOn(on);
-            else sw->second->setOnImmediate(on);
+            svc::Record e;
+            if (!svc::parseRecord(line, e)) return;
+            if (e.name == "setting.changed")
+            {
+                mWorld.shell[e.text("key")] = e.text("value");
+                if (e.text("key") == "accent") mRoot->setAccent(parseColor(e.text("value"), mCtx->accent), mPlaced);
+            }
+            else if (e.name == "live.changed") mWorld.live = e.flag("on");
+            else if (e.name == "agent.changed") mWorld.agents = (int)e.number("count");
+            else if (e.name == "app.page")
+            {
+                const std::string page = pageNamed(e.text("page"));
+                if (page.empty()) mCtx->toast("Settings has no page '" + e.text("page") + "'", "warning");
+                else mRoot->go(page);
+            }
+            else if (e.name == "error") mPending.event("shell", e);
+            else return;
+            mDirty = true;
         }
-        // A slider the finger is holding ignores the model by itself (the kit's rule).
-        else if (key == "brightness") mBrightness->setValue(std::atof(value.c_str()));
-        else if (key == "volume") mVolume->setValue(std::atof(value.c_str()));
-        else if (key == "scale")
-        {
-            const double s = std::atof(value.c_str());
-            int best = 0;
-            for (int i = 1; i < (int)kSizes.size(); ++i)
-                if (std::fabs(kSizes[(size_t)i].scale - s) < std::fabs(kSizes[(size_t)best].scale - s)) best = i;
-            mSize->select(best, animate);
-        }
-        else if (key == "accent")
-        {
-            int match = -1;
-            for (int i = 0; i < accents::count(); ++i)
-                if (sameText(value, accents::at(i).hex)) match = i;
-            mAccent->select(match, animate);
-            mRoot->setAccent(parseColor(value, mCtx->accent), animate);
-        }
-        else if (key == "device-name") mDeviceName->value = value;
-        else return;
-        refreshSummaries();
-    }
 
-    /** The one line under each category: what is set, read from the same controls the pages show. */
-    void refreshSummaries()
-    {
-        mCategory[kDisplay]->subtitle = "Brightness " + percent(mBrightness->value()) + "  \xC2\xB7  " +
-                                        kSizes[(size_t)mSize->selected()].name + " size";
-        mCategory[kSound]->subtitle = "Volume " + percent(mVolume->value()) + (mBools["dnd"] ? "  \xC2\xB7  Do not disturb" : "");
-        mCategory[kNetwork]->subtitle = std::string("Wi-Fi ") + (mBools["wifi"] ? "on" : "off") + "  \xC2\xB7  Bluetooth " +
-                                        (mBools["bluetooth"] ? "on" : "off");
-        mCategory[kDateTime]->subtitle = mBools["clock24"] ? "24-hour clock" : "12-hour clock";
-        mCategory[kAbout]->subtitle = mDeviceName->value;
-    }
+    private:
+        static constexpr double kBeatMs = 100.0;
 
-    app::Context *mCtx = nullptr;
-    std::shared_ptr<SettingsRoot> mRoot;
-    std::map<PageId, std::shared_ptr<ListRow>> mCategory;
-    std::map<std::string, std::shared_ptr<ListRow>> mSwitches;
-    std::map<std::string, bool> mBools;
-    std::shared_ptr<TouchSlider> mBrightness, mVolume;
-    std::shared_ptr<Segmented> mSize;
-    std::shared_ptr<Swatches> mAccent;
-    std::shared_ptr<ListRow> mDeviceName;
-    bool mShown = false;  // a frame has been laid out: from here on, changes are eased
-};
+        void act(const Row &r, const std::string &value)
+        {
+            if (!r.typed) { send(mOpenPage, r, value); return; }
+            if (!r.enabled) return;
+            app::Context::Question q;
+            q.name = r.id;
+            q.title = r.title;
+            q.ok = "Save";
+            q.asksText = true;
+            q.value = r.text;
+            q.placeholder = r.hint;
+            mAskedOn = mOpenPage;
+            mCtx->ask(q);
+        }
+
+        void send(const std::string &page, const Row &r, const std::string &value)
+        {
+            const std::string line = commandFor(r, value);
+            if (line.empty()) return;
+            mDirty = true;
+            if (r.to == "app") { own(line, value); return; }
+            const bool answers = r.to != "shell" || r.kind != Row::Kind::Button || r.typed;  // the shell says nothing to `lock`
+            const unsigned ticket = answers ? mPending.ask(page, r, value, line, mNow) : 0;
+            if (r.to == "shell") mCtx->request(line);
+            else mLinks.send(r.to, line, ticket, mNow);
+        }
+
+        /** What Settings does itself. */
+        void own(const std::string &line, const std::string &value)
+        {
+            if (line == "xruns mark") mWorld.xrunMark = (long)mWorld.audio.state.number("xruns");
+            else if (line.compare(0, 9, "link from") == 0) mWorld.linkFrom = value;
+            else if (line.compare(0, 7, "link to") == 0) mWorld.linkTo = value;
+        }
+
+        /** Reads the services, and builds the page again when something came. A frame is asked for only
+         *  when the page then says something else. */
+        void look(double now)
+        {
+            mNow = now;
+            const char *services = "";
+            for (const PageInfo &p : pageList())
+                if (mOpenPage == p.id) services = p.services;
+            if (mLinks.poll(services, now)) mDirty = true;
+            if (now - mSlowAt > 2000.0)
+            {
+                mSlowAt = now;
+                mWorld.facts = readFacts();
+                mWorld.agentLog = agentLogLines(fileTail(agentLogPath(), 8192), 8);
+                mDirty = true;
+            }
+            if (mOpenPage.empty() || (!mDirty && !mPending.waiting())) return;
+            mDirty = false;
+            Page p = makePage(mOpenPage, mWorld);
+            mPending.apply(p, now);
+            const std::string text = textOf(p);
+            if (text != mShownText) { mShownText = text; mNext = std::move(p); mNews = true; }
+            if (mNews || mPending.waiting()) mCtx->invalidate();
+        }
+
+        void frame(double now)
+        {
+            look(now);
+            // What moves by itself is drawn to its end: a flung list, a held button.
+            const double at = mRoot->rail->offset() + (mOpenPage.empty() ? 0.0 : mRoot->pages[mOpenPage]->scrolled());
+            if (at != mScrolled || (!mOpenPage.empty() && mRoot->pages[mOpenPage]->held())) mCtx->invalidate();
+            mScrolled = at;
+            const std::string size = std::to_string(mRoot->width.value()) + "x" + std::to_string(mRoot->height.value());
+            if (mOpenPage.empty() || (!mNews && size == mSize)) return;
+            mRoot->pages[mOpenPage]->show(mNext, !mFresh && mPlaced, mRoot->compact());
+            mPlaced = mPlaced || mWorld.shell.size() > 1;
+            mNews = mFresh = false;
+            mSize = size;
+        }
+
+        /** What is on the screen, for a test or an agent that cannot see it (R-SET-21): written when it
+         *  changed, whole or not at all. */
+        void trace()
+        {
+            std::ostringstream out;
+            out << "page " << mOpenPage << "\n";
+            mRoot->pages[mOpenPage]->trace(out);
+            if (out.str() == mTraced) return;
+            mTraced = out.str();
+            std::ofstream(mTracePath + ".new") << mTraced;
+            std::rename((mTracePath + ".new").c_str(), mTracePath.c_str());
+        }
+
+        app::Context *mCtx = nullptr;
+        World mWorld;
+        Pending mPending;
+        Links mLinks;
+        std::shared_ptr<Root> mRoot;
+        std::string mOpenPage, mAskedOn, mTracePath, mTraced, mSize, mShownText;
+        Page mNext;                 // what the open page is to show
+        std::vector<int> mWatched;
+        double mNow = 0, mSlowAt = -1e9, mScrolled = 0;
+        bool mDirty = true, mFresh = true, mNews = false, mPlaced = false;
+    };
+}
 
 int main()
 {

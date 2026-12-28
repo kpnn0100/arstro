@@ -26,13 +26,24 @@
     {"name": "agent attach", "args": "", "readsOnly": false, "help": "One more agent is connected. On the control socket it lasts as long as the connection that sent it."},
     {"name": "agent detach", "args": "", "readsOnly": false, "help": "One agent less."},
     {"name": "toast show", "args": "text=<text> [kind=info|warning|error] [task=<n>]", "readsOnly": false, "help": "A short message at the top. task: the app that asks; it must be in front."},
-    {"name": "dialog ask", "args": "title=<text> [body=<text>] [ok=<label>] [cancel=<label>] [style=primary|danger] [option=<label> ...] [name=<text>] [task=<n>]", "readsOnly": false, "help": "Ask the user. With option= (2 to 6 times) it is a choice, otherwise ok or cancel. task: the app that asks; it must be in front. name comes back in the answer."},
+    {"name": "dialog ask", "args": "title=<text> [body=<text>] [ok=<label>] [cancel=<label>] [style=primary|danger|text] [option=<label> ...] [name=<text>] [task=<n>] [kind=plain|password|number|email|url] [value=<text>] [placeholder=<text>] [max=<n>] [enter=done|next|search|go]", "readsOnly": false, "help": "Ask the user. With option= (2 to 6 times) it is a choice, with style=text a text (kind, value, placeholder, max and enter belong to that), otherwise ok or cancel. task: the app that asks; it must be in front. name comes back in the answer."},
     {"name": "dialog answer", "args": "<id> ok|cancel|<option number>", "readsOnly": false, "help": "Answer a dialog. An agent may not."},
     {"name": "card open", "args": "audio|video|clock", "readsOnly": false, "help": "What a tap on a Home card does: open the app for it, else the page of Settings."},
     {"name": "transport", "args": "play|stop|toggle", "readsOnly": false, "help": "Start or stop the musical clock (synos-clock)."},
     {"name": "service report", "args": "service=audio|video|clock|guard running=<bool> [<key>=<value> ...]", "readsOnly": false, "help": "Host: what a service says about itself. Keys left out keep their value; running=false forgets them all."},
     {"name": "shade extent", "args": "<dp>", "readsOnly": false, "help": "Host: how far down the open quick panel reaches."},
-    {"name": "tick", "args": "<time-ms>", "readsOnly": false, "help": "Host: time passes, on the clock of touch. Ends a hold and a toast."}
+    {"name": "tick", "args": "<time-ms>", "readsOnly": false, "help": "Host: time passes, on the clock of touch. Ends a hold and a toast."},
+    {"name": "keyboard show", "args": "", "readsOnly": false, "help": "Bring the keyboard up for the field that has the focus."},
+    {"name": "keyboard hide", "args": "", "readsOnly": false, "help": "Take the keyboard away. The field keeps the focus."},
+    {"name": "keyboard key", "args": "<name>", "readsOnly": false, "help": "Press one key of the layer that is on: a letter or one of its other letters as it is written, or space, shift, backspace, enter, letters, symbols, more, layout, hide. Also left, right, home, end, delete, select-all and shift-left, shift-right, shift-home, shift-end, which move the caret."},
+    {"name": "keyboard type", "args": "<text>", "readsOnly": false, "help": "Type a text into the field that has the focus, one letter after the other, as its keys do. Two spaces in a row need quotes."},
+    {"name": "keyboard layout", "args": "en|vi", "readsOnly": false, "help": "Change the layout. The same as set keyboard-layout=."},
+    {"name": "hardware key", "args": "<name>", "readsOnly": false, "help": "Host: a key of a real keyboard: enter, tab, backspace, delete, left, right, home, end, select-all, shift-left and so on."},
+    {"name": "hardware type", "args": "<text>", "readsOnly": false, "help": "Host: a text from a real keyboard. The one on the screen stays away until the screen is touched."},
+    {"name": "text focus", "args": "task=<n> [kind=plain|password|number|email|url] [enter=done|next|search|go] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]", "readsOnly": false, "help": "Host: a field of this app has the focus. The app must be in front, under no dialog."},
+    {"name": "text blur", "args": "<task>", "readsOnly": false, "help": "Host: that field gave up the focus."},
+    {"name": "text report", "args": "[task=<n>] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]", "readsOnly": false, "help": "Host: where the field with the focus is now and what it holds. A password's text is refused."},
+    {"name": "text select", "args": "<anchor> <caret>", "readsOnly": false, "help": "Host: the selection in the field of the open dialog, in bytes."}
   ],
   "verbs": [
     {"name": "state", "args": "[--full]", "readsOnly": true, "help": "The state dump; --full adds the positions, which change by themselves."},
@@ -66,6 +77,11 @@
     {"name": "notify.dismissed", "fields": "id=<n>", "help": "A notification was removed."},
     {"name": "apps.changed", "fields": "count=<n>", "help": "The list of installed apps was read again."},
     {"name": "screen.changed", "fields": "w=<dp> h=<dp>", "help": "The screen size changed."},
+    {"name": "text.focus", "fields": "task=<n> dialog=<n> kind=plain|password|number|email|url enter=done|next|search|go", "help": "A text field has the focus: an app's (task) or a dialog's."},
+    {"name": "text.blur", "fields": "task=<n> dialog=<n>", "help": "No field has it any more."},
+    {"name": "text.changed", "fields": "task=<n> dialog=<n> length=<n> [text=<text>]", "help": "What the field holds. For a password only how long it is."},
+    {"name": "keyboard.shown", "fields": "layer=letters|symbols|more|number height=<dp>", "help": "The keyboard has come up."},
+    {"name": "keyboard.hidden", "fields": "", "help": "The keyboard has gone."},
     {"name": "error", "fields": "message=<text>", "help": "A command was rejected. Also kept in lastError."},
     {"name": "live.changed", "fields": "on=true|false", "help": "Live mode was switched."},
     {"name": "live.hint", "fields": "reason=tap|swipe|back", "help": "In Live mode something tried to leave the app without the hold; it stays."},
@@ -77,7 +93,7 @@
     {"name": "toast.hidden", "fields": "id=<n>", "help": "Its time is over."},
     {"name": "toast.held", "fields": "id=<n> app=<app-id> text=<text>", "help": "Live mode keeps this toast; toast.shown follows when it ends."},
     {"name": "dialog.opened", "fields": "id=<n> task=<n> name=<text> title=<text>", "help": "A dialog is waiting for an answer."},
-    {"name": "dialog.closed", "fields": "id=<n> task=<n> name=<text> answer=ok|cancel|<option number>", "help": "It was answered. The app leaving the front counts as cancel."},
+    {"name": "dialog.closed", "fields": "id=<n> task=<n> name=<text> answer=ok|cancel|<option number> [length=<n>] [text=<text>]", "help": "It was answered. The app leaving the front counts as cancel. length and text: a text was asked for and OK; a password has only the length."},
     {"name": "app.page", "fields": "task=<n> app=<app-id> page=<name>", "help": "This app should show that page. Every app hears its own."},
     {"name": "service.changed", "fields": "service=<name> running=true|false", "help": "A service came or went."},
     {"name": "service.send", "fields": "service=<name> line=<command>", "help": "The host must send this line to that service."}
@@ -92,9 +108,10 @@
     {"key": "clock24", "type": "bool", "default": "true", "help": "24-hour clock."},
     {"key": "scale", "type": "number", "default": "1", "min": 0.75, "max": 2, "help": "Size of everything on screen, on top of the display's own density."},
     {"key": "accent", "type": "color", "default": "#4F7EF7", "help": "The one accent colour, #RRGGBB."},
-    {"key": "device-name", "type": "text", "default": "synos", "help": "The name of this device."}
+    {"key": "device-name", "type": "text", "default": "synos", "help": "The name of this device."},
+    {"key": "keyboard-layout", "type": "choice", "default": "en", "choices": "en|vi", "help": "The keyboard's letters."}
   ],
   "gestures": {"unit": "dp", "bottomZone": 24, "sideZone": 20, "topZone": 32, "shadeCloseZone": 72, "slop": 10, "backCommit": 56, "minTravel": 28, "flingSpeed": 700, "recentsFraction": 0.12, "homeFraction": 0.45, "leaveHoldMs": 600, "leaveDrift": 24, "unlockCommit": 0.3, "shadeHandle": 40},
-  "dump": ["screen", "nav", "shade", "app", "task", "notification", "live", "locked", "agent", "held", "toast", "dialog", "service", "setting", "error"],
-  "excludedFromDump": ["revision", "gesture", "video.elapsed_s", "clock.bar", "clock.beat"]
+  "dump": ["screen", "nav", "shade", "app", "task", "notification", "live", "locked", "agent", "held", "toast", "dialog", "keyboard", "keyboard.layer", "keyboard.shift", "keyboard.layout", "keyboard.hardware", "text.task", "text.dialog", "text.kind", "text.enter", "text.length", "text.value", "service", "setting", "error"],
+  "excludedFromDump": ["revision", "gesture", "video.elapsed_s", "clock.bar", "clock.beat", "text.rect", "keyboard.height"]
 }

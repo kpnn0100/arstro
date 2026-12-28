@@ -10,7 +10,7 @@ are a file and a symbol, so they survive an edit above them.
   no include of SDL, Cairo or Artboard, reads no file and forks nothing: `task.spawn`, `task.kill`
   and `task.back` are events the host acts on. Installed apps arrive through an injected `Scanner`.
   — `core/ShellService.h`
-- **DR-CORE-2** (R-CORE-2) `commandSpecs()` is one table of 32 kinds, each with a name, an
+- **DR-CORE-2** (R-CORE-2) `commandSpecs()` is one table of 43 kinds, each with a name, an
   `ArgShape` and a grammar line. `parseCommand` matches the longest name, then one parser per
   shape; `formatCommand` is its inverse. An unknown command, an extra argument, an unknown `set`
   key, an out-of-range number and an unknown notification field are each rejected naming the
@@ -79,6 +79,32 @@ are a file and a symbol, so they survive an edit above them.
 - **DR-DIALOG-1** (R-DIALOG) `Model::dialogs` is a queue of at most four, one for each task; the first is
   shown. `dialog.closed` carries the asker's `name` and the `answer`. A task that leaves the front or
   closes has its dialog closed with `cancel`.
+- **DR-TEXT-1** (R-TEXT-1, R-TEXT-3) `text::TextEdit` (`core/TextEdit.h`, header only) is a text, an anchor and a
+  caret in bytes, a kind and a longest length in code points. A step is one code point with the combining
+  marks (and joiner sequences) after it; no other grapheme rule is applied. `clean` drops broken UTF-8 and
+  control characters. The kit's field and the shell's dialog use the same one.
+- **DR-TEXT-2** (R-TEXT-2, R-TEXT-5) `Model::field` is the one field with the focus: a `task` or a `dialog`. An app's text
+  lives in the app: the service hands what is typed to the `TextSink` (`insert`, `key`, `blur`) and learns the
+  result by `text report`. A dialog's text is `Dialog::edit`, changed by the service. `setNav`, `lock`, a dialog that
+  opens and the end of the task drop the focus.
+- **DR-TEXT-3** (R-TEXT-4) The sink is a callback, not an event, because every listener hears events. A password
+  has no `text.value`, no `text=` in `text.changed` and `dialog.closed`, and no text in an error; the SDK sends its
+  length alone and `text report` refuses more. The answer of a dialog is read with `answerText()` while
+  `dialog.closed` is told, and goes in the third line of `DialogAnswer`. `synos_shell_keyboard` and `synos_shell_typing`
+  look for the typed text in every event, the full dump and the error.
+- **DR-TEXT-4** (R-TEXT-8) `keyboard key|type`, `hardware …`, `text select|report` with `--origin agent` are refused
+  `reason=screen` while a dialog is open, and like everything else `reason=live` in Live mode.
+- **DR-KEYB-1** (R-KEYB-2..5) `Keyboard` (`core/Keyboard.cpp`): `keyLayouts()` is the table of layouts; a row is a string, `^`
+  at its start is shift and `<` at its end backspace. `rebuild` places the keys of the layer for the size of the
+  screen, by the page's rule: widths grow to a limit and the row is centred. `height` is 252 dp, or 224 when
+  the screen is 520 dp high or less. The narrowest key is 41 dp wide, at 480×800.
+- **DR-KEYB-2** (R-KEYB-3, R-KEYB-4) `keyAt` gives the nearest key, the row first; more than one key's height above the sheet
+  is no key. `kHoldMs` 400 opens the other letters; the choice is counted in cells of 48 dp from where the
+  finger was, mirrored near the right edge. Backspace: 420 ms, then 120 ms × 0.86 each time, down to 32 ms.
+  Shift locks when tapped twice in 350 ms.
+- **DR-KEYB-3** (R-KEYB-6, R-TEXT-6) `mKeysAway` is set by Back, the hide key and `keyboard hide` and cleared by the next focus
+  or tap. `hardware` is set by the commands of a real keyboard and cleared by a touch. A touch that lands on
+  the keyboard is its own until the lift (`touchOnKeyboard`).
 - **DR-AGENT-1** (R-AGENT-1) `agent attach` on the control socket counts while that connection is open:
   `ShellHost::pumpControl` detaches what a closed peer had attached, and refuses `agent detach` from a peer
   that attached none.
@@ -155,8 +181,22 @@ are a file and a symbol, so they survive an edit above them.
   captured by the dialog, the shade (if open), a Home card, Home, the recents row, or the focused app, by state. A claim
   cancels the captured target — an Up far off screen for a view, `TouchPhase::Cancel` for an app.
 
+- **DR-HOST-8** (R-KEYB-1, R-KEYB-8) `KeyboardView` draws the model's keys into a layer as large as the sheet; the letter over
+  the finger and the other letters are small layers of their own, so a press redraws little. A plate or word
+  that both states have stays; the rest dissolve in 160 ms. `pose::keyboard` starts from where the sheet is. It
+  lies over the apps and under the quick panel, or over the dialog when it is the dialog's.
+- **DR-HOST-9** (R-KEYB-7) `tellKeyboard` sends `Keyboard` with the pixels covered to the app that has the field, when the
+  keyboard begins to rise or leave. A text dialog is laid out in the middle of the screen; `DialogView::lift` moves its
+  finished picture up on the keyboard's own curve, and touches are moved back by the same. On a low screen its body is cut
+  to the lines that fit.
+- **DR-HOST-10** (R-TEXT-6) While a field has the focus SDL's text input is on: `SDL_EVENT_TEXT_INPUT` is `hardware type`, and
+  `host/HardwareKeys.h` names the editing keys. Home is then the start of the line; F1 is still Home.
+
 ## Apps
 
+- **DR-APP-6** (R-TEXT-2, R-KEYB-7) `FieldFocus`, `FieldMoved`, `FieldChanged`, `FieldBlur` from the app; `TextInsert`, `TextKey`,
+  `FieldRelease`, `Keyboard` from the shell. A focus that is refused is answered with `FieldRelease`. The protocol
+  stays version 1: an older app sends none of them and ignores the rest.
 - **DR-APP-1** (R-APP-2) `protocol/Wire.h`: `Hello`, `Buffer` (+ one descriptor), `Commit`,
   `BackResult`, `Request`, `Notify`, `Finish` from the app; `Configure`, `FrameDone`, `Touch`,
   `Lifecycle`, `Back`, `ShellEvent` from the shell. Pixels are premultiplied ARGB32, native order.
@@ -179,6 +219,13 @@ are a file and a symbol, so they survive an edit above them.
   touch metrics; `Widgets.h` has `Pressable`, `Tile`, `TouchSlider`, `ListRow`, `TouchScroll`,
   `IconButton`, `TextButton`. `TouchScroll` keeps its content out of the child list so a vertical
   drag that starts on a row becomes a scroll (Artboard does not bubble a captured drag — AB-7).
+- **DR-SDK-3** (R-TEXT-1, R-KEYB-7) `kit/TextField.h` and `kit/InputFocus.h`: the field with the focus is one pointer for each process.
+  Every turn `run` compares it with what the shell was last told. `TouchScroll` takes the keyboard's edge as the
+  end of its viewport and travels until the field is clear of it. The caret beats for 12 s after the last key,
+  then stays lit, so a field left alone draws nothing.
+- **DR-SDK-4** (R-SDK-6) `Context::wakeEvery(ms)`, `watchFd(fd)`, `unwatchFd(fd)` and `App::tick(ctx)`. The beat is the timeout of the
+  one `poll` in `run`, the descriptors are in it. Late beats are not made up for. Ticks come at least 4 ms
+  apart when a descriptor is left unread. While paused both are looked at once a second, or on the beat if it is slower.
 
 ## Packages
 

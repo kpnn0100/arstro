@@ -7,6 +7,7 @@
  *    - headless, from a script, on a virtual clock — every frame drawn by the same code into a
  *      plain surface, so a PNG from a test is what a screen would have shown.
  */
+#include "HardwareKeys.h"
 #include "ShellHost.h"
 #include "../core/Paths.h"
 #include <cstdio>
@@ -43,7 +44,8 @@ static void usage()
         "  --script FILE   run control lines from a file; `wait <ms>` lets time pass\n"
         "  --headless      no window: draw into memory on a virtual clock (needs --script)\n"
         "\n"
-        "Keys in a window: Esc back · Home/F1 home · F2 recents · F3 shade · Ctrl+Q quit");
+        "Keys in a window: Esc back · Home/F1 home · F2 recents · F3 shade · Ctrl+Q quit\n"
+        "While a text field has the focus the other keys write in it.");
 }
 
 static bool saveShot(SDL_Renderer *r, const std::string &path)
@@ -109,6 +111,7 @@ int main(int argc, char **argv)
     }
 
     // Headless needs no SDL at all: frames are composited with Cairo.
+    SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");  // the shell has its own
     if (!headless && !SDL_Init(SDL_INIT_VIDEO)) { std::fprintf(stderr, "synos-shell: SDL: %s\n", SDL_GetError()); return 1; }
 
     SDL_Window *window = nullptr;
@@ -194,8 +197,13 @@ int main(int argc, char **argv)
                             host.touch(TouchSample::Kind::Up, e.button.x * pxPerPoint, e.button.y * pxPerPoint, now);
                         }
                         break;
+                    case SDL_EVENT_TEXT_INPUT:
+                        if (host.writing()) host.hardware(CommandKind::HardwareType, e.text.text);
+                        break;
                     case SDL_EVENT_KEY_DOWN:
-                        if (e.key.key == SDLK_ESCAPE) host.runLine("nav back");
+                        if (host.writing() && !hardwareKey(e.key.key, e.key.mod).empty())
+                            host.hardware(CommandKind::HardwareKey, hardwareKey(e.key.key, e.key.mod));
+                        else if (e.key.key == SDLK_ESCAPE) host.runLine("nav back");
                         else if (e.key.key == SDLK_HOME || e.key.key == SDLK_F1) host.runLine("nav home");
                         else if (e.key.key == SDLK_F2) host.runLine("nav recents");
                         else if (e.key.key == SDLK_F3) host.runLine("shade toggle");
@@ -222,6 +230,11 @@ int main(int argc, char **argv)
             }
 
             host.frame(now);
+            if (window && host.writing() != SDL_TextInputActive(window))
+            {
+                if (host.writing()) SDL_StartTextInput(window);
+                else SDL_StopTextInput(window);
+            }
             const std::string shot = host.takeShotRequest();
             if (!shot.empty())
             {
