@@ -1,0 +1,40 @@
+{
+  "app": "synos-echo",
+  "help": "Repeats what it is told.",
+  "grammar": "One command per line. A value with a space, `=` or `\"` is written `key=\"two words\"`; inside the quotes `\\\"`, `\\\\` and `\\n` stand for a quote, a backslash and a line break. `bool` also takes `on|off` and `1|0`.",
+  "reply": "A client sends one line. The service answers zero or more payload lines, then `ok` or `error: <message>`. After `watch`, `[evt] <event>` lines come between replies, never inside one. A payload line that is `ok`, or starts with `error:`, `[evt] ` or a backslash, is sent with one backslash in front; take one off.",
+  "commands": [
+    {"name": "api", "args": "[--json]", "params": [{"name": "json", "type": "bool", "form": "flag", "required": false, "help": "The machine form."}], "readsOnly": true, "help": "This document, from the running service."},
+    {"name": "state", "args": "[--full]", "params": [{"name": "full", "type": "bool", "form": "flag", "required": false, "help": "Also the fields marked transient."}], "readsOnly": true, "help": "The whole model, one line for each fact."},
+    {"name": "get", "args": "<key>", "params": [{"name": "key", "type": "text", "form": "positional", "required": true, "help": "A model field, a settable key or a list."}], "readsOnly": true, "help": "One of them, as key=value; a list gives one line for each row."},
+    {"name": "set", "args": "<key>=<value> ...", "params": [], "readsOnly": false, "help": "Change settable keys, all of them or none."},
+    {"name": "watch", "args": "", "params": [], "readsOnly": true, "help": "Send every event on this connection from now on, until it closes."},
+    {"name": "ping", "args": "", "params": [], "readsOnly": true, "help": "Answers pong."},
+    {"name": "version", "args": "", "params": [], "readsOnly": true, "help": "The name and version of the service."},
+    {"name": "help", "args": "", "params": [], "readsOnly": true, "help": "Every command, one line each."},
+    {"name": "say", "args": "<word> ...", "params": [{"name": "word", "type": "text", "form": "positional", "required": true, "many": true, "help": "The words to repeat."}], "readsOnly": false, "help": "Repeat the words."},
+    {"name": "say later", "args": "<text> [after=<n>]", "params": [{"name": "text", "type": "text", "form": "positional", "required": true, "help": ""}, {"name": "after", "type": "int", "form": "key", "required": false, "unit": "ms", "min": 0, "max": 1000, "default": "50", "help": ""}], "readsOnly": false, "help": "The same from a worker thread, after a time."},
+    {"name": "forget", "args": "[<id>]", "params": [{"name": "id", "type": "int", "form": "positional", "required": false, "min": 1, "help": "Which one; all when left out."}], "readsOnly": false, "help": "Forget one text or all."}
+  ],
+  "events": [
+    {"name": "rejected", "fields": "line=<text> message=<text>", "params": [{"name": "line", "type": "text", "required": true, "help": ""}, {"name": "message", "type": "text", "required": true, "help": ""}], "help": "A command was refused. The message is also kept in lastError."},
+    {"name": "error", "fields": "message=<text>", "params": [{"name": "message", "type": "text", "required": true, "help": ""}], "help": "Something went wrong that no command caused. Also kept in lastError."},
+    {"name": "setting.changed", "fields": "key=<text> value=<text>", "params": [{"name": "key", "type": "text", "required": true, "help": ""}, {"name": "value", "type": "text", "required": true, "help": ""}], "help": "A settable key has a new value."},
+    {"name": "setting.ignored", "fields": "key=<text> reason=<text>", "params": [{"name": "key", "type": "text", "required": true, "help": ""}, {"name": "reason", "type": "text", "required": true, "help": ""}], "help": "A line of the settings file was not used."},
+    {"name": "client.dropped", "fields": "client=<n> reason=stalled|line-too-long", "params": [{"name": "client", "type": "int", "required": true, "help": ""}, {"name": "reason", "type": "choice", "required": true, "values": ["stalled", "line-too-long"], "help": ""}], "help": "The service closed a connection."},
+    {"name": "said", "fields": "id=<n> text=<text>", "params": [{"name": "id", "type": "int", "required": true, "help": ""}, {"name": "text", "type": "text", "required": true, "help": ""}], "help": "Something was said."}
+  ],
+  "model": [
+    {"name": "lastError", "type": "text", "required": true, "stable": true, "help": "Why the last command was refused, or the last error. Cleared by the next command that changes something."},
+    {"name": "count", "type": "int", "required": true, "stable": true, "help": "How many texts are remembered."},
+    {"name": "uptime", "type": "number", "required": true, "unit": "s", "stable": false, "help": "Time since the start."}
+  ],
+  "lists": [
+    {"name": "text", "params": [{"name": "id", "type": "int", "required": true, "stable": true, "help": ""}, {"name": "said", "type": "text", "required": true, "stable": true, "help": ""}], "help": "What was said, oldest first."}
+  ],
+  "settings": [
+    {"key": "repeat", "type": "int", "min": 1, "max": 5, "default": "1", "help": "How many times say answers."},
+    {"key": "mode", "type": "choice", "values": ["plain", "loud"], "default": "plain", "help": "loud adds an exclamation mark."},
+    {"key": "gain", "type": "number", "unit": "dB", "min": -60, "max": 12, "default": "0", "help": "Only here to show a unit."}
+  ]
+}

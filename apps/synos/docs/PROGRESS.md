@@ -27,7 +27,7 @@ Last updated: 2026-12-28 · the founder accepted the proposal ("implement it …
 Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Units and conventions*.
 - [x] S0.1 The stack moved to `apps/synos`, per-unit build hook; 5 suites green after the move
 - [x] S0.2 The synos names: programs, libraries, bundles, `manifest.synos`, `.synos`, tests; run-time directories, and an installed tree that works from any prefix (R-SYNOS-11…13) — `synos_shell_relocate` and the five suites
-- [ ] S0.3 `svc/` — the shape every service shares
+- [x] S0.3 `svc/` — the shape every service shares (`synos_svc`: spec tables → codec, API document, control socket, client, settings file; 8 suites, also under address/undefined and thread sanitizers; guide `svc/README.md`)
 - [ ] S1.1 `clock/` + `control/`
 - [ ] S1.2 `audio/`
 - [ ] S1.3 `video/`

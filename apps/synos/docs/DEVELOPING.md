@@ -125,3 +125,21 @@ service itself with a ctest that fails on drift. Status is only in `docs/PROGRES
 may open there. **Never change the machine's own PipeWire graph, defaults, governor, cgroups or
 network**: a test uses a fake back end or a private root (`--root <dir>`), and a live check only
 reads. No `sudo`.
+
+## Contracts between units — the model keys others read
+
+Written 2026-12-28 so units built at the same time meet. A unit may add keys; it may not rename
+these. Every service is built on `svc/` (read `svc/README.md` first) and also carries
+`available` (boolean) and `reason` (text, empty when available) per R-SYNOS-9.
+
+| service | keys the shell, Settings, Monitor and the agent read |
+|---|---|
+| `shell` | `live` (boolean) — **the shell owns Live mode**; it tells `guard` (`live on|off`) and everything else reads it from the shell |
+| `clock` | `bpm` `playing` `bar` `beat` `signature` `source` (`internal` \| `midi`) |
+| `control` | list `ports` (id, name, direction), list `routes` (from, to), `clock_out` |
+| `audio` | `backend` (`pipewire` \| `fake` \| `none`) `rate` `quantum` `latency_ms` `xruns` `output` `input`; lists `devices`, `nodes`, `links` |
+| `video` | `recording` `source` `width` `height` `fps` `elapsed_s` `disk_free_gb`; lists `sources`, `takes`, `jobs` |
+| `guard` | `live` `cpu_percent` `temp_c` `governor` `rt_granted` `mem_used_mb` `mem_total_mb` `disk_free_gb`; list `threads` |
+
+A client that finds a service missing shows "not running" and carries on; no unit may fail because
+another is absent.
