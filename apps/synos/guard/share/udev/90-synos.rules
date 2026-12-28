@@ -1,0 +1,8 @@
+# -> /usr/lib/udev/rules.d/90-synos.rules
+#
+# Live mode holds off deep idle states by keeping this file open; the kernel ends that when it closes.
+KERNEL=="cpu_dma_latency", SUBSYSTEM=="misc", GROUP="synos", MODE="0660"
+
+# A USB sound device (interface class 01) is never put to sleep: waking it takes long enough to hear.
+# The kernel's default is already "on"; a power-saving tool may have changed it.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:01*", TEST=="power/control", ATTR{power/control}="on"

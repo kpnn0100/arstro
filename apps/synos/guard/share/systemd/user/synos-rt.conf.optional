@@ -1,0 +1,16 @@
+# OPTIONAL. -> /etc/systemd/user/synos-<name>.service.d/50-rt.conf, for one service.
+#
+# synos services promote their own threads, so none of this is needed. What to know:
+[Service]
+# A user unit can lower limits and cannot raise them: these only pass on what the user's manager has.
+LimitRTPRIO=89
+LimitMEMLOCK=infinity
+
+# CPUAffinity= works in a user unit. AllowedCPUs= needs the cpuset controller delegated to user@.service.
+#CPUAffinity=6 7
+#AllowedCPUs=6 7
+
+# DO NOT set this for a synos service. It puts every thread at that priority, and where the right is
+# missing the service does not start at all, which R-SYNOS-9 forbids.
+#CPUSchedulingPolicy=fifo
+#CPUSchedulingPriority=75

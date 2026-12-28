@@ -1,0 +1,16 @@
+# -> /usr/lib/systemd/system/synos-cpufreq.service   (enable it)
+#
+# systemd-tmpfiles runs early. A cpufreq driver that is a module may come later, and then its files
+# would keep root's group. This runs the same file once more when the machine is up.
+[Unit]
+Description=Let the group synos choose the processor's governor
+Documentation=man:tmpfiles.d(5)
+After=systemd-modules-load.service systemd-udevd.service systemd-tmpfiles-setup.service
+ConditionPathExists=/sys/devices/system/cpu/cpufreq
+
+[Service]
+Type=oneshot
+ExecStart=systemd-tmpfiles --create /usr/lib/tmpfiles.d/synos-cpufreq.conf
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+# OPTIONAL. -> /etc/systemd/system/user@.service.d/50-synos.conf, on a distribution whose
+# /etc/pam.d/systemd-user (or /usr/lib/pam.d/systemd-user) has no pam_limits line. There limits.d
+# does not reach the user's services. Look first:  systemctl show user@$(id -u) shows nothing useful;
+# run  systemd-run --user --pipe grep -i 'realtime prio' /proc/self/limits
+#
+# It gives the limits to EVERY user of the machine, not only to the group synos: that is why it is
+# not installed by default. For one user use user@<uid>.service.d instead.
+[Service]
+LimitRTPRIO=89
+LimitMEMLOCK=infinity
+LimitNICE=31
+
+# To let AllowedCPUs= work in user units, delegate the cpuset controller too. Without this systemd
+# accepts AllowedCPUs= in a user unit and nothing happens.
+#Delegate=cpu cpuset io memory pids
