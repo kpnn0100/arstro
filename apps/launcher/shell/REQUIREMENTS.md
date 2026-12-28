@@ -226,6 +226,26 @@ orange pi · also design the layers for me to review · the goal is real time, h
 - **R-SYNOS-3** Every time and load figure on the page is a target or an example, never a
   measurement (R-PERF-3 still governs: a number is a claim only once measured on the board).
 
+- **R-SYNOS-4** *(proposed, 2026-12-28 — the founder: "make sure it have mcp server built in as if there
+  will be agent doing it all")* The page proposes **synos-mcp**: one MCP server for the whole device,
+  holding no behaviour, every tool call being the same command line a surface sends; tools for the
+  API, running lines, the model, events, the screen and a camera frame as images, and measurements;
+  on the device always, over the network only after pairing, asking on screen before a destructive
+  action, read-only in Live mode by default, and an AGENT mark in the status bar. The console under
+  the mock runs that grammar against the mock (an unknown key is refused by name). This is
+  `arstro.rule` §5's MCP front end, which this unit owes at rung 4 and does not have yet.
+- **R-SYNOS-5** *(proposed, 2026-12-28 — the founder: "learn from … OrangePi5PlusController, there are
+  encoder and decoder for raw … propose me camera app on the same page" and "camera app should have
+  lut and basic correction too")* The page proposes **Camera**, replacing the first version's
+  "Capture": Photo / Video / Raw from camera, HDMI in, USB or a test pattern; a Look tab (a LUT and
+  exposure, white balance, contrast, saturation; on the viewfinder only or recorded in; a raw is
+  never changed, its look is saved beside it); a gallery of takes with their versions and jobs. It
+  adopts from that project the `.arh` raw container, the zero-copy capture into the hardware coders
+  with their known traps, one capture with many branches, the write buffer, the byte-for-byte
+  checked FFV1 copy before a raw is deleted, the GPU-or-processor choice, the helper process and the
+  disk guards. The page's decision 2 changed accordingly (GStreamer with the Rockchip elements plus
+  FFmpeg, as proven there).
+
 ## Open areas with no requirement written yet
 
 On-screen keyboard and text input · a lock screen · power (sleep, shutdown, battery) · rotation ·

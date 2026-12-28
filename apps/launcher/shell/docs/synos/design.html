@@ -265,6 +265,34 @@ button.row{transition:background .1s}button.row:active{background:var(--w6)}
 .dev.rm .toast{transform:translate(-50%,0)!important}.dev.rm .shade{transform:none}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.15s!important;scroll-behavior:auto!important}}
 
+/* camera and the agent console */
+#appacts{margin-right:4px}#camlive,#camgal{transition:opacity .14s ease-in-out}
+#cv-cap{transition:filter .25s var(--out)}.pv .ov.b{top:auto;bottom:12px;opacity:0;transition:opacity .2s ease-in-out}.pv .ov.b.on{opacity:1}
+#camset{transition:opacity .13s ease-in-out}#camset.out{opacity:0}
+.gridov{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .2s ease-in-out;background:linear-gradient(to right,transparent calc(33.33% - 1px),rgba(255,255,255,.4) 33.33%,transparent calc(33.33% + 1px),transparent calc(66.66% - 1px),rgba(255,255,255,.4) 66.66%,transparent calc(66.66% + 1px)),linear-gradient(to bottom,transparent calc(33.33% - 1px),rgba(255,255,255,.4) 33.33%,transparent calc(33.33% + 1px),transparent calc(66.66% - 1px),rgba(255,255,255,.4) 66.66%,transparent calc(66.66% + 1px))}
+.gridov.on{opacity:1}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}.flash.go{animation:fl .45s ease-in-out}
+@keyframes fl{0%{opacity:0}20%{opacity:.7}100%{opacity:0}}
+.take{display:flex;align-items:center;gap:14px;min-height:80px;padding:12px 16px;position:relative}
+.take+.take::before{content:"";position:absolute;left:16px;right:16px;top:0;height:1px;background:var(--line)}
+.take .tx{flex:1;min-width:0}.take b{display:block;font-weight:500}.take small{color:var(--mut);font-size:12.5px}
+.thumb{width:88px;height:54px;border-radius:10px;flex:none;background:radial-gradient(circle at 30% 40%,hsl(var(--h) 60% 45%),transparent 60%),radial-gradient(circle at 75% 70%,hsl(calc(var(--h) + 60) 60% 40%),transparent 55%),#0b0c0f}
+.vars{display:flex;flex-wrap:wrap;margin-top:6px}
+.var{font-size:12px;height:24px;padding:0 9px;margin-right:6px;border-radius:8px;background:var(--w6);color:var(--fg2);display:inline-flex;align-items:center;max-width:190px;overflow:hidden;white-space:nowrap;transition:opacity .3s ease-in-out,max-width .35s var(--io),padding .35s var(--io),margin .35s var(--io)}
+.var.ok{color:#fff;background:color-mix(in srgb,var(--ok) 26%,#1c1c1c)}.var.bye{opacity:0;max-width:0;padding:0;margin-right:0}
+.job{font-size:12.5px;color:var(--fg2);display:flex;align-items:center;gap:10px;margin-top:8px;animation:lin .25s var(--out)}.job .prog{max-width:220px}.job .prog i{transition:none}
+.con{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:22px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.runs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.run{font:500 12.5px var(--mono);padding:8px 10px;border-radius:8px;background:var(--sec);transition:background .15s}.run:hover{background:#303030}
+.cin{display:flex;gap:8px}.cin input{flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--fg);font:500 13px var(--mono);padding:0 12px;outline:none;transition:border-color .15s}.cin input:focus{border-color:var(--acc)}
+.log{background:var(--sunk);border-radius:10px;padding:12px 14px;font:400 12.5px/1.7 var(--mono);height:250px;overflow-y:auto;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
+.log div{animation:lin .25s var(--out)}.log .c{color:#fff}.log .e{color:#F08A84}.log .v{color:var(--mut)}
+@keyframes lin{from{opacity:0;transform:translateY(6px)}}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px}
+.flow span{padding:8px 12px;border-radius:8px;background:var(--sec);font-size:13.5px}.flow i{color:var(--mut);font-style:normal}.flow .br{display:flex;flex-direction:column;gap:6px}.flow .br span{border-left:3px solid var(--video)}
+@media(max-width:1000px){.con{grid-template-columns:1fr}}
+@container scr (max-height:520px){.take{min-height:64px;padding:8px 12px}.thumb{width:64px;height:40px}}
+
 /* ───────── component catalogue ───────── */
 .cat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
 .cc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0;user-select:none}
@@ -286,7 +314,7 @@ button.row{transition:background .1s}button.row:active{background:var(--w6)}
 <body>
 <header class="top">
   <div class="wm">synos<i>.</i><small>by arstro</small></div>
-  <nav><a href="#idea">Idea</a><a href="#layers">Layers</a><a href="#shell">Launcher and settings</a><a href="#parts">Components</a><a href="#rt">Real time</a><a href="#motion">Touch and motion</a><a href="#choose">Your decisions</a></nav>
+  <nav><a href="#idea">Idea</a><a href="#layers">Layers</a><a href="#shell">Launcher and settings</a><a href="#camera">Camera</a><a href="#agent">Agent</a><a href="#parts">Components</a><a href="#rt">Real time</a><a href="#motion">Touch and motion</a><a href="#choose">Your decisions</a></nav>
 </header>
 <main>
 
@@ -308,6 +336,7 @@ button.row{transition:background .1s}button.row:active{background:var(--w6)}
     <div class="card"><h3>What synos adds</h3><ul>
       <li>A shell that owns the screen: launcher, status bar, quick panel, recents, keyboard, lock.</li>
       <li>Four media services: <b>audio</b>, <b>video</b>, <b>clock</b>, <b>control</b> (MIDI and OSC).</li>
+      <li>A built-in <b>MCP server</b>, so an agent can run the whole device.</li>
       <li>A <b>real-time guard</b> that gives each thread its priority and its CPU cores.</li>
       <li>An app SDK and a touch kit, so every app looks and moves like one family.</li></ul></div>
   </div>
@@ -316,7 +345,7 @@ button.row{transition:background .1s}button.row:active{background:var(--w6)}
 <section id="layers">
   <div class="eyebrow">Architecture</div>
   <h2>The layers</h2>
-  <p>Seven layers. Each one only talks to the layer below it. Tap any box to read what it is, what it is built on and how it is reached. The three buttons show the fast paths: only the lit boxes touch a sample, a frame or a finger. <b>Services set a path up and then step out of it.</b></p>
+  <p>Seven layers. Each one only talks to the layer below it. Tap any box to read what it is, what it is built on and how it is reached. The buttons show the fast paths (only the lit boxes touch a sample, a frame or a finger) and the path an agent takes. <b>Services set a path up and then step out of it.</b></p>
   <div class="paths" id="paths"></div>
   <div class="lay" id="lay"><div id="lrows"></div><aside class="ldet" id="ldet"><div class="in"></div></aside></div>
 </section>
@@ -324,14 +353,70 @@ button.row{transition:background .1s}button.row:active{background:var(--w6)}
 <section id="shell">
   <div class="eyebrow">UI and UX · a working mock</div>
   <h2>Launcher, settings and the system apps</h2>
-  <p>This is a working mock at the real size in dp. Use it with a finger or a mouse. <b>Pull down from the top edge</b> for the quick panel. <b>Flick up from the bottom edge</b> to go home; drag up slowly and release for recent apps. Open Settings, Patchbay, Capture, Monitor and Visuals: they are designed in full. The other apps show which services they would use. All numbers in the mock are examples, not measurements.</p>
+  <p>This is a working mock at the real size in dp. Use it with a finger or a mouse. <b>Pull down from the top edge</b> for the quick panel. <b>Flick up from the bottom edge</b> to go home; drag up slowly and release for recent apps. Open Settings, Patchbay, Camera, Monitor and Visuals: they are designed in full. The other apps show which services they would use. All numbers in the mock are examples, not measurements.</p>
   <div class="tools" id="tools"></div>
   <div class="devwrap" id="devwrap"><div class="dev" id="dev"><div class="scr" id="scr"></div></div></div>
-  <div class="cards c4" style="margin-top:28px">
+  <div class="con"><div><h3>The same device, from a shell or from an agent</h3>
+    <p style="font-size:14px">Every tap above sends one command and every change comes back as one event. The lines below are those same commands. Press one, or type your own, and watch the screen above and the event list. A wrong key is refused by name; it never reports success.</p>
+    <div class="runs" id="runs"></div><form class="cin" id="cin"><input id="cinp" placeholder="set audio.buffer=64" aria-label="Command" autocomplete="off" spellcheck="false"><button class="tbtn" type="submit">Run</button></form></div>
+    <div class="log" id="log" aria-live="polite"></div></div>
+  <div class="cards c4" style="margin-top:20px">
     <div class="card"><h3>Home shows the machine</h3><p>Besides the clock and the apps, three cards show what the machine is doing now: the audio engine, the video path and the musical clock. One tap opens the tool behind each card.</p></div>
     <div class="card"><h3>The status bar is a meter</h3><p>It always shows sample rate, buffer and latency. A drop-out, a recording and Live mode each add an indicator that slides in; the others make room.</p></div>
     <div class="card"><h3>Live mode</h3><p>One switch for a show. Notifications are held, background work is frozen, the CPU stays at full speed, and going home needs a 0.6 s hold on the bottom bar.</p></div>
     <div class="card"><h3>Patchbay is the device manager</h3><p>Every source is a row, every destination a column, for audio, video and MIDI. A tap connects. A connection that would make a loop cannot be made.</p></div>
+  </div>
+</section>
+
+<section id="camera">
+  <div class="eyebrow">Proposed system app</div>
+  <h2>Camera</h2>
+  <p>Camera is the system app for pictures: photo, video and raw, from the board's camera, HDMI in, a USB camera or a test pattern. It replaces the "Capture" app of the first version of this page. It is not a new invention: it is the recorder of your <code>OrangePi5PlusController</code> project, moved from a remote controller onto the device's own touch screen and behind <code>synos-video</code>. <a href="#shell" data-open="capture" style="color:var(--acc)">Open Camera in the mock</a>, record a raw take, then look at Gallery.</p>
+  <div class="flow"><span>Camera · HDMI in · USB</span><i>→</i><span>one capture, as GPU buffers</span><i>→</i>
+    <div class="br"><span>Preview on the screen</span><span>Video: H.265 or H.264 in the video chip</span><span>Raw: <code>.arh</code> straight to disk</span><span>Photo: one frame</span></div><i>→</i><span>a take</span><i>→</i><span>lossless FFV1 copy</span><i>→</i><span>compare every byte</span><i>→</i><span>delete the raw</span></div>
+  <div class="cards c2">
+    <div class="card"><h3>Three modes, one button</h3><p>Photo, Video and Raw share the viewfinder and the big button. The panel under it changes with the mode and always shows the data rate and how much room is left, so nobody starts a 746 MB/s raw take by accident.</p></div>
+    <div class="card"><h3>A take keeps its versions</h3><p>The gallery groups takes by day. One take holds its raw, its lossless copy, its H.265 and a small H.264 to share. Conversions are jobs with progress; they run on the GPU so recording and sound keep the processor.</p></div>
+    <div class="card"><h3>Look: LUT and basic correction</h3><p>The Look tab holds a LUT (the family's looks, or a <code>.cube</code> file) and four corrections: exposure, white balance, contrast, saturation. It runs on the GPU on the same buffer, so the picture is still not copied. You choose whether it is only on the viewfinder or recorded in. A raw take is never changed: its look is saved beside it and can be changed later.</p></div>
+    <div class="card"><h3>It protects the take</h3><p>No start without a signal or with under 3 GB free; an automatic stop under 1.5 GB. A raw is deleted only after its copy was decoded and found identical. A crash of the capture keeps the file readable up to its last whole frame.</p></div>
+  </div>
+  <div class="card" style="margin-top:12px;padding:6px 8px"><table><thead><tr><th style="width:26%">Learned from the controller</th><th style="width:37%">What it proved on the Orange Pi 5 Plus</th><th>What synos does with it</th></tr></thead><tbody>
+    <tr><td>The <code>.arh</code> raw file</td><td>Frames are stored exactly as the driver delivers them (NV12, NV16, NV24, BGR), each behind a 32 byte header, with an index at the end. A file cut short stays readable.</td><td>It becomes the raw take format of synos-video, unchanged, so old takes open.</td></tr>
+    <tr><td>Zero-copy into the coder</td><td>HDMI in hands GPU buffers straight to the hardware H.264 and H.265 coders. NV12, NV16 and BGR go through with no copy; NV24 does not.</td><td>synos-video reports what each source can do; the app greys out what it cannot.</td></tr>
+    <tr><td>The coder's traps</td><td>The H.265 coder leaks a buffer per frame when given plain memory, its rate control breaks at 59.94 fps, and its RGB input is broken. All three have a tested way around.</td><td>The ways around live in one place, inside synos-video. No app ever talks to a coder.</td></tr>
+    <tr><td>One capture, many branches</td><td>Preview, recording and raw hang on one running capture and are attached and removed while it runs. Capture stops 5 s after the last user leaves.</td><td>Camera, Visuals and an agent can share one source. An unused camera uses no power.</td></tr>
+    <tr><td>The write buffer</td><td>About 2 s of 4K60 is held in memory so a slow moment of the disk drops nothing; dropped frames are counted and shown.</td><td>The buffer level is on screen in Raw mode and in Monitor.</td></tr>
+    <tr><td>Checked lossless copy</td><td>The FFV1 copy is decoded and every plane of every frame and every audio sample is compared with the raw before the raw may go.</td><td>The same rule, as the default. The take then shows "checked".</td></tr>
+    <tr><td>GPU or processor</td><td>Measured on 4K 4:2:2: FFV1 on the GPU runs 5 frames/s using 0.2 cores; on the processor 14 frames/s using 6.3 cores. Both give identical output.</td><td>Jobs use the GPU while anything records or Live mode is on, the processor when the device is idle.</td></tr>
+    <tr><td>A helper process</td><td>Capture and coding run outside the server; a crash there ends the take with a reason and never the server.</td><td>The same split inside synos-video, restarted by systemd.</td></tr>
+    <tr><td>(New, not from the controller)</td><td>The controller records what arrives and has no colour stage.</td><td>The LUT and correction use the ImageProcessing library of cosmo and interstellar, so a look is the same in the camera, the photo editor and the video tool.</td></tr>
+    <tr><td>Every controller in step</td><td>App, web page and command line use one protocol and see each change within a second.</td><td>This is the service rule of synos itself, and what makes the agent possible.</td></tr>
+  </tbody></table></div>
+  <p class="note" style="margin-top:10px">The measurements in the middle column are from that project. Everything in the mock is still an example.</p>
+</section>
+
+<section id="agent">
+  <div class="eyebrow">Built in</div>
+  <h2>Made to be run by an agent</h2>
+  <p>synos is designed as if an agent will do everything a person can do. That is not an extra feature; it follows from one rule: <b>the screen is only a client</b>. Every surface sends commands to a service and draws what the service reports. <code>synos-mcp</code> gives an agent that same door, so there is nothing the screen can do that an agent cannot, and nothing an agent can do that you could not watch or type yourself. Try it in the console under the mock.</p>
+  <div class="cards c2">
+    <div class="card"><h3>The tools an agent gets</h3><table><tbody>
+      <tr><td><code>synos_api</code></td><td>Every command, event, setting and its legal values. Generated from the code, so it cannot be out of date.</td></tr>
+      <tr><td><code>synos_run</code></td><td>One or more command lines. An unknown key is refused by name.</td></tr>
+      <tr><td><code>synos_state</code></td><td>The whole model as text: tasks, devices, routes, takes, jobs.</td></tr>
+      <tr><td><code>synos_watch</code></td><td>Events since a point, so it can wait for "take saved" or "job checked".</td></tr>
+      <tr><td><code>synos_screen</code></td><td>The frame on the panel now, as an image, so it can look.</td></tr>
+      <tr><td><code>synos_camera_frame</code></td><td>One frame from any video source, as an image.</td></tr>
+      <tr><td><code>synos_measure</code></td><td>Level, peak and spectrum of any sound node; block and frame times. This is how an agent "hears".</td></tr>
+      <tr><td><code>synos_app</code></td><td>The open app's own grammar: solaris, cosmo and interstellar already have theirs.</td></tr></tbody></table></div>
+    <div class="card"><h3>What keeps it safe</h3><ul>
+      <li><b>On the device, always.</b> The agent panel and <code>synos-cc mcp</code> in a shell.</li>
+      <li><b>Over the network, only after pairing</b> a computer, and it can be unpaired in Settings › Agent.</li>
+      <li><b>It asks on screen first</b> before it deletes a take, installs a package or shuts down.</li>
+      <li><b>Live mode makes it read only</b> by default: it can look and measure during a show and change nothing.</li>
+      <li><b>You see it act.</b> An AGENT mark shows in the status bar, and each action is the same event you would have caused.</li>
+      <li><b>It never touches hardware, samples or frames.</b> It enters above the services, like the screen does.</li></ul>
+      <p style="margin-top:12px"><b>What exists today:</b> the shell already has its command grammar, events and a generated API document. Cosmo, Interstellar and Solaris already have MCP servers. The shell's own MCP server and the tools above are new.</p></div>
   </div>
 </section>
 
@@ -376,7 +461,7 @@ button.row{transition:background .1s}button.row:active{background:var(--w6)}
 <section id="choose">
   <div class="eyebrow">For you to decide</div>
   <h2>Your decisions</h2>
-  <p>Each row has my recommendation first. Nothing below is built until you choose.</p>
+  <p>Each row has my recommendation first. Nothing below is built until you choose. Rows 10 and 11 are new; row 2 changed.</p>
   <div class="card" style="margin-top:16px;padding:6px 8px"><table><thead><tr><th style="width:17%">Question</th><th style="width:38%">I recommend</th><th>The other way</th></tr></thead><tbody id="dec"></tbody></table></div>
 </section>
 

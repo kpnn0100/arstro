@@ -20,6 +20,7 @@ const I = {
   net: ['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c-3 3-3 13 0 16M12 4c3 3 3 13 0 16'], disk: ['M4 6h16v12H4zM4 14h16', dotc(17, 16.5, .9)],
   apps: ['M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z'], info: ['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 11v5', dotc(12, 8, 1.1)],
   display: ['M3 5h18v12H3zM9 21h6M12 17v4'], play: ['M8 5l11 7-11 7z'], stop: ['M6 6h12v12H6z'], rec: ['', dotc(12, 12, 6)], x: ['M6 6l12 12M18 6L6 18'],
+  agent: ['M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM18.5 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z'],
   minus: ['M6 12h12'], plus: ['M6 12h12M12 6v12'], dot: ['', dotc(12, 12, 3)]
 };
 const ic = (n, s = 22) => { const d = I[n] || I.dot; return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24"><path d="${d[0]}"/>${d[1] || ''}</svg>`; };
@@ -32,7 +33,7 @@ const APPS = [
   { id: 'aether', n: 'aether', c: AUD, bg: 1, uses: ['arstro::audio', 'DSP library'], d: 'The vocal chain in its Realtime mode: microphone in, voice out.' },
   { id: 'cosmo', n: 'cosmo', c: '#4F7EF7', uses: ['Artboard', 'ImageProcessing'], d: 'The photo editor with its touch layout.' },
   { id: 'inter', n: 'interstellar', c: '#159387', uses: ['arstro::video', 'arstro::audio', 'ImageProcessing'], d: 'Video colour and cutting. Decoding and export use the video chip.' },
-  { id: 'visuals', n: 'Visuals', c: CTL, bg: 1 }, { id: 'capture', n: 'Capture', c: VID }, { id: 'patchbay', n: 'Patchbay', c: SYS }, { id: 'monitor', n: 'Monitor', c: SYS },
+  { id: 'visuals', n: 'Visuals', c: CTL, bg: 1 }, { id: 'capture', n: 'Camera', c: VID }, { id: 'patchbay', n: 'Patchbay', c: SYS }, { id: 'monitor', n: 'Monitor', c: SYS },
   { id: 'files', n: 'Files', c: SYS, uses: ['Touch kit', 'synos-pm'], d: 'Projects, recordings and packages. Also the file picker every app opens.' },
   { id: 'settings', n: 'Settings', c: SYS },
   { id: 'clock', n: 'Clock', c: SYS, uses: ['Touch kit'], d: 'The example app that already exists in the shell.' },
@@ -49,9 +50,12 @@ const S = {
   wifi: true, bt: false, dnd: false, rm: false, sysoff: true, codec: 'H.265', enc: 'hw', bitrate: .35, lowdelay: true, hdmi1: 'stage',
   holdleave: true, holdntf: true, freeze: true, awake: true, gov: 'perf', iso: true, osc: true, btmidi: false, clksrc: 'synos', clkout: true,
   scale: 'm', rot: '0°', sleep: '30 min', ssh: true, recto: 'nvme', devmode: false,
+  cam: 'hdmi', cmode: 'video', ctab: 'live', ffv1: 'gpu', delraw: true, grid: false, pfmt: 'jpeg', cpanel: 'set', lut: 'none', lookto: 'view', c_exp: .5, c_wb: .5, c_con: .5, c_sat: .5, mcp: true, mcpnet: false, mcpask: true, mcplive: 'read', mcpshow: true, agentT: -1e9,
   d_seg: 'b', d_tab: 0, d_s: .6, d_f: .7, d_k1: .4, d_k2: .75, d_t1: true, d_t2: false, d_play: false, d_rec: false, d_pr: .35, load: 28
 };
 const OUTS = { scar: ['usb', 'Scarlett 2i2', 'USB · 2 in, 2 out · 24 bit'], codec: ['speaker', 'Built-in codec', 'I2S · speaker and headphones'], hdmi: ['hdmi', 'HDMI 1', '8 channels out'] };
+const SRC = { hdmi: ['HDMI in', 3840, 2160, 60, 'NV12', 1.5], csi: ['Camera', 3840, 2160, 30, 'NV12', 1.5], usb: ['USB camera', 1920, 1080, 30, 'YUY2', 2], test: ['Test pattern', 1920, 1080, 30, 'NV12', 1.5] };
+const rawRate = () => { const c = SRC[S.cam]; return c[1] * c[2] * c[5] * c[3] / 1e6; };
 const lat = () => { const r = +S.rate * 1000, b = +S.buf; return { blk: b / r * 1000, out: b * 2 / r * 1000, rt: b * 3 / r * 1000 + 1.6 }; };
 const beatPos = () => S.play ? (performance.now() - S.t0) / 60000 * S.bpm : 0;
 const two = n => String(n).padStart(2, '0');
@@ -64,8 +68,14 @@ const B = {
   xruns: () => String(S.xr), xr: () => S.xr + (S.xr === 1 ? ' drop-out' : ' drop-outs'), bpm: () => S.bpm.toFixed(1), bpm1: () => S.bpm.toFixed(1) + ' BPM',
   bar: () => { const p = beatPos(); return S.play ? `Bar ${Math.floor(p / 4) % 64 + 1} · beat ${Math.floor(p) % 4 + 1}` : 'Stopped'; },
   playlbl: () => S.play ? 'Stop' : 'Play', tc: () => { const s = S.rec ? Math.floor((performance.now() - S.recT) / 1000) : 0; return two(Math.floor(s / 60)) + ':' + two(s % 60); },
-  vid: () => S.rec ? 'Recording' : 'HDMI in · 1080p60', vids: () => S.rec ? `${S.codec} · ${B.mbps()} · ${B.tc()}` : `${S.codec} · ${S.enc === 'hw' ? 'hardware' : 'software'} · ready`,
-  mbps: () => Math.round(2 + S.bitrate * 48) + ' Mbit/s', reclbl: () => S.rec ? 'Stop recording' : 'Record',
+  vid: () => S.rec ? 'Recording' : `${SRC[S.cam][0]} · ${SRC[S.cam][2]}p${SRC[S.cam][3]}`, vids: () => S.rec ? `${S.recMode === 'raw' ? 'Raw' : S.codec} · ${B.crate()} · ${B.tc()}` : `${S.cmode === 'raw' ? 'Raw .arh' : S.codec + ' · ' + (S.enc === 'hw' ? 'hardware' : 'software')} · ready`,
+  camsig: () => { const c = SRC[S.cam]; return `${c[0]} · ${c[1]} × ${c[2]} · ${c[3]} · ${c[4]}`; }, rawfmt: () => SRC[S.cam][4] + ' · .arh',
+  v_exp: () => ((S.c_exp - .5) * 4 >= 0 ? '+' : '−') + Math.abs((S.c_exp - .5) * 4).toFixed(1) + ' EV', v_wb: () => Math.round((2800 + S.c_wb * 5600) / 50) * 50 + ' K',
+  v_con: () => (S.c_con >= .5 ? '+' : '−') + Math.abs(Math.round((S.c_con - .5) * 200)), v_sat: () => (S.c_sat >= .5 ? '+' : '−') + Math.abs(Math.round((S.c_sat - .5) * 200)),
+  lookname: () => lookOn() ? 'Look: ' + (S.lut === 'none' ? 'corrected' : LUTS.find(l => l[0] === S.lut)[1]) + (S.lookto === 'view' ? ' · viewfinder only' : S.cmode === 'raw' ? ' · saved beside the raw' : ' · recorded in') : '',
+  crate: () => S.cmode === 'raw' ? Math.round(rawRate()) + ' MB/s' : S.cmode === 'photo' ? '—' : B.mbps(),
+  cleft: () => S.cmode === 'raw' ? Math.floor(148000 / rawRate() / 60) + ' min' : S.cmode === 'photo' ? '36 000' : B.rectime(),
+  mbps: () => Math.round(2 + S.bitrate * 48) + ' Mbit/s', reclbl: () => S.cmode === 'photo' ? 'Take photo' : S.rec ? 'Stop recording' : S.cmode === 'raw' ? 'Record raw' : 'Record',
   panel: () => `${S.w} × ${S.h} · 60 Hz · the shell`, host: () => S.host, kern: () => 'RT on', wr: () => '410 MB/s',
   rectime: () => { const h = 148000 / ((2 + S.bitrate * 48) / 8) / 3600; return h.toFixed(1) + ' h'; },
   enct: () => (S.enc === 'hw' ? 5.5 : 13.5 + S.bitrate * 6).toFixed(1) + ' ms', drop: () => S.enc === 'sw' && S.bitrate > .7 ? '14' : '0', fps: () => '60.0',
@@ -130,6 +140,12 @@ const PAGES = {
     rowc('Record to', '', seg('recto', [['nvme', 'Internal'], ['usb', 'USB drive'], ['sd', 'SD card']])), stats(['wr', 'write speed'], ['rectime', 'recording time left'], ['mbps', 'at this bitrate']))],
   apps: ['Apps', 'apps', () => grp('Installed', ...APPS.map((a, i) => `<div class="row">${tile(a).replace('class="tile"', 'class="tile" style="width:40px;height:40px;--c:' + a.c + '"').replace(/width="28" height="28"/, 'width="22" height="22"')}${tx(a.n, (i < 6 ? 'arstro' : 'system') + ' · 1.0')}${val((12 + i * 7 % 40) + ' MB')}</div>`)) +
     `<div style="padding:0 16px"><button class="btn out" data-toast="Files opens here, to pick a package.">Install from a file…</button></div>`],
+  agent: ['Agent', 'agent', () => `<p>An agent can run this device through its built-in MCP server. It can do what the screen can do, and nothing more.</p>` +
+    grp('', row('Let an agent use this device', 'Every action it takes is a command you could type yourself.', tg('mcp'))) +
+    grp('Where it may connect from', row('On this device', 'The agent panel, and synos-cc mcp in a shell.', val('Always'), 'terminal'), row('Over the network', 'Only from a paired computer.', tg('mcpnet'), 'net'),
+      row('studio-laptop', 'Paired · last used today', `<button class="btn out" data-toast="studio-laptop is no longer paired.">Unpair</button>`, 'display')) +
+    grp('Limits', row('Ask on screen first', 'Before deleting, installing or shutting down.', tg('mcpask')), rowc('In Live mode', 'Read only: it can look and measure, and change nothing.', seg('mcplive', [['off', 'Blocked'], ['read', 'Read only'], ['full', 'Allowed']])),
+      row('Show when an agent acts', 'An AGENT mark in the status bar.', tg('mcpshow')))],
   system: ['System', 'info', () => grp('About', row('synos', 'Design 0.1 · by arstro'), row('Board', 'Orange Pi 5 · RK3588 · 8 GB'), row('Kernel', 'Linux 6.12 · PREEMPT_RT'),
     row('Update', 'Up to date. Never installs while Live mode is on.', `<button class="btn out" data-toast="synos is up to date.">Check</button>`)) +
     grp('Developer', row('Developer mode', 'Install unsigned packages. Show frame times.', tg('devmode'))) +
@@ -139,23 +155,56 @@ const PAGES = {
 /* ───────── the full apps ───────── */
 const PB = {
   audio: { c: AUD, src: [['in1', 'Scarlett in 1', 'USB'], ['in2', 'Scarlett in 2', 'USB'], ['sol', 'solaris', 'app'], ['pul', 'pulsar', 'app'], ['sys', 'System sounds', ''], ['hdmi', 'HDMI in', 'sound']],
-    dst: ['Scarlett<br>out 1+2', 'Built-in<br>speaker', 'HDMI 1', 'Capture', 'solaris<br>input'], on: ['0:4', '1:4', '2:0', '3:0', '4:1', '5:3', '2:3'], no: ['2:4'] },
+    dst: ['Scarlett<br>out 1+2', 'Built-in<br>speaker', 'HDMI 1', 'Camera', 'solaris<br>input'], on: ['0:4', '1:4', '2:0', '3:0', '4:1', '5:3', '2:3'], no: ['2:4'] },
   video: { c: VID, src: [['', 'HDMI in', '1080p60'], ['', 'Camera', '2160p30'], ['', 'Visuals', 'app'], ['', 'interstellar', 'app']],
     dst: ['Built-in<br>panel', 'HDMI 1<br>stage', 'Encoder', 'Visuals<br>input'], on: ['0:2', '2:1', '1:3'], no: ['2:3'] },
   midi: { c: CTL, src: [['', 'Launchkey 49', 'USB'], ['', 'Touch keyboard', ''], ['', 'synos clock', '']],
     dst: ['solaris', 'pulsar', 'drum<br>factory', 'Visuals', 'MIDI out'], on: ['0:0', '0:1', '1:2', '2:0', '2:3', '2:4'], no: [] }
 };
 const matrix = t => { const d = PB[t]; return `<div class="mx" id="mx" style="--dc:${d.c};grid-template-columns:minmax(170px,max-content) repeat(${d.dst.length},minmax(92px,1fr))"><span></span>${d.dst.map(x => `<span class="ch">${x}</span>`).join('')}${d.src.map((s, r) => `<span class="rh">${s[0] ? mtr(s[0]) : ''}<span>${s[1]}<small>${s[2]}</small></span></span>` + d.dst.map((_, c) => `<button class="cell${d.on.includes(r + ':' + c) ? ' on' : ''}${d.no.includes(r + ':' + c) ? ' no' : ''}" data-rc="${r}:${c}" aria-label="${s[1]} to ${d.dst[c].replace('<br>', ' ')}"></button>`).join('')).join('')}</div>`; };
+const LUTS = [['none', 'None', ''], ['cinema', 'Natural Cinema', 'contrast(1.14) saturate(.88)'], ['teal', 'Natural Teal', 'hue-rotate(-20deg) saturate(1.12) contrast(1.06)'], ['gold', 'Golden Dream', 'sepia(.5) saturate(1.35)'], ['neon', 'Neon Noir', 'saturate(1.8) contrast(1.22) hue-rotate(22deg)']];
+const lookOn = () => S.lut !== 'none' || [S.c_exp, S.c_wb, S.c_con, S.c_sat].some(v => Math.abs(v - .5) > .01);
+const lookset = () => rowc('LUT', '', `<div class="pick" data-k="lut" style="display:flex;flex-wrap:wrap;gap:6px">${LUTS.map(l => `<button class="chip" data-v="${l[0]}">${l[1]}</button>`).join('')}<button class="chip" data-toast="Files opens here, to pick a .cube file.">From a file…</button></div>`) +
+  [['c_exp', 'Exposure', 'v_exp'], ['c_wb', 'White balance', 'v_wb'], ['c_con', 'Contrast', 'v_con'], ['c_sat', 'Saturation', 'v_sat']].map(a => `<div class="row col" style="gap:0;padding-bottom:4px"><div style="display:flex;justify-content:space-between"><span>${a[1]}</span><span class="val num" data-b="${a[2]}"></span></div>${sld(a[0])}</div>`).join('') +
+  rowc('Applies to', 'A raw take is never changed: its look is saved beside it.', seg('lookto', [['view', 'Viewfinder'], ['rec', 'Recording too']])) + `<div class="row"><div class="tx"></div><button class="btn out" data-act="lookreset">Reset</button></div>`;
+const camset = () => S.cpanel === 'look' ? lookset() : rowc('Source', '', seg('cam', [['hdmi', 'HDMI'], ['csi', 'Camera'], ['usb', 'USB'], ['test', 'Test']])) + (
+  S.cmode === 'video' ? rowc('Format', '', seg('codec', ['H.264', 'H.265'])) + rowc('Bitrate', '', sld('bitrate')) + `<div class="row">${tx('Sound', 'From Patchbay › Camera')}<span class="mtr h" data-m="hdmi" style="width:80px"><i></i></span></div>`
+  : S.cmode === 'raw' ? row('Stored as', 'Each frame exactly as the source delivers it.', `<span class="val num" data-b="rawfmt"></span>`) + rowc('Lossless copy afterwards', 'FFV1. The GPU is slower but leaves the processor free.', seg('ffv1', [['off', 'Off'], ['gpu', 'GPU'], ['cpu', 'Processor']])) + row('Delete raw when checked', 'After every frame and sample of the copy is compared.', tg('delraw')) + `<div class="row">${tx('Write buffer', 'Holds 2 s when the disk stalls.')}<span class="mtr h" data-m="wb" style="width:80px"><i></i></span></div>`
+  : rowc('Format', '', seg('pfmt', [['jpeg', 'JPEG'], ['raw', 'Raw frame'], ['both', 'Both']])) + row('Grid', '', tg('grid')));
+const VN = { raw: 'RAW', ffv1: 'FFV1', h265: 'H.265', h264: 'H.264', jpeg: 'JPEG' };
+let TAKES = [{ id: 14, n: 'take-014', info: 'HDMI in · 3840 × 2160 · 60 · 0:42', v: { raw: '31 GB' } }, { id: 13, n: 'take-013', info: 'Camera · 3840 × 2160 · 30 · 3:10', v: { h265: '450 MB' } },
+  { id: 12, n: 'take-012', info: 'HDMI in · 3840 × 2160 · 60 · 1:05', v: { ffv1: '9.8 GB', h264: '96 MB' }, ok: 1 }, { id: 11, n: 'photo-011', info: 'Camera · 3840 × 2160', v: { jpeg: '4.1 MB' } }], takeId = 14;
+const jobText = t => t.job.ph === 'copy' ? `Lossless copy on the ${t.job.on === 'cpu' ? 'processor' : 'GPU'} · ${Math.round(t.job.p * 100)} %` : `Comparing every frame, byte for byte · ${Math.round(t.job.p * 100)} %`;
+const takeHTML = t => `<div class="take" id="tk-${t.id}"><span class="thumb" style="--h:${t.id * 47 % 360}"></span><div class="tx"><b>${t.n}</b><small>${t.info}</small><div class="vars">${Object.entries(t.v).map(([k, z]) => `<span class="var${k === 'ffv1' && t.ok ? ' ok' : ''}${t.fresh === k ? ' bye' : ''}" data-var="${k}">${VN[k]} · ${z}${k === 'ffv1' && t.ok ? ' · checked' : ''}</span>`).join('')}</div>${t.job ? `<div class="job"><div class="prog" style="--v:${t.job.p}"><i></i></div><span class="jt">${jobText(t)}</span></div>` : ''}</div>${t.v.raw && !t.v.ffv1 && !t.job ? `<button class="btn out" data-conv="${t.id}">Lossless copy</button>` : ''}</div>`;
+const gallery = () => `<div style="max-width:880px;padding:0 20px 20px"><div class="gh">Today · ${TAKES.length} takes</div><div class="group">${TAKES.map(takeHTML).join('')}</div><p style="margin:0 16px;font-size:13px;color:var(--mut)">A take keeps every version of itself together. A raw is deleted only after its lossless copy was decoded and found identical.</p></div>`;
+function redraw(t) { const e = $('#tk-' + t.id); if (!e) return; e.outerHTML = takeHTML(t); if (t.fresh) { $('#tk-' + t.id).getBoundingClientRect(); $$(`#tk-${t.id} .var.bye`).forEach(x => x.classList.remove('bye')); t.fresh = null; } }
+function startJob(t) { t.job = { p: 0, ph: 'copy', on: S.ffv1 === 'cpu' ? 'cpu' : 'gpu' }; emit(`camera.job.started ${t.n} ffv1-${t.job.on}`); redraw(t); }
+function addTake(photo) {
+  const c = SRC[S.cam], sec = Math.max(1, Math.round((performance.now() - S.recT) / 1000)), id = ++takeId, raw = S.recMode === 'raw';
+  const t = photo ? { id, n: 'photo-0' + id, info: `${c[0]} · ${c[1]} × ${c[2]}`, v: { jpeg: '4.0 MB' } } : { id, n: 'take-0' + id, info: `${c[0]} · ${c[1]} × ${c[2]} · ${c[3]} · 0:${two(sec)}`, v: raw ? { raw: (rawRate() * sec / 1000).toFixed(1) + ' GB' } : { [S.codec === 'H.264' ? 'h264' : 'h265']: Math.max(1, Math.round((2 + S.bitrate * 48) / 8 * sec)) + ' MB' } };
+  if (lookOn() && (photo || S.lookto === 'rec' || raw)) t.info += ' · look ' + (S.lut === 'none' ? 'corrected' : LUTS.find(l => l[0] === S.lut)[1]) + (raw ? ' (beside the raw)' : '');
+  TAKES.unshift(t); emit(`camera.take.saved ${t.n} ${Object.keys(t.v)[0]}`); toast((photo ? 'Photo saved: ' : 'Take saved: ') + t.n); if (S.ctab === 'gallery' && $('#camgal')) $('#camgal').innerHTML = gallery();
+  if (raw && !photo && S.ffv1 !== 'off') startJob(t);
+}
+function camPanel(p, first) {
+  S.cpanel = p; const tb = $('#cptabs'); if (!tb) return; const b = $(`[data-cp="${p}"]`, tb), ul = $('.ul', tb); $$('button', tb).forEach(x => x.classList.toggle('on', x === b)); ul.style.width = (b.offsetWidth - 32) + 'px'; ul.style.transform = `translateX(${b.offsetLeft + 16}px)`;
+  const c = $('#camset'); if (first) { c.innerHTML = camset(); return sync(); } const sd = tb.parentNode; sd.scrollTo({ top: tb.offsetTop - sd.offsetTop, behavior: 'smooth' }); c.classList.add('out'); setTimeout(() => { c.innerHTML = camset(); c.classList.remove('out'); sync(); }, 140);
+}
+function camTab(t, first) {
+  S.ctab = t; const tb = $('#camtabs'); if (!tb) return; const b = $(`[data-ctab="${t}"]`, tb), ul = $('.ul', tb); $$('button', tb).forEach(x => x.classList.toggle('on', x === b)); ul.style.width = (b.offsetWidth - 32) + 'px'; ul.style.transform = `translateX(${b.offsetLeft + 16}px)`;
+  const lv = $('#camlive'), g = $('#camgal'), put = () => { lv.style.display = t === 'live' ? '' : 'none'; g.style.display = t === 'live' ? 'none' : ''; if (t === 'gallery') g.innerHTML = gallery(); const n = t === 'live' ? lv : g; n.style.opacity = 0; n.getBoundingClientRect(); n.style.opacity = 1; if (t === 'live') { $$('#appbody canvas').forEach(c => { c.width = c.clientWidth; c.height = c.clientHeight; }); camPanel(S.cpanel, true); } sync(); };
+  if (first) put(); else { (t === 'live' ? g : lv).style.opacity = 0; setTimeout(put, 140); }
+}
 const SCENES = ['Rings', 'Lines', 'Grid', 'Bloom', 'Tunnel', 'Dust', 'Wave', 'Black'], HUES = [258, 190, 28, 330, 210, 150, 45, 0];
 const FULL = {
   settings: () => `<div class="setg"><div class="rail">${Object.entries(PAGES).map(([k, p]) => `<button data-page="${k}">${ic(p[1])}<span>${p[0]}</span></button>`).join('')}</div><div class="detail" id="detail"></div></div>`,
   patchbay: () => `<div class="scroll"><div class="tabs" id="pbtabs">${[['audio', 'Audio'], ['video', 'Video'], ['midi', 'MIDI']].map(t => `<button data-tab="${t[0]}">${t[1]}</button>`).join('')}<i class="ul"></i></div><div id="mxw" style="overflow-x:auto">${matrix(S.pbtab)}</div>
     <p style="margin:0 24px;font-size:13px;color:var(--mut)">Rows are sources, columns are destinations. A crossed-out square would make a loop, so it cannot be connected.</p></div>`,
-  capture: () => `<div class="two"><div class="pv"><canvas id="cv-cap"></canvas><span class="ov">HDMI in · 1920 × 1080 · 60</span><span class="ov r num" data-b="tc"></span></div>
-    <div class="side"><button class="recbtn" data-act="rec"><i></i><span data-b="reclbl"></span></button>
-    <div class="group" style="margin:0">${stats(['fps', 'frames / s'], ['drop', 'dropped'], ['enct', 'encode time'], ['mbps', 'bitrate'])}</div>
-    <div class="group" style="margin:0">${rowc('Format', '', seg('codec', ['H.264', 'H.265']))}${rowc('Encode with', '', seg('enc', [['hw', 'Hardware'], ['sw', 'Software']]))}${rowc('Bitrate', '', sld('bitrate'))}
-    <div class="row"><div class="tx"><b>Sound</b><small>From Patchbay › Capture</small></div>${mtr('hdmi', 1).replace('class="mtr h"', 'class="mtr h" style="width:80px"')}</div></div></div></div>`,
+  capture: () => `<div id="camlive" class="two"><div class="pv"><canvas id="cv-cap"></canvas><i class="gridov" id="gridov"></i><i class="flash" id="flash"></i><span class="ov num" data-b="camsig"></span><span class="ov r num" data-b="tc"></span><span class="ov b" id="lookov" data-b="lookname"></span></div>
+    <div class="side">${seg('cmode', [['photo', 'Photo'], ['video', 'Video'], ['raw', 'Raw']])}<button class="recbtn" data-act="rec"><i></i><span data-b="reclbl"></span></button>
+    <div class="group" style="margin:0">${stats(['fps', 'frames / s'], ['drop', 'dropped'], ['crate', 'data rate'], ['cleft', 'room left'])}</div>
+    <div class="tabs" id="cptabs" style="padding:0"><button data-cp="set">Settings</button><button data-cp="look">Look</button><i class="ul"></i></div>
+    <div class="group" style="margin:0" id="camset">${camset()}</div></div></div><div id="camgal" class="scroll" style="display:none"></div>`,
   visuals: () => `<div class="two"><div class="pv"><canvas id="cv-vis"></canvas><span class="ov">To HDMI 1 · stage output</span><span class="ov r num" data-b="bpm1"></span></div>
     <div class="side"><div class="gh" style="margin:4px 4px 0">Scenes · change on the next bar</div><div class="pads" id="scenes">${SCENES.map((s, i) => `<button class="pad" data-scene="${i}" style="--c:hsl(${HUES[i]} 70% ${i === 7 ? 30 : 62}%)">${s}</button>`).join('')}</div>
     <div class="group" style="margin:0">${rowc('Follows', '', seg('visf', [['beat', 'Beat'], ['level', 'Sound level']]))}${rowc('Strength', '', sld('viss'))}</div></div></div>`,
@@ -183,9 +232,9 @@ scr.innerHTML = `
   </div></div>
   <div class="grid">${[['Sound', 'solaris pulsar drum aether'], ['Picture', 'cosmo inter visuals capture'], ['System', 'patchbay monitor files settings clock terminal']].map(g => `<div class="gsec"><div class="gh">${g[0]}</div><div class="gg">${g[1].split(' ').map(appOf).map(a => `<button class="icon" data-open="${a.id}">${tile(a)}<span>${a.n}</span></button>`).join('')}</div></div>`).join('')}</div></div>
 <div class="recents" id="recents"></div>
-<div class="app" id="app"><div class="appbar"><button class="ibtn" data-act="back" aria-label="Back">${ic('back')}</button><h4 id="apptitle"></h4></div><div class="appbody" id="appbody"></div></div>
+<div class="app" id="app"><div class="appbar"><button class="ibtn" data-act="back" aria-label="Back">${ic('back')}</button><h4 id="apptitle"></h4><div id="appacts"></div></div><div class="appbody" id="appbody"></div></div>
 <div class="kbd" id="kbd">${KEYS.map((r, i) => `<div class="krow">${[...r].map(c => c === '^' ? `<button class="key w" data-key="shift">Shift</button>` : c === '<' ? `<button class="key w" data-key="del">Delete</button>` : c === ' ' ? `<button class="key sp" data-key=" ">space</button>` : c === '#' ? `<button class="key w go" data-key="done">Done</button>` : `<button class="key" data-key="${c}">${c}</button>`).join('')}</div>`).join('')}</div>
-<div class="sbar" id="sbar"><span class="t" data-b="time"></span><span class="ind" id="i-live"><span class="lv">LIVE</span></span><span class="ind" id="i-rec"><span class="rd"></span><span class="num" data-b="tc"></span></span>
+<div class="sbar" id="sbar"><span class="t" data-b="time"></span><span class="ind" id="i-live"><span class="lv">LIVE</span></span><span class="ind" id="i-agent"><span class="lv" style="background:var(--ctl)">AGENT</span></span><span class="ind" id="i-rec"><span class="rd"></span><span class="num" data-b="tc"></span></span>
   <span class="sp"></span><span class="ind" id="i-x"><span class="num" style="color:var(--warn)" data-b="xr"></span></span><span class="ind" id="i-bpm"><span class="num" data-b="bpm1"></span></span>
   <span class="ind on"><span class="num" data-b="eng"></span></span><span class="ind on"><span class="num" data-b="dspS"></span></span><span class="ind on"><span class="num" data-b="temp"></span></span>
   <span class="ind" id="i-bt">${ic('bt', 15)}</span><span class="ind" id="i-wifi">${ic('wifi', 15)}</span></div>
@@ -215,7 +264,8 @@ function sync() {
   });
   scr.classList.toggle('live', S.live); dev.classList.toggle('rm', S.rm); dev.style.setProperty('--acc', S.accent); scr.style.setProperty('--b', .15 + .85 * S.bright);
   const on = (id, v) => $(id).classList.toggle('on', !!v);
-  on('#i-live', S.live); on('#i-rec', S.rec); on('#i-x', S.xr > 0); on('#i-bpm', S.play); on('#i-bt', S.bt); on('#i-wifi', S.wifi);
+  on('#i-live', S.live); on('#i-agent', S.mcpshow && performance.now() - S.agentT < 2600); const go = $('#gridov'); if (go) go.classList.toggle('on', S.grid && S.cmode === 'photo');
+  const cv = $('#cv-cap'); if (cv) { cv.style.filter = `${LUTS.find(l => l[0] === S.lut)[2]} brightness(${Math.pow(2, (S.c_exp - .5) * 2).toFixed(3)}) contrast(${(.5 + S.c_con).toFixed(3)}) saturate(${(S.c_sat * 2).toFixed(3)}) hue-rotate(${((.5 - S.c_wb) * 40).toFixed(1)}deg)`; $('#lookov').classList.toggle('on', lookOn()); } on('#i-rec', S.rec); on('#i-x', S.xr > 0); on('#i-bpm', S.play); on('#i-bt', S.bt); on('#i-wifi', S.wifi);
   $$('.recbtn').forEach(b => b.classList.toggle('on', S.rec)); $$('[data-scene]').forEach(b => b.classList.toggle('on', +b.dataset.scene === S.scene));
   $$('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === 'live' ? S.live : b.dataset.tool === S.w + 'x' + S.h));
 }
@@ -228,20 +278,22 @@ const closeDlg = () => $('#dscrim').classList.remove('on');
 let swT;
 function mount(a) {
   $('#apptitle').textContent = a.n; $('#appbody').innerHTML = FULL[a.id] ? FULL[a.id]() : placeholder(a);
+  $('#appacts').innerHTML = a.id === 'capture' ? `<div class="tabs" id="camtabs" style="padding:0"><button data-ctab="live">Live</button><button data-ctab="gallery">Gallery</button><i class="ul"></i></div>` : '';
+  if (a.id === 'capture') camTab(S.ctab, true);
   if (a.id === 'settings') showPage(S.page, true); if (a.id === 'patchbay') setTab(S.pbtab, true);
   $$('#appbody canvas').forEach(c => { c.width = c.clientWidth; c.height = c.clientHeight; }); sync();
 }
 function origin(el) { const ap = $('#app'), sr = scr.getBoundingClientRect(); if (!el) { ap.style.transformOrigin = '50% 60%'; return; } const r = el.getBoundingClientRect(); ap.style.transformOrigin = `${(r.left + r.width / 2 - sr.left) / S.k}px ${(r.top + r.height / 2 - sr.top) / S.k - 28}px`; }
 function openApp(id, el) {
   const a = appOf(id), ap = $('#app'); animP(0); closeDlg();
-  if (S.app === id && scr.classList.contains('inapp')) return;
+  if (S.app === id && scr.classList.contains('inapp')) return; emit('task.opened ' + (id === 'capture' ? 'camera' : id));
   const go = () => { origin(el && !el.closest('#app') ? el : $(`.icon[data-open="${id}"]`)); mount(a); ap.getBoundingClientRect(); ap.classList.add('open'); scr.classList.add('inapp'); scr.classList.remove('recs', 'kb'); };
   clearTimeout(swT); if (scr.classList.contains('inapp')) { ap.classList.remove('open'); scr.classList.remove('kb'); swT = setTimeout(go, 310); } else go();
   S.app = id; S.tasks = [id, ...S.tasks.filter(x => x !== id)];
 }
-function goHome() { clearTimeout(swT); origin($(`.icon[data-open="${S.app}"]`)); $('#app').classList.remove('open'); scr.classList.remove('inapp', 'recs', 'kb'); animP(0); }
+function goHome() { if (scr.classList.contains('inapp') || scr.classList.contains('recs')) emit('nav.home'); clearTimeout(swT); origin($(`.icon[data-open="${S.app}"]`)); $('#app').classList.remove('open'); scr.classList.remove('inapp', 'recs', 'kb'); animP(0); }
 function showRecents() {
-  clearTimeout(swT); $('#app').classList.remove('open'); scr.classList.remove('inapp', 'kb'); animP(0);
+  emit('nav.recents'); clearTimeout(swT); $('#app').classList.remove('open'); scr.classList.remove('inapp', 'kb'); animP(0);
   $('#recents').innerHTML = S.tasks.length ? S.tasks.map(id => { const a = appOf(id); return `<button class="rcard" data-open="${id}"><span class="rt">${tile(a)}${a.n}</span><p>${id === 'capture' && S.rec ? 'Recording goes on in synos-video.' : a.bg ? 'Paused on screen. Its sound keeps running.' : 'Paused. It draws nothing and uses no processor.'}</p><span class="chip x" data-act="taskx" data-id="${id}">Close</span></button>`; }).join('') : `<div class="empty">No recent apps</div>`;
   scr.classList.add('recs');
 }
@@ -259,7 +311,7 @@ function setTab(t, first) {
 /* the quick panel: follows the finger, then finishes on its own */
 let shT;
 function setP(p) { S.p = p; scr.classList.remove('shanim', 'shclose'); scr.classList.add('shvis'); scr.style.setProperty('--p', p); }
-function animP(to) { if (S.p === to && !scr.classList.contains('shvis')) return; scr.classList.add('shanim', 'shvis'); scr.classList.toggle('shclose', to === 0); S.p = to; scr.style.setProperty('--p', to); scr.classList.toggle('shopen', to === 1); clearTimeout(shT); shT = setTimeout(() => { scr.classList.remove('shanim', 'shclose'); if (to === 0) scr.classList.remove('shvis'); }, 450); }
+function animP(to) { if (S.p === to && !scr.classList.contains('shvis')) return; if ((S.p > .5) !== (to > .5) || (S.p > 0 && S.p < 1)) emit(to ? 'shade.opened' : 'shade.closed'); scr.classList.add('shanim', 'shvis'); scr.classList.toggle('shclose', to === 0); S.p = to; scr.style.setProperty('--p', to); scr.classList.toggle('shopen', to === 1); clearTimeout(shT); shT = setTimeout(() => { scr.classList.remove('shanim', 'shclose'); if (to === 0) scr.classList.remove('shvis'); }, 450); }
 function dragShade(el, fromOpen) {
   el.addEventListener('pointerdown', e => {
     if (fromOpen && S.p < 1) return; e.preventDefault(); el.setPointerCapture(e.pointerId); const y0 = e.clientY, H = $('#shade').offsetHeight * S.k, t0 = performance.now(); let moved = 0, last = S.p;
@@ -297,19 +349,24 @@ document.addEventListener('pointerdown', e => {
     if (xy) { el.style.setProperty('--x', clamp(a0 + (ev.clientX - x0) / el.clientWidth)); el.style.setProperty('--y', clamp(b0 + (y0 - ev.clientY) / el.clientHeight)); return; }
     const v = clamp(v0 + (hor ? ev.clientX - x0 : y0 - ev.clientY) / k / len); el.style.setProperty('--v', v); if (el.dataset.k) { S[el.dataset.k] = v; sync(); }
   };
-  const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', mv); sync(); };
+  const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', mv); if (el.dataset.k) onSet(el.dataset.k); sync(); };
   el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up, { once: true }); el.addEventListener('pointercancel', up, { once: true });
 });
 
 /* every tap */
 let taps = [], shift = false;
-const setBpm = b => { const p = beatPos(); S.bpm = clamp(b, 40, 240); S.t0 = performance.now() - p * 60000 / S.bpm; };
+const setBpm = b => { const p = beatPos(); S.bpm = clamp(b, 40, 240); S.t0 = performance.now() - p * 60000 / S.bpm; emit('clock.tempo ' + S.bpm.toFixed(1)); };
 const ACT = {
+  lookreset: () => { S.lut = 'none'; S.c_exp = S.c_wb = S.c_con = S.c_sat = .5; emit('camera.look.reset'); },
   back: goHome, home: goHome, recents: showRecents, shade: () => animP(S.p > .5 ? 0 : 1), shadeclose: () => animP(0), dlgclose: closeDlg,
-  lock: () => { animP(0); closeDlg(); scr.classList.add('locked'); }, unlock: () => scr.classList.remove('locked'),
-  live: () => { S.live = !S.live; toast(S.live ? 'Live mode is on. Notifications are held.' : 'Live mode is off.'); },
-  rec: () => { S.rec = !S.rec; S.recT = performance.now(); toast(S.rec ? 'Recording to Internal.' : 'Recording saved: take-015.mkv'); },
-  play: () => { S.play = !S.play; S.t0 = performance.now(); }, 'bpm-': () => setBpm(S.bpm - 1), 'bpm+': () => setBpm(S.bpm + 1),
+  lock: () => { animP(0); closeDlg(); scr.classList.add('locked'); emit('lock.locked'); }, unlock: () => { scr.classList.remove('locked'); emit('lock.opened'); },
+  live: () => { S.live = !S.live; onSet('live'); },
+  rec: () => {
+    if (S.cmode === 'photo' && !S.rec) { const f = $('#flash'); if (f) { f.classList.remove('go'); f.getBoundingClientRect(); f.classList.add('go'); } return addTake(true); }
+    if (!S.rec && S.cmode === 'raw' && S.recto !== 'nvme') { emit('camera.rejected raw needs the internal drive'); return toast('Raw at ' + B.crate() + ' needs the internal drive.', 'warn'); }
+    S.rec = !S.rec; if (S.rec) { S.recT = performance.now(); S.recMode = S.cmode; emit('camera.recording.started mode=' + S.cmode + ' source=' + S.cam); toast(S.cmode === 'raw' ? 'Recording raw at ' + B.crate() + '.' : 'Recording.'); } else addTake(false);
+  },
+  play: () => { S.play = !S.play; S.t0 = performance.now(); emit(S.play ? 'clock.started' : 'clock.stopped'); },  'bpm-': () => setBpm(S.bpm - 1), 'bpm+': () => setBpm(S.bpm + 1),
   tap: () => { const n = performance.now(); taps = taps.filter(t => n - t < 2500).concat(n); if (taps.length > 2) setBpm(Math.round(60000 / ((n - taps[0]) / (taps.length - 1)))); },
   clock: () => dialog(`<h6>Clock</h6><p style="margin-bottom:4px">One tempo for every app, for MIDI and for the stage screen.</p><div class="bpm"><button class="ibtn" data-act="bpm-" aria-label="Slower" style="background:var(--w6)">${ic('minus')}</button><b data-b="bpm"></b><button class="ibtn" data-act="bpm+" aria-label="Faster" style="background:var(--w6)">${ic('plus')}</button></div><div class="acts"><button class="btn out" data-act="tap">Tap tempo</button><button class="btn" data-act="play" style="min-width:92px"><span data-b="playlbl"></span></button><button class="btn pri" data-act="dlgclose">Done</button></div>`),
   off: () => dialog(`<h6>Shut down?</h6><p>${S.rec ? 'A recording is running. It will be finished and saved first.' : 'Open projects are saved first.'}</p><div class="acts"><button class="btn" data-act="dlgclose">Cancel</button><button class="btn dan" data-act="dlgclose">Shut down</button></div>`),
@@ -326,16 +383,57 @@ document.addEventListener('click', e => {
   if ((el = t.closest('[data-toast]'))) return toast(el.dataset.toast);
   if ((el = t.closest('[data-page]'))) return showPage(el.dataset.page);
   if ((el = t.closest('[data-tab]'))) return setTab(el.dataset.tab);
+  if ((el = t.closest('[data-ctab]'))) return camTab(el.dataset.ctab);
+  if ((el = t.closest('[data-cp]'))) return camPanel(el.dataset.cp);
+  if ((el = t.closest('[data-conv]'))) return startJob(TAKES.find(x => x.id === +el.dataset.conv));
+  if ((el = t.closest('[data-run]'))) return run(el.dataset.run);
   if ((el = t.closest('.cell'))) { el.classList.toggle('on'); const d = PB[S.pbtab], rc = el.dataset.rc; d.on = el.classList.contains('on') ? [...d.on, rc] : d.on.filter(x => x !== rc); return; }
   if ((el = t.closest('[data-scene]'))) { vis.from = S.scene; vis.t = performance.now(); S.scene = +el.dataset.scene; return sync(); }
   if ((el = t.closest('[data-size]'))) return setSize(...el.dataset.size.split('x').map(Number));
   if ((el = t.closest('.seg button'))) { S[el.parentNode.dataset.k] = el.dataset.v; onSet(el.parentNode.dataset.k); return sync(); }
-  if ((el = t.closest('.pick [data-v]'))) { S[el.parentNode.dataset.k] = el.dataset.v; return sync(); }
+  if ((el = t.closest('.pick [data-v]'))) { S[el.parentNode.dataset.k] = el.dataset.v; onSet(el.parentNode.dataset.k); return sync(); }
   if ((el = t.closest('button[data-k]'))) { const k = el.dataset.k; S[k] = !S[k]; onSet(k); return sync(); }
   if ((el = t.closest('[data-path]'))) return setPath(el.dataset.path);
   if ((el = t.closest('.box'))) return selBox(el.dataset.id);
 });
+/* one grammar for the screen, a shell and an agent: public names, legal values, events */
+const KEY = { 'audio.rate': 'rate', 'audio.buffer': 'buf', 'audio.output': 'out', 'audio.volume': 'vol', live: 'live', 'clock.bpm': 'bpm', 'display.accent': 'accent', 'display.brightness': 'bright', 'display.reduce_motion': 'rm', 'camera.source': 'cam', 'camera.mode': 'cmode', 'camera.ffv1': 'ffv1', 'camera.lut': 'lut', 'camera.exposure': 'c_exp', 'camera.white_balance': 'c_wb', 'camera.contrast': 'c_con', 'camera.saturation': 'c_sat', 'camera.look_applies_to': 'lookto', 'camera.delete_raw_when_checked': 'delraw', 'video.codec': 'codec', 'video.encoder': 'enc', 'cpu.speed': 'gov', 'net.wifi': 'wifi', 'net.bluetooth': 'bt', 'storage.record_to': 'recto', 'agent.enabled': 'mcp', 'agent.live_mode': 'mcplive' };
+const PUB = Object.fromEntries(Object.entries(KEY).map(([a, b]) => [b, a]));
+const LEGAL = { rate: ['44.1', '48', '96'], buf: ['32', '64', '128', '256', '512'], out: ['scar', 'codec', 'hdmi'], cam: ['hdmi', 'csi', 'usb', 'test'], cmode: ['photo', 'video', 'raw'], ffv1: ['off', 'gpu', 'cpu'], lut: ['none', 'cinema', 'teal', 'gold', 'neon'], lookto: ['view', 'rec'], codec: ['H.264', 'H.265'], enc: ['hw', 'sw'], gov: ['bal', 'perf'], recto: ['nvme', 'usb', 'sd'], mcplive: ['off', 'read', 'full'] };
+const LOG = [];
+function emit(t) { say('[evt] ' + t, 'v'); }
+function say(t, c = '') { const l = $('#log'); if (!l) return; const d = document.createElement('div'); d.className = c; d.textContent = t; l.appendChild(d); while (l.children.length > 80) l.firstChild.remove(); l.scrollTop = l.scrollHeight; }
+function run(line) {
+  line = line.trim(); if (!line) return; say('> ' + line, 'c'); const w = line.split(/\s+/), bad = m => { say('error: ' + m, 'e'); emit('command.rejected ' + m); };
+  if (!S.mcp && line !== 'set agent.enabled=true') return bad('the agent is switched off in Settings › Agent');
+  const reads = ['state', 'api', 'camera frame', 'screen'].includes(line);
+  if (S.live && !reads && S.mcplive !== 'full') return bad(S.mcplive === 'off' ? 'Live mode is on: the agent is blocked' : 'Live mode is on: the agent may read, not change');
+  S.agentT = performance.now(); setTimeout(sync, 2700);
+  if (line === 'state') { ['live=' + S.live, 'task=' + (scr.classList.contains('inapp') ? S.app === 'capture' ? 'camera' : S.app : 'home'), 'audio ' + B.engl() + ' load=' + B.dsp() + ' xruns=' + S.xr, 'camera source=' + S.cam + ' mode=' + S.cmode + ' recording=' + S.rec + ' takes=' + TAKES.length, 'clock bpm=' + S.bpm.toFixed(1) + ' playing=' + S.play].forEach(x => say('  ' + x)); }
+  else if (line === 'api') say('  ' + Object.keys(KEY).length + ' settings · commands: app open, home, recents, shade, lock, set, camera record|photo|convert, clock play|stop, state, screen, camera frame');
+  else if (line === 'screen' || line === 'camera frame') say('  (an image: ' + (line === 'screen' ? S.w + ' × ' + S.h + ', the frame on the panel now' : SRC[S.cam][1] + ' × ' + SRC[S.cam][2] + ' ' + SRC[S.cam][4] + ', scaled to 1280 wide') + ')');
+  else if (w[0] === 'app' && w[1] === 'open') { const id = w[2] === 'camera' ? 'capture' : w[2]; if (!appOf(id)) return bad(`unknown app '${w[2]}'`); openApp(id); }
+  else if (line === 'home') goHome(); else if (line === 'recents') showRecents(); else if (line === 'lock') ACT.lock();
+  else if (w[0] === 'shade' && (w[1] === 'open' || w[1] === 'close')) animP(w[1] === 'open' ? 1 : 0);
+  else if (line === 'camera record start') { if (S.rec) return bad('already recording'); if (S.cmode === 'photo') { S.cmode = 'video'; onSet('cmode'); } ACT.rec(); }
+  else if (line === 'camera record stop') { if (!S.rec) return bad('not recording'); ACT.rec(); }
+  else if (line === 'camera photo') { if (S.rec) return bad('recording: stop first'); S.cmode = 'photo'; onSet('cmode'); ACT.rec(); }
+  else if (w[0] === 'camera' && w[1] === 'convert') { const t = TAKES.find(x => x.n === w[2]); if (!t) return bad(`unknown take '${w[2]}'`); if (!t.v.raw || t.v.ffv1 || t.job) return bad(w[2] + ' has no raw to copy'); startJob(t); }
+  else if (line === 'clock play' || line === 'clock stop') { if (S.play !== (w[1] === 'play')) ACT.play(); }
+  else if (w[0] === 'set') {
+    const m = /^([\w.]+)=(.+)$/.exec(w.slice(1).join(' ')); if (!m) return bad('set needs key=value'); const k = KEY[m[1]]; let v = m[2];
+    if (!k) return bad(`unknown key '${m[1]}'`);
+    if (LEGAL[k]) { if (!LEGAL[k].includes(v)) return bad(`${m[1]}: '${v}' is not one of ${LEGAL[k].join(', ')}`); }
+    else if (typeof S[k] === 'boolean') { if (v !== 'true' && v !== 'false') return bad(`${m[1]}: true or false`); v = v === 'true'; }
+    else if (k === 'accent') { if (!/^#[0-9a-fA-F]{6}$/.test(v)) return bad('display.accent: a colour like #4F7EF7'); }
+    else { const lo = k === 'bpm' ? 40 : 0, hi = k === 'bpm' ? 240 : 1; if (isNaN(v) || +v < lo || +v > hi) return bad(`${m[1]}: a number from ${lo} to ${hi}`); v = +v; }
+    if (k === 'bpm') setBpm(v); else { S[k] = v; onSet(k); }
+  } else return bad(`unknown command '${w[0]}'`);
+  sync();
+}
 function onSet(k) {
+  if (PUB[k] && k !== 'bpm') emit('settings.changed ' + PUB[k] + '=' + (typeof S[k] === 'number' ? S[k].toFixed(2) : S[k]));
+  if (k === 'cmode') { const c = $('#camset'); if (c) { c.classList.add('out'); setTimeout(() => { c.innerHTML = camset(); c.classList.remove('out'); sync(); }, 140); } }
   if (k === 'live' && S.p === 0) toast(S.live ? 'Live mode is on. Notifications are held.' : 'Live mode is off.');
   if (k === 'bt' && S.bt) toast('Bluetooth sound is late by 100 ms or more.', 'warn');
   if (k === 'buf' || k === 'gov' || k === 'rate') S.xr = 0;
@@ -348,6 +446,9 @@ function setSize(w, h) { if (w === S.w) return; dev.classList.add('sw'); setTime
 addEventListener('resize', fit);
 $('#tools').innerHTML = [['home', 'Home'], ['back', 'Back'], ['recents', 'Recents'], ['shade', 'Quick panel'], ['lock', 'Lock']].map(b => `<button class="tbtn" data-act="${b[0]}">${b[1]}</button>`).join('') +
   `<button class="tbtn" data-act="live" data-tool="live">Live mode</button><span class="sp"></span><span class="note">Screen</span>` + [['1280x800', '10 inch · 1280 × 800'], ['1024x600', '7 inch · 1024 × 600'], ['800x480', '5 inch · 800 × 480']].map(s => `<button class="tbtn" data-size="${s[0]}" data-tool="${s[0]}">${s[1]}</button>`).join('');
+
+$('#runs').innerHTML = ['app open camera', 'set camera.mode=raw', 'camera record start', 'set camera.lut=teal', 'camera record stop', 'camera convert take-014', 'set audio.buffer=128', 'set audio.bufer=128', 'set clock.bpm=128', 'set live=true', 'set live=false', 'screen', 'state'].map(c => `<button class="run" data-run="${c}">${c}</button>`).join('');
+$('#cin').addEventListener('submit', e => { e.preventDefault(); const i = $('#cinp'); run(i.value); i.value = ''; });
 
 /* ───────── what moves by itself: meters, beat, canvases ───────── */
 const lv = {}, vis = { from: 0, t: -1e9 }, hist = { cb: [], ft: [] };
@@ -369,16 +470,17 @@ function scene(g, w, h, t, i, kick, a) {
   if (kind === 3) { g.globalAlpha = a; blobs(g, w, h, t * 2, hue, kick); }
   g.restore();
 }
-let lastSync = 0, lastX = 0;
+let lastSync = 0, lastX = 0, lastT = performance.now();
 function tick(now) {
   const t = now / 1000, pos = beatPos(), fr = pos % 1, kick = S.play ? Math.exp(-fr * 5) : 0, inapp = scr.classList.contains('inapp');
   S.load += ((8 + 640 / +S.buf * (+S.rate / 48) * .9 + (S.play ? 9 : 0) + (S.rec && S.enc === 'sw' ? 14 : S.rec ? 2 : 0) + 3 * noise(t, 2.1)) - S.load) * .05;
   const tg = { L: S.vol * (S.play ? .35 + .5 * kick + .1 * noise(t, 9) : .04), in1: .25 + .45 * noise(t, 5.3) * noise(t, 1.1), in2: .06 + .1 * noise(t, 3.1), sol: S.play ? .3 + .55 * kick : 0, pul: S.play ? .25 + .4 * Math.exp(-((pos * 2) % 1) * 4) : 0, sys: 0, hdmi: .4 + .25 * noise(t, 6.7) };
-  tg.R = tg.L * (.9 + .1 * noise(t, 7)); for (let i = 0; i < 8; i++) tg['c' + i] = i > 5 ? clamp(S.load / 100 * (i === 6 ? 1.5 : 1.2)) : i > 3 ? .18 + .3 * noise(t + i, 1.7) : (S.live && S.freeze ? .04 : .1 + .25 * noise(t + i * 3, .9));
+  tg.wb = S.rec && S.recMode === 'raw' ? .12 + .3 * noise(t, 2.3) : 0; tg.R = tg.L * (.9 + .1 * noise(t, 7)); for (let i = 0; i < 8; i++) tg['c' + i] = i > 5 ? clamp(S.load / 100 * (i === 6 ? 1.5 : 1.2)) : i > 3 ? .18 + .3 * noise(t + i, 1.7) : (S.live && S.freeze ? .04 : .1 + .25 * noise(t + i * 3, .9));
   $$('[data-m]').forEach(e => { const id = e.dataset.m, to = tg[id] ?? 0; lv[id] = (lv[id] ?? 0) + (to - (lv[id] ?? 0)) * (to > (lv[id] ?? 0) ? .5 : .1); e.style.setProperty('--l', lv[id].toFixed(3)); });
   const bi = S.play ? Math.floor(pos) % 4 : -1; $$('.beats i').forEach((d, i) => d.classList.toggle('on', i === bi && fr < .35));
-  if (S.buf === '32' && S.gov === 'bal' && now - lastX > 4200) { lastX = now; S.xr++; }
-  if (inapp && S.app === 'capture') { const c = $('#cv-cap'); if (c) blobs(c.getContext('2d'), c.width, c.height, t, 195, 0); }
+  if (S.buf === '32' && S.gov === 'bal' && now - lastX > 4200) { lastX = now; S.xr++; emit('audio.xrun node=solaris late=0.4ms'); }
+  TAKES.forEach(t => { if (!t.job) return; t.job.p += (now - lastT) / (t.job.ph === 'copy' ? (t.job.on === 'cpu' ? 3200 : 6000) : 2600); if (t.job.p >= 1) { if (t.job.ph === 'copy') { t.job.ph = 'check'; t.job.p = 0; } else { t.v.ffv1 = (parseFloat(t.v.raw) * .31).toFixed(1) + ' GB'; t.ok = 1; t.fresh = 'ffv1'; emit(`camera.job.verified ${t.n} identical`); const del = S.delraw; delete t.job; if (del) { delete t.v.raw; emit(`camera.variant.removed ${t.n} raw`); } redraw(t); return; } } const e = $('#tk-' + t.id); if (e) { $('.prog', e).style.setProperty('--v', t.job.p); $('.jt', e).textContent = jobText(t); } }); lastT = now;
+  if (inapp && S.app === 'capture' && S.ctab === 'live') { const c = $('#cv-cap'); if (c && c.width) blobs(c.getContext('2d'), c.width, c.height, t, { hdmi: 195, csi: 120, usb: 30, test: 280 }[S.cam], 0); }
   if (inapp && S.app === 'visuals') { const c = $('#cv-vis'); if (c) { const g = c.getContext('2d'), u = clamp((now - vis.t) / 420), e = u * u * (3 - 2 * u), k = (S.visf === 'level' ? lv.L || 0 : kick) * (.3 + (S.viss ?? .7)); g.fillStyle = '#050507'; g.fillRect(0, 0, c.width, c.height); scene(g, c.width, c.height, t, vis.from, k, 1 - e); scene(g, c.width, c.height, t, S.scene, k, e); } }
   if (now - lastSync > 125) {
     lastSync = now; const blk = lat().blk; hist.cb.push(blk * S.load / 100 * (.8 + .4 * noise(t, 11)) + (S.buf === '32' && S.gov === 'bal' && now - lastX < 200 ? blk : 0)); hist.ft.push(4.5 + 3 * noise(t, 4.1) + (S.p > 0 && S.p < 1 ? 3 : 0));
@@ -398,7 +500,7 @@ const LAYERS = [
     ['a_cos', 'cosmo', H, 'The photo editor. It already has a touch layout.', 'Artboard, ImageProcessing', 'App protocol', 'Normal'],
     ['a_int', 'interstellar', H, 'Video colour and cutting. Decode and export go through the video chip.', 'arstro::video, ImageProcessing', 'App protocol', 'Normal'],
     ['a_vis', 'Visuals', N, 'Live graphics for a stage screen, in time with the system clock and the sound level.', 'arstro::video, arstro::clock, GPU', 'App protocol; draws on the stage output', 'Render thread, above normal'],
-    ['a_cap', 'Capture', N, 'Records camera or HDMI in to a file, with sound from the Patchbay.', 'arstro::video', 'Commands to synos-video', 'Normal (the work is in synos-video)'],
+    ['a_cap', 'Camera', N, 'Photo, video and raw from a camera, HDMI in or USB, with a gallery that converts and checks takes. Built on what the Orange Pi controller already proved (see the Camera section).', 'arstro::video', 'Commands to synos-video', 'Normal (the work is in synos-video)'],
     ['a_pb', 'Patchbay', N, 'The device manager: every audio, video and MIDI source and destination, and what is connected to what.', 'synos-audio, synos-video, synos-control', 'Commands and events', 'Normal'],
     ['a_mon', 'Monitor', N, 'Shows block time, frame time, cores, heat and drop-outs. It is how the real-time targets get measured.', 'synos-guard', 'Events', 'Normal'],
     ['a_set', 'Settings', H, 'An ordinary app with the system permission. Exists today with display, sound and network pages; grows the media pages.', 'Settings store', 'Commands and events', 'Normal'],
@@ -412,6 +514,7 @@ const LAYERS = [
     ['u_kbd', 'Keyboard', N, 'On-screen keyboard and text input. Needs its requirements written first (shell task T2.2).', 'Touch kit', 'Text events in the app protocol', 'Compositor thread'],
     ['u_lock', 'Lock screen', N, 'Clock and a swipe. A PIN is optional. Needs its requirements first (T2.7).', 'synos-shell scene', 'Commands', 'Compositor thread'],
     ['u_dlg', 'Dialogs and toasts', N, 'System dialogs (power, permission) and one toast, shared with every app through the kit.', 'Touch kit', 'Commands', 'Compositor thread'],
+    ['u_agent', 'Agent panel', N, 'The user\'s own agent on the device, as in cosmo, interstellar and solaris: one shared panel. Its hands are synos-mcp, so it changes what the user is looking at.', 'The family\'s Agent panel module', 'synos-cc mcp --attach', 'Normal'],
     ['u_stage', 'Stage output', N, 'A second screen that one app owns completely. No status bar, no notification, no gesture on it.', 'DRM / KMS second output', 'A second surface in the app protocol', 'Compositor thread']]],
   ['App runtime', 'linked into every app', '#4F7EF7', [
     ['r_proto', 'App protocol', H, 'How an app reaches the screen: a local socket plus a shared picture buffer. Exists. Next: hand over GPU buffers instead of copying.', 'Unix socket, shared memory, later dma-buf', 'This is the IPC', 'App UI thread'],
@@ -421,22 +524,23 @@ const LAYERS = [
     ['r_video', 'arstro::video', N, 'What an app uses for pictures: a camera frame as a GPU texture, a decoder, an encoder, a recording.', 'synos-video, dma-buf', 'Commands plus buffer handles', 'Above normal'],
     ['r_clock', 'arstro::clock', N, 'Reads the shared musical clock: tempo, bar, beat, playing or stopped. One read, no call into another process.', 'A shared memory page', 'Lock-free read', 'Safe in the audio thread'],
     ['r_dsp', 'DSP library', H, 'Every sound building block of the family. Exists (core/DigitalSignalProcessing).', 'Plain C++', 'In process', 'Runs in the audio thread'],
-    ['r_img', 'ImageProcessing', H, 'Colour and image maths for cosmo and interstellar. Exists.', 'Plain C++, later GPU', 'In process', 'Worker threads']]],
+    ['r_img', 'ImageProcessing', H, 'Colour and image maths for cosmo and interstellar, and the Camera\'s LUT and basic correction: one set of maths, so a look means the same in all three. Exists.', 'Plain C++, later GPU', 'In process', 'Worker threads']]],
   ['synos services', 'one process each · each has commands, events and a model', '#4F7EF7', [
     ['s_shell', 'synos-shell', H, 'The service that owns tasks, gestures and settings, and the compositor that owns the screen. Exists as arstro-shell.', 'SDL3, GLES', 'Control socket, app protocol', 'FIFO 20'],
     ['s_audio', 'synos-audio', N, 'The audio policy: which device is main, sample rate and buffer, who is connected to whom, what happens when a device is unplugged. It sets routes; samples never pass through it.', 'PipeWire session API, udev', 'Commands and events', 'Normal (not on the sound path)'],
-    ['s_video', 'synos-video', N, 'Owns cameras, HDMI in, the encoder and the decoder. A recording runs here, so it survives the app that started it.', 'V4L2, FFmpeg, dma-buf', 'Commands, events, buffer handles', 'Above normal, fast cores'],
+    ['s_video', 'synos-video', N, 'Owns cameras, HDMI in, the encoder and the decoder. One capture feeds preview, recording and raw at once. A recording runs here in a helper process, so it survives the app that started it, and a crash keeps the file.', 'V4L2, GStreamer, FFmpeg, dma-buf', 'Commands, events, buffer handles', 'Above normal, fast cores'],
     ['s_clock', 'synos-clock', N, 'One tempo and transport for the whole machine. Follows MIDI clock or Link, or leads them.', 'A monotonic timer, shared memory', 'Shared page out; commands in', 'FIFO 75'],
     ['s_ctl', 'synos-control', N, 'MIDI and OSC in and out, and controller mapping. One place that knows which knob moves what.', 'ALSA sequencer, UDP', 'Events into the audio graph (MIDI ports)', 'FIFO 70'],
     ['s_rt', 'synos-guard', N, 'Gives every thread its priority and cores, sets the processor speed, watches heat and drop-outs, and runs Live mode (freeze the background).', 'cgroups, cpusets, sched_setattr, thermal', 'Commands and events', 'Normal'],
     ['s_pm', 'synos-pm', H, 'Packages: pack, install, update, remove. Exists as arstro-pm. Signing is still open.', 'tar + gzip, one rename', 'Shell tool', 'Idle class'],
     ['s_set', 'Settings store', H, 'Typed settings with ranges, saved safely. Exists inside the shell service.', 'A file, written whole', 'Commands and events', 'Normal'],
-    ['s_cc', 'synos-cc', H, 'Everything above from a shell or over SSH: run a command, watch events, print the model. Also the door for an agent (MCP).', 'The same text grammar as the UI', 'Control socket', 'Normal']]],
+    ['s_cc', 'synos-cc', H, 'Everything above from a shell or over SSH: run a command, watch events, print the model.', 'The same text grammar as the UI', 'Control socket', 'Normal'],
+    ['s_mcp', 'synos-mcp', N, 'The built-in MCP server: one door for an agent to the whole device. It holds no behaviour of its own; every tool call becomes the same command line the screen sends. It returns pictures (the screen, a camera frame) and measurements (sound level, frame time) so an agent can check its own work.', 'core/Mcp, the services\' grammars', 'stdio (synos-cc mcp) and HTTP on the network after pairing', 'Normal · read only or blocked in Live mode']]],
   ['Linux base', 'standard pieces, used as they are', '#8A8A8A', [
     ['x_sysd', 'systemd', L, 'Starts each service, restarts one that falls, and holds the cgroups the guard uses.', '', 'Units', ''],
     ['x_udev', 'udev', L, 'Says when a sound card, camera, controller or drive arrives or leaves.', '', 'Events', ''],
     ['x_pw', 'PipeWire', L, 'The audio graph. Mixes every app and device with a fixed block size; JACK, ALSA and Pulse programs can join it.', 'ALSA', 'Shared memory between real-time threads', 'FIFO 80'],
-    ['x_ff', 'FFmpeg', L, 'Reads and writes media files and talks to the hardware coder (V4L2 M2M or Rockchip MPP).', 'V4L2', 'In process (synos-video)', ''],
+    ['x_ff', 'GStreamer · FFmpeg', L, 'GStreamer with the Rockchip elements runs capture and the hardware coder (proven in the Orange Pi controller). FFmpeg writes the lossless FFV1 copy, on the GPU through Vulkan.', 'V4L2, Rockchip MPP, Vulkan', 'In a helper process of synos-video', ''],
     ['x_mesa', 'Mesa', L, 'The GPU driver for GLES and Vulkan (Panthor for the RK3588).', 'DRM', 'In process', ''],
     ['x_sdl', 'SDL3', L, 'The only thing that knows the screen, GPU and touch input of the platform. It runs directly on KMS, with no display server.', 'KMS, evdev', 'In process (synos-shell)', ''],
     ['x_net', 'NetworkManager · BlueZ', L, 'Wi-Fi, Ethernet and Bluetooth.', '', 'D-Bus', ''],
@@ -457,6 +561,7 @@ const LAYERS = [
 const PATHS = {
   audio: ['Sound path', AUD, 'h_aud k_usb k_alsa k_rt x_pw r_audio r_dsp a_sol a_pul', 'Sound in, through an app, sound out. The graph wakes each app\'s audio thread through shared memory. synos-audio chose the route and is not on it.'],
   video: ['Picture path', VID, 'h_cam h_hdmi k_v4l k_dma s_video x_ff h_vpu s_shell x_mesa h_gpu k_drm h_panel', 'Camera to screen and to a file. One buffer is handed from the camera to the GPU and to the video chip. Nobody copies a frame.'],
+  agent: ['Agent path', CTL, 's_mcp s_cc s_shell s_audio s_video s_clock s_ctl s_rt s_set u_agent a_set a_pb a_cap a_mon', 'An agent enters through synos-mcp and reaches the same services the screen reaches, with the same commands. It never touches a sample, a frame or the hardware.'],
   touch: ['Touch path', '#4F7EF7', 'h_panel k_ev x_sdl s_shell r_proto r_kit r_art a_sol a_cos x_mesa h_gpu k_drm', 'Finger to pixel. The shell decides whether a touch is a system gesture, hands it to the app, and composites the picture the app draws.']
 };
 const STN = { have: 'In the repository today', new: 'New', linux: 'Standard Linux', hw: 'Hardware' };
@@ -483,13 +588,15 @@ $('#thr').innerHTML = [['Sound card interrupt (USB, I2S)', 'FIFO 90', 'the 2 aud
 $('#rules').innerHTML = ['<b>The audio thread never waits.</b> No lock, no memory allocation, no file, no socket. Values reach it through lock-free queues.', '<b>A manager is never on the path.</b> synos-audio connects two ends and steps away; samples move through shared memory.', '<b>A picture is never copied.</b> The same buffer goes from camera to GPU to the video chip.', '<b>Real-time memory stays in RAM.</b> Locked, never swapped.', '<b>An idle screen costs nothing.</b> A surface is redrawn only when it changes; a hidden app draws nothing.', '<b>Every stage is measured.</b> Block time, frame time and each drop-out are events anyone can read.', '<b>Live mode removes surprises.</b> Background work is frozen; nothing installs, scans or pops up.'].map(x => `<li>${x}</li>`).join('');
 $('#dec').innerHTML = [
   ['1 · The audio graph', '<b>PipeWire</b>, with synos-audio as its manager. It is the Linux standard, handles USB hot-plug and Bluetooth, and other Linux audio programs can connect.', 'Our own engine directly on ALSA. A little less delay and less to depend on, but only our apps can make sound and we write device handling ourselves.'],
-  ['2 · Video', '<b>FFmpeg libraries inside synos-video</b>, with the board\'s hardware coder. Small, and Interstellar\'s file work can share it.', 'GStreamer. More ready-made parts (streaming, many formats), but bigger and harder to keep at low delay.'],
+  ['2 · Video', '<b>Start from what already works on the board</b>: GStreamer with the Rockchip elements for capture and hardware coding, FFmpeg for the lossless copy, as in the Orange Pi controller. (Changed from my first answer after reading that project.)', 'FFmpeg libraries only. Smaller, but the capture and coder work would be done again.'],
   ['3 · Which apps run', '<b>Only synos apps</b>, as the shell requires today (R-SCOPE-2). This is what keeps it small and fast.', 'Also run ordinary Linux apps by making the shell a Wayland compositor. Much more work and weight; it can be added later as one guest window.'],
   ['4 · The base system', '<b>Start on Armbian (Debian)</b> for the Orange Pi: working drivers now. Move to our own small image when the stack is stable.', 'Build our own image now (Buildroot or Yocto). Smaller and faster to boot, but weeks before anything runs.'],
   ['5 · The first board', '<b>Orange Pi 5 (RK3588)</b>: hardware encode and decode, HDMI in on the Plus model, 8 cores to split.', 'A Raspberry Pi 5: better mainline support, but no hardware encoder.'],
   ['6 · Home', '<b>Add the three live cards</b> (audio, video, clock). This amends R-HOME-1 ("a clock, the date and the apps. Nothing else").', 'Keep Home as it is and put the cards in the quick panel only.'],
   ['7 · Names', '<b>Rename to synos</b>: synos-shell, synos-pm, synos-cc, package <code>.synos</code>. The code moves out of <code>apps/launcher/shell</code> to its own folder.', 'Keep the arstro- names inside and use "synos" only as the product name.'],
   ['8 · Colour', '<b>One accent (blue by default, the user may change it)</b> plus three signal colours used only where signals are shown: amber for sound, teal for picture, violet for control.', 'One accent only, everywhere.'],
+  ['10 · Agent', '<b>One MCP server for the whole device</b> (synos-mcp), on by default on the device, off over the network until a computer is paired, read only in Live mode.', 'Only each app\'s own MCP server, as today. An agent could then not open an app, route a device or see the screen.'],
+  ['11 · Camera', '<b>Camera replaces the "Capture" app</b> of the first version and adopts the controller\'s <code>.arh</code> raw file and its checked lossless copy.', 'Keep a separate recorder for HDMI in and a simple camera for photos.'],
   ['9 · Logo', '<b>None yet.</b> This page uses the name only. The brand rule asks for logo options on the brand page for you to choose by eye.', '—']
 ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
 
@@ -520,7 +627,7 @@ fit(); selBox('s_audio', true); sync(); requestAnimationFrame(tick);
 /* ?do=open:settings,page:video,size:800x480,shade,live,lock,recents,path:audio  — open the page in a given state (for review links and checks) */
 (new URLSearchParams(location.search).get('do') || '').split(',').filter(Boolean).forEach((s, i) => setTimeout(() => {
   const [c, a] = s.split(':');
-  if (c === 'open') openApp(a); else if (c === 'page') showPage(a); else if (c === 'tab') setTab(a); else if (c === 'size') setSize(...a.split('x').map(Number));
+  if (c === 'open') openApp(a); else if (c === 'page') showPage(a); else if (c === 'tab') setTab(a); else if (c === 'ctab') camTab(a); else if (c === 'run') run(a.replace(/_/g, ' ')); else if (c === 'size') setSize(...a.split('x').map(Number));
   else if (c === 'path') setPath(a); else if (c === 'set') { const [k, v] = a.split('='); S[k] = v === 'true' ? true : v === 'false' ? false : isNaN(v) ? v : (typeof S[k] === 'string' ? v : +v); onSet(k); }
   else if (ACT[c]) ACT[c]($('[data-act="' + c + '"]'));
   sync(); if (i === 0) $('#shell').scrollIntoView();

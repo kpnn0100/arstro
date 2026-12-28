@@ -16,7 +16,7 @@ shade pull. Everything so far was driven by a mouse on a desktop GPU; R-PERF-3 i
 number exists, and it decides whether T3.1 (GPU drawing for apps) is urgent.
 
 **Waiting on the founder (2026-12-28):** the synos proposal, `docs/synos/design.html` (R-SYNOS-1…3) —
-nine decisions listed at the end of that page. Nothing is built from it; T1.1 stays NEXT either way,
+eleven decisions listed at the end of that page (R-SYNOS-4 the built-in MCP server and agent console, R-SYNOS-5 the Camera app with LUT and correction, added the same day). Nothing is built from it; T1.1 stays NEXT either way,
 and decision 5 (the first board) feeds it.
 
 Last updated: 2026-12-28 · the synos proposal page.
@@ -72,6 +72,13 @@ Last updated: 2026-12-28 · the synos proposal page.
 - [ ] AB-10 One pointer only: `RawPointer` has no pointer id.
 
 ## Decisions log (newest first)
+
+- **2026-12-28 — the synos page gained the agent and the Camera.** Read the founder's
+  `OrangePi5PlusController` (recorder/arh.py, capture.py, jobs.py, verify.py, gpu.py) and proposed
+  Camera from it; the page's video recommendation changed from "FFmpeg only" to that project's
+  proven GStreamer + Rockchip elements. Camera replaces "Capture". Driven headless: a raw take's job
+  runs copy → check → raw removed with its events; `set audio.bufer=128` is refused by name and
+  changes nothing; in Live mode the console is read-only; no script error; no text overflow at 800×480.
 
 - **2026-12-28 — synos is proposed as a page, not as code.** The founder named the stack "synos by
   arstro" and asked for its UI/UX and layers to review on localhost. The page recommends: PipeWire as
