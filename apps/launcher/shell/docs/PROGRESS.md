@@ -15,7 +15,11 @@ KMSDRM driver, no desktop underneath) and measure frame times during a launch, a
 shade pull. Everything so far was driven by a mouse on a desktop GPU; R-PERF-3 is a goal until this
 number exists, and it decides whether T3.1 (GPU drawing for apps) is urgent.
 
-Last updated: 2026-11-27 · first commit of the unit.
+**Waiting on the founder (2026-12-28):** the synos proposal, `docs/synos/design.html` (R-SYNOS-1…3) —
+nine decisions listed at the end of that page. Nothing is built from it; T1.1 stays NEXT either way,
+and decision 5 (the first board) feeds it.
+
+Last updated: 2026-12-28 · the synos proposal page.
 
 ## Milestones
 
@@ -68,6 +72,14 @@ Last updated: 2026-11-27 · first commit of the unit.
 - [ ] AB-10 One pointer only: `RawPointer` has no pointer id.
 
 ## Decisions log (newest first)
+
+- **2026-12-28 — synos is proposed as a page, not as code.** The founder named the stack "synos by
+  arstro" and asked for its UI/UX and layers to review on localhost. The page recommends: PipeWire as
+  the audio graph with a synos-audio manager; FFmpeg libraries inside a synos-video service; only
+  synos apps (R-SCOPE-2 kept); Armbian first; Orange Pi 5; three live cards on Home (would amend
+  R-HOME-1); renaming arstro-shell/-pm to synos-*; one accent plus three signal colours; no logo
+  until options are chosen on the brand page. The page's controls were driven in a headless browser
+  at three sizes (no script error, no text that does not fit) and its frames looked at.
 
 - **2026-11-27 — Headless composites with Cairo, not SDL's software renderer.** SDL's software
   `RenderGeometry` tore every textured rounded card (the fan's triangles sampled wrongly). One

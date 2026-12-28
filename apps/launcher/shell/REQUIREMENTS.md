@@ -206,6 +206,26 @@ them.
   PipeWire, NetworkManager, BlueZ) behind one interface. Today brightness is a dim drawn over the
   screen and the others are stored and shown only — and Settings says so.
 
+## R-SYNOS — The stack becomes synos, a multimedia stack — 📝 PROPOSED (2026-12-28), nothing built
+
+The founder, 2026-12-28: *"a software stack for linux that like android but focus on multi media for
+touch screen · the name is synos by arstro · audio device manager, audio processing · video encoding,
+decoding, video capturing · music live performance, graphic live performance · design UI UX for me a
+launcher, setting, all basic component … that still follow base of linux for embedded device like
+orange pi · also design the layers for me to review · the goal is real time, high speed"*.
+
+- **R-SYNOS-1** The proposal is one working page, [`docs/synos/design.html`](docs/synos/design.html)
+  (served locally; `?do=open:settings,page:video` opens it in a given state): the seven layers with
+  the three fast paths, a working mock of the launcher, quick panel, recents, lock, keyboard,
+  Settings, Patchbay, Capture, Monitor and Visuals at 1280×800, 1024×600 and 800×480, the component
+  kit, the real-time budgets and thread table, and the nine decisions the founder is asked to make.
+- **R-SYNOS-2** **Nothing in it is in force until the founder chooses.** Each accepted part gets its
+  own `R-` entries before any code. Where the page departs from a requirement above, that
+  requirement still stands until then: the three live cards on Home depart from **R-HOME-1**; running
+  other Linux programs would depart from **R-SCOPE-2** (the page recommends keeping R-SCOPE-2).
+- **R-SYNOS-3** Every time and load figure on the page is a target or an example, never a
+  measurement (R-PERF-3 still governs: a number is a claim only once measured on the board).
+
 ## Open areas with no requirement written yet
 
 On-screen keyboard and text input · a lock screen · power (sleep, shutdown, battery) · rotation ·
