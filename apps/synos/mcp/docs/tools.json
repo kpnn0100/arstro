@@ -1,0 +1,144 @@
+{
+  "app": "synos",
+  "tools": [
+    {
+      "name": "synos_api",
+      "description": "What the device can do: every command, event, model field and setting with its legal values, generated from the code. Read it first. Without service: one document of the shell and every running service.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "only this one, for example shell"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "the machine form, where readsOnly marks the commands that change nothing"
+          }
+        }
+      }
+    },
+    {
+      "name": "synos_run",
+      "description": "Run command lines on one service, in order, stopping at the first refusal. The grammar is that service's own (synos_api): `verb words key=value --flag`, a value with a space as key=\"two words\". Returns each reply and the events that came while they ran. While Live mode is on only lines that read are let through.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "shell, or any service synos_api shows"
+          },
+          "lines": {
+            "type": "string",
+            "description": "one command per line; # starts a comment"
+          }
+        },
+        "required": [
+          "service",
+          "lines"
+        ]
+      }
+    },
+    {
+      "name": "synos_state",
+      "description": "The model as text: apps, tasks, devices, routes, takes, jobs, settings. Without service: every running service, each line with the service in front.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "only this one"
+          },
+          "full": {
+            "type": "boolean",
+            "description": "also what depends on the moment: positions, levels, loads, counters"
+          }
+        }
+      }
+    },
+    {
+      "name": "synos_watch",
+      "description": "The events of every service since they were last returned. With ms it goes on listening that long; with until it ends as soon as such an event is there, which is how to wait for something to finish.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "only the events of this one; the others are kept"
+          },
+          "ms": {
+            "type": "integer",
+            "description": "how long to listen, 0 to 30000; default 0"
+          },
+          "until": {
+            "type": "string",
+            "description": "the beginning of an event, for example: setting.changed key=volume"
+          }
+        }
+      }
+    },
+    {
+      "name": "synos_screen",
+      "description": "The frame on the device's screen now, as an image.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "synos_camera_frame",
+      "description": "One frame from a video source, as an image.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "a source from synos_state service=video; default: the one in use"
+          }
+        }
+      }
+    },
+    {
+      "name": "synos_measure",
+      "description": "Let a service measure (delay, drop-outs, levels, wake-up times: what its measure commands offer) and return the figures. Without arguments it lists the measure commands the running services have.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "which service measures"
+          },
+          "what": {
+            "type": "string",
+            "description": "what follows the word measure in its grammar"
+          },
+          "ms": {
+            "type": "integer",
+            "description": "then listen this long for its events, 0 to 30000; default 0"
+          }
+        }
+      }
+    },
+    {
+      "name": "synos_app",
+      "description": "The apps on the device: list them and the running tasks, open one, close one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "list, open or close"
+          },
+          "app": {
+            "type": "string",
+            "description": "an app id from list, for open and close"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    }
+  ]
+}
+

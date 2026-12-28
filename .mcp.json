@@ -15,6 +15,10 @@
     "solaris-window": {
       "command": "sh",
       "args": ["core/Mcp/serve.sh", "solaris", "--attach", "${XDG_RUNTIME_DIR}/solaris.sock"]
+    },
+    "synos": {
+      "command": "sh",
+      "args": ["core/Mcp/serve.sh", "synos"]
     }
   }
 }

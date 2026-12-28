@@ -1,5 +1,5 @@
 /*
- *  synos-shell — the shell's own surfaces: home, the status bar, the shade (R-HOME, R-BAR, R-SHADE).
+ *  synos-shell — the shell's own surfaces: home and its cards, the status bar, the quick panel (R-HOME, R-BAR, R-SHADE).
  *
  *  Each is an Artboard tree drawn into its own layer; the compositor moves the layers. A view
  *  reads the model and dispatches text commands — it never changes the model and never decides
@@ -10,6 +10,7 @@
  *  animation smooth on a small board whose CPU could not redraw the sheet 60 times a second.
  */
 #pragma once
+#include "../core/Media.h"
 #include "../core/ShellService.h"
 #include "../kit/Widgets.h"
 #include "GeneratedIcons.h"
@@ -34,11 +35,29 @@ namespace shell
     class BusyClock
     {
     public:
-        void touch(double nowMs) { mUntil = std::max(mUntil, nowMs + 700.0); }
+        /** `tailMs` covers the longest tween the change starts. */
+        void touch(double nowMs, double tailMs = 700.0) { mUntil = std::max(mUntil, nowMs + tailMs); }
         bool busy(double nowMs) const { return nowMs < mUntil; }
 
     private:
         double mUntil = 0.0;
+    };
+
+    /** A line of text that dissolves when it says something else. A number that ticks is passed as
+     *  `same`: it is the same line with a new figure, and swaps like a clock's digit. */
+    class FadingText
+    {
+    public:
+        /** True when a dissolve began. */
+        bool set(const std::string &text, bool same, double nowMs);
+        void update(double nowMs) { mMix.update(nowMs); }
+        void draw(artboard::IRenderTarget &t, double x, double centerY, double w, double size, const char *family,
+                  const artboard::Color &c, kit::Align align = kit::Align::Left) const;
+
+    private:
+        std::string mText, mPrev;
+        artboard::Property mMix{1.0};
+        bool mPlaced = false;
     };
 
     class AppIcon : public kit::Pressable
@@ -46,13 +65,27 @@ namespace shell
     public:
         AppInfo app;
         int image = 0;
+        double side = kit::metric::iconSize();
         artboard::Rect iconBox() const;  // the square, in this segment's local space
 
     protected:
         void onPaint(artboard::IRenderTarget &t) const override;
     };
 
-    /** The home screen: a quiet clock and the installed apps. */
+    /** The sizes Home uses on this screen (R-HOME-7): one table for the clock, the cards and the grid. */
+    struct HomeMetrics
+    {
+        HomeMetrics(double w, double h);
+        double padX, padY, clock, date, clockW, headGap, cardH, belowHead;
+        double cellW, cellH, icon, headingH, rowGap;
+        bool compact;               // the card's small line does not fit
+        bool stacked;               // a narrow screen: clock, then the cards one under another
+        artboard::Rect cards;       // where the three cards are, dp on the screen
+        double gridTop;
+    };
+
+    /** The home screen: a clock, the date and the installed apps in three groups. The cards beside the
+     *  clock are CardsView's, so that a beat does not redraw the whole screen (R-PERF-1). */
     class HomeView : public artboard::Segment
     {
     public:
@@ -62,18 +95,29 @@ namespace shell
         void layout(double w, double h);
         /** Where an app's icon is, in dp on the screen. False if the app is not on the grid. */
         bool iconRect(const std::string &appId, artboard::Rect &out) const;
-        bool busy(double nowMs) const { return mBusy.busy(nowMs); }
+        bool busy(double nowMs) const { return mBusy.busy(nowMs) || mScroll->moving(); }
         void touched(double nowMs) { mBusy.touch(nowMs); }
-
-        static constexpr double kCellW = 104.0, kCellH = 112.0;
 
     protected:
         void onPaint(artboard::IRenderTarget &t) const override;
 
     private:
+        /** The scrolled part: it draws the group headings, its children are the icons. */
+        class Grid : public artboard::Segment
+        {
+        public:
+            struct Heading { std::string text; artboard::Property x, y, alpha; };
+            std::vector<Heading> headings;
+            void advance(double nowMs) override;
+
+        protected:
+            void onPaint(artboard::IRenderTarget &t) const override;
+        };
         Dispatch mDispatch;
         IconImage mImage;
-        std::vector<std::shared_ptr<AppIcon>> mIcons;
+        std::shared_ptr<kit::TouchScroll> mScroll;
+        std::shared_ptr<Grid> mGrid;
+        std::vector<std::shared_ptr<AppIcon>> mIcons;  // in group order, then by name
         std::string mAppsKey, mTime, mDate;
         BusyClock mBusy;
         bool mPlaced = false;
@@ -81,22 +125,83 @@ namespace shell
         artboard::Property mEmptyAlpha{0.0};
     };
 
-    /** The strip at the top: the time, and what is switched on. */
+    /** One Home card: what sound, picture or the musical clock is doing now (R-HOME-5). */
+    class MediaCard : public kit::Pressable
+    {
+    public:
+        MediaCard(std::string label, const artboard::Color &signal, bool transport);
+        std::function<void()> onTransport;
+
+        void sync(const CardText &text, double nowMs, BusyClock &busy);
+        /** The clock card only. */
+        void syncClock(const ClockState &c, double nowMs, BusyClock &busy);
+        void layout(double x, double y, double w, double h, bool compact);
+        void advance(double nowMs) override;
+
+    protected:
+        void onPaint(artboard::IRenderTarget &t) const override;
+
+    private:
+        /** Play and stop in one 48 dp button; the glyphs cross-fade. */
+        class TransportButton : public kit::Pressable
+        {
+        public:
+            artboard::Property playing{0.0};
+            void advance(double nowMs) override;
+
+        protected:
+            void onPaint(artboard::IRenderTarget &t) const override;
+        };
+        std::string mLabel;
+        artboard::Color mSignal;
+        std::shared_ptr<TransportButton> mButton;
+        CardText mNow_;
+        FadingText mValue, mDetail, mBadge;
+        artboard::Property mQuiet{0.0}, mAlert{0.0};
+        std::vector<artboard::Property> mBeats;
+        bool mPlaying = false, mPlaced = false, mCompact = false;
+        int mBeat = 0;
+    };
+
+    /** The three cards, in a layer of their own. */
+    class CardsView : public artboard::Segment
+    {
+    public:
+        explicit CardsView(Dispatch dispatch);
+        void sync(const Model &m, double nowMs);
+        void layout(const HomeMetrics &h);
+        bool busy(double nowMs) const { return mBusy.busy(nowMs); }
+        void touched(double nowMs) { mBusy.touch(nowMs); }
+
+    private:
+        std::shared_ptr<MediaCard> mAudio, mVideo, mClock;
+        BusyClock mBusy;
+    };
+
+    /** The strip at the top: the time, and what is switched on or going on (R-BAR). */
     class StatusBarView : public artboard::Segment
     {
     public:
         void sync(const Model &m, const std::string &time, double nowMs);
         void advance(double nowMs) override;
         bool busy(double nowMs) const { return mBusy.busy(nowMs); }
+        /** How far an indicator has arrived, 0..1 — for tests. */
+        enum Item { Live, Agent, Rec, Wifi, Bluetooth, Dnd, Audio, Tempo, Dropout, kItems };
+        double amount(Item i) const { return mItems[i].amount.value(); }
 
     protected:
         void onPaint(artboard::IRenderTarget &t) const override;
 
     private:
+        struct Indicator
+        {
+            bool want = false, applied = false;
+            std::string text;  // kept while it fades out
+            artboard::Property amount;
+        };
+        void want(Item i, bool on, const std::string &text, double nowMs);
         std::string mTime;
-        bool mWant[3] = {false, false, false};     // wifi, bluetooth, do-not-disturb
-        bool mApplied[3] = {false, false, false};
-        artboard::Property mAmount[3];
+        Indicator mItems[kItems];
         bool mPlaced = false;
         BusyClock mBusy;
     };
@@ -106,7 +211,8 @@ namespace shell
     {
     public:
         std::function<void(int)> onDismiss;
-        void sync(const std::vector<Notification> &list, double nowMs);
+        /** In Live mode the list gives way to one line that says how many are being held. */
+        void sync(const std::vector<Notification> &list, bool live, int held, double nowMs);
         void advance(double nowMs) override;
         /** The live height: the bottom of the lowest notification still visible. */
         double contentHeight() const;
@@ -128,38 +234,54 @@ namespace shell
             bool dying = false, fresh = true;
         };
         std::vector<Item> mItems;
-        artboard::Property mEmpty{0.0};
-        bool mEmptyApplied = false, mFirst = true;
+        artboard::Property mEmpty{0.0}, mLive{0.0};
+        std::string mHeldText;
+        bool mEmptyApplied = false, mLiveApplied = false, mFirst = true;
     };
 
-    /** The shade: quick settings and notifications on one sheet that comes down from the top. */
+    /** The quick panel: a sheet at the top of the screen with tiles, two sliders and notifications. */
     class ShadeView : public artboard::Segment
     {
     public:
         explicit ShadeView(Dispatch dispatch);
 
-        void sync(const Model &m, const std::string &time, const std::string &date, double nowMs);
-        void layout(double w, double h);
-        bool busy(double nowMs) const { return mBusy.busy(nowMs) || mScroll->moving() || mList->moving(); }
+        void sync(const Model &m, double nowMs);
+        void layout(double w, double h, double nowMs);
+        bool busy(double nowMs) const { return mBusy.busy(nowMs) || mScroll->moving() || mList->moving() || mSheetH.isAnimating(); }
         void touched(double nowMs) { mBusy.touch(nowMs); }
+        /** The sheet's live height, dp: how far it travels, and where its lower edge is. */
+        double sheetHeight() const { return mSheetH.value(); }
 
     protected:
         void onPaint(artboard::IRenderTarget &t) const override;
+        bool hitTestSelf(const artboard::Point &p) const override { return localBounds().contains(p); }
+        bool handleGesture(const artboard::Gesture &g, const artboard::Point &local) override;
 
     private:
+        /** The main output's name; a tap opens where it is chosen. */
+        class OutputChip : public kit::Pressable
+        {
+        public:
+            FadingText text;
+            void advance(double nowMs) override { text.update(nowMs); Pressable::advance(nowMs); }
+
+        protected:
+            void onPaint(artboard::IRenderTarget &t) const override;
+        };
         Dispatch mDispatch;
         std::shared_ptr<kit::TouchScroll> mScroll;
         std::shared_ptr<artboard::Segment> mContent;
-        std::shared_ptr<kit::Tile> mWifi, mBluetooth, mDnd, mMotion;
-        std::shared_ptr<kit::TouchSlider> mBrightness, mVolume;
+        std::shared_ptr<kit::Tile> mWifi, mBluetooth, mDnd, mLive, mMotion, mLock;
+        std::shared_ptr<kit::LineSlider> mBrightness, mVolume;
+        std::shared_ptr<OutputChip> mOutput;
         std::shared_ptr<kit::TextButton> mClear;
         std::shared_ptr<NotificationList> mList;
-        std::string mTime, mDate;
         unsigned mRevision = ~0u;
-        bool mPlaced = false;
-        double mColX = 0, mColW = 0, mNotesY = 0;
-        artboard::Property mClearAlpha{0.0};
-        bool mClearWanted = false, mClearApplied = false;
+        bool mPlaced = false, mOpen = false;
+        double mColX = 0, mColW = 0;
+        artboard::Property mSheetH{0.0}, mChipSpace{0.0};
+        double mSheetTarget = -1.0;
+        bool mClearWanted = false, mClearApplied = false, mChipWanted = false, mChipApplied = false;
         BusyClock mBusy;
     };
 }

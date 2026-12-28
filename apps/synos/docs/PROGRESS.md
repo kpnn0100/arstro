@@ -28,12 +28,13 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [x] S0.1 The stack moved to `apps/synos`, per-unit build hook; 5 suites green after the move
 - [x] S0.2 The synos names: programs, libraries, bundles, `manifest.synos`, `.synos`, tests; run-time directories, and an installed tree that works from any prefix (R-SYNOS-11…13) — `synos_shell_relocate` and the five suites
 - [x] S0.3 `svc/` — the shape every service shares (`synos_svc`: spec tables → codec, API document, control socket, client, settings file; 8 suites, also under address/undefined and thread sanitizers; guide `svc/README.md`)
-- [ ] S1.1 `clock/` + `control/`
-- [ ] S1.2 `audio/`
+- [!] S1.1 `clock/` + `control/` (R-CLOCK-1…15, R-CONTROL-1…13) — 10 suites. UNVERIFIED: a board, a real-time kernel, MIDI hardware, `rt_granted=true`. Not built: OSC, controller mapping, Ableton Link
+- [!] S1.2 `audio/` (R-AUDIO-1…22) — 6 suites on the fake back end; the real back end only against a private PipeWire with null sinks (`audio/tests/private-pipewire.sh`). UNVERIFIED: any real sound card, a real session manager. OPEN: nothing links a new app to the main output
 - [ ] S1.3 `video/`
-- [ ] S1.4 `guard/`
-- [ ] S1.5 Shell: Live mode, lock, home cards and groups, status indicators, quick panel, toast and dialog
-- [ ] S1.6 `synos-cc` over every service, and its MCP server
+- [!] S1.4 `guard/` (R-GUARD-1…19) — 6 suites on fake trees. UNVERIFIED: a board, an RT kernel, a granted FIFO, a real governor write. OPEN: nobody obeys `background.hold`; units must adopt `arstro::rt` thread names; interrupt threads need a system unit
+- [!] S1.5 Shell: Live mode, lock, home cards and groups, status indicators, quick panel, toast and dialog — built; 7 `synos_shell_*` suites green, every surface looked at headless at 1280×800, 1024×600 and 800×480. UNVERIFIED: no touch panel, no GPU window, no board; the guard side only against a stand-in; Settings does not act on `app.page` until S2.1
+- [!] S1.6 `synos-cc` over every service, and its MCP server (R-MCP-1…16): services discovered, merged api/state/watch, eight tools, Live mode read-only, `--read-only`, rate limit, agent log — 4 suites. UNVERIFIED: a real MCP client session, ssh, the real audio/guard/control
+- [ ] S1.6a Agent: ask on screen before delete/install/shut down; pairing for network access
 - [ ] S2.1 Settings: the media pages, wired to the services
 - [ ] S2.2 Patchbay and Monitor
 - [ ] S2.3 Camera
@@ -89,6 +90,27 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [ ] AB-10 One pointer only: `RawPointer` has no pointer id.
 
 ## Decisions log (newest first)
+
+- **2026-12-28 — the first wave of services (S1.1, S1.2, S1.4, S1.6), built by parallel agents.**
+  `synos-cc api` is the merged document of every service; the shell's own is `synos-cc shell api`.
+  What an agent may do in Live mode is decided by `readsOnly` in each service's API document; unknown
+  means it changes something. Audio: `rate`/`quantum` are what was asked (`auto` by default), the
+  values in force are `rate_now`/`quantum_now`. Keys that depend on when you look (`bar`, `beat`,
+  the guard's measurements) are in `state --full`, not plain `state`. The guard finds a role by
+  thread name `<role>[:<who>]` (`arstro::rt::promote`). `svc` gaps noted by three units, not yet
+  closed: a service cannot declare its own program options; no kind for "changes state but leaves
+  lastError"; no shared atomic state-file write.
+- **2026-12-28 — the shell's surfaces of the accepted design (S1.5).** Small panels are one pixel to the
+  dp (R-HOST-3 amended): the design was drawn that way, and the old rule showed 1280×800 as 864×540. The
+  hold that leaves an app in Live mode completes on the clock, not on the lift, so the bar can show it.
+  An agent's mark belongs to the **line** (`--origin agent`), so a reconnect cannot lose it; its *count*
+  belongs to the connection, so a crash cannot leave AGENT lit. `shot` writes a file and is therefore not
+  a query; in Live mode an agent may still take one to a new file in the runtime directory. An agent
+  never answers a dialog. The services are read by asking `state --full` after their events and the beat
+  is computed between answers, because no service sends an event for a beat. Left out against the page:
+  level meters, DSP load and temperature in the bar (no contract key says the first two; Monitor shows
+  heat), and line icons for apps (tiles stay the initial, or the app's own PNG). A dialog's quiet button
+  is lighter than on the page, where it cannot be told from the card.
 
 - **2026-12-28 — the synos names (S0.2).** Entries below this one keep the names of their day:
   arstro-shell is `synos-shell`, arstro-shell-cc is `synos-cc`, arstro-pm is `synos-pm`, and

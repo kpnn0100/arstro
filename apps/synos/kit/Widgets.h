@@ -196,7 +196,7 @@ namespace kit
             case T::DragStart: mDragging = true; return true;
             case T::Drag:
             {
-                const double v = std::clamp(mGrabValue + (local.x - mGrabX) / std::max(1.0, width.value()), 0.0, 1.0);
+                const double v = std::clamp(mGrabValue + (local.x - mGrabX) / std::max(1.0, travel()), 0.0, 1.0);
                 if (v != mValue)
                 {
                     mValue = v;
@@ -213,6 +213,10 @@ namespace kit
             default: return false;
             }
         }
+
+        /** dp the finger travels from 0 to 1. */
+        virtual double travel() const { return width.value(); }
+        double held() const { return mHeld.value(); }
 
         void onPaint(artboard::IRenderTarget &t) const override
         {
@@ -233,6 +237,31 @@ namespace kit
         bool mDragging = false, mPlaced = false, mHeldWanted = false, mHeldApplied = false;
         artboard::Spring mShown{0.0};
         artboard::Property mHeld{0.0};
+    };
+
+    /** The same slider drawn as a thin line with a round thumb (the quick panel). The icon stands
+     *  before the line, inside the 48 dp touch height. */
+    class LineSlider : public TouchSlider
+    {
+    public:
+        explicit LineSlider(const icons::IconPath &icon) : TouchSlider(icon), mGlyph(&icon) {}
+
+    protected:
+        double travel() const override { return width.value() - kLead - kThumb; }
+
+        void onPaint(artboard::IRenderTarget &t) const override
+        {
+            const double cy = height.value() * 0.5, g = metric::glyph(), v = shownValue(), w = width.value() - kLead;
+            drawIcon(t, *mGlyph, {0, cy - g * 0.5, g, g}, palette::secondaryForeground());
+            fillRounded(t, {kLead, cy - 3.0, w, 6.0}, radius::pill(), palette::whiteAlpha(0.10));
+            fillRounded(t, {kLead, cy - 3.0, kThumb * 0.5 + v * travel(), 6.0}, radius::pill(), palette::primary());
+            const double d = kThumb * (1.0 + 0.2 * held()), cx = kLead + kThumb * 0.5 + v * travel();
+            fillRounded(t, {cx - d * 0.5, cy - d * 0.5, d, d}, radius::pill(), palette::white());
+        }
+
+    private:
+        static constexpr double kThumb = 24.0, kLead = 36.0;
+        const icons::IconPath *mGlyph;
     };
 
     /**
@@ -498,6 +527,36 @@ namespace kit
 
     private:
         const icons::IconPath *mIcon;
+    };
+
+    /** A dialog's button: 48 dp high, 12 dp corners, filled by what it does. */
+    class PushButton : public Pressable
+    {
+    public:
+        enum class Look { Plain, Primary, Danger };
+        std::string label;
+        Look look = Look::Plain;
+        bool leading = false;  // the label starts at the left: a choice in a list
+
+        static double widthFor(artboard::IRenderTarget &t, const std::string &label)
+        {
+            return t.measureText(label, type::body(), font::sansMedium()) + 44.0;
+        }
+
+    protected:
+        void onPaint(artboard::IRenderTarget &t) const override
+        {
+            const artboard::Rect b = localBounds();
+            const double k = 1.0 - 0.03 * pressAmount();  // uniform, about the centre
+            const artboard::Rect r{b.w * (1 - k) * 0.5, b.h * (1 - k) * 0.5, b.w * k, b.h * k};
+            const artboard::Color rest = look == Look::Primary ? palette::primary() : look == Look::Danger ? palette::destructive()
+                                         : palette::whiteAlpha(0.06);  // `secondary` is all but the card's own colour
+            const artboard::Color ink = look == Look::Plain ? palette::foreground() : palette::white();
+            fillRounded(t, r, radius::chip(), rest);
+            fillRounded(t, r, radius::chip(), palette::whiteAlpha(0.10 * pressAmount()));
+            if (leading) drawLabel(t, label, r.x + space::pad(), r.y + r.h * 0.5, r.w - 2 * space::pad(), type::body(), font::sans(), ink);
+            else drawLabel(t, label, r.x + 8.0, r.y + r.h * 0.5, r.w - 16.0, type::body(), font::sansMedium(), ink, Align::Center);
+        }
     };
 
     /** A quiet text button on a tinted pill ("Clear all"). */

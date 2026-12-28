@@ -33,13 +33,16 @@ namespace wire
         Request,        // text: one shell command line (apps with the "system" permission)
         Notify,         // text: "title\nbody"
         Finish,         // (empty) the app asks to be closed
+        Toast,          // text: `text=` and `kind=` lines (R-APP-5). Shown only while the app is in front
+        Dialog,         // text: one `key=value` line for each field of `dialog ask`; answered by DialogAnswer
         // shell → app
         Configure = 64, // Configure: size, density, insets, accent — sent first and on every change
         FrameDone,      // FrameDone: the committed frame is on screen; the buffer is the app's again
         Touch,          // TouchEvent
         Lifecycle,      // Lifecycle
         Back,           // (empty) the user asked to go back; answer with BackResult
-        ShellEvent,     // text: one event line (apps with the "system" permission)
+        ShellEvent,     // text: one event line (apps with the "system" permission; `app.page` to any app)
+        DialogAnswer,   // text: "name\nanswer" — ok | cancel | <n> | refused
     };
 
     struct Header

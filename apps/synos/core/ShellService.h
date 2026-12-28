@@ -16,6 +16,8 @@ namespace arstro
 {
 namespace shell
 {
+    constexpr const char *kShellVersion = "0.1.0";
+
     class ShellService
     {
     public:
@@ -31,15 +33,25 @@ namespace shell
 
         /** Apply one command. False = rejected: nothing changed, `lastError` says why. */
         bool dispatch(const Command &c);
-        /** Parse and apply one text line; an unparseable line is rejected like any other. */
+        /** Parse and apply one text line; an unparseable line is rejected like any other. A leading
+         *  `--origin agent` marks it as an agent's (R-LIVE-6). */
         bool run(const std::string &line);
 
         /** What the Navigator made of the last `touch` command — the host needs it to know
          *  whether to deliver that sample to the app or cancel the touch there. */
         const Navigator::Feed &lastTouch() const { return mLastTouch; }
 
-        /** The model as text, stable across runs: no revision counter, no gesture in flight. */
-        std::string dump() const;
+        /** May this origin use a host verb (hostVerbSpecs)? False = refused, like a command. */
+        bool allowVerb(const std::string &name, Origin origin);
+
+        /** True while something ends by itself: the host then sends `tick` every frame. */
+        bool needsTick() const;
+
+        /** The model as text, stable across runs: no revision counter, no gesture in flight.
+         *  `full` adds the positions, which are different every time (bar, beat, elapsed_s). */
+        std::string dump(bool full = false) const;
+        /** One key of the full dump: a setting, a `key=value` fact, or every line of a list. "" = unknown. */
+        std::string get(const std::string &key) const;
         /** `key=value` lines for every setting — what the host writes to disk. */
         std::string settingsText() const;
 
@@ -53,6 +65,27 @@ namespace shell
         void setShade(bool open);
         bool applySetting(const std::string &key, const std::string &value, std::string &error);
         void applyGesture(GestureKind kind, GestureResult result);
+        SystemState systemState() const;
+        void afterTouch(GestureKind before);
+        /** Is `name` refused to an agent now? Then it has been rejected, with `agent.refused`. */
+        bool refuseAgent(const std::string &name, const char *reason);
+        /** The task named by a `task=` field may put something on the screen only from the front. */
+        bool frontTask(const std::string &value, int &task, std::string &error) const;
+        void setLive(bool on);
+        void setLocked(bool on);
+        void hint(const char *reason);
+        void postNotification(Notification n);
+        /** The shell's own words about Live mode are shown in Live mode; everybody else's wait. */
+        void queueToast(Toast t);
+        void ownToast(const std::string &kind, const std::string &text);
+        void pumpToasts(double tMs);
+        bool askDialog(const Command &c);
+        void closeDialog(size_t index, const std::string &answer);
+        void dropDialogsNotInFront();
+        bool openCard(const std::string &name);
+        bool serviceReport(const Command &c);
+        bool launch(const std::string &appId, const std::string &page);
+        void tellPage(Task &t);
         void back();
 
         Model mModel;
@@ -62,7 +95,13 @@ namespace shell
         Scanner mScanner;
         int mNextTask = 1;
         int mNextNotification = 1;
+        int mNextToast = 1, mNextDialog = 1;
+        double mToastSince = -1.0;  // on the clock of tick; < 0 = its first tick has not come
+        double mToastFreeAt = 0.0;  // the next toast waits until the last one has left the screen
     };
+
+    /** How long a toast stays: alone, and when another one is waiting (ms). */
+    constexpr double kToastHoldMs = 3200.0, kToastShortMs = 1400.0, kToastGapMs = 260.0;
 
     /** The API document, generated from the same tables the parser uses. */
     std::string apiMarkdown();

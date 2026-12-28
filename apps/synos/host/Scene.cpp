@@ -1,5 +1,6 @@
 #include "Scene.h"
 #include "../kit/Theme.h"
+#include "Poses.h"
 #include <algorithm>
 #include <cmath>
 
@@ -200,6 +201,8 @@ namespace shell
         else if (nav == NavState::App) mZoom.setTarget(0.0);
         mHome.setTarget(nav == NavState::Home ? 1.0 : 0.0);
         mShade.setTarget(m.shadeOpen ? 1.0 : 0.0);
+        mLock.setTarget(m.locked ? 1.0 : 0.0);
+        mHold.setTarget(0.0);
         mBack.setTarget(0.0);
         mBackPull.setTarget(0.0);
         mLiftX.setTarget(0.0);
@@ -255,6 +258,8 @@ namespace shell
                 mBackEdge = g.edge;
                 mBackY = g.startY;
             }
+            else if (g.kind == GestureKind::Unlock) mLock.reset(1.0 - clamp01(up / h));
+            else if (g.kind == GestureKind::Leave) mHold.reset(pose::holdFill(g.progress));
         }
 
         // ── move ─────────────────────────────────────────────────────────────────────────────
@@ -268,9 +273,11 @@ namespace shell
         mBack.advance(dt, fade_w);
         mBackPull.advance(dt, nav_w);
         mEmpty.advance(dt, fade_w);
+        mLock.advance(dt, nav_w);
+        mHold.advance(dt, nav_w);
         mAnimating = g.kind != GestureKind::None || mDrag != Drag::None || mZoom.isMoving() || mHome.isMoving() ||
                      mShade.isMoving() || mScroll.isMoving() || mLiftX.isMoving(0.05) || mLiftY.isMoving(0.05) ||
-                     mBack.isMoving() || mEmpty.isMoving();
+                     mBack.isMoving() || mEmpty.isMoving() || mLock.isMoving() || mHold.isMoving();
         for (Card &c : mCards)
         {
             c.presence.advance(dt, nav_w);

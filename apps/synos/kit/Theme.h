@@ -28,8 +28,22 @@ namespace kit
         inline artboard::Color tilePressed() { return palette::whiteAlpha(0.11); }
         inline artboard::Color appBackground() { return palette::background(); }
         inline artboard::Color scrim(double a) { return artboard::Color{0, 0, 0, a}; }
+        inline artboard::Color toast() { return artboard::Color::hex(0x2A2B30); }
         inline artboard::Color hairline() { return palette::whiteAlpha(0.08); }
     }
+
+    /** The three signal colours (R-SYNOS-6: one accent plus three). They name a KIND of signal and
+     *  nothing else: never a state, never a decoration. */
+    namespace signal
+    {
+        inline artboard::Color audio() { return artboard::Color::hex(0xE9944A); }
+        inline artboard::Color video() { return artboard::Color::hex(0x2FAFC2); }
+        inline artboard::Color control() { return artboard::Color::hex(0x8E7CF8); }  // clock, MIDI, agents
+        inline artboard::Color recording() { return palette::destructive(); }
+    }
+
+    /** DM Sans SemiBold, the wordmark's face: the two large clocks (Home, lock) and nothing smaller. */
+    inline const char *displayFont() { return "DM Sans SemiBold"; }
 
     /** The spacing ladder: an 8 dp grid, with the half step for tight pairs. */
     namespace space
@@ -57,6 +71,11 @@ namespace kit
         inline constexpr double navBar() { return 20.0; }       // the strip the gesture pill lives in
         inline constexpr double rowH() { return 64.0; }
         inline constexpr double iconSize() { return 60.0; }     // a home-screen app icon
+        inline constexpr double iconSizeShort() { return 52.0; }   // the same on a screen under 520 dp high
+        inline constexpr double shortScreen() { return 520.0; }    // under this height, lists tighten
+        inline constexpr double narrowScreen() { return 720.0; }   // under this width, Home stacks
+        inline constexpr double dialogMax() { return 440.0; }
+        inline constexpr double panelMax() { return 600.0; }       // the quick panel
         inline constexpr double glyph() { return 22.0; }        // a line icon
         inline constexpr double topBar() { return 64.0; }       // an app's title bar
         inline constexpr double contentMax() { return 640.0; }  // a reading column never grows wider
@@ -92,6 +111,10 @@ namespace kit
         inline constexpr double title() { return 20.0; }
         inline constexpr double headline() { return 28.0; }
         inline constexpr double display() { return 72.0; }
+        inline constexpr double displayMedium() { return 56.0; }  // Home's clock on a 7 inch screen
+        inline constexpr double displaySmall() { return 44.0; }   // ... and on a 5 inch one
+        inline constexpr double displayLock() { return 96.0; }
+        inline constexpr double card() { return 17.0; }           // the large line of a Home card
         /** The suite's one baseline rule. */
         inline constexpr double baseline(double centerY, double sizePx) { return centerY + sizePx * 0.35; }
     }

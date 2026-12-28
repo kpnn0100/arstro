@@ -15,7 +15,7 @@ expect() { grep -q -- "$1" out.txt || fail "expected: $1"; }
 cat > run.script <<'SCRIPT'
 clock 09:41 Friday, 27 November
 wait 200
-tap 428 422
+tap 68 235
 wait 100
 shot launch-a.png
 wait 50
@@ -26,7 +26,7 @@ shot app.png
 swipe 480 536 480 250 110
 wait 1200
 state
-tap 428 422
+tap 68 235
 wait 1200
 swipe 3 300 140 300 160
 wait 1200

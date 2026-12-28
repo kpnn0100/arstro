@@ -8,12 +8,18 @@
  *  opacity.
  */
 #include "../core/ShellService.h"
+#include "../host/Poses.h"
 #include "../host/Scene.h"
+#include "../host/Views.h"
+#include "../kit/Fonts.h"
+#include "adapter/native/CairoTarget.h"
+#include <vector>
 #include <cmath>
 #include <cstdio>
 
 using namespace arstro::shell;
 using artboard::Rect;
+namespace kit = arstro::kit;
 
 static int gFailed = 0, gChecks = 0;
 #define CHECK(cond) do { ++gChecks; if (!(cond)) { ++gFailed; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); } } while (0)
@@ -232,6 +238,116 @@ static void test_empty_recents_says_so()
     CHECK(near(r.scene.emptyRecents(), 1.0, 0.01));
 }
 
+static void test_toast_and_dialog_poses_obey_the_motion_law()
+{
+    // Every 8 ms of every pose: opacity never jumps, nothing appears or vanishes at once, and what
+    // leaves is still travelling for as long as it can be seen.
+    for (int which = 0; which < 2; ++which)
+        for (double gone : {90.0, 400.0})  // sent away while still arriving, and after
+        {
+            pose::Pose before;
+            for (double ms = 0; ms < 900; ms += 8)
+            {
+                const double out = ms - gone;
+                const pose::Pose p = which ? pose::dialog(ms, out) : pose::toast(ms, out);
+                CHECK(std::fabs(p.alpha - before.alpha) <= 0.06);
+                const bool moved = p.dy != before.dy || p.scale != before.scale;
+                if (out > 8 && p.alpha > 0.0) CHECK(moved);
+                CHECK(p.scale >= 0.88 && p.scale <= 1.0);
+                before = p;
+            }
+            CHECK(before.alpha == 0.0);
+        }
+    CHECK(pose::toast(400, -1).alpha == 1.0 && pose::toast(400, -1).dy == 0.0);
+    CHECK(pose::dialog(400, -1).scale == 1.0);
+    // Reduced motion: the same fades and no movement at all.
+    artboard::setReducedMotion(true);
+    for (double ms = 0; ms < 400; ms += 8) CHECK(pose::toast(ms, -1).dy == 0.0 && pose::dialog(ms, -1).scale == 1.0);
+    CHECK(pose::lock(0.5, 540).y == 0.0 && pose::lock(0.5, 540).alpha < 1.0);
+    artboard::setReducedMotion(false);
+}
+
+static void test_the_lock_follows_the_finger_and_eases_in()
+{
+    Rig r;
+    r.svc.run("lock");
+    r.step(1);
+    CHECK(r.scene.lock() > 0.0 && r.scene.lock() < 0.5);
+    r.settle();
+    CHECK(near(r.scene.lock(), 1.0, 0.001));
+    r.touch("down", 480, 500);
+    r.touch("move", 480, 446);  // a tenth of the screen
+    r.step(1);
+    CHECK(near(r.scene.lock(), 0.9, 0.001));
+    r.touch("move", 480, 230);
+    r.step(1);
+    CHECK(near(r.scene.lock(), 0.5, 0.001));
+    r.touch("up", 480, 230);
+    CHECK(!r.svc.model().locked);
+    r.step(1);
+    CHECK(r.scene.lock() > 0.3);  // it goes on from where the finger left it
+    double last = r.scene.lock();
+    for (int i = 0; i < 200; ++i)
+    {
+        r.step(1);
+        const pose::LockPose a = pose::lock(last, H), b = pose::lock(r.scene.lock(), H);
+        CHECK(std::fabs(a.alpha - b.alpha) <= 0.0625);  // 0.06 in 8 ms; a step here is 8.3
+        if (b.alpha > 0.01) CHECK(b.y < a.y);
+        last = r.scene.lock();
+    }
+    r.settle();
+    CHECK(r.scene.lock() < 0.001 && !r.scene.animating());
+}
+
+static void test_the_bar_fills_with_the_hold()
+{
+    Rig r;
+    r.svc.run("app launch a.clock");
+    r.svc.run("task connected 1");
+    r.svc.run("live on");
+    r.settle();
+    r.touch("down", 480, 535);
+    r.step(1);
+    CHECK(r.scene.hold() < 0.02);
+    double last = 0;
+    for (int ms = 60; ms < 600; ms += 60)
+    {
+        r.svc.run("tick " + std::to_string((int)r.t + ms));
+        r.step(1);
+        CHECK(r.scene.hold() > last && r.scene.hold() < 1.0);
+        last = r.scene.hold();
+    }
+    // Let go too early: it drains, it does not blink off.
+    r.touch("up", 480, 535);
+    r.step(1);
+    CHECK(r.scene.hold() > 0.3);
+    r.settle();
+    CHECK(r.scene.hold() < 0.001);
+    CHECK(pose::holdFill(0) == 0.0 && pose::holdFill(1) == 1.0 && pose::holdFill(0.05) < 0.02);
+}
+
+static void test_home_has_room_for_every_time_and_date()
+{
+    kit::registerFonts();
+    cairo_surface_t *one = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
+    cairo_t *cr = cairo_create(one);
+    artboard::CairoTarget t;
+    t.setContext(cr);
+    const double sizes[][2] = {{1280, 800}, {1024, 600}, {800, 480}, {960, 540}, {480, 800}};
+    for (const auto &z : sizes)
+    {
+        // 00:00 is the widest time of the day; a cut clock is a clock that says nothing.
+        const HomeMetrics d(z[0], z[1]);
+        const double room = d.stacked ? z[0] - 2 * d.padX : d.clockW;
+        CHECK(kit::ellipsize(t, "00:00", room, d.clock, kit::displayFont(), -0.03 * d.clock) == "00:00");
+        CHECK(kit::ellipsize(t, "Wednesday, 30 September", room, d.date, kit::font::sans()) == "Wednesday, 30 September");
+        CHECK(d.cards.right() <= z[0] && d.gridTop < z[1] * 0.6);
+    }
+    t.setContext(nullptr);
+    cairo_destroy(cr);
+    cairo_surface_destroy(one);
+}
+
 int main()
 {
     test_launch_grows_out_of_the_icon_and_is_eased();
@@ -240,6 +356,10 @@ int main()
     test_a_gesture_moves_values_exactly_and_release_eases();
     test_recents_scroll_tap_and_flick_to_close();
     test_empty_recents_says_so();
+    test_toast_and_dialog_poses_obey_the_motion_law();
+    test_the_lock_follows_the_finger_and_eases_in();
+    test_the_bar_fills_with_the_hold();
+    test_home_has_room_for_every_time_and_date();
     std::printf("%d checks, %d failed\n", gChecks, gFailed);
     return gFailed ? 1 : 0;
 }

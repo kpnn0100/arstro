@@ -10,6 +10,7 @@
 #include "Theme.h"
 #include <algorithm>
 #include <string>
+#include <vector>
 
 namespace arstro
 {
@@ -70,16 +71,17 @@ namespace kit
     }
 
     /** Shorten `s` with an ellipsis until it fits `maxW`. Measured, so it is right for the real font. */
-    inline std::string ellipsize(artboard::IRenderTarget &t, const std::string &s, double maxW, double size, const char *family)
+    inline std::string ellipsize(artboard::IRenderTarget &t, const std::string &s, double maxW, double size, const char *family,
+                                 double tracking = 0.0)
     {
-        if (t.measureText(s, size, family) <= maxW) return s;
+        if (t.measureText(s, size, family, tracking) <= maxW) return s;
         std::string cut = s;
         while (!cut.empty())
         {
             cut.pop_back();
             while (!cut.empty() && ((unsigned char)cut.back() & 0xC0) == 0x80) cut.pop_back();  // whole UTF-8 chars
             const std::string trial = cut + "\xE2\x80\xA6";
-            if (t.measureText(trial, size, family) <= maxW) return trial;
+            if (t.measureText(trial, size, family, tracking) <= maxW) return trial;
         }
         return "";
     }
@@ -92,11 +94,44 @@ namespace kit
                           double tracking = 0.0)
     {
         if (color.a <= 0.0 || w <= 0.0) return;
-        const std::string s = ellipsize(t, text, w, size, family);
+        const std::string s = ellipsize(t, text, w, size, family, tracking);
         const double tw = t.measureText(s, size, family, tracking);
         const double tx = align == Align::Left ? x : align == Align::Center ? x + (w - tw) * 0.5 : x + w - tw;
         t.setFill(color);
         t.drawText(s, tx, type::baseline(centerY, size), size, family, tracking);
+    }
+
+    /** Break `text` into lines no wider than `maxW`, at spaces; at most `maxLines`, the last one
+     *  ending in an ellipsis when there was more. A single word that is too wide is shortened. */
+    inline std::vector<std::string> wrapText(artboard::IRenderTarget &t, const std::string &text, double maxW, double size,
+                                             const char *family, size_t maxLines)
+    {
+        std::vector<std::string> lines;
+        std::string line;
+        size_t i = 0;
+        while (i < text.size())
+        {
+            while (i < text.size() && text[i] == ' ') ++i;
+            const size_t e = std::min(text.find(' ', i), text.size());
+            const std::string word = text.substr(i, e - i);
+            if (word.empty()) break;
+            const std::string joined = line.empty() ? word : line + " " + word;
+            if (!line.empty() && t.measureText(joined, size, family) > maxW)
+            {
+                if (lines.size() + 1 == maxLines)
+                {
+                    lines.push_back(ellipsize(t, line + " " + text.substr(i), maxW, size, family));
+                    return lines;
+                }
+                lines.push_back(line);
+                line = word;
+            }
+            else line = joined;
+            i = e;
+        }
+        if (!line.empty()) lines.push_back(line);
+        for (std::string &l : lines) l = ellipsize(t, l, maxW, size, family);
+        return lines;
     }
 
     /** One generated icon, fitted into `rect`, in one colour. */

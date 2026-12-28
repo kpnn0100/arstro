@@ -45,6 +45,8 @@ namespace shell
             else if (k == "exec") out.exec = v;
             else if (k == "icon") out.icon = v;
             else if (k == "accent") out.accent = v;
+            // A category this shell does not know is a newer app's, not a broken one: it is System.
+            else if (k == "category") out.category = v == "sound" ? Category::Sound : v == "picture" ? Category::Picture : Category::System;
             else if (k == "permissions") out.system = (" " + v + " ").find(" system ") != std::string::npos;
             else { error = "line " + std::to_string(n) + ": unknown key '" + k + "'"; return false; }
         }

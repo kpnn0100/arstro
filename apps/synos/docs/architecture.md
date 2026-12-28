@@ -31,7 +31,8 @@ memory). A Windows port replaces `Channel.cpp` and the fork/exec/reap in `ShellH
 
 ## Threading
 
-One thread per process. The shell's loop: read the app and control sockets → reap → play scripted
+One thread per process. The shell's loop: read the app and control sockets → reap → read the services
+→ `tick` if something ends by itself → play scripted
 touches → advance views and scene → upload committed app frames → redraw stale layers → composite
 → present → send `FrameDone`. The service is not re-entrant: a command born inside an event
 handler is deferred (`ShellHost::dispatch`).
@@ -44,6 +45,18 @@ finger ─▶ SDL ─▶ ShellHost::touch ─▶ service `touch` (Navigator: cla
 app: advance · layout · render (Cairo ─▶ shm) ─▶ Commit ─▶ shell copies to texture ─▶ composite ─▶ present ─▶ FrameDone ─▶ app may draw again
 ```
 
+## The shell and the services
+
+```
+synos-audio ┐ state --full, events            service report …
+synos-video ├──────────────▶ ServiceLink ─────────────────────▶ ShellService ─▶ Model ─▶ cards, status bar
+synos-clock │  (svc::Client,                                         │
+synos-guard ┘   never waits) ◀── volume · play/stop · live on|off ◀──┘ setting.changed · service.send · live.changed
+```
+
+The service never opens a socket: what a media service says reaches it as a command, and what it wants
+said leaves it as an event. So every rule about Live mode, cards and transport is tested by text lines.
+
 ## Module map
 
 | file | layer | what | requirement |
@@ -52,6 +65,7 @@ app: advance · layout · render (Cairo ─▶ shm) ─▶ Commit ─▶ shell c
 | `core/Command.{h,cpp}` | service | command, event and setting tables; the text codec | R-CORE-2, R-CORE-3, R-SET-1 |
 | `core/Navigator.{h,cpp}` | service | system gestures | R-GEST-1..6 |
 | `core/ShellService.{h,cpp}` | service | the application; the API document | R-CORE-1..6, R-NAV-1..5 |
+| `core/Media.{h,cpp}` | service | the words of the cards and the status bar; the beat carried forward | R-HOME-5, R-BAR-2 |
 | `core/AppRegistry.{h,cpp}` | host-side helper | manifests, bundle roots | R-PKG-1, R-PKG-2 |
 | `core/Paths.{h,cpp}` | host-side helper | where the programs, bundles, settings and sockets are | R-SYNOS-12, R-SYNOS-13 |
 | `protocol/Wire.h` | seam | the app protocol's messages | R-APP-1..5 |
@@ -63,7 +77,10 @@ app: advance · layout · render (Cairo ─▶ shm) ─▶ Commit ─▶ shell c
 | `kit/icons-src/` · `kit/icons-svg-to-header.py` | kit | icon sources and generator | R-SDK-4 |
 | `sdk/App.{h,cpp}` | sdk | the app interface and run loop | R-SDK-1..3 |
 | `host/Scene.{h,cpp}` | front end | poses and springs | R-ANIM-1..5, R-NAV-3 |
-| `host/Views.{h,cpp}` | front end | home, status bar, shade | R-HOME, R-BAR, R-SHADE |
+| `host/Poses.h` | front end | how a toast, a dialog, the lock and the hold bar move: time in, pose out | R-ANIM |
+| `host/Views.{h,cpp}` | front end | home and its cards, status bar, quick panel | R-HOME, R-BAR, R-SHADE |
+| `host/Overlays.{h,cpp}` | front end | toast, dialog, lock screen | R-TOAST, R-DIALOG, R-LOCK |
+| `host/Services.{h,cpp}` | front end | the clients of synos-audio, -video, -clock and -guard | R-SVCLINK, R-LIVE-5 |
 | `host/ShellHost.{h,cpp}` | front end | compositor, input routing, app server, control socket | R-HOST-1..8, R-PERF-1..2 |
 | `host/main.cpp` | host | window or headless; the script runner | R-HOST-2, R-CORE-5 |
 | `cli/main.cpp` | front end | `synos-cc` | R-CORE-4, R-CORE-5 |
@@ -74,6 +91,7 @@ app: advance · layout · render (Cairo ─▶ shm) ─▶ Commit ─▶ shell c
 | `tests/coreTests.cpp` | test | L2: the service by text lines; API drift | R-CORE, R-GEST, R-NAV |
 | `tests/sceneTests.cpp` | test | the motion law, measured | R-ANIM |
 | `tests/live.sh` · `tests/pm.sh` | test | L5 headless with real apps; the package round trip | R-APP, R-PKG |
+| `tests/services.py` · `tests/fakeService.cpp` · `tests/askApp.cpp` | test | the host beside stand-in services, an agent, and an app that asks | R-SVCLINK, R-LIVE, R-AGENT, R-DIALOG |
 | `tests/relocate.sh` | test | an installed tree in any prefix, with an empty environment | R-SYNOS-12, R-SYNOS-13 |
 
 The class diagram is [`architecture.puml`](architecture.puml).

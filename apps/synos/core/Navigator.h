@@ -46,7 +46,21 @@ namespace shell
         constexpr double kShadeCommit = 0.4;       // of the shade travel
         constexpr double kShadeFling = 500.0;
         constexpr double kVelocityWindowMs = 90.0;
+        constexpr double kLeaveHoldMs = 600.0;  // Live mode: rest on the bottom bar this long to leave an app
+        constexpr double kLeaveDrift = 24.0;    // ... without moving further than this
+        constexpr double kUnlockCommit = 0.3;   // of the travel that lifts the lock screen
+        constexpr double kShadeHandle = 40.0;   // the strip at an open panel's lower end that a finger pushes up
     }
+
+    /** What the screen is showing when a finger lands: it decides which gestures exist. */
+    struct SystemState
+    {
+        NavState nav = NavState::Home;
+        bool shadeOpen = false, live = false, locked = false;
+        bool modal = false;        // a dialog is open: nothing under it can be reached
+        double shadeExtent = 0;    // dp; 0 = the whole screen
+        double w = 0, h = 0;       // the screen, dp
+    };
 
     class Navigator
     {
@@ -59,8 +73,9 @@ namespace shell
             GestureResult result = GestureResult::Cancelled;
         };
 
-        /** `nav`/`shadeOpen` are the state the press started in; `w`,`h` the screen in dp. */
-        Feed feed(const TouchSample &s, NavState nav, bool shadeOpen, double w, double h);
+        Feed feed(const TouchSample &s, const SystemState &state);
+        /** Time passed with no new sample. Only a hold can end on it: a resting finger sends nothing. */
+        Feed tick(double tMs);
 
         const GestureModel &gesture() const { return mGesture; }
         bool active() const { return mGesture.kind != GestureKind::None; }
@@ -68,13 +83,19 @@ namespace shell
     private:
         GestureResult decide(double w, double h) const;
         void velocity(double &vx, double &vy) const;
+        /** The Leave hold at `tMs`: fills `out` when it is complete. */
+        void hold(double tMs, Feed &out);
+        void finish();
 
         GestureKind mCandidate = GestureKind::None;
         GestureModel mGesture;
         NavState mNavAtDown = NavState::Home;
         int mEdge = 0;
         double mDownX = 0.0, mDownY = 0.0;
+        double mDownT = 0.0;
         bool mPressed = false;
+        bool mSwallow = false;  // the gesture is over and the finger still down: the rest is the system's too
+        bool mDrifted = false;  // Leave: the finger moved away, so this press cannot complete
         std::vector<TouchSample> mSamples;  // the recent window, for the release velocity
     };
 }

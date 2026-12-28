@@ -78,6 +78,24 @@ namespace app
     {
         if (gRuntime) gRuntime->channel.sendText(wire::Msg::Notify, title + "\n" + body);
     }
+    /** One field, one line. */
+    static std::string fieldLine(const char *key, std::string value)
+    {
+        for (char &c : value)
+            if (c == '\n' || c == '\r') c = ' ';
+        return std::string(key) + "=" + value + "\n";
+    }
+    void Context::toast(const std::string &text, const std::string &kind)
+    {
+        if (gRuntime) gRuntime->channel.sendText(wire::Msg::Toast, fieldLine("text", text) + fieldLine("kind", kind));
+    }
+    void Context::ask(const Question &q)
+    {
+        std::string s = fieldLine("name", q.name) + fieldLine("title", q.title) + fieldLine("body", q.body) + fieldLine("ok", q.ok) +
+                        fieldLine("cancel", q.cancel) + fieldLine("style", q.danger ? "danger" : "primary");
+        for (const std::string &o : q.options) s += fieldLine("option", o);
+        if (gRuntime) gRuntime->channel.sendText(wire::Msg::Dialog, s);
+    }
     void Context::request(const std::string &line)
     {
         if (gRuntime) gRuntime->channel.sendText(wire::Msg::Request, line);
@@ -210,6 +228,14 @@ namespace app
                     if (created) app.shellEvent(m.text());
                     rt.ctx.invalidate();
                     break;
+                case wire::Msg::DialogAnswer:
+                {
+                    const std::string t = m.text();
+                    const size_t nl = t.find('\n');
+                    if (created && nl != std::string::npos) app.answered(t.substr(0, nl), t.substr(nl + 1));
+                    rt.ctx.invalidate();
+                    break;
+                }
                 default: break;
                 }
             }

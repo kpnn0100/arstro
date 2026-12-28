@@ -2,19 +2,37 @@
 ' synos, the shell unit — every public type has a box (arstro.rule §3.1).
 skinparam shadowing false
 package core {
-  class Model { apps; tasks; nav; focusedTask; shadeOpen; gesture; settings; notifications; lastError }
+  class Model { apps; tasks; nav; focusedTask; shadeOpen; gesture; settings; notifications; live; locked; agents; held; toast; dialogs; audio; video; clock; guard; lastError }
   class AppInfo
   class Task
   class GestureModel
   class Notification
+  class Toast
+  class Dialog
+  enum Category
+  enum Origin
+  class ServiceState
+  class AudioState
+  class VideoState
+  class ClockState
+  AudioState --|> ServiceState
+  VideoState --|> ServiceState
+  ClockState --|> ServiceState
+  class VerbSpec
+  class SystemState
+  class CardText
+  class BeatAnchor
+  class Media <<functions>> { audioCard; videoCard; clockCard; audioStatus; beatAt }
+  Media ..> Model
+  Media ..> CardText
   class Command
   class Event
   class CommandSpec
   class EventSpec
   class SettingSpec
-  class Navigator { feed(TouchSample): Feed }
+  class Navigator { feed(TouchSample, SystemState): Feed; tick(ms): Feed }
   class TouchSample
-  class ShellService { dispatch(Command); run(line); model(); dump(); lastTouch() }
+  class ShellService { dispatch(Command); run(line); model(); dump(); get(key); lastTouch(); allowVerb(); needsTick() }
   class AppRegistry <<functions>> { parseManifest; scanApps; defaultAppRoots }
   class Paths <<functions>> { programDir; installedAppRoot; userAppRoot; configFile; runtimeDir }
   AppRegistry ..> Paths
@@ -24,6 +42,11 @@ package core {
   Model *-- Task
   Model *-- GestureModel
   Model *-- Notification
+  Model *-- Toast
+  Model *-- Dialog
+  Model *-- ServiceState
+  AppInfo *-- Category
+  Command *-- Origin
   ShellService ..> Command
   ShellService ..> Event
 }
@@ -42,24 +65,39 @@ package kit {
   class TouchScroll
   class IconButton
   class TextButton
+  class LineSlider
+  class PushButton
+  LineSlider --|> TouchSlider
+  PushButton --|> Pressable
   Tile --|> Pressable
   ListRow --|> Pressable
   IconButton --|> Pressable
   TextButton --|> Pressable
 }
 package sdk {
-  class App <<interface>> { create; root; layout; back; paused; resumed; shellEvent }
-  class Context { width; height; scale; insets; accent; invalidate; request; notify; finish }
+  class App <<interface>> { create; root; layout; back; paused; resumed; shellEvent; answered }
+  class Context { width; height; scale; insets; accent; invalidate; request; notify; toast; ask; finish }
+  class Question
+  Context ..> Question
   App ..> Context
 }
 package host {
-  class Scene { advance(Model, dt); cards(); home(); shade(); zoom(); recentsTouch() }
+  class Scene { advance(Model, dt); cards(); home(); shade(); zoom(); lock(); hold(); recentsTouch() }
   class CardPose
   class HomeView
   class AppIcon
   class StatusBarView
   class ShadeView
   class NotificationList
+  class CardsView
+  class MediaCard
+  class HomeMetrics
+  class FadingText
+  class ToastView
+  class DialogView
+  class LockView
+  class Poses <<functions>> { toast; dialog; lock; holdFill }
+  class ServiceLink { poll; live; volume; send }
   class BusyClock
   class Layer
   class ShellHost { frame; touch; runLine; presented }
@@ -69,6 +107,16 @@ package host {
   ShellHost *-- HomeView
   ShellHost *-- StatusBarView
   ShellHost *-- ShadeView
+  ShellHost *-- CardsView
+  ShellHost *-- ToastView
+  ShellHost *-- DialogView
+  ShellHost *-- LockView
+  ShellHost *-- ServiceLink
+  CardsView *-- MediaCard
+  MediaCard *-- FadingText
+  HomeView ..> HomeMetrics
+  ToastView ..> Poses
+  DialogView ..> Poses
   ShellHost *-- Layer
   ShellHost ..> Channel
   Scene *-- CardPose
@@ -79,4 +127,5 @@ package host {
 sdk ..> protocol
 sdk ..> kit
 host ..> kit
+host ..> svc : svc::Client
 @enduml

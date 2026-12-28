@@ -24,7 +24,7 @@ set(ARTBOARD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../core/Artboard)
 
 # ── the service ──────────────────────────────────────────────────────────────────────────────
 add_library(synos_shell_core STATIC
-  core/Command.cpp core/Navigator.cpp core/ShellService.cpp core/AppRegistry.cpp core/Paths.cpp)
+  core/Command.cpp core/Navigator.cpp core/ShellService.cpp core/AppRegistry.cpp core/Paths.cpp core/Media.cpp)
 target_include_directories(synos_shell_core PUBLIC ${SHELL_DIR})
 
 # ── the kit ──────────────────────────────────────────────────────────────────────────────────
@@ -45,7 +45,9 @@ set(KIT_FONT_LIST
     "Roboto|${KIT_FONT_DIR}/Roboto/Roboto-Regular.ttf"
     "Roboto Medium|${KIT_FONT_DIR}/Roboto/Roboto-Medium.ttf"
     "Roboto SemiBold|${KIT_FONT_DIR}/Roboto/Roboto-SemiBold.ttf"
-    "JetBrains Mono|${KIT_FONT_DIR}/JetBrainsMono/JetBrainsMono-Regular.ttf")
+    "DM Sans SemiBold|${KIT_FONT_DIR}/DMSans/DMSans-SemiBold.ttf"
+    "JetBrains Mono|${KIT_FONT_DIR}/JetBrainsMono/JetBrainsMono-Regular.ttf"
+    "JetBrains Mono Medium|${KIT_FONT_DIR}/JetBrainsMono/JetBrainsMono-Medium.ttf")
 set(KIT_EMBEDDED_FONTS ${CMAKE_CURRENT_BINARY_DIR}/gen/EmbeddedFonts.generated.cpp)
 add_custom_command(OUTPUT ${KIT_EMBEDDED_FONTS}
   COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/gen
@@ -53,6 +55,7 @@ add_custom_command(OUTPUT ${KIT_EMBEDDED_FONTS}
   DEPENDS ${COSMO_DIR}/cmake/embed_fonts.cmake
           ${KIT_FONT_DIR}/Roboto/Roboto-Regular.ttf ${KIT_FONT_DIR}/Roboto/Roboto-Medium.ttf
           ${KIT_FONT_DIR}/Roboto/Roboto-SemiBold.ttf ${KIT_FONT_DIR}/JetBrainsMono/JetBrainsMono-Regular.ttf
+          ${KIT_FONT_DIR}/JetBrainsMono/JetBrainsMono-Medium.ttf ${KIT_FONT_DIR}/DMSans/DMSans-SemiBold.ttf
   VERBATIM COMMENT "synos kit: embedding the typeface")
 
 add_library(synos_kit STATIC
@@ -102,8 +105,9 @@ synos_bundle(synos-app-clock synos.clock ${SHELL_DIR}/apps/clock)
 
 # ── the host ─────────────────────────────────────────────────────────────────────────────────
 if(SHELL_SDL3_FOUND)
-  add_executable(synos-shell host/main.cpp host/ShellHost.cpp host/Scene.cpp host/Views.cpp protocol/Channel.cpp)
-  target_link_libraries(synos-shell PRIVATE synos_shell_core synos_kit PkgConfig::SHELL_SDL3)
+  add_executable(synos-shell host/main.cpp host/ShellHost.cpp host/Scene.cpp host/Views.cpp host/Overlays.cpp
+    host/Services.cpp protocol/Channel.cpp)
+  target_link_libraries(synos-shell PRIVATE synos_shell_core synos_kit synos_svc PkgConfig::SHELL_SDL3)
   add_dependencies(synos-shell synos-app-settings synos-app-clock)
 else()
   message(WARNING "synos-shell: SDL3 not found — the host is skipped; the service, CLI, SDK and apps still build.")
@@ -124,17 +128,28 @@ add_test(NAME synos_shell_core COMMAND synos_shell_core_tests)
 # The committed API document must equal what the tables generate (arstro.rule §5).
 add_test(NAME synos_shell_api_doc COMMAND synos_shell_core_tests --api-check ${SHELL_DIR}/docs)
 
-add_executable(synos_shell_scene_tests tests/sceneTests.cpp host/Scene.cpp)
+add_executable(synos_shell_scene_tests tests/sceneTests.cpp host/Scene.cpp host/Views.cpp)
 target_link_libraries(synos_shell_scene_tests PRIVATE synos_shell_core synos_kit)
 add_test(NAME synos_shell_scene COMMAND synos_shell_scene_tests)
 
 add_test(NAME synos_shell_pm
   COMMAND ${SHELL_DIR}/tests/pm.sh $<TARGET_FILE:synos-pm> ${SHELL_BUNDLES} ${CMAKE_CURRENT_BINARY_DIR}/pmtest)
 
+# A stand-in for a media service, for the tests of what the shell shows and sends.
+add_executable(synos_shell_fake_service tests/fakeService.cpp)
+target_link_libraries(synos_shell_fake_service PRIVATE synos_svc)
+# An app that asks a question, for the test of what the shell offers any app.
+add_executable(synos_shell_ask_app tests/askApp.cpp)
+target_link_libraries(synos_shell_ask_app PRIVATE synos_app)
+
 if(SHELL_SDL3_FOUND)
   # The real host, headless, with real app processes attached: launch, gestures, lifecycle.
   add_test(NAME synos_shell_live
     COMMAND ${SHELL_DIR}/tests/live.sh $<TARGET_FILE:synos-shell> ${SHELL_BUNDLES} ${CMAKE_CURRENT_BINARY_DIR}/live)
+  # The same host beside stand-in services: what it reads from them and what it tells them.
+  add_test(NAME synos_shell_services
+    COMMAND ${Python3_EXECUTABLE} ${SHELL_DIR}/tests/services.py $<TARGET_FILE:synos-shell> $<TARGET_FILE:synos_shell_fake_service>
+            $<TARGET_FILE:synos_shell_ask_app> ${SHELL_BUNDLES} ${CMAKE_CURRENT_BINARY_DIR}/services)
   # The same programs laid out as an installed tree, in a prefix nobody told them about.
   add_test(NAME synos_shell_relocate
     COMMAND ${SHELL_DIR}/tests/relocate.sh $<TARGET_FILE_DIR:synos-shell> ${SHELL_BUNDLES} ${CMAKE_CURRENT_BINARY_DIR}/relocate)

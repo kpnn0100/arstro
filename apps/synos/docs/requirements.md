@@ -10,14 +10,15 @@ are a file and a symbol, so they survive an edit above them.
   no include of SDL, Cairo or Artboard, reads no file and forks nothing: `task.spawn`, `task.kill`
   and `task.back` are events the host acts on. Installed apps arrive through an injected `Scanner`.
   — `core/ShellService.h`
-- **DR-CORE-2** (R-CORE-2) `commandSpecs()` is one table of 19 kinds, each with a name, an
+- **DR-CORE-2** (R-CORE-2) `commandSpecs()` is one table of 32 kinds, each with a name, an
   `ArgShape` and a grammar line. `parseCommand` matches the longest name, then one parser per
   shape; `formatCommand` is its inverse. An unknown command, an extra argument, an unknown `set`
   key, an out-of-range number and an unknown notification field are each rejected naming the
   offending text. `Set` validates every pair, applies them with event sinks held, and restores the
   previous values if any pair fails. — `core/Command.cpp`, `ShellService::dispatch`
 - **DR-CORE-3** (R-CORE-3) `ShellService::reject` writes `lastError`, bumps the revision and emits
-  `error message=…`. `lastError` is cleared by the next command that is not a `touch`.
+  `error message=…`. `lastError` is cleared by the
+  next command that is not a `touch`, `tick`, `service report` or `shade extent`.
 - **DR-CORE-4** (R-CORE-4) `apiMarkdown()` / `apiJson()` are built from `commandSpecs`,
   `eventSpecs`, `settingSpecs` and the `gesture::` constants. `synos_shell_api_doc` (ctest)
   compares `docs/API.md` and `docs/api.json` byte for byte. — `core/ShellService.cpp`
@@ -27,7 +28,9 @@ are a file and a symbol, so they survive an edit above them.
   lines, replies `ok` or `error: …`, and after `events` streams `[evt]` lines. `synos-cc
   send <socket> <line…>` is the client. A socket path must fit `sockaddr_un` (107 bytes).
 - **DR-CORE-6** (R-CORE-6) `ShellService::dump` prints `screen`, `nav`, `shade`, `app`, `task`,
-  `notification`, `setting`, `error` lines; `revision` and `gesture` are never printed.
+  `notification`, `setting`, `error` lines; `revision` and `gesture` are never printed. Also `live=`,
+  `locked=`, `agent=`, and `held`, `toast`, `dialog`, `service` records. `dump(true)` (`state --full`) adds
+  `elapsed_s`, `bar` and `beat`. `get(key)` is one setting, one fact, or every line of a list.
 
 ## Gestures
 
@@ -45,9 +48,55 @@ are a file and a symbol, so they survive an edit above them.
   `ShellService::back` closes the shade, else leaves recents, else emits `task.back` — or goes home
   directly when the task has not attached. `task back-unhandled <n>` is what sends it home.
 - **DR-GEST-4** (R-GEST-5) With `shadeOpen` the only candidate is `ShadeClose`. The shade commits
-  at 0.4 of its travel (0.6 of the height) or on a fling over 500 dp/s.
+  at 0.4 of its travel (0.6 of the height) or on a fling over 500 dp/s. A press within 40 dp of
+  `Model::shadeExtent`, which the host reports with `shade extent`, is a candidate too.
 - **DR-GEST-5** (R-GEST-6) While a gesture is active `Model::gesture` carries `dx`, `dy`,
   `progress`, `edge` and `hint`. The model's gesture is cleared **before** the result is applied.
+
+- **DR-GEST-6** (R-LIVE-2) Live, inside an app: a press in the bottom zone is claimed at once as `Leave`.
+  `Navigator::tick` completes it at `kLeaveHoldMs` 600 ms with no new sample from the finger;
+  `kLeaveDrift` 24 dp of travel breaks it; the rest of the press is swallowed. Ended early, it is
+  `cancelled` and `live.hint reason=tap|swipe` follows. The host sends `tick` each frame while
+  `needsTick()`.
+- **DR-GEST-7** (R-LOCK-2, R-DIALOG-2) Locked: every press is `Unlock`, committed by a tap, by
+  `kUnlockCommit` 0.3 of the height or by a fling. With a dialog open there is no candidate at all.
+
+## Live mode, toasts, dialogs, agents, services
+
+- **DR-LIVE-1** (R-LIVE-1, R-LIVE-3) `ShellService::setLive` emits `live.changed on=`. While on, a posted
+  notification goes to `Model::held` (`notify.held`) and a toast to `heldToasts` (`toast.held`); `live off`
+  replays both through the ordinary paths. `live` is not a setting and is not saved.
+- **DR-LIVE-2** (R-LIVE-6, R-DIALOG-4) `takeOrigin` strips `--origin user|agent` from a line; `Command::origin`
+  carries it. `refuseAgent` rejects with `<command> refused reason=live|screen (…)` and emits
+  `agent.refused`. Exempt while live: `VerbSpec::query` verbs, `agent attach|detach`, and a `shot` to a file
+  that does not exist yet in `runtimeDir()` (`ShellHost::runLine`). Refused always: `dialog answer`, and
+  `tap`, `hold`, `swipe`, `touch` with a dialog open. A line with no mark is the user's.
+- **DR-LOCK-1** (R-LOCK) `setLocked` closes the shade and pauses the focused task. `Scene::lock()` springs
+  to 1; during the gesture it is `1 - travel / height`. `pose::lock` gives the travel and the fade.
+- **DR-TOAST-1** (R-TOAST) `pumpToasts` runs on the clock of `tick`: `kToastHoldMs` 3200 alone,
+  `kToastShortMs` 1400 with one waiting, `kToastGapMs` 260 between. `frontTask` refuses one whose task
+  is not in front.
+- **DR-DIALOG-1** (R-DIALOG) `Model::dialogs` is a queue of at most four, one for each task; the first is
+  shown. `dialog.closed` carries the asker's `name` and the `answer`. A task that leaves the front or
+  closes has its dialog closed with `cancel`.
+- **DR-AGENT-1** (R-AGENT-1) `agent attach` on the control socket counts while that connection is open:
+  `ShellHost::pumpControl` detaches what a closed peer had attached, and refuses `agent detach` from a peer
+  that attached none.
+- **DR-SVCLINK-1** (R-SVCLINK, R-LIVE-5, R-SHADE-4) `ServiceLink` (`host/Services.cpp`) keeps one
+  `svc::Client` for each of the four. It asks `state --full` after an event, at most every 100 ms, and every
+  500 ms without one, and turns the answer into `service report`. `rate_now` and `quantum_now` win over
+  `rate` and `quantum`; a figure that is no number is left out. Between two answers the beat is carried
+  forward from `beats_total` by `beatAt`. The guard gets `live on|off` at each connection. The volume goes
+  as `volume <output> <v>`, one at a time, newest last.
+- **DR-SVCLINK-2** `--services <dir>` says where the sockets are. A window uses `runtimeDir()`;
+  headless uses none unless told, so a test never meets a real service.
+- **DR-HOME-1** (R-HOME-5, R-BAR-2) The words on the cards and in the status bar are pure functions of the
+  model (`core/Media.cpp`). `card open` picks `synos.patchbay` / `synos.camera` when installed, else
+  launches Settings with `page=audio|video|midi`. The page goes to the app as `app.page` once it is
+  attached. **Settings does not act on it yet** (S2.1).
+- **DR-HOME-2** (R-HOME-6, R-HOME-7) `HomeMetrics` is the one table of sizes: short ≤ 520 dp, narrow
+  < 720 dp (the cards stack), medium ≤ 1100 dp. The cards have a layer of their own, so a beat redraws only
+  them.
 
 ## Tasks
 
@@ -79,27 +128,31 @@ are a file and a symbol, so they survive an edit above them.
 - **DR-ANIM-5** (R-ANIM-6) `setting.changed` calls `artboard::setReducedMotion` in the shell and
   re-sends `Configure` to every app, where the SDK calls it too.
 
+- **DR-ANIM-6** (R-ANIM-1, R-ANIM-4) The toast, the dialog and the hold bar are pure functions of time
+  (`host/Poses.h`); their fades are 220 ms so that no 8 ms changes opacity by more than 0.06.
+
 ## Host
 
-- **DR-HOST-1** (R-PERF-1, R-PERF-2) Home, status bar and shade are each an Artboard tree drawn
+- **DR-HOST-1** (R-PERF-1, R-PERF-2) Home, its cards, status bar, shade, toast, dialog and lock are each an Artboard tree drawn
   through `CairoTarget` into a `Layer` (a Cairo surface and an SDL streaming texture). A layer is
   redrawn when it is marked stale or its view is `busy()` (700 ms after the last touch or change,
   or while its scroller or list is moving), and only while it is visible.
 - **DR-HOST-2** (R-HOST-7) `ShellHost::quad` is the only compositing primitive. With a renderer it
   emits a triangle fan plus a one-pixel feather ring (premultiplied blending); with none it draws
   the same quad with Cairo into `canvas()`. SDL's software renderer is not used.
-- **DR-HOST-3** (R-HOST-3) Pixels per dp = `clamp(min(w,h) / 540, 1, 3)` × the `scale` setting,
-  or `--scale` × the setting.
+- **DR-HOST-3** (R-HOST-3) `automaticScale`: 1 when `min(w,h)` ≤ 800, else `min(3, min(w,h) / 540)`;
+  times the `scale` setting. `--scale` replaces the first factor.
 - **DR-HOST-4** (R-HOST-4) Settings are `key=value` lines in `$XDG_CONFIG_HOME/synos/shell.conf`,
   by default `~/.config/synos/shell.conf`
   (`--config`), written to a `.tmp` and renamed. Headless persists nothing unless `--config` is
   given. A line that no longer parses is skipped.
-- **DR-HOST-5** (R-HOST-5, R-HOST-6) `tap` and `swipe` queue samples that `frame()` feeds to
-  `ShellHost::touch`. `scene` prints zoom, home, shade, scroll and every card pose.
+- **DR-HOST-5** (R-HOST-5, R-HOST-6) `tap`, `hold` and `swipe` queue samples that `frame()` feeds to
+  `ShellHost::touch`. `scene` prints zoom, home, shade, scroll, lock, hold, toast, dialog, scale and
+  every card pose.
 - **DR-HOST-6** (R-HOST-8) Left mouse button = one finger (SDL also synthesises these from a real
   touch). Esc back · Home/F1 home · F2 recents · F3 shade · Ctrl+Q quit.
 - **DR-HOST-7** Touch routing: every sample goes to the service first; an unclaimed press is
-  captured by the shade (if open), Home, the recents row, or the focused app, by state. A claim
+  captured by the dialog, the shade (if open), a Home card, Home, the recents row, or the focused app, by state. A claim
   cancels the captured target — an Up far off screen for a view, `TouchPhase::Cancel` for an app.
 
 ## Apps
@@ -111,7 +164,11 @@ are a file and a symbol, so they survive an edit above them.
 - **DR-APP-2** (R-APP-4) `Hello` is refused unless its task exists, its app id matches and no
   client already holds the task. A `Buffer` is mapped only if the file is at least `stride × height`.
 - **DR-APP-3** (R-APP-5) `Request` is dispatched only for a client whose `AppInfo::system` is true;
-  such a client receives every event except `gesture.*`, and the current settings on attach.
+  such a client receives every event except `gesture.*`, and the current settings and Live mode on attach.
+- **DR-APP-5** (R-APP-5, R-TOAST-2, R-DIALOG-3) Any client may send `Toast` and `Dialog`, one `key=value`
+  line for each field; the shell adds the `task` itself and ignores one in the payload. `DialogAnswer` is
+  `name\nanswer`. `app.page` goes to the client of its task and to nobody else. In the SDK:
+  `Context::toast`, `Context::ask`, `App::answered`.
 - **DR-APP-4** (R-APP-6) `protocol/Channel.cpp` is the only file with `socket`, `sendmsg`,
   `SCM_RIGHTS` or `memfd_create`.
 - **DR-SDK-1** (R-SDK-1..3) `arstro::app::run` (`sdk/App.cpp`): connects to `$SYNOS_SHELL_SOCKET`

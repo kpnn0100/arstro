@@ -63,14 +63,20 @@ stable, never renumbered, never reused. What the code does today is in
 - **R-GEST-2** A press in an edge zone is only a *candidate*: it is still delivered to the app.
   The system **claims** the touch only after it has travelled past the slop in the gesture's own
   direction, with that direction dominant; the app is then sent a cancel. A tap on the edge, and a
-  sideways drag along the bottom edge, stay the app's.
+  sideways drag along the bottom edge, stay the app's. **AMENDED (R-SYNOS-6, 2026-12-28):** except where a touch can only
+  mean the system: the bottom bar in Live mode (R-LIVE-2) and the lock screen (R-LOCK-2) are claimed at
+  the press, and under a dialog no edge is a gesture (R-DIALOG-2).
 - **R-GEST-3** **Bottom edge, up:** a fast flick goes Home; a drag that is held and released goes
   to Recents; a drag past 45% of the height goes Home at any speed; a short nudge is cancelled.
-  From Home it opens Recents; from Recents it goes Home.
+  From Home it opens Recents; from Recents it goes Home. **AMENDED (R-SYNOS-6, 2026-12-28):** not inside an app in Live
+  mode, where only the hold of R-LIVE-2 leaves.
 - **R-GEST-4** **Side edge, inward, inside an app:** Back. The app is offered Back first; if it
-  does not use it the shell goes Home. On Home the side edges are not a gesture.
+  does not use it the shell goes Home. On Home the side edges are not a gesture. **AMENDED (R-SYNOS-6, 2026-12-28):** in
+  Live mode an app that does not use Back stays in front, and the hint of R-LIVE-2 is shown.
 - **R-GEST-5** **Top edge, down:** the shade. With the shade open, a drag up from the bottom of the
-  screen closes it, and nothing under it can be reached or claimed.
+  screen closes it, and nothing under it can be reached or claimed. **AMENDED (R-SYNOS-6, 2026-12-28):** the shade ends
+  where its content ends (R-SHADE-1), so a drag up from its own lower end closes it too, and so does a
+  tap beside it.
 - **R-GEST-6** While a gesture is in flight the model carries its live travel, its progress and
   **what releasing now would do**, so a view can show the outcome before the finger lifts.
 - **R-GEST-7** *(open)* Multi-touch — pinch and rotate — reaches apps. Today one finger does.
@@ -81,10 +87,12 @@ stable, never renumbered, never reused. What the code does today is in
   start a second one.
 - **R-NAV-2** A task is **running** only while it is the focused task and the screen is showing
   it; otherwise it is **paused** and must stop drawing. Its last frame is kept and is what recents
-  and transitions show.
+  and transitions show. **AMENDED (R-SYNOS-6, 2026-12-28):** the lock screen pauses it too.
 - **R-NAV-3** Recents lists tasks most recently used first; a card can be tapped to the front or
   flicked up to close.
 - **R-NAV-4** Back closes the shade first, then leaves recents, then is offered to the front app.
+  **AMENDED (R-SYNOS-6, 2026-12-28):** an open dialog comes before all of them (Back is *not now*), and on the lock
+  screen Back does nothing.
 - **R-NAV-5** An app that exits, hangs up, or cannot start is removed from recents; one that could
   not start says so in a notification.
 - **R-NAV-6** *(open)* Under memory pressure the shell stops the least recently used paused task
@@ -112,19 +120,103 @@ them.
 
 ## R-HOME · R-BAR · R-SHADE — The shell's own surfaces
 
-- **R-HOME-1** Home is a clock, the date and the installed apps. Nothing else.
+- **R-HOME-1** Home is a clock, the date and the installed apps. Nothing else. **AMENDED (R-SYNOS-6, 2026-12-28):** and
+  the three live cards of R-HOME-5.
 - **R-HOME-2** The grid is whole cells, centred, with as many columns as the width allows; a
-  resize re-flows it with every icon travelling to its new cell.
+  resize re-flows it with every icon travelling to its new cell. **AMENDED (R-SYNOS-6, 2026-12-28):** not centred: the
+  apps stand in the groups of R-HOME-6, from the left. What does not fit scrolls.
 - **R-HOME-3** An app without artwork still looks deliberate: a tinted tile with its initial.
 - **R-HOME-4** With nothing installed, Home says so and says how to install.
+- **R-HOME-5** Three **live cards** stand beside the clock. *Audio:* the main output, sample rate,
+  buffer, delay, drop-outs. *Video:* the source, its format, ready or recording and for how long.
+  *Clock:* tempo, position, the beat as it falls, and play or stop. A service that is absent is said
+  calmly on its card ("Not running"); one that runs and lacks its device gives its reason. The shell
+  waits for no service and none costs it a frame. A tap on a card opens the app that shows it if it is
+  installed (Patchbay, Camera), else that page of Settings.
+- **R-HOME-6** Apps stand in three groups, **Sound**, **Picture** and **System**, by the manifest key
+  `category` (R-PKG-1). A group with no app is not drawn.
+- **R-HOME-7** Home is laid out for each of the three panels (1280×800, 1024×600, 800×480): what a small
+  one cannot hold (a card's small line, the beat row) is left out whole, never cut or squeezed.
 - **R-BAR-1** The status bar shows the time and what is switched on; an indicator makes room as it
   fades in, so its neighbours slide instead of jumping.
+- **R-BAR-2** It also shows, only while true: **LIVE**; **AGENT** (R-AGENT-1); a red dot with the
+  recording's length; the sample rate, buffer and delay; the tempo while the clock plays; and drop-outs,
+  in the warning colour. A narrow screen drops the delay and the tempo first.
 - **R-SHADE-1** The shade holds quick settings (Wi-Fi, Bluetooth, do not disturb, reduce motion),
-  brightness and volume, and notifications, on one sheet, in one scrolling column.
+  brightness and volume, and notifications, on one sheet, in one scrolling column. **AMENDED (R-SYNOS-6, 2026-12-28):** it
+  is the **quick panel**: at most 600 dp wide, as high as its content; six tiles (Live mode and Lock are
+  the two new ones); beside the volume, the name of the main output, which opens where it is chosen; in
+  Live mode, one line saying how many notifications are held.
 - **R-SHADE-2** A slider moves by how far the finger travels, never by where it landed, and
   follows the finger exactly; only a value set from outside glides.
 - **R-SHADE-3** A notification fades in, the others slide into a gap, and one fades out — none
   appears or vanishes. With none, the sheet says "No notifications".
+- **R-SHADE-4** The volume slider is the volume of the main output of `synos-audio` when that runs. A
+  drag sends the newest value and skips the ones between; it never queues them. The volume remembered
+  from the last session is not sent at start: something may already be playing.
+
+## R-LIVE — Live mode
+
+For a person on a stage: nothing on the screen may happen by accident, and nothing may interrupt.
+
+- **R-LIVE-1** The shell owns Live mode (`live` in its model). It is switched in the quick panel or by
+  command, every change is an event, and it is off when the shell starts.
+- **R-LIVE-2** While it is on, an app is left only by **resting a finger on the bottom bar for 0.6 s**
+  without moving away. The bar fills while the finger rests, and it is done at 0.6 s, not at the lift. A
+  tap, a swipe, or a Back the app does not use stays in the app and shows "Live mode is on. Hold the
+  bottom bar to leave."
+- **R-LIVE-3** Notifications and toasts are held and delivered, in their order, when it ends. The
+  shell's own words about Live mode are the exception. A dialog is not held: the app in front asked, and
+  it waits for the answer.
+- **R-LIVE-4** The status bar says LIVE for as long as it is on.
+- **R-LIVE-5** The shell tells `synos-guard`, at once and again whenever the guard starts. With no guard
+  Live mode works the same, without the machine's side.
+- **R-LIVE-6** **An agent changes nothing in Live mode.** A line from an agent carries a mark of its own;
+  a marked line that is not a query is refused by name with the reason `live`. That includes `live off`.
+  The mark is the caller's word, not a defence against a hostile program: every program that can open
+  the control socket is already the user.
+
+## R-LOCK — The lock screen
+
+- **R-LOCK-1** It covers everything: a large clock and the date. It is reached from the quick panel and by
+  command; it closes the panel, and pauses the app in front.
+- **R-LOCK-2** A swipe up or a tap opens it. The screen follows the finger, and the touch that opened it
+  reaches nothing underneath. It keeps off accidental touches; it is not a password. *(open: a PIN.)*
+- **R-LOCK-3** Only the system may lock or unlock: an app without the `system` permission has no way to.
+
+## R-TOAST — A short message
+
+- **R-TOAST-1** One line at the top for 3.2 s, one at a time; when another waits it goes sooner. It takes
+  no touch. A warning or an error is marked at its left edge; the accent never is.
+- **R-TOAST-2** Any app may show one **while it is in front**; from behind, an app posts a notification.
+  Each app has at most one waiting: a newer one takes its place. Behind the lock screen toasts wait.
+
+## R-DIALOG — A question
+
+- **R-DIALOG-1** The shell draws it, over the asking app: a title, a text and two buttons, or two to six
+  choices and Cancel. The button that destroys something is red.
+- **R-DIALOG-2** It is modal: until it is answered nothing under it can be touched and no edge is a
+  gesture. Back or a tap beside it means Cancel.
+- **R-DIALOG-3** Any app may ask **while it is in front**, one question at a time, and is always
+  answered: `ok`, `cancel`, the number of the choice, or `refused` if the question was not shown. An app
+  that leaves the front has been answered `cancel`.
+- **R-DIALOG-4** Only the person at the screen answers. An agent may not, in any mode, nor touch the
+  screen while one is open.
+
+## R-AGENT — Agents at work
+
+- **R-AGENT-1** The model counts the agents attached to the device (`agent`), and the status bar shows
+  AGENT while there is one. An agent that goes away without saying so stops being counted.
+
+## R-SVCLINK — The shell and the services
+
+- **R-SVCLINK-1** The shell is a client of `synos-audio`, `-video`, `-clock` and `-guard` over their own
+  sockets, and reads only the contract keys (`docs/DEVELOPING.md`). Each may be absent, start later or
+  restart; what a stopped service last said is not shown any more.
+- **R-SVCLINK-2** What the shell sends a service is an event of its own service first, so a test sees it
+  with no socket. A service's refusal is shown as a toast.
+- **R-SVCLINK-3** The shell answers on its socket the words every service does: `ping`, `version`,
+  `api [--json]`, `state [--full]`, `get <key>`, `watch`.
 
 ## R-APP — What an app is, and how it reaches the screen
 
@@ -137,7 +229,9 @@ them.
   over, the accent and reduced motion — first, and again whenever any of them changes.
 - **R-APP-4** Only a process the shell started for a task may attach to that task.
 - **R-APP-5** An app with the `system` permission may send service commands and hears the event
-  stream; no other app may.
+  stream; no other app may. **AMENDED (R-SYNOS-6, 2026-12-28):** any app may ask for a toast or a dialog (R-TOAST-2,
+  R-DIALOG-3), through two messages of their own and never as a command line, and hears two things: the
+  answer to its own dialog, and which page it was opened at.
 - **R-APP-6** The transport (a local socket, shared memory, descriptor passing) is one file. A
   Windows port replaces that file and nothing above it.
 
@@ -156,6 +250,8 @@ them.
 
 - **R-PKG-1** A bundle is a directory with `manifest.synos` — `key = value` lines: `id`, `name`,
   `exec` required; `version`, `icon`, `accent`, `permissions` optional. An unknown key is an error.
+  **AMENDED (R-SYNOS-6, 2026-12-28):** also `category`, optional: `sound`, `picture` or `system` (R-HOME-6). Another word
+  counts as `system`, so an app made for a later shell still installs.
 - **R-PKG-2** The shell lists the bundles under the per-user directory, then the system one; the
   first wins. `$SYNOS_APPS` overrides both. **AMENDED (R-SYNOS-12, 2026-12-28):** the system
   directories are two, in this order: the one installed beside the shell, then `/opt/synos/apps`.
@@ -183,7 +279,9 @@ them.
 - **R-HOST-1** The host is a client of the service like any other.
 - **R-HOST-2** SDL3 is the only thing that knows the platform's window, GPU and input.
 - **R-HOST-3** Density: the display's own, times the user's `scale` setting. With no DPI to read,
-  the short side of the screen is at most 540 dp.
+  the short side of the screen is at most 540 dp. **AMENDED (R-SYNOS-6, 2026-12-28):** a screen whose short side is 800
+  pixels or less is shown at one pixel to the dp, because the accepted design is drawn for those panels
+  that way; a larger one keeps the rule above.
 - **R-HOST-4** Settings persist across restarts; a write is never half a file.
 - **R-HOST-5** Scripted fingers (`tap`, `swipe`) enter where real ones do.
 - **R-HOST-6** `scene` exposes the live eased values, so a test can tell a tween from a snap.
@@ -305,7 +403,7 @@ orange pi · also design the layers for me to review · the goal is real time, h
 
 ## Open areas with no requirement written yet
 
-On-screen keyboard and text input · a lock screen · power (sleep, shutdown, battery) · rotation ·
+On-screen keyboard and text input · power (sleep, shutdown, battery) · rotation ·
 keyboard and controller navigation · the Windows port · accessibility beyond reduced motion. Each
 gets its `R-` entries **before** any code (`arstro.rule` §2).
 

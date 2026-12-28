@@ -12,6 +12,7 @@
 #pragma once
 #include "artboard/artboard.h"
 #include <string>
+#include <vector>
 
 namespace arstro
 {
@@ -35,6 +36,19 @@ namespace app
         void finish();
         /** Post a notification to the shade. */
         void notify(const std::string &title, const std::string &body = "");
+        /** One short line at the top of the screen for a few seconds. Only while this app is in front;
+         *  from behind use notify(). `kind`: info, warning or error. */
+        void toast(const std::string &text, const std::string &kind = "info");
+        /** Ask the user. The shell draws it over the app and the answer comes to App::answered()
+         *  under the `name` given here. With `options` (2 to 6) it is a choice. One at a time. */
+        struct Question
+        {
+            std::string name, title, body;
+            std::string ok = "OK", cancel = "Cancel";
+            bool danger = false;               // the OK button is red: it destroys something
+            std::vector<std::string> options;
+        };
+        void ask(const Question &q);
         /** Send one shell command line ("set brightness=0.4"). Only apps whose manifest has
          *  `permissions = system` are listened to; the answer arrives as shell events. */
         void request(const std::string &line);
@@ -55,7 +69,12 @@ namespace app
         virtual bool back() { return false; }
         virtual void paused() {}
         virtual void resumed() {}
-        /** One shell event line ("setting.changed key=volume value=0.5") — system apps only. */
+        /** The answer to ctx.ask(): "ok", "cancel", the number of the option from "1", or "refused"
+         *  when it was not shown (the app was not in front, or already asks something). Leaving the
+         *  app answers "cancel". */
+        virtual void answered(const std::string &name, const std::string &answer) { (void)name; (void)answer; }
+        /** One shell event line ("setting.changed key=volume value=0.5") — system apps only, except
+         *  `app.page … page=<name>`: whoever opened this app asks for that page of it. */
         virtual void shellEvent(const std::string &line) { (void)line; }
     };
 

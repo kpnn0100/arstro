@@ -54,6 +54,8 @@ namespace shell
         double home() const { return mHome.value(); }      // 1 = the home layer fully shown
         double shade() const { return mShade.value(); }    // 0 closed .. 1 open
         double zoom() const { return mZoom.value(); }      // 0 = an app fills the screen .. 1 = recents row
+        double lock() const { return mLock.value(); }      // 1 = the lock screen covers everything .. 0 = gone
+        double hold() const { return mHold.value(); }      // Live mode: how much of the bottom bar is lit, 0..1
         double emptyRecents() const { return mEmpty.value(); }  // opacity of "No recent apps"
 
         struct BackHint
@@ -101,7 +103,7 @@ namespace shell
         std::vector<Card> mCards;
         std::vector<CardPose> mPoses;
         artboard::Spring mZoom{0.0}, mHome{1.0}, mShade{0.0}, mScroll{0.0};
-        artboard::Spring mLiftX{0.0}, mLiftY{0.0}, mBack{0.0}, mBackPull{0.0}, mEmpty{0.0};
+        artboard::Spring mLiftX{0.0}, mLiftY{0.0}, mBack{0.0}, mBackPull{0.0}, mEmpty{0.0}, mLock{0.0}, mHold{0.0};
         int mBackEdge = -1;
         double mBackY = 0.0;
         NavState mPrevNav = NavState::Home;

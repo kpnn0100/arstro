@@ -55,13 +55,52 @@ namespace shell
             if (vy > gesture::kShadeFling) return GestureResult::Cancelled;
             return mGesture.progress >= gesture::kShadeCommit ? GestureResult::ShadeClosed
                                                               : GestureResult::Cancelled;
+        case GestureKind::Unlock:
+            // A tap opens it as well as a swipe: with no code to enter, the lock only guards
+            // against a sleeve, and a sleeve drags sideways or down.
+            if (std::hypot(mGesture.dx, mGesture.dy) < gesture::kSlop) return GestureResult::Unlocked;
+            if (-vy > gesture::kShadeFling) return GestureResult::Unlocked;
+            if (vy > gesture::kShadeFling) return GestureResult::Cancelled;
+            return mGesture.progress >= gesture::kUnlockCommit ? GestureResult::Unlocked : GestureResult::Cancelled;
         default:
             return GestureResult::Cancelled;
         }
     }
 
-    Navigator::Feed Navigator::feed(const TouchSample &s, NavState nav, bool shadeOpen, double w, double h)
+    void Navigator::finish()
     {
+        mPressed = false;
+        mCandidate = GestureKind::None;
+        mGesture = GestureModel{};
+        mSamples.clear();
+    }
+
+    void Navigator::hold(double tMs, Feed &out)
+    {
+        mGesture.progress = mDrifted ? 0.0 : std::clamp((tMs - mDownT) / gesture::kLeaveHoldMs, 0.0, 1.0);
+        mGesture.hint = mGesture.progress >= 1.0 ? GestureResult::Home : GestureResult::Cancelled;
+        if (mGesture.progress < 1.0) return;
+        out.ended = true;
+        out.result = GestureResult::Home;
+        finish();
+        mSwallow = true;  // the finger is still down, and Home must not get the end of this press
+    }
+
+    Navigator::Feed Navigator::tick(double tMs)
+    {
+        Feed out;
+        if (mGesture.kind == GestureKind::Leave)
+        {
+            out.consumed = true;
+            hold(tMs, out);
+        }
+        return out;
+    }
+
+    Navigator::Feed Navigator::feed(const TouchSample &s, const SystemState &state)
+    {
+        const NavState nav = state.nav;
+        const double w = state.w, h = state.h;
         Feed out;
         if (s.kind == TouchSample::Kind::Down)
         {
@@ -73,10 +112,30 @@ namespace shell
             mSamples.push_back(s);
             mGesture = GestureModel{};
             mEdge = 0;
+            mDownT = s.tMs;
+            mSwallow = mDrifted = false;
+            // Two presses belong to the system from the first sample, because nothing under them may
+            // have it: any press on the lock screen, and Live mode's bottom bar inside an app.
+            const bool leave = !state.locked && !state.modal && state.live && !state.shadeOpen &&
+                               nav == NavState::App && s.y >= h - gesture::kBottomZone;
+            if (state.locked || leave)
+            {
+                mCandidate = GestureKind::None;
+                mGesture.kind = leave ? GestureKind::Leave : GestureKind::Unlock;
+                mGesture.startX = s.x;
+                mGesture.startY = s.y;
+                out.claimedNow = out.consumed = true;
+                return out;
+            }
+            if (state.modal) { mCandidate = GestureKind::None; return out; }
             // One candidate per press, most specific zone first. The shade outranks the rest
             // while it is open: it covers the whole screen, so nothing under it may be reached.
-            if (shadeOpen)
-                mCandidate = s.y >= h - gesture::kShadeCloseZone ? GestureKind::ShadeClose : GestureKind::None;
+            if (state.shadeOpen)
+            {
+                double from = h - gesture::kShadeCloseZone;
+                if (state.shadeExtent > 0.0) from = std::min(from, state.shadeExtent - gesture::kShadeHandle);
+                mCandidate = s.y >= from ? GestureKind::ShadeClose : GestureKind::None;
+            }
             else if (s.y <= gesture::kTopZone)
                 mCandidate = GestureKind::ShadeOpen;
             else if (s.y >= h - gesture::kBottomZone)
@@ -88,6 +147,12 @@ namespace shell
             }
             else
                 mCandidate = GestureKind::None;
+            return out;
+        }
+        if (mSwallow)
+        {
+            out.consumed = true;
+            if (s.kind == TouchSample::Kind::Up || s.kind == TouchSample::Kind::Cancel) mSwallow = false;
             return out;
         }
         if (!mPressed) return out;
@@ -125,17 +190,28 @@ namespace shell
             out.consumed = true;
             mGesture.dx = dx;
             mGesture.dy = dy;
-            double p = 0.0;
+            if (mGesture.kind == GestureKind::Leave)
+            {
+                mDrifted = mDrifted || std::hypot(dx, dy) > gesture::kLeaveDrift;
+                if (s.kind != TouchSample::Kind::Cancel)
+                {
+                    const bool last = s.kind == TouchSample::Kind::Up;
+                    hold(s.tMs, out);
+                    if (out.ended) { mSwallow = !last; return out; }
+                }
+            }
+            double p = mGesture.progress;
             switch (mGesture.kind)
             {
             case GestureKind::Home: p = -dy / (h * gesture::kHomeFraction); break;
             case GestureKind::Back: p = std::fabs(dx) / gesture::kBackCommit; break;
             case GestureKind::ShadeOpen: p = dy / (h * 0.6); break;
             case GestureKind::ShadeClose: p = -dy / (h * 0.6); break;
+            case GestureKind::Unlock: p = -dy / h; break;
             default: break;
             }
             mGesture.progress = std::clamp(p, 0.0, 1.0);
-            mGesture.hint = decide(w, h);
+            if (mGesture.kind != GestureKind::Leave) mGesture.hint = decide(w, h);
         }
 
         if (s.kind == TouchSample::Kind::Up || s.kind == TouchSample::Kind::Cancel)
@@ -145,10 +221,7 @@ namespace shell
                 out.ended = true;
                 out.result = s.kind == TouchSample::Kind::Up ? decide(w, h) : GestureResult::Cancelled;
             }
-            mPressed = false;
-            mCandidate = GestureKind::None;
-            mGesture = GestureModel{};
-            mSamples.clear();
+            finish();
         }
         return out;
     }

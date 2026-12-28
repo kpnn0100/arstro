@@ -24,11 +24,20 @@ namespace shell
         ShadeOpen, ShadeClose, ShadeToggle,
         Set,
         NotifyPost, NotifyDismiss, NotifyClear,
-        Touch, Screen
+        Touch, Screen,
+        // R-SYNOS-6 (2026-12-28): Live mode, lock, agent, toast, dialog, the media cards
+        Live, Lock, Unlock,
+        AgentAttach, AgentDetach,
+        ToastShow, DialogAsk, DialogAnswer,
+        CardOpen, Transport,
+        ServiceReport, ShadeExtent, Tick
     };
 
+    /** Who a line comes from. An agent may be refused what a person may do (R-LIVE-6). */
+    enum class Origin { User, Agent };
+
     /** How a command's arguments are written; one parser per shape, shared by every command. */
-    enum class ArgShape { None, Id, Number, Fields, Touch, Size };
+    enum class ArgShape { None, Id, IdPage, Number, Fields, Touch, Size, OnOff, Answer, Time };
 
     struct CommandSpec
     {
@@ -44,14 +53,33 @@ namespace shell
     struct Command
     {
         CommandKind kind = CommandKind::NavHome;
-        std::string id;      // ArgShape::Id
-        int number = 0;      // ArgShape::Number
+        Origin origin = Origin::User;
+        std::string id;      // ArgShape::Id, IdPage; the answer of ArgShape::Answer
+        std::string page;    // ArgShape::IdPage, "" when none was given
+        int number = 0;      // ArgShape::Number, Answer
+        bool on = false;     // ArgShape::OnOff
+        double timeMs = 0;   // ArgShape::Time
         Fields fields;       // ArgShape::Fields
         TouchSample touch;   // ArgShape::Touch
         double w = 0, h = 0; // ArgShape::Size
     };
 
     const std::vector<CommandSpec> &commandSpecs();
+    /** Take a leading `--origin user|agent` off `line` (R-LIVE-6). False: it names no known origin. */
+    bool takeOrigin(std::string &line, Origin &origin, std::string &error);
+
+    /** What a running shell's control socket and script understand besides the commands. They act on
+     *  the host (frames, scripted fingers), so the service does not run them, but it documents them
+     *  and decides which of them an agent may use in Live mode. */
+    struct VerbSpec
+    {
+        const char *name;
+        const char *args;
+        bool query;      // only looks; changes nothing
+        const char *help;
+    };
+    const std::vector<VerbSpec> &hostVerbSpecs();
+
     /** Parse one text line. On failure returns false and `error` names what was not understood. */
     bool parseCommand(const std::string &line, Command &out, std::string &error);
     std::string formatCommand(const Command &c);

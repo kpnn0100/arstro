@@ -1,4 +1,5 @@
 #include "Command.h"
+#include <algorithm>
 #include <cstdlib>
 #include <sstream>
 
@@ -9,7 +10,7 @@ namespace shell
     const std::vector<CommandSpec> &commandSpecs()
     {
         static const std::vector<CommandSpec> specs = {
-            {CommandKind::AppLaunch, "app launch", ArgShape::Id, "<app-id>", "Bring the app to the front, starting it if it is not running."},
+            {CommandKind::AppLaunch, "app launch", ArgShape::IdPage, "<app-id> [page=<name>]", "Bring the app to the front, starting it if it is not running. page: what it should show (event app.page)."},
             {CommandKind::AppClose, "app close", ArgShape::Number, "<task>", "End a task and remove it from recents."},
             {CommandKind::AppsRescan, "apps rescan", ArgShape::None, "", "Read the installed bundles again."},
             {CommandKind::NavHome, "nav home", ArgShape::None, "", "Go to the home screen."},
@@ -28,6 +29,19 @@ namespace shell
             {CommandKind::NotifyClear, "notify clear", ArgShape::None, "", "Remove every notification."},
             {CommandKind::Touch, "touch", ArgShape::Touch, "down|move|up|cancel <x> <y> <time-ms>", "One touch sample in dp. Drives the system gestures."},
             {CommandKind::Screen, "screen", ArgShape::Size, "<width> <height>", "The screen size in dp."},
+            {CommandKind::Live, "live", ArgShape::OnOff, "on|off", "Live mode: leaving an app needs a hold, notifications and toasts wait, an agent may only look."},
+            {CommandKind::Lock, "lock", ArgShape::None, "", "Cover the screen with the lock screen."},
+            {CommandKind::Unlock, "unlock", ArgShape::None, "", "Take the lock screen away."},
+            {CommandKind::AgentAttach, "agent attach", ArgShape::None, "", "One more agent is connected. On the control socket it lasts as long as the connection that sent it."},
+            {CommandKind::AgentDetach, "agent detach", ArgShape::None, "", "One agent less."},
+            {CommandKind::ToastShow, "toast show", ArgShape::Fields, "text=<text> [kind=info|warning|error] [task=<n>]", "A short message at the top. task: the app that asks; it must be in front."},
+            {CommandKind::DialogAsk, "dialog ask", ArgShape::Fields, "title=<text> [body=<text>] [ok=<label>] [cancel=<label>] [style=primary|danger] [option=<label> ...] [name=<text>] [task=<n>]", "Ask the user. With option= (2 to 6 times) it is a choice, otherwise ok or cancel. task: the app that asks; it must be in front. name comes back in the answer."},
+            {CommandKind::DialogAnswer, "dialog answer", ArgShape::Answer, "<id> ok|cancel|<option number>", "Answer a dialog. An agent may not."},
+            {CommandKind::CardOpen, "card open", ArgShape::Id, "audio|video|clock", "What a tap on a Home card does: open the app for it, else the page of Settings."},
+            {CommandKind::Transport, "transport", ArgShape::Id, "play|stop|toggle", "Start or stop the musical clock (synos-clock)."},
+            {CommandKind::ServiceReport, "service report", ArgShape::Fields, "service=audio|video|clock|guard running=<bool> [<key>=<value> ...]", "Host: what a service says about itself. Keys left out keep their value; running=false forgets them all."},
+            {CommandKind::ShadeExtent, "shade extent", ArgShape::Number, "<dp>", "Host: how far down the open quick panel reaches."},
+            {CommandKind::Tick, "tick", ArgShape::Time, "<time-ms>", "Host: time passes, on the clock of touch. Ends a hold and a toast."},
         };
         return specs;
     }
@@ -42,14 +56,28 @@ namespace shell
             {"task.kill", "task=<n>", "The host must end this task's process."},
             {"task.closed", "task=<n> app=<app-id>", "A task left the recents list."},
             {"shade.changed", "open=true|false", "The shade opened or closed."},
-            {"gesture.begin", "kind=home|back|shade-open|shade-close", "A touch was claimed by the system."},
-            {"gesture.end", "kind=<kind> result=cancelled|home|recents|back|shade-opened|shade-closed", "The system gesture finished."},
+            {"gesture.begin", "kind=home|back|shade-open|shade-close|leave|unlock", "A touch was claimed by the system."},
+            {"gesture.end", "kind=<kind> result=cancelled|home|recents|back|shade-opened|shade-closed|unlocked", "The system gesture finished."},
             {"setting.changed", "key=<key> value=<value>", "A setting has a new value."},
             {"notify.posted", "id=<n> app=<app-id> title=<text>", "A notification arrived."},
             {"notify.dismissed", "id=<n>", "A notification was removed."},
             {"apps.changed", "count=<n>", "The list of installed apps was read again."},
             {"screen.changed", "w=<dp> h=<dp>", "The screen size changed."},
             {"error", "message=<text>", "A command was rejected. Also kept in lastError."},
+            {"live.changed", "on=true|false", "Live mode was switched."},
+            {"live.hint", "reason=tap|swipe|back", "In Live mode something tried to leave the app without the hold; it stays."},
+            {"lock.changed", "locked=true|false", "The lock screen came or went."},
+            {"agent.changed", "count=<n>", "The number of connected agents changed."},
+            {"agent.refused", "command=<name> reason=live|screen", "An agent was refused: Live mode is on, or only the person at the screen may do it."},
+            {"notify.held", "id=<n> app=<app-id> title=<text>", "Live mode keeps this notification; notify.posted follows when it ends."},
+            {"toast.shown", "id=<n> app=<app-id> kind=info|warning|error text=<text>", "A toast is on the screen."},
+            {"toast.hidden", "id=<n>", "Its time is over."},
+            {"toast.held", "id=<n> app=<app-id> text=<text>", "Live mode keeps this toast; toast.shown follows when it ends."},
+            {"dialog.opened", "id=<n> task=<n> name=<text> title=<text>", "A dialog is waiting for an answer."},
+            {"dialog.closed", "id=<n> task=<n> name=<text> answer=ok|cancel|<option number>", "It was answered. The app leaving the front counts as cancel."},
+            {"app.page", "task=<n> app=<app-id> page=<name>", "This app should show that page. Every app hears its own."},
+            {"service.changed", "service=<name> running=true|false", "A service came or went."},
+            {"service.send", "service=<name> line=<command>", "The host must send this line to that service."},
         };
         return specs;
     }
@@ -69,6 +97,45 @@ namespace shell
             {"device-name", "text", "synos", 0, 0, "The name of this device."},
         };
         return specs;
+    }
+
+    const std::vector<VerbSpec> &hostVerbSpecs()
+    {
+        static const std::vector<VerbSpec> specs = {
+            {"state", "[--full]", true, "The state dump; --full adds the positions, which change by themselves."},
+            {"scene", "", true, "The live eased values and every card's pose."},
+            {"shot", "<file.png>", false, "Write the next frame as a picture. It replaces a file that is there."},
+            {"get", "<key>", true, "One setting or model key as key=value; app, task, service and the like give one line for each."},
+            {"ping", "", true, "Answer pong."},
+            {"version", "", true, "The name and version of the shell."},
+            {"api", "[--json]", true, "This document."},
+            {"watch", "", true, "From now on send every event on this connection, as [evt] lines."},
+            {"events", "", true, "The older name of watch."},
+            {"tap", "<x> <y>", false, "A scripted finger, in dp."},
+            {"hold", "<x> <y> <ms>", false, "A scripted finger that rests."},
+            {"swipe", "<x0> <y0> <x1> <y1> <ms>", false, "A scripted finger that moves."},
+            {"clock", "<HH:MM> <date ...>", false, "Show this time instead of the real one, for pictures."},
+            {"quit", "", false, "End the shell."},
+        };
+        return specs;
+    }
+
+    bool takeOrigin(std::string &line, Origin &origin, std::string &error)
+    {
+        const std::string key = "--origin";
+        const size_t a = line.find_first_not_of(" \t");
+        if (a == std::string::npos || line.compare(a, key.size(), key) != 0) return true;
+        size_t p = a + key.size();
+        if (p < line.size() && line[p] != ' ' && line[p] != '=') return true;  // some other word
+        p = line.find_first_not_of(" =", p);
+        const size_t e = p == std::string::npos ? line.size() : std::min(line.find(' ', p), line.size());
+        const std::string who = p == std::string::npos ? "" : line.substr(p, e - p);
+        if (who == "agent") origin = Origin::Agent;
+        else if (who == "user") origin = Origin::User;
+        else { error = "unknown origin '" + who + "' — usage: --origin user|agent <command>"; return false; }
+        const size_t rest = line.find_first_not_of(' ', e);
+        line = rest == std::string::npos ? "" : line.substr(rest);
+        return true;
     }
 
     std::vector<std::string> splitWords(const std::string &line)
@@ -148,6 +215,30 @@ namespace shell
             if (a.size() != 1) { error = usage; return false; }
             out.id = a[0];
             break;
+        case ArgShape::IdPage:
+            if (a.empty() || a.size() > 2) { error = usage; return false; }
+            out.id = a[0];
+            if (a.size() == 2)
+            {
+                if (a[1].compare(0, 5, "page=") != 0 || a[1].size() == 5) { error = "unexpected argument '" + a[1] + "' — " + usage; return false; }
+                out.page = a[1].substr(5);
+            }
+            break;
+        case ArgShape::OnOff:
+            if (a.size() != 1 || (a[0] != "on" && a[0] != "off")) { error = usage; return false; }
+            out.on = a[0] == "on";
+            break;
+        case ArgShape::Answer:
+        {
+            double n;
+            if (a.size() != 2 || !toNumber(a[0], n)) { error = usage; return false; }
+            out.number = (int)n;
+            out.id = a[1];
+            break;
+        }
+        case ArgShape::Time:
+            if (a.size() != 1 || !toNumber(a[0], out.timeMs)) { error = usage; return false; }
+            break;
         case ArgShape::Number:
         {
             double n;
@@ -200,6 +291,10 @@ namespace shell
             {
             case ArgShape::None: break;
             case ArgShape::Id: out += " " + quoteValue(c.id); break;
+            case ArgShape::IdPage: out += " " + quoteValue(c.id) + (c.page.empty() ? "" : " page=" + quoteValue(c.page)); break;
+            case ArgShape::OnOff: out += c.on ? " on" : " off"; break;
+            case ArgShape::Answer: out += " " + std::to_string(c.number) + " " + quoteValue(c.id); break;
+            case ArgShape::Time: out += " " + num(c.timeMs); break;
             case ArgShape::Number: out += " " + std::to_string(c.number); break;
             case ArgShape::Fields:
                 for (const auto &f : c.fields) out += " " + f.first + "=" + quoteValue(f.second);

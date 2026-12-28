@@ -26,6 +26,7 @@ static void usage()
         "\n"
         "  synos-shell [--display N] [--fullscreen | --size WxH] [--scale S]\n"
         "               [--apps DIR[:DIR…]] [--config FILE] [--control SOCKET] [--script FILE]\n"
+        "               [--services DIR]\n"
         "  synos-shell --headless --size WxH --script FILE [--scale S] [--apps DIR]\n"
         "\n"
         "  --display N     put the window on display N (0 is the first)\n"
@@ -37,6 +38,8 @@ static void usage()
         "  --config FILE   settings file (default: ~/.config/synos/shell.conf; headless: none)\n"
         "  --control PATH  listen for control lines on this socket (see synos-cc api; default:\n"
         "                  $SYNOS_RUNTIME_DIR or $XDG_RUNTIME_DIR/synos, shell.sock; headless: none)\n"
+        "  --services DIR  where synos-audio, -video, -clock and -guard are (default: the directory of\n"
+        "                  the control socket; headless: none, so a test never meets a real service)\n"
         "  --script FILE   run control lines from a file; `wait <ms>` lets time pass\n"
         "  --headless      no window: draw into memory on a virtual clock (needs --script)\n"
         "\n"
@@ -61,7 +64,7 @@ int main(int argc, char **argv)
     bool fullscreen = false, headless = false;
     std::string script;
     HostOptions opt;
-    bool configGiven = false, controlGiven = false;
+    bool configGiven = false, controlGiven = false, servicesGiven = false;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -73,6 +76,7 @@ int main(int argc, char **argv)
         else if (a == "--scale") opt.scale = std::atof(next().c_str());
         else if (a == "--config") { opt.configPath = next(); configGiven = true; }
         else if (a == "--control") { opt.controlPath = next(); controlGiven = true; }
+        else if (a == "--services") { opt.servicesDir = next(); servicesGiven = true; }
         else if (a == "--socket") opt.socketPath = next();
         else if (a == "--script") script = next();
         else if (a == "--apps")
@@ -92,6 +96,8 @@ int main(int argc, char **argv)
         const std::string dir = runtimeDir();
         if (!dir.empty()) opt.controlPath = dir + "/shell.sock";
     }
+
+    if (!servicesGiven && !headless) opt.servicesDir = runtimeDir();
 
     std::vector<std::string> lines;
     if (!script.empty())
@@ -212,7 +218,7 @@ int main(int argc, char **argv)
                     exitCode = 1;
                 }
                 else if (reply != "ok") std::fputs(reply.c_str(), stdout), std::fputc('\n', stdout);
-                if (line.compare(0, 4, "tap ") == 0 || line.compare(0, 6, "swipe ") == 0 || line.compare(0, 5, "shot ") == 0) break;
+                if (line.compare(0, 4, "tap ") == 0 || line.compare(0, 5, "hold ") == 0 || line.compare(0, 6, "swipe ") == 0 || line.compare(0, 5, "shot ") == 0) break;
             }
 
             host.frame(now);

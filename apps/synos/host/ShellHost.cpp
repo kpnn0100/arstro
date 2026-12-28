@@ -96,6 +96,12 @@ namespace shell
         return ok;
     }
 
+    double automaticScale(int pxW, int pxH)
+    {
+        const int side = std::min(pxW, pxH);
+        return side <= 800 ? 1.0 : std::min(3.0, side / 540.0);
+    }
+
     // ── construction ─────────────────────────────────────────────────────────────────────────
 
     ShellHost::ShellHost(SDL_Renderer *renderer, const HostOptions &options) : mRenderer(renderer), mOptions(options)
@@ -112,17 +118,26 @@ namespace shell
         mHome = std::make_shared<HomeView>(send, [this](const AppInfo &a) { return iconImage(a); });
         mStatus = std::make_shared<StatusBarView>();
         mShade = std::make_shared<ShadeView>(send);
-        for (artboard::GestureRecognizer *r : {&mHomeInput, &mShadeInput})
+        mCards = std::make_shared<CardsView>(send);
+        mToast = std::make_shared<ToastView>();
+        mDialog = std::make_shared<DialogView>(send);
+        mLock = std::make_shared<LockView>();
+        for (artboard::GestureRecognizer *r : {&mHomeInput, &mShadeInput, &mCardsInput, &mDialogInput})
         {
             r->setDoubleClickMs(0.0);  // touch has no double-click: every tap is a tap
             r->setDragThreshold(8.0);
         }
         mHomeInput.setSink([this](const artboard::Gesture &g) { mHome->onGesture(g); });
         mShadeInput.setSink([this](const artboard::Gesture &g) { mShade->onGesture(g); });
+        mCardsInput.setSink([this](const artboard::Gesture &g) { mCards->onGesture(g); });
+        mDialogInput.setSink([this](const artboard::Gesture &g) { mDialog->onGesture(g); });
 
         loadSettings();
         applyTheme();
         mService.run("apps rescan");
+        // After the settings: the volume of the last session is the shell's memory of a slider, not
+        // an order to the sound service that may already be playing.
+        if (!mOptions.servicesDir.empty()) mServices = std::make_unique<ServiceLink>(mOptions.servicesDir, send);
 
         mSocketPath = mOptions.socketPath;
         if (mSocketPath.empty())
@@ -159,7 +174,9 @@ namespace shell
             releaseTask(kv.second);
         }
         if (mCanvas) cairo_surface_destroy(mCanvas);
-        for (Layer *l : {&mHomeLayer, &mStatusLayer, &mShadeLayer, &mWallpaper, &mPill, &mBackBubble, &mEmptyText}) l->release();
+        for (Layer *l : {&mHomeLayer, &mCardsLayer, &mStatusLayer, &mShadeLayer, &mToastLayer, &mDialogLayer, &mLockLayer, &mWallpaper,
+                         &mPill, &mPillLit, &mBackBubble, &mEmptyText})
+            l->release();
         if (mListen >= 0) { ::close(mListen); ::unlink(mSocketPath.c_str()); }
         if (mControlListen >= 0) { ::close(mControlListen); ::unlink(mOptions.controlPath.c_str()); }
         for (ControlPeer &p : mControl) ::close(p.fd);
@@ -305,19 +322,39 @@ namespace shell
             saveSettings();
             if (key == "accent" || key == "reduced-motion")
                 for (auto &c : mClients) configure(*c);
+            if (key == "volume" && mServices) mServices->volume(std::atof(field(e, "value").c_str()));
+        }
+        else if (e.name == "live.changed")
+        {
+            if (mServices) mServices->live(m.live);
+        }
+        else if (e.name == "service.send")
+        {
+            if (mServices) mServices->send(field(e, "service"), field(e, "line"));
+        }
+        else if (e.name == "dialog.opened" || (e.name == "lock.changed" && m.locked))
+        {
+            // The screen under the finger is not the one that was touched any more.
+            if (mTarget_ != Target::Dialog) cancelTarget();
+        }
+        else if (e.name == "dialog.closed")
+        {
+            if (Client *c = task ? clientFor(task) : nullptr)
+                c->channel.sendText(wire::Msg::DialogAnswer, field(e, "name") + "\n" + field(e, "answer"));
         }
         // System apps and control peers see the stream. A gesture in flight is not forwarded to
         // apps: it is sixty lines a second about something that is not theirs.
         const std::string line = formatEvent(e);
-        if (e.name.compare(0, 8, "gesture.") != 0)
+        if (e.name == "app.page")
+        {
+            // For the app it names, whatever its permissions, and for nobody else.
+            if (Client *c = clientFor(task)) c->channel.sendText(wire::Msg::ShellEvent, line);
+        }
+        else if (e.name.compare(0, 8, "gesture.") != 0)
             for (auto &c : mClients)
                 if (c->system && !c->dead) c->channel.sendText(wire::Msg::ShellEvent, line);
         for (ControlPeer &p : mControl)
-            if (p.events)
-            {
-                const std::string out = "[evt] " + line + "\n";
-                (void)!::write(p.fd, out.data(), out.size());
-            }
+            if (p.events) p.out += "[evt] " + line + "\n";
         mViewsFresh = true;
         mInEvent = false;
     }
@@ -403,8 +440,11 @@ namespace shell
             c.system = app && app->system;
             configure(c);
             if (c.system)
+            {
                 for (const auto &kv : model.settings)
                     c.channel.sendText(wire::Msg::ShellEvent, "setting.changed key=" + kv.first + " value=" + quoteValue(kv.second));
+                c.channel.sendText(wire::Msg::ShellEvent, std::string("live.changed on=") + (model.live ? "true" : "false"));
+            }
             dispatch("task connected " + std::to_string(c.task));
             break;
         }
@@ -461,11 +501,43 @@ namespace shell
             runDeferred();
             break;
         }
+        case wire::Msg::Toast:
+        case wire::Msg::Dialog:
+        {
+            if (!c.task) break;
+            Command cmd;
+            cmd.kind = m.type == wire::Msg::Toast ? CommandKind::ToastShow : CommandKind::DialogAsk;
+            cmd.fields = appFields(m.text(), c.task);
+            // An app that asked is always answered, so it never waits for a dialog nobody sees.
+            if (!mService.dispatch(cmd) && m.type == wire::Msg::Dialog)
+            {
+                std::string name;
+                for (const auto &f : cmd.fields)
+                    if (f.first == "name") name = f.second;
+                c.channel.sendText(wire::Msg::DialogAnswer, name + "\nrefused");
+            }
+            runDeferred();
+            break;
+        }
         case wire::Msg::Finish:
             if (c.task) dispatch("app close " + std::to_string(c.task));
             break;
         default: break;
         }
+    }
+
+    Fields ShellHost::appFields(const std::string &payload, int task)
+    {
+        Fields out;
+        std::istringstream in(payload);
+        for (std::string l; std::getline(in, l);)
+        {
+            const size_t eq = l.find('=');
+            // `task` is the shell's to say: it is what the permission to be in front is checked against.
+            if (eq != std::string::npos && l.compare(0, eq, "task") != 0) out.push_back({l.substr(0, eq), l.substr(eq + 1)});
+        }
+        out.push_back({"task", std::to_string(task)});
+        return out;
     }
 
     void ShellHost::pumpClients()
@@ -509,7 +581,7 @@ namespace shell
     void ShellHost::pumpControl()
     {
         if (mControlListen < 0) return;
-        for (int fd; (fd = wire::acceptOn(mControlListen)) >= 0;) mControl.push_back({fd, "", false});
+        for (int fd; (fd = wire::acceptOn(mControlListen)) >= 0;) mControl.push_back({fd, "", "", false, 0});
         for (size_t i = 0; i < mControl.size();)
         {
             ControlPeer &p = mControl[i];
@@ -529,13 +601,34 @@ namespace shell
             {
                 const std::string line = p.in.substr(0, nl);
                 p.in.erase(0, nl + 1);
+                std::string bare = line, error;
+                Origin origin = Origin::User;
+                const bool parsed = takeOrigin(bare, origin, error);
+                const std::vector<std::string> w = splitWords(bare);
                 std::string reply;
-                if (line == "events") { p.events = true; reply = "ok"; }
+                if (parsed && w.size() == 1 && (w[0] == "events" || w[0] == "watch")) { p.events = true; reply = "ok"; }
+                else if (parsed && w.size() == 2 && w[0] == "agent" && w[1] == "detach" && !p.agents)
+                    reply = "error: no agent is attached on this connection";
                 else reply = runLine(line);
-                reply += "\n";
-                (void)!::write(p.fd, reply.data(), reply.size());
+                if (parsed && w.size() == 2 && w[0] == "agent" && reply == "ok") p.agents += w[1] == "attach" ? 1 : -1;
+                p.out += reply + "\n";
             }
-            if (gone) { ::close(p.fd); mControl.erase(mControl.begin() + i); }
+            while (!p.out.empty() && !gone)
+            {
+                const ssize_t n = ::write(p.fd, p.out.data(), p.out.size());
+                if (n > 0) p.out.erase(0, (size_t)n);
+                else if (n < 0 && errno == EINTR) continue;
+                else { gone = !(n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)); break; }
+            }
+            // A client that stops reading is dropped before it can cost the shell its memory.
+            if (p.out.size() > (8u << 20)) gone = true;
+            if (gone)
+            {
+                const int agents = p.agents;
+                ::close(p.fd);
+                mControl.erase(mControl.begin() + i);
+                for (int k = 0; k < agents; ++k) dispatch("agent detach");
+            }
             else ++i;
         }
     }
@@ -547,19 +640,41 @@ namespace shell
         return s;
     }
 
-    std::string ShellHost::runLine(const std::string &line)
+    std::string ShellHost::runLine(const std::string &given)
     {
+        std::string line = given, error;
+        Origin origin = Origin::User;
+        if (!takeOrigin(line, origin, error)) return "error: " + error;
         const std::vector<std::string> w = splitWords(line);
         if (w.empty()) return "ok";
+        // An agent may look at the screen in Live mode, if looking cannot replace anything: a file that
+        // does not exist yet, in the directory that is the stack's own and gone at the next start.
+        const auto onlyLooks = [&] {
+            const std::string dir = runtimeDir() + "/";
+            struct stat st;
+            return w[0] == "shot" && w.size() == 2 && dir.size() > 1 && w[1].compare(0, dir.size(), dir) == 0 &&
+                   w[1].find("..") == std::string::npos && ::lstat(w[1].c_str(), &st) != 0 && errno == ENOENT;
+        };
+        if (!(origin == Origin::Agent && onlyLooks()) && !mService.allowVerb(w[0], origin)) return "error: " + mService.model().lastError;
         const auto numAt = [&](size_t i) { return i < w.size() ? std::atof(w[i].c_str()) : 0.0; };
-        if (w[0] == "state") return mService.dump() + "ok";
+        if (w[0] == "state") return mService.dump(w.size() > 1 && w[1] == "--full") + "ok";
+        if (w[0] == "get")
+        {
+            if (w.size() != 2) return "error: usage: get <key>";
+            const std::string found = mService.get(w[1]);
+            return found.empty() ? "error: unknown key '" + w[1] + "'" : found + "ok";
+        }
+        if (w[0] == "ping") return "pong\nok";
+        if (w[0] == "version") return std::string("synos-shell ") + kShellVersion + "\nok";
+        if (w[0] == "api") return (w.size() > 1 && w[1] == "--json" ? apiJson() : apiMarkdown()) + "ok";
         if (w[0] == "quit") { mQuit = true; return "ok"; }
         if (w[0] == "scene")
         {
             // The LIVE eased values — what a test needs to tell a tween from a snap.
             std::ostringstream o;
             o << "zoom=" << mScene.zoom() << " home=" << mScene.home() << " shade=" << mScene.shade()
-              << " scroll=" << mScene.scroll() << " animating=" << (mScene.animating() ? "true" : "false") << "\n";
+              << " scroll=" << mScene.scroll() << " lock=" << mScene.lock() << " hold=" << mScene.hold()
+              << " toast=" << mToast->pose(mNow).alpha << " dialog=" << mDialog->pose(mNow).alpha << " scale=" << mScale << " animating=" << (mScene.animating() ? "true" : "false") << "\n";
             for (const CardPose &c : mScene.cards())
                 o << "card task=" << c.task << " x=" << c.rect.x << " y=" << c.rect.y << " w=" << c.rect.w << " h=" << c.rect.h
                   << " alpha=" << c.alpha << " radius=" << c.radius << "\n";
@@ -579,16 +694,17 @@ namespace shell
             for (size_t i = 2; i < w.size(); ++i) mFixedDate += (i > 2 ? " " : "") + w[i];
             return "ok";
         }
-        if (w[0] == "tap" || w[0] == "swipe")
+        if (w[0] == "tap" || w[0] == "hold" || w[0] == "swipe")
         {
-            const bool tap = w[0] == "tap";
-            if (w.size() != (tap ? 3u : 6u)) return tap ? "error: usage: tap <x> <y>" : "error: usage: swipe <x0> <y0> <x1> <y1> <ms>";
+            const bool tap = w[0] != "swipe", hold = w[0] == "hold";
+            if (w.size() != (hold ? 4u : tap ? 3u : 6u))
+                return hold ? "error: usage: hold <x> <y> <ms>" : tap ? "error: usage: tap <x> <y>" : "error: usage: swipe <x0> <y0> <x1> <y1> <ms>";
             // Scripted fingers go through the same entry point a real one does, one sample per
             // frame, so they exercise the real routing and the real gesture thresholds.
             double at = std::max(mNow, mSynth.empty() ? 0.0 : mSynth.back().at) + 1.0;
             const double x0 = numAt(1), y0 = numAt(2);
             mSynth.push_back({at, TouchSample::Kind::Down, x0, y0});
-            if (tap) mSynth.push_back({at + 50.0, TouchSample::Kind::Up, x0, y0});
+            if (tap) mSynth.push_back({at + (hold ? std::max(16.0, numAt(3)) : 50.0), TouchSample::Kind::Up, x0, y0});
             else
             {
                 const double x1 = numAt(3), y1 = numAt(4), ms = std::max(16.0, numAt(5));
@@ -603,9 +719,10 @@ namespace shell
             return "ok";
         }
         if (mInEvent) { mDeferred.push_back(line); return "ok"; }
-        const bool ok = mService.run(line);
+        const bool ok = mService.run(given);
+        const std::string why = mService.model().lastError;  // a deferred command would clear it
         runDeferred();
-        return ok ? "ok" : "error: " + mService.model().lastError;
+        return ok ? "ok" : "error: " + why;
     }
 
     // ── input ────────────────────────────────────────────────────────────────────────────────
@@ -641,6 +758,8 @@ namespace shell
         up.pos = artboard::Point{-1e7, -1e7};  // released far outside: un-press, and click nothing
         if (mTarget_ == Target::Home) mHomeInput.feed(up);
         else if (mTarget_ == Target::Shade) mShadeInput.feed(up);
+        else if (mTarget_ == Target::Cards) mCardsInput.feed(up);
+        else if (mTarget_ == Target::Dialog) mDialogInput.feed(up);
         else if (mTarget_ == Target::Recents) mScene.cancelTouch();
         else if (mTarget_ == Target::App)
             if (Client *c = clientFor(mTargetTask))
@@ -669,8 +788,10 @@ namespace shell
         if (kind == TouchSample::Kind::Down)
         {
             mTargetTask = 0;
-            if (m.shadeOpen || mScene.shade() > 0.5) mTarget_ = Target::Shade;
-            else if (m.nav == NavState::Home) mTarget_ = Target::Home;
+            if (!m.dialogs.empty()) mTarget_ = Target::Dialog;
+            else if (m.shadeOpen || mScene.shade() > 0.5) mTarget_ = Target::Shade;
+            else if (m.nav == NavState::Home)
+                mTarget_ = HomeMetrics(m.screenW, m.screenH).cards.contains({x, y}) ? Target::Cards : Target::Home;
             else if (m.nav == NavState::Recents) mTarget_ = Target::Recents;
             else
             {
@@ -680,7 +801,7 @@ namespace shell
         }
         if (mTarget_ == Target::None) return;
 
-        if (mTarget_ == Target::Home || mTarget_ == Target::Shade)
+        if (mTarget_ == Target::Home || mTarget_ == Target::Shade || mTarget_ == Target::Cards || mTarget_ == Target::Dialog)
         {
             artboard::RawPointer p{};
             p.touch = true;
@@ -691,6 +812,8 @@ namespace shell
                                                        : artboard::RawPointer::Kind::Up;
             if (kind == TouchSample::Kind::Cancel) p.pos = artboard::Point{-1e7, -1e7};
             if (mTarget_ == Target::Home) { mHomeInput.feed(p); mHome->touched(mNow); }
+            else if (mTarget_ == Target::Cards) { mCardsInput.feed(p); mCards->touched(mNow); }
+            else if (mTarget_ == Target::Dialog) { mDialogInput.feed(p); mDialog->touched(mNow); }
             else { mShadeInput.feed(p); mShade->touched(mNow); }
         }
         else if (mTarget_ == Target::Recents)
@@ -751,18 +874,11 @@ namespace shell
             l.end(cr);
         };
         const double W = mPxW / s, H = mPxH / s;
-        // The wallpaper: near-black, with one soft bloom of the accent high on the screen. It is
-        // the only place the accent appears at rest, and it is barely there.
-        draw(mWallpaper, W, H, [&](double w, double h) {
-            roundedRectPath(mTarget, {0, 0, w, h}, 0);
-            mTarget.setLinearFill(0, 0, 0, h, surface::wallpaperTop(), surface::wallpaperBottom());
-            mTarget.fillPath();
-            const Color a = palette::primary();
-            roundedRectPath(mTarget, {0, 0, w, h}, 0);
-            mTarget.setRadialFill(w * 0.5, -h * 0.25, std::max(w, h) * 0.9, Color{a.r, a.g, a.b, 0.11}, Color{a.r, a.g, a.b, 0.0});
-            mTarget.fillPath();
-        });
-        draw(mPill, 120.0, 5.0, [&](double w, double h) { fillRounded(mTarget, {0, 0, w, h}, radius::pill(), palette::white()); });
+        // The wallpaper: near-black, with one soft bloom of the accent high on the screen, above the
+        // clock. It is the only place the accent appears at rest, and it is barely there.
+        draw(mWallpaper, W, H, [&](double w, double h) { paintGround(mTarget, w, h, 0.18, 0.13); });
+        draw(mPill, 128.0, 5.0, [&](double w, double h) { fillRounded(mTarget, {0, 0, w, h}, radius::pill(), palette::white()); });
+        draw(mPillLit, 128.0, 5.0, [&](double w, double h) { fillRounded(mTarget, {0, 0, w, h}, radius::pill(), palette::primary()); });
         draw(mBackBubble, 44.0, 44.0, [&](double w, double h) {
             fillRounded(mTarget, {0, 0, w, h}, radius::pill(), Color{0.16, 0.17, 0.19, 0.96});
             drawIcon(mTarget, icons::kBackArrow, {(w - 20) * 0.5, (h - 20) * 0.5, 20, 20}, palette::white(), 2.0);
@@ -810,36 +926,82 @@ namespace shell
         tv.headerDrawn = true;
     }
 
+    void ShellHost::measureOverlays(bool toast, bool dialog)
+    {
+        // Text can be measured only while the target has a context; any one will do.
+        cairo_surface_t *one = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
+        cairo_t *cr = cairo_create(one);
+        mTarget.setContext(cr);
+        if (toast) mToast->measure(mTarget, mService.model().screenW);
+        if (dialog) mDialog->measure(mTarget);
+        mTarget.setContext(nullptr);
+        cairo_destroy(cr);
+        cairo_surface_destroy(one);
+    }
+
     void ShellHost::renderViews(double nowMs)
     {
         const double s = mScale;
         const artboard::Transform dp = artboard::Transform::scaling(s, s);
-        const auto paint = [&](Layer &l, artboard::Segment &root, int w, int h, bool force) {
+        const auto paintAt = [&](Layer &l, artboard::Segment &root, int w, int h, bool force, const artboard::Transform &at) {
             const bool fresh = l.ensure(mRenderer, w, h);
             if (!fresh && !force) return;
             cairo_t *cr = l.begin();
             mTarget.setContext(cr);
-            root.render(mTarget, dp);
-            root.renderOverlay(mTarget, dp);
+            root.render(mTarget, at);
+            root.renderOverlay(mTarget, at);
             mTarget.setContext(nullptr);
             l.end(cr);
         };
-        if (mViewsFresh) { mHomeStale = mStatusStale = mShadeStale = true; mViewsFresh = false; }
+        const auto paint = [&](Layer &l, artboard::Segment &root, int w, int h, bool force) { paintAt(l, root, w, h, force, dp); };
+        if (mViewsFresh)
+        {
+            mHomeStale = mStatusStale = mShadeStale = mCardsStale = mLockStale = mToastStale = mDialogStale = true;
+            mViewsFresh = false;
+        }
         // A hidden layer is not redrawn at all — the home screen under a running app, the shade
         // while it is up. It stays marked stale and is drawn the first frame it is seen again.
-        const bool homeSeen = mScene.home() > 0.004 || !mHomeLayer.surface;
+        const bool covered = mScene.lock() > 0.999;
+        const bool homeSeen = (mScene.home() > 0.004 && !covered) || !mHomeLayer.surface;
         const bool shadeSeen = mScene.shade() > 0.004 || mService.model().shadeOpen || !mShadeLayer.surface;
         if (homeSeen)
         {
             paint(mHomeLayer, *mHome, mPxW, mPxH, mHomeStale || mHome->busy(nowMs));
             mHomeStale = false;
+            // The cards change with the beat; in a layer of their own they cost only themselves.
+            const Rect c{mCards->x.value() * s, mCards->y.value() * s, mCards->width.value() * s, mCards->height.value() * s};
+            const int x0 = (int)std::floor(c.x), y0 = (int)std::floor(c.y);
+            mCardsStale = mCardsStale || x0 != mCardsX || y0 != mCardsY;
+            mCardsX = x0;
+            mCardsY = y0;
+            paintAt(mCardsLayer, *mCards, (int)std::ceil(c.right()) - x0, (int)std::ceil(c.bottom()) - y0, mCardsStale || mCards->busy(nowMs),
+                    artboard::Transform::translation(-x0, -y0).mul(dp));
+            mCardsStale = false;
         }
-        paint(mStatusLayer, *mStatus, mPxW, (int)std::ceil(metric::statusBar() * s), mStatusStale || mStatus->busy(nowMs));
-        mStatusStale = false;
+        if (!covered || !mStatusLayer.surface)
+        {
+            paint(mStatusLayer, *mStatus, mPxW, (int)std::ceil(metric::statusBar() * s), mStatusStale || mStatus->busy(nowMs));
+            mStatusStale = false;
+        }
         if (shadeSeen)
         {
             paint(mShadeLayer, *mShade, mPxW, mPxH, mShadeStale || mShade->busy(nowMs));
             mShadeStale = false;
+        }
+        if (mToast->visible(nowMs) || mService.model().toast.id)
+        {
+            paint(mToastLayer, *mToast, (int)std::ceil(mToast->width.value() * s), (int)std::ceil(ToastView::kHeight * s), mToastStale);
+            mToastStale = false;
+        }
+        if (mDialog->visible(nowMs) || !mService.model().dialogs.empty())
+        {
+            paint(mDialogLayer, *mDialog, mPxW, mPxH, mDialogStale || mDialog->busy(nowMs));
+            mDialogStale = false;
+        }
+        if (mScene.lock() > 0.003)
+        {
+            paint(mLockLayer, *mLock, mPxW, mPxH, mLockStale || mLock->busy(nowMs));
+            mLockStale = false;
         }
     }
 
@@ -955,7 +1117,11 @@ namespace shell
 
         // Home recedes a little as it fades — uniformly, about its centre.
         const double home = clamp01(mScene.home()), hu = lerp(0.95, 1.0, home);
-        quad(mHomeLayer, {W * (1 - hu) * 0.5, H * (1 - hu) * 0.5, W * hu, H * hu}, full, 0, home);
+        const auto receding = [&](double x, double y, double w, double h) {
+            return Rect{W * 0.5 + (x - W * 0.5) * hu, H * 0.5 + (y - H * 0.5) * hu, w * hu, h * hu};
+        };
+        quad(mHomeLayer, receding(0, 0, W, H), full, 0, home);
+        quad(mCardsLayer, receding(mCardsX, mCardsY, mCardsLayer.w, mCardsLayer.h), full, 0, home);
 
         const double empty = mScene.emptyRecents();
         quad(mEmptyText, {(W - mEmptyText.w) * 0.5, (H - mEmptyText.h) * 0.5, (double)mEmptyText.w, (double)mEmptyText.h}, full, 0, empty);
@@ -1004,13 +1170,18 @@ namespace shell
         if (shade > 0.0)
         {
             quad(none, {0, 0, W, H}, full, 0, 0.55 * shade, Color{0, 0, 0, 1});
-            // The sheet fades while it travels and is gone exactly when it is fully up.
-            quad(mShadeLayer, {0, -(1.0 - shade) * H, W, H}, full, 0, clamp01(shade * 1.8));
+            // The sheet fades while it travels and is gone exactly when it is fully up. It travels its
+            // own height, so its lower edge is where the finger is.
+            quad(mShadeLayer, {0, -(1.0 - shade) * mShade->sheetHeight() * s, W, H}, full, 0, clamp01(shade * 1.8));
         }
         quad(mStatusLayer, {0, 0, (double)mStatusLayer.w, (double)mStatusLayer.h}, full, 0, 1.0);
 
         const double pillAlpha = lerp(0.75, 0.32, home) * (1.0 - shade);
-        quad(mPill, {(W - mPill.w) * 0.5, H - (metric::navBar() * 0.5) * s - mPill.h * 0.5, (double)mPill.w, (double)mPill.h}, full, 0, pillAlpha);
+        const Rect pill{std::floor((W - mPill.w) * 0.5), std::floor(H - (metric::navBar() * 0.5) * s - mPill.h * 0.5), (double)mPill.w, (double)mPill.h};
+        quad(mPill, pill, full, 0, pillAlpha);
+        // Live mode: the bar lights up from the left while a finger rests on it (R-LIVE-2).
+        const double lit = clamp01(mScene.hold());
+        if (lit > 0.003) quad(mPillLit, {pill.x, pill.y, pill.w * lit, pill.h}, {0, 0, lit, 1}, 0, 1.0 - shade);
 
         const Scene::BackHint back = mScene.back();
         if (back.amount > 0.003)
@@ -1019,6 +1190,23 @@ namespace shell
             const double x = back.edge < 0 ? travel : W - travel - bw;
             // Mirrored for the right edge by flipping the texture coordinates, not the shape.
             quad(mBackBubble, {x, back.y * s - bw * 0.5, bw, bw}, back.edge < 0 ? full : Rect{1, 0, -1, 1}, 0, clamp01(back.amount * 1.4));
+        }
+
+        const pose::Pose ask = mDialog->pose(mNow);
+        if (ask.alpha > 0.0 && mDialogLayer.surface)
+        {
+            quad(none, {0, 0, W, H}, full, 0, 0.55 * ask.alpha, Color{0, 0, 0, 1});
+            quad(mDialogLayer, {W * (1 - ask.scale) * 0.5, H * (1 - ask.scale) * 0.5, W * ask.scale, H * ask.scale}, full, 0, ask.alpha);
+        }
+        const pose::Pose say = mToast->pose(mNow);
+        if (say.alpha > 0.0 && mToastLayer.surface)
+            quad(mToastLayer, {std::floor((W - mToastLayer.w) * 0.5), (metric::statusBar() + 12.0 + say.dy) * s, (double)mToastLayer.w, (double)mToastLayer.h},
+                 full, 0, say.alpha);
+        const double lock = mScene.lock();
+        if (lock > 0.003 && mLockLayer.surface)
+        {
+            const pose::LockPose p = pose::lock(lock, H);
+            quad(mLockLayer, {0, p.y, W, H}, full, 0, p.alpha);
         }
 
         const double dim = mDim.value();
@@ -1048,14 +1236,25 @@ namespace shell
             touch(sy.kind, sy.x * mScale, sy.y * mScale, sy.at);
         }
 
-        // Density: the display's own, times the user's setting. With no DPI to read, a screen's
-        // short side is taken as 540 dp at most — a 5" 800x480 panel and a 10" 1280x800 one then
-        // show the same layout at a size a finger can use.
+        if (mServices) mServices->poll(mService.model(), nowMs);
+        if (mService.needsTick())
+        {
+            Command tick;
+            tick.kind = CommandKind::Tick;
+            tick.timeMs = nowMs;
+            mService.dispatch(tick);
+            runDeferred();
+        }
+
+        // Density: the display's own, times the user's setting. With no DPI to read,
+        // one pixel is one dp while its short side is 800 pixels or less — the panels a small board
+        // has, where Home, the panel and a dialog are laid out for that size — and above it the
+        // short side is taken as 540 dp (R-HOST-3).
         //
         // The setting is the largest visible change the shell can make, so it EASES: the scale is
         // a spring, and while it moves every frame re-derives the dp screen from the live value.
         const Model &m0 = mService.model();
-        const double want = (mOptions.scale > 0.0 ? mOptions.scale : std::clamp(std::min(mPxW, mPxH) / 540.0, 1.0, 3.0)) *
+        const double want = (mOptions.scale > 0.0 ? mOptions.scale : automaticScale(mPxW, mPxH)) *
                             std::atof(m0.settings.at("scale").c_str());
         if (first) mScaleSpring.reset(want);
         mScaleSpring.setTarget(want);
@@ -1077,16 +1276,38 @@ namespace shell
         timeStrings(time, date);
         mHome->sync(m, time, date, nowMs);
         mStatus->sync(m, time, nowMs);
-        mShade->sync(m, time, date, nowMs);
+        mShade->sync(m, nowMs);
+        mCards->sync(m, nowMs);
+        mLock->sync(time, date, nowMs);
         mHomeInput.advance(nowMs);
         mShadeInput.advance(nowMs);
+        mCardsInput.advance(nowMs);
+        mDialogInput.advance(nowMs);
         mStatus->width.set(m.screenW);
         mStatus->height.set(metric::statusBar());
         mHome->advance(nowMs);
         mStatus->advance(nowMs);
         mShade->advance(nowMs);
         mHome->layout(m.screenW, m.screenH);
-        mShade->layout(m.screenW, m.screenH);
+        mShade->layout(m.screenW, m.screenH, nowMs);
+        mCards->advance(nowMs);
+        mCards->layout(HomeMetrics(m.screenW, m.screenH));
+        mLock->width.set(m.screenW);
+        mLock->height.set(m.screenH);
+
+        // A toast or a dialog that has just been asked for is measured before it is first drawn.
+        const bool sized = mDialog->width.value() != m.screenW;
+        mDialog->width.set(m.screenW);
+        const bool newToast = mToast->sync(m.toast, nowMs), newDialog = mDialog->sync(m.dialogs.empty() ? nullptr : &m.dialogs.front(), nowMs);
+        if (newToast || newDialog || sized) measureOverlays(true, true);
+        mToastStale = mToastStale || newToast || sized;
+        mDialogStale = mDialogStale || newDialog || sized;
+        mDialog->advance(nowMs);
+        mDialog->layout(m.screenW, m.screenH);
+
+        // The Navigator must know where the open panel ends: a push up can start on its handle.
+        const int extent = (int)std::lround(mShade->sheetHeight());
+        if (m.shadeOpen && extent != (int)m.shadeExtent) dispatch("shade extent " + std::to_string(extent));
 
         mScene.advance(m, dt, [this](const std::string &id, Rect &out) { return mHome->iconRect(id, out); });
 

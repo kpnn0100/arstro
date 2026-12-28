@@ -22,7 +22,9 @@
 #include "../core/AppRegistry.h"
 #include "../core/ShellService.h"
 #include "../protocol/Channel.h"
+#include "Overlays.h"
 #include "Scene.h"
+#include "Services.h"
 #include "Views.h"
 #include "adapter/native/CairoTarget.h"
 #include <SDL3/SDL.h>
@@ -55,6 +57,7 @@ namespace shell
         std::string configPath;           // "" = settings are not persisted
         std::string socketPath;           // the app socket; "" = pick one in the runtime dir
         std::string controlPath;          // "" = no control socket; one that answers is left alone
+        std::string servicesDir;          // where the media services' sockets are; "" = none is looked for
     };
 
     class ShellHost
@@ -77,9 +80,8 @@ namespace shell
         void presented(double nowMs);
 
         /**
-         *  One line of the control grammar: any service command, or a host verb —
-         *    state | scene | tap <x> <y> | swipe <x0> <y0> <x1> <y1> <ms> | clock <HH:MM> <date…> |
-         *    shot <file.png>
+         *  One line of the control grammar: any service command, or a host verb (hostVerbSpecs()),
+         *  either with `--origin agent` in front of it.
          *  Returns the reply text ("ok", an "error: …" line, or the dump asked for).
          */
         std::string runLine(const std::string &line);
@@ -152,6 +154,9 @@ namespace shell
         void releaseTask(TaskView &tv);
         void timeStrings(std::string &time, std::string &date) const;
         void cancelTarget();
+        void measureOverlays(bool toast, bool dialog);
+        /** An app's `key=value` lines as a command's fields, with the task that sent them. */
+        static Fields appFields(const std::string &payload, int task);
 
         SDL_Renderer *mRenderer;
         cairo_surface_t *mCanvas = nullptr;
@@ -168,14 +173,21 @@ namespace shell
         std::shared_ptr<HomeView> mHome;
         std::shared_ptr<StatusBarView> mStatus;
         std::shared_ptr<ShadeView> mShade;
-        artboard::GestureRecognizer mHomeInput, mShadeInput;
-        Layer mHomeLayer, mStatusLayer, mShadeLayer, mWallpaper, mPill, mBackBubble, mEmptyText;
+        std::shared_ptr<CardsView> mCards;
+        std::shared_ptr<ToastView> mToast;
+        std::shared_ptr<DialogView> mDialog;
+        std::shared_ptr<LockView> mLock;
+        artboard::GestureRecognizer mHomeInput, mShadeInput, mCardsInput, mDialogInput;
+        Layer mHomeLayer, mCardsLayer, mStatusLayer, mShadeLayer, mToastLayer, mDialogLayer, mLockLayer;
+        Layer mWallpaper, mPill, mPillLit, mBackBubble, mEmptyText;
+        int mCardsX = 0, mCardsY = 0;  // where the cards' layer starts, pixels
+        std::unique_ptr<ServiceLink> mServices;
         bool mSpritesDrawn = false, mViewsFresh = true;
-        bool mHomeStale = true, mStatusStale = true, mShadeStale = true;
+        bool mHomeStale = true, mStatusStale = true, mShadeStale = true, mCardsStale = true, mToastStale = true, mDialogStale = true, mLockStale = true;
         artboard::Spring mDim{0.0}, mScaleSpring{1.0};
 
         // input
-        enum class Target { None, Home, Shade, App, Recents };
+        enum class Target { None, Home, Cards, Shade, App, Recents, Dialog };
         Target mTarget_ = Target::None;
         int mTargetTask = 0;
         std::vector<Synth> mSynth;
@@ -192,11 +204,20 @@ namespace shell
 
         // control socket
         int mControlListen = -1;
-        struct ControlPeer { int fd; std::string in; bool events = false; };
+        struct ControlPeer
+        {
+            int fd;
+            std::string in, out;
+            bool events = false;
+            int agents = 0;  // attached on this connection: they leave with it
+        };
         std::vector<ControlPeer> mControl;
         std::string mShot;
         std::string mFixedTime, mFixedDate;
     };
+
+    /** Pixels per dp for a screen nobody gave a scale for (R-HOST-3). */
+    double automaticScale(int pxW, int pxH);
 
     /** Write an ARGB32 pixel block as a PNG. */
     bool writePng(const std::string &path, const void *pixels, int w, int h, int stride);

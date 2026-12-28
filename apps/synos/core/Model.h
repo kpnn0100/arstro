@@ -17,6 +17,9 @@ namespace arstro
 {
 namespace shell
 {
+    /** Where an app stands on Home (R-HOME-6). */
+    enum class Category { Sound, Picture, System };
+
     /** An installed application, as its manifest describes it (R-PKG-1). */
     struct AppInfo
     {
@@ -27,6 +30,7 @@ namespace shell
         std::string icon;     // absolute path of a PNG, or empty for the monogram tile
         std::string accent;   // "#RRGGBB" tint of the monogram tile / splash, or empty
         std::string dir;      // the bundle directory
+        Category category = Category::System;
         bool system = false;  // may send service commands (permission "system")
     };
 
@@ -39,14 +43,15 @@ namespace shell
         std::string appId;
         TaskState state = TaskState::Starting;
         bool connected = false;  // its process has said hello on the app socket
+        std::string page;        // what it was asked to show and has not been told yet
     };
 
     enum class NavState { Home, App, Recents };
 
-    enum class GestureKind { None, Home, Back, ShadeOpen, ShadeClose };
+    enum class GestureKind { None, Home, Back, ShadeOpen, ShadeClose, Leave, Unlock };
 
     /** What letting go right now would do — the view morphs toward it while the finger is down. */
-    enum class GestureResult { Cancelled, Home, Recents, Back, ShadeOpened, ShadeClosed };
+    enum class GestureResult { Cancelled, Home, Recents, Back, ShadeOpened, ShadeClosed, Unlocked };
 
     /** The system gesture in flight. Live values: excluded from the stable dump. */
     struct GestureModel
@@ -65,6 +70,52 @@ namespace shell
         std::string app, title, body;
     };
 
+    /** One short message at the top of the screen (R-TOAST). id 0 = none. */
+    struct Toast
+    {
+        int id = 0;
+        std::string app, kind = "info", text;
+    };
+
+    /** A question on the screen (R-DIALOG). With options it is a choice, else ok or cancel. */
+    struct Dialog
+    {
+        int id = 0;
+        int task = 0;          // the app that asks; 0 = the system
+        std::string name;      // the asker's own word for it, returned with the answer
+        std::string title, body, ok = "OK", cancel = "Cancel";
+        bool danger = false;
+        std::vector<std::string> options;
+    };
+
+    // ── what the media services say about themselves (the contract keys, docs/DEVELOPING.md) ──
+    struct ServiceState
+    {
+        bool running = false;    // its socket answers
+        bool available = true;   // it runs and has what it needs; if not, `reason` says why
+        std::string reason;
+    };
+    struct AudioState : ServiceState
+    {
+        double rate = 0, quantum = 0, latencyMs = 0;
+        int xruns = 0;
+        std::string output;
+    };
+    struct VideoState : ServiceState
+    {
+        bool recording = false;
+        std::string source;
+        int width = 0, height = 0;
+        double fps = 0, elapsedS = 0;
+    };
+    struct ClockState : ServiceState
+    {
+        double bpm = 0;
+        bool playing = false;
+        int bar = 0, beat = 0;
+        std::string signature = "4/4";
+    };
+
     struct Model
     {
         double screenW = 1280.0, screenH = 800.0;  // dp
@@ -76,6 +127,19 @@ namespace shell
         GestureModel gesture;
         std::map<std::string, std::string> settings;  // every key in settingSpecs(), always present
         std::vector<Notification> notifications;       // newest first
+        bool live = false;                             // Live mode (R-LIVE); this shell owns it
+        bool locked = false;
+        int agents = 0;                                // connected agents (R-AGENT)
+        std::vector<Notification> held;                // kept back by Live mode, oldest first
+        Toast toast;                                   // the one on the screen
+        std::vector<Toast> toastQueue;                 // waiting their turn
+        std::vector<Toast> heldToasts;                 // kept back by Live mode
+        std::vector<Dialog> dialogs;                   // the first is on the screen
+        double shadeExtent = 0;                        // dp the open quick panel reaches; 0 = all
+        AudioState audio;
+        VideoState video;
+        ClockState clock;
+        ServiceState guard;
         std::string lastError;                         // the last rejected command, "" when none
         unsigned revision = 0;                         // bumped on every change; excluded from the dump
 
@@ -97,6 +161,10 @@ namespace shell
     {
         return n == NavState::Home ? "home" : n == NavState::App ? "app" : "recents";
     }
+    inline const char *categoryName(Category c)
+    {
+        return c == Category::Sound ? "sound" : c == Category::Picture ? "picture" : "system";
+    }
     inline const char *taskStateName(TaskState s)
     {
         return s == TaskState::Starting ? "starting" : s == TaskState::Running ? "running" : "paused";
@@ -109,6 +177,8 @@ namespace shell
         case GestureKind::Back: return "back";
         case GestureKind::ShadeOpen: return "shade-open";
         case GestureKind::ShadeClose: return "shade-close";
+        case GestureKind::Leave: return "leave";
+        case GestureKind::Unlock: return "unlock";
         default: return "none";
         }
     }
@@ -121,6 +191,7 @@ namespace shell
         case GestureResult::Back: return "back";
         case GestureResult::ShadeOpened: return "shade-opened";
         case GestureResult::ShadeClosed: return "shade-closed";
+        case GestureResult::Unlocked: return "unlocked";
         default: return "cancelled";
         }
     }

@@ -12,7 +12,7 @@ B=build/apps/synos
 $B/synos-shell --apps $B/bundles                          # a 1280x800 window; the mouse is a finger
 $B/synos-shell --display 1 --fullscreen --apps $B/bundles # cover the second display
 $B/synos-shell --size 800x480 --apps $B/bundles           # a 5" panel's pixels
-$B/synos-cc api                                           # the grammar, events, settings, thresholds
+$B/synos-cc shell api                                     # the grammar, events, settings, thresholds
 ```
 
 Needs SDL3, Cairo and FreeType. Without SDL3 the host is skipped and everything else still builds.
@@ -30,13 +30,27 @@ $B/synos-cc send $XDG_RUNTIME_DIR/synos/shell.sock shot /tmp/frame.png
 Headless, on a virtual clock, with the real app processes — what the tests use:
 
 ```sh
-printf 'clock 09:41 Friday, 27 November\ntap 428 422\nwait 120\nshot mid.png\nwait 1200\nshot app.png\nstate\n' > s.script
+printf 'clock 09:41 Friday, 27 November\ntap 68 235\nwait 120\nshot mid.png\nwait 1200\nshot app.png\nstate\n' > s.script
 $B/synos-shell --headless --size 1920x1080 --script s.script --apps $B/bundles
 ```
 
-Script and control lines are any service command plus the host verbs `state`, `scene`,
-`tap x y`, `swipe x0 y0 x1 y1 ms`, `clock HH:MM date…`, `shot file.png`, `quit`; a script also has
-`wait ms`. Coordinates are dp: a 1920×1080 output is 960×540 dp.
+Script and control lines are any service command plus the host verbs (`docs/API.md`, *Verbs of a
+running shell*): `state`, `get`, `scene`, `tap x y`, `hold x y ms`, `swipe x0 y0 x1 y1 ms`,
+`clock HH:MM date…`, `shot file.png`, `watch`, `quit`; a script also has `wait ms`. Coordinates are dp: a
+1920×1080 output is 960×540 dp, and a screen whose short side is 800 pixels or less is one dp to the pixel.
+
+`--services <dir>` says where the media services' sockets are. A shell with a screen looks in the runtime
+directory; **a headless one looks nowhere unless told**, so its cards say "Not running". To see them
+filled, start stand-ins (`tests/fakeService.cpp`) or real services in a private directory:
+
+```sh
+D=$(mktemp -d); $B/synos_shell_fake_service clock $D & $B/synos_shell_fake_service audio $D xruns=2 &
+$B/synos-shell --headless --size 1280x800 --script s.script --apps $B/bundles --services $D
+```
+
+**A program that acts for an agent** puts `--origin agent ` in front of every line and sends `agent attach`
+once on the connection it keeps open. In Live mode its lines that change something are refused:
+`error: <command> refused reason=live (…)`.
 
 ## Test
 
@@ -46,17 +60,20 @@ ctest --test-dir build -R synos_shell --output-on-failure
 
 `synos_shell_core` (the service by text lines) · `synos_shell_api_doc` (the committed API
 document equals the generated one — after changing a table, regenerate with
-`synos-cc api > docs/API.md; synos-cc api --json > docs/api.json`) ·
+`synos-cc shell api > docs/API.md; synos-cc shell api --json > docs/api.json`, with no shell running) ·
 `synos_shell_scene` (the motion law, measured) · `synos_shell_live` (headless host, real apps) ·
 `synos_shell_pm` (pack, install, update, remove) · `synos_shell_relocate` (an installed tree in any
-prefix, with an empty environment).
+prefix, with an empty environment) · `synos_shell_services` (the host beside stand-in services: they
+come, stop and restart; the guard, the volume, the transport, an agent, an app's dialog).
 
 ## Write an app
 
 Copy `apps/clock/`: a `manifest.synos`, one `App` subclass, `arstro::app::run`. Link `synos_app`.
 Sizes are dp; keep controls out of `ctx.insetTop` / `ctx.insetBottom`; return `true` from `back()`
 only if you used it; call `ctx.setContinuous(true)` while something animates on its own. Draw with
-`kit/` so the app is one of the family.
+`kit/` so the app is one of the family. `category = sound | picture | system` in the manifest is its group
+on Home. While the app is in front, `ctx.toast(text)` shows a line and `ctx.ask({…})` a dialog, answered in
+`answered(name, answer)`. `shellEvent("app.page … page=audio")` says which page it was opened at.
 
 ```sh
 synos-pm pack <bundle-dir>            # -> <id>-<version>.synos
@@ -134,10 +151,10 @@ these. Every service is built on `svc/` (read `svc/README.md` first) and also ca
 
 | service | keys the shell, Settings, Monitor and the agent read |
 |---|---|
-| `shell` | `live` (boolean) — **the shell owns Live mode**; it tells `guard` (`live on|off`) and everything else reads it from the shell |
+| `shell` | `live` `locked` (boolean), `agent` (how many) — **the shell owns Live mode**; it tells `guard` (`live on|off`) and everything else reads it from the shell |
 | `clock` | `bpm` `playing` `bar` `beat` `signature` `source` (`internal` \| `midi`) |
 | `control` | list `ports` (id, name, direction), list `routes` (from, to), `clock_out` |
-| `audio` | `backend` (`pipewire` \| `fake` \| `none`) `rate` `quantum` `latency_ms` `xruns` `output` `input`; lists `devices`, `nodes`, `links` |
+| `audio` | `backend` (`pipewire` \| `fake` \| `none`) `rate_now` `quantum_now` (in force; `rate` `quantum` are what was asked) `latency_ms` `xruns` `output` `input`; lists `devices`, `nodes`, `links` |
 | `video` | `recording` `source` `width` `height` `fps` `elapsed_s` `disk_free_gb`; lists `sources`, `takes`, `jobs` |
 | `guard` | `live` `cpu_percent` `temp_c` `governor` `rt_granted` `mem_used_mb` `mem_total_mb` `disk_free_gb`; list `threads` |
 
