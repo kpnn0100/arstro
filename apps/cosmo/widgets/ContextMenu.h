@@ -73,6 +73,8 @@ namespace cosmo_v2
         void enterRenameMode(const std::string &currentName);
         void openRename(const std::string &currentName, double x, double y);
         bool isRenaming() const { return mOpen && mRenaming; }
+        /** The light field the name is typed in (local coordinates; no height until it has grown). */
+        artboard::Rect renameFieldRect() const { return fieldRect(); }
         std::function<void(const std::string &)> onRename;
         std::string renameTitle = "Rename"; // the rename header (opt-in: Solaris draws it in its language, R-ACCESS-2)
 

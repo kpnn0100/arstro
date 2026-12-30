@@ -11,11 +11,14 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-12-30 — macro knobs (R-CTRL-4); named MIDI ports, an instrument fixed to one, several lines live, macros with capture (R-MIDI-4/5/6, R-CTRL-3).*
+*Last updated: 2026-12-30 — the text field's caret (D-34); macro knobs (R-CTRL-4); named MIDI ports, an instrument fixed to one, several lines live, macros with capture (R-MIDI-4/5/6, R-CTRL-3).*
 
 ---
 
 ## NEXT
+
+**2026-12-30 (the text field's caret).** `[x]` D-34 — the caret and the selection stand where the letters end (they were
+placed by a guessed width), Backspace takes a whole Vietnamese letter. Open: the caret cannot be moved inside the text.
 
 **2026-12-30 (macro knobs).** `[x]` R-CTRL-4 — the song's knobs, turned by a CC of a named port, linked to any number by a
 formula, their destinations listed; heard live with the song stopped or playing, no engine rebuilt. `[!]` a real

@@ -6447,6 +6447,108 @@ static void test_the_grid_follows_the_zoom()
          "land on the finest level you see — a bar far out, the tick at the deepest zoom (R-UI-10, R-TIME-5)");
 }
 
+/** What the rename field shows, read off the frame's own pixels: where the dark letters end, where the accent caret
+ *  stands and how tall it is, and where the selection's wash ends (-1 = none seen). */
+struct FieldPixels { int inkL = -1, inkR = -1, inkT = -1, inkB = -1, caretL = -1, caretR = -1, caretT = -1, caretB = -1, washR = -1; };
+static FieldPixels fieldPixels(sltest::Rig &r)
+{
+    const artboard::Rect f = world(r.app->menu(), r.app->menu().renameFieldRect());
+    FieldPixels p;
+    for (int y = (int)f.y + 1; y < (int)f.bottom() - 1; ++y)
+        for (int x = (int)f.x + 2; x < (int)f.right() - 1; ++x)
+        {
+            const uint32_t c = r.pixel(x, y);
+            const int red = (c >> 16) & 255, green = (c >> 8) & 255, blue = c & 255;
+            if (red > 150 && red - blue > 130) // the caret at its brightest
+            {
+                if (p.caretL < 0 || x < p.caretL) p.caretL = x;
+                p.caretR = std::max(p.caretR, x);
+                if (p.caretT < 0) p.caretT = y;
+                p.caretB = y;
+            }
+            else if (red < 120 && green < 120 && blue < 120)
+            {
+                if (p.inkL < 0 || x < p.inkL) p.inkL = x;
+                p.inkR = std::max(p.inkR, x);
+                if (p.inkT < 0) p.inkT = y;
+                p.inkB = y;
+            }
+            else if (red > 200 && red - blue > 25 && red - blue < 100) p.washR = std::max(p.washR, x);
+        }
+    return p;
+}
+
+static void test_the_caret_stands_where_the_text_ends()
+{
+    // D-34 (the user, 2026-12-30: "the cursor and the the text don't line up") — measured on the frame, not on the
+    // widget's word for it. Every value typed in Solaris is typed in this field.
+    sltest::Rig r("caret", 1440, 900);
+    r.cmd("project new " + r.song("caret"));
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
+    r.settle();
+    auto &menu = r.app->menu();
+    std::string committed;
+    auto type = [&](const std::string &s) {
+        artboard::KeyEvent e;
+        e.type = artboard::KeyEvent::Type::Text;
+        e.text = s;
+        r.app->key(e);
+    };
+    auto bright = [&]() { // the caret breathes: the frame where it is brightest
+        FieldPixels best;
+        for (int k = 0; k < 80; ++k)
+        {
+            r.frame();
+            const FieldPixels p = fieldPixels(r);
+            if (p.caretL >= 0) { best = p; break; }
+        }
+        return best;
+    };
+    struct Case { const char *name, *text; };
+    const Case cases[] = {{"narrow", "illicit little filli"}, {"plain", "Lead Vocal Double"}, {"wide", "WWWWMMMM"},
+                          {"vietnamese", "\xC4\x90i\xE1\xBB\x87p kh\xC3\xBA" "c \xE1\xBA\xA5m \xC3\xA1p"},
+                          {"formula", "lerp(-24, 6, kn_1.value)"},
+                          {"long", "A name far too long for the field it is typed in, whose end must stay in sight"}};
+    for (const auto &c : cases)
+    {
+        menu.onRename = [&](const std::string &s) { committed = s; };
+        menu.openRename(c.text, 400, 300);
+        r.settle();
+        // all of it selected: the wash ends where the letters do
+        FieldPixels p = fieldPixels(r);
+        r.write(r.dir + "/" + c.name + "-selected.png");
+        std::printf("    %s: selected ink %d..%d wash %d", c.name, p.inkL, p.inkR, p.washR);
+        assert(p.inkR > 0 && p.washR >= p.inkR && p.washR - p.inkR <= 5);
+        type(c.text); // replaces the selection
+        p = bright();
+        r.write(r.dir + "/" + c.name + ".png");
+        std::printf("; typed ink %d..%d (y %d..%d) caret %d (y %d..%d)\n", p.inkL, p.inkR, p.inkT, p.inkB, p.caretL, p.caretT, p.caretB);
+        assert(p.caretL > p.inkR && p.caretL - p.inkR <= 4);       // right after the last letter, never on it
+        assert(p.caretR - p.caretL <= 2);                          // one bar
+        assert(p.caretT <= p.inkT && p.caretB >= p.inkB);          // as tall as the letters …
+        assert(p.caretB - p.caretT <= 18);                         // … and not a post through the field
+        // Backspace takes a whole letter, whatever it takes to write it
+        r.key(8);
+        r.key(13);
+        std::string want = c.text;
+        while ((want.back() & 0xC0) == 0x80) want.pop_back();
+        want.pop_back();
+        assert(committed == want);
+        r.settle();
+    }
+    // a space typed at the end moves the caret: it is a letter too
+    menu.openRename("x", 400, 300);
+    r.settle();
+    type("Lead");
+    const int before = bright().caretL;
+    type("  ");
+    assert(bright().caretL - before >= 4);
+    r.key(27);
+    r.settle();
+    assert(!menu.isOpen());
+    pass("the text field's caret stands right after the last letter — narrow, wide, Vietnamese, a formula, a name too long — the selection's wash ends with the letters, and Backspace takes a whole letter (D-34)");
+}
+
 static void test_markers_on_the_ruler()
 {
     // R-ARR-1: the ruler's band — a marker's flag clicked seeks to it, double-clicked loops its section, dragged moves
@@ -11287,6 +11389,7 @@ int main(int argc, char **argv)
     RUN(test_the_rolls_lane_draws_the_wheels);
     RUN(test_the_rolls_note_tools);
     RUN(test_markers_on_the_ruler);
+    RUN(test_the_caret_stands_where_the_text_ends);
     RUN(test_time_edits_from_the_ruler);
     RUN(test_lane_groups_on_the_timeline);
     RUN(test_an_input_line_from_the_browser_and_one_key_records);

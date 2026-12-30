@@ -707,7 +707,8 @@ A group is renamed inside the app (no native dialog), through **one** rename aff
 The textbox seeds with the current group name (e.g. "Group 1"), takes **keyboard focus with the
 text selected** (first keystroke replaces it; Backspace clears the selection), and is styled as an
 **elegant light field** — near-white background, near-black text (`palette::inputLight` /
-`inputLightText`), one accent caret + selection wash. **Enter** commits (`onRename` →
+`inputLightText`), one accent caret + selection wash, both placed by the MEASURED width of the text (never the
+estimate; Solaris D-34) and one text line tall; Backspace takes a whole letter (a code point). **Enter** commits (`onRename` →
 `EditSession::renameGroup(node, name)`, then re-sync), **Escape** or click-away cancels. While a
 rename textbox is focused the app's single-key shortcuts are suppressed (`App::isTextEditing`).
 
@@ -4084,15 +4085,15 @@ separator row) and `selectable()` (`enabled && !separator`).
 - **Shortcut column.** Drawn at 10 px `font::mono()` in `palette::mutedForeground()`, its right edge
   on `menu right − 11`, placed by `measureText` of that shortcut. A menu with at least one shortcut
   is `max(152 | 150, widest label + 26 + widest shortcut + 22)` wide, both measured in the paint
-  (`MenuStrip::onOverlay`, `MenuStrip.cpp:331`; `ContextMenu::onOverlay`, `ContextMenu.cpp:287`) and
+  (`MenuStrip::onOverlay`, `MenuStrip.cpp:331`; `ContextMenu::onOverlay`, `ContextMenu.cpp:300`) and
   kept for the hit-test; before the first paint `dropdownRect` (`MenuStrip.cpp:95`) / `menuRect`
-  (`ContextMenu.cpp:140`) answer with the estimate. **A menu with no shortcut keeps the estimated
+  (`ContextMenu.cpp:153`) answer with the estimate. **A menu with no shortcut keeps the estimated
   width it always had** — that is what leaves every existing menu pixel-identical.
   `shortcutRect(...)` publishes where each was drawn.
 - **Disabled.** Label in `mutedForeground`, shortcut at 0.55 of its alpha; `Move` never stands on
   it, so it has no wash; a click on it (or on a separator) is consumed and does nothing — the menu
   stays open.
-- **Keyboard.** `menuKey(KeyEvent)` (`MenuStrip.cpp:139`, `ContextMenu.cpp:113`) — public, called by
+- **Keyboard.** `menuKey(KeyEvent)` (`MenuStrip.cpp:139`, `ContextMenu.cpp:126`) — public, called by
   a host that routes keys to an open menu; nothing calls it yet. Down / Up step to the next
   `selectable()` row, wrapping; Home / End; Enter runs the row and closes; Escape closes; on the
   strip, Left / Right open the neighbouring menu on its first selectable row. The cursor is

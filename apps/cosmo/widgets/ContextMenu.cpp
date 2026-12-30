@@ -27,6 +27,19 @@ namespace cosmo_v2
         constexpr double kShortcutGap = 26.0;  // space::u(8)
         constexpr double kSepH = 9.75;         // space::u(3)
         constexpr int kKeyEnter = 13, kKeyEsc = 27, kKeyEnd = 35, kKeyHome = 36, kKeyUp = 38, kKeyDown = 40;
+        constexpr double kCaretH = 16.0;    // the caret and the selection wash: a line of kFontPx text, centred on it
+        /** Drop the last / first whole letter: a code point, never a byte of one ("á" is two). */
+        void dropLast(std::string &s)
+        {
+            while (!s.empty() && ((unsigned char)s.back() & 0xC0) == 0x80) s.pop_back();
+            if (!s.empty()) s.pop_back();
+        }
+        void dropFirst(std::string &s)
+        {
+            size_t n = s.empty() ? 0 : 1;
+            while (n < s.size() && ((unsigned char)s[n] & 0xC0) == 0x80) ++n;
+            s.erase(0, n);
+        }
         double clamp01(double v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
     }
 
@@ -225,7 +238,7 @@ namespace cosmo_v2
             if (e.keyCode == 8)  // Backspace
             {
                 if (mSelectAll) { mRenameText.clear(); mSelectAll = false; }
-                else if (!mRenameText.empty()) mRenameText.pop_back();
+                else dropLast(mRenameText);
                 return true;
             }
             if (e.keyCode == 13)  // Enter -> commit
@@ -341,23 +354,31 @@ namespace cosmo_v2
             // The elegant light field grows in below the header.
             if (grow > 0.001)
             {
-                const Rect fr = fieldRect();
+                Rect fr = fieldRect();
+                fr.y -= (1.0 - appear) * 6.0;  // it rides the menu's rise
                 Color fbg = palette::inputLight(); fbg.a *= appear;
                 drawRoundedRect(t, fr, radius::control(), Paint::filled(fbg));
 
                 const double innerPad = 8.0;
                 const double innerW = fr.w - 2 * innerPad;
                 // Scroll to keep the tail (caret end) visible if the name overflows (R5).
+                // MEASURED, never estimated: the caret and the wash stand against the letters as drawn (Solaris D-34).
                 std::string shown = mRenameText;
-                while (estimateTextWidth(shown, kFontPx) > innerW && shown.size() > 1) shown = shown.substr(1);
-                const double textW = estimateTextWidth(shown, kFontPx);
+                double textW = t.measureText(shown, kFontPx, font::sans());
+                while (textW > innerW && !shown.empty())
+                {
+                    dropFirst(shown);
+                    textW = t.measureText(shown, kFontPx, font::sans());
+                }
+                const double lineH = std::min(kCaretH, std::max(0.0, fr.h - 4.0));  // inside the field while it grows
+                const double lineY = fr.y + (fr.h - lineH) * 0.5;
                 const double tx = fr.x + innerPad;
                 const double ty = fr.y + fr.h * 0.5 + kFontPx * 0.35;
 
                 if (mSelectAll && !shown.empty())  // whole-field selection wash
                 {
                     Color sel = palette::primary(); sel.a = 0.26 * appear * grow;
-                    drawRoundedRect(t, Rect{tx - 2, fr.y + 5, textW + 4, fr.h - 10}, radius::hairline(), Paint::filled(sel));
+                    drawRoundedRect(t, Rect{tx - 2, lineY, textW + 4, lineH}, radius::hairline(), Paint::filled(sel));
                 }
                 Color txt = palette::inputLightText(); txt.a *= appear;
                 t.setFill(txt);
@@ -368,7 +389,7 @@ namespace cosmo_v2
                 Color caret = palette::primary();
                 caret.a = grow * appear * (mSelectAll ? 0.0 : blink);
                 if (caret.a > 0.01)
-                    drawRoundedRect(t, Rect{tx + textW + 1.0, fr.y + 5, 1.6, fr.h - 10}, 0.0, Paint::filled(caret));
+                    drawRoundedRect(t, Rect{tx + textW + 1.0, lineY, 1.6, lineH}, 0.0, Paint::filled(caret));
             }
             return;
         }

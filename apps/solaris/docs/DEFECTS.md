@@ -162,6 +162,21 @@ skill, which never fixes; fixed by `arstro.solaris.implement`). Reproductions li
 
 ## Closed
 
+### D-34 The text field's caret stood away from its text — closed 2026-12-30
+- **Found:** 2026-12-30, by the user: *"the textbox of solaris is a little bit werid, the cursor and the the text don't
+  line up"*.
+- **Reproduction:** right-click anything › Rename…, a long name: the caret and the selection's wash end past the letters,
+  farther the longer the name — 65 px past the 20 letters of "illicit little filli".
+- **Cause:** cosmo's `ContextMenu` field — where every value in Solaris is typed (names, formulas, ranges, macro lines) —
+  placed the caret, the wash and the scroll of a long name by `estimateTextWidth` (bytes × px × 0.6), and drew the
+  letters in Roboto. Vietnamese was worse: its letters are two or three bytes each. Backspace also took ONE BYTE, so
+  it left half of an "á".
+- **Fix:** the three are measured with the font that draws (`measureText`, in the paint); letters are dropped whole; the
+  caret and the wash are a line of text tall, centred on it, and ride the menu's rise with the field.
+- **Not touched:** the caret still stands only at the END (no arrows, no click between letters). Artboard's `TextBox`
+  (the agent panel) was already measured.
+- **Guard:** `test_the_caret_stands_where_the_text_ends` reads the frame's pixels — seen red (wash 549, letters 484).
+
 ### D-33 Every render of a bridged plugin with a value set was silent (Serum through yabridge) — closed 2026-12-07
 - **Found:** 2026-12-07, calibrating Pulsar against Serum for the Sugary Side remake: `set dv_1.p35=0.1` then `render` —
   "dv_1 (Serum) was offline — it overran its budget; it is silent in the file", 15 s later. With no value set, Serum played.
