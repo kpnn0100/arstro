@@ -1,6 +1,7 @@
 #include "MidiPortsView.h"
 #include "../../../interstellar/app/widgets/Glyphs.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <set>
 
@@ -128,6 +129,18 @@ namespace solaris_ui
             r.on.to(r.m.on ? 1.0 : 0.0, motion::kSelectMs, nowMs);
             r.connected.to(r.m.connected ? 1.0 : 0.0, motion::kSelectMs, nowMs);
             r.learning.to(!mLearning.empty() && mLearning == r.m.name ? 1.0 : 0.0, motion::kSelectMs, nowMs);
+            // its piano: under the hand the range is the pointer's (no tween); a key lights at once and fades as it is let go
+            const bool held = mGrabbed == r.m.name && mMoved;
+            const int lo = held ? std::min(mAnchor, mEnd) : r.m.low, hi = held ? std::max(mAnchor, mEnd) : r.m.high;
+            for (int p = kFirstKey; p <= kLastKey; ++p)
+            {
+                auto &k = r.keys[(size_t)(p - kFirstKey)];
+                const bool down = std::find(r.m.held.begin(), r.m.held.end(), p) != r.m.held.end();
+                k.in.to(p >= lo && p <= hi ? 1.0 : 0.0, held ? 0.0 : motion::kSelectMs, nowMs);
+                k.held.to(down ? 1.0 : 0.0, down ? 30.0 : motion::kSelectMs, nowMs);
+                const bool named = down || (held && (p == lo || p == hi)) || (!held && mHoverPort == r.m.name && mHoverPitch == p);
+                k.named.to(named ? 1.0 : 0.0, held ? 0.0 : named ? 60.0 : motion::kHoverMs, nowMs); // dragged: the end is the pointer's, its name with it
+            }
             for (LiveText *l : {&r.name, &r.from, &r.transpose, &r.live, &r.range, &r.channel, &r.onText}) l->advance(nowMs);
         }
         mPorts.erase(std::remove_if(mPorts.begin(), mPorts.end(), [](const PortRow &r) { return r.leaving && r.amount.value() <= 0.0; }), mPorts.end());
@@ -182,10 +195,173 @@ namespace solaris_ui
     void MidiPortsView::hover(const Point &p, bool inside)
     {
         int id = -1;
+        mHoverPort.clear();
+        mHoverPitch = -1;
         if (inside)
             for (const auto &h : mHits)
-                if (h.r.contains(p)) id = hoverOf(h.part, h.owner);
+                if (h.r.contains(p))
+                {
+                    id = hoverOf(h.part, h.owner);
+                    if (h.part == kKeys) { mHoverPort = h.owner; mHoverPitch = keyAt(h.r, p); }
+                }
         mHover.setHovered(id);
+    }
+
+    // ── the piano ───────────────────────────────────────────────────────────────────────────────
+
+    namespace
+    {
+        bool black(int pitch) { const int n = pitch % 12; return n == 1 || n == 3 || n == 6 || n == 8 || n == 10; }
+        int whitesBelow(int pitch) // from A0
+        {
+            int n = 0;
+            for (int p = MidiPortsView::kFirstKey; p < pitch; ++p) n += !black(p);
+            return n;
+        }
+        constexpr int kWhites = 52;
+        constexpr double kKeysTop = 74.0, kKeysH = 40.0, kNamesH = 13.0;
+    }
+
+    Rect MidiPortsView::keyIn(const Rect &piano, int pitch)
+    {
+        const double ww = piano.w / kWhites, x = piano.x + whitesBelow(pitch) * ww;
+        return black(pitch) ? Rect{x - ww * 0.31, piano.y, ww * 0.62, piano.h * 0.6} : Rect{x, piano.y, ww, piano.h};
+    }
+
+    int MidiPortsView::keyAt(const Rect &piano, const Point &at)
+    {
+        const Point p{std::clamp(at.x, piano.x, piano.right() - 0.01), std::clamp(at.y, piano.y, piano.bottom() - 0.01)};
+        int found = kFirstKey;
+        for (int k = kFirstKey; k <= kLastKey; ++k)
+            if (keyIn(piano, k).contains(p) && (black(k) || !black(found) || !keyIn(piano, found).contains(p))) found = k;
+        return found;
+    }
+
+    MidiPortsView::PortRow *MidiPortsView::row(const std::string &name)
+    {
+        for (auto &r : mPorts)
+            if (r.m.name == name && !r.leaving) return &r;
+        return nullptr;
+    }
+
+    Rect MidiPortsView::keyRect(const std::string &name, int pitch) const
+    {
+        const Rect piano = rectOf(kKeys, name);
+        return piano.w > 0.0 && pitch >= kFirstKey && pitch <= kLastKey ? keyIn(piano, pitch) : Rect{};
+    }
+
+    double MidiPortsView::keyInRange(const std::string &name, int pitch) const
+    {
+        for (const auto &r : mPorts)
+            if (r.m.name == name && pitch >= kFirstKey && pitch <= kLastKey) return r.keys[(size_t)(pitch - kFirstKey)].in.value();
+        return 0.0;
+    }
+
+    double MidiPortsView::keyNamed(const std::string &name, int pitch) const
+    {
+        for (const auto &r : mPorts)
+            if (r.m.name == name && pitch >= kFirstKey && pitch <= kLastKey) return r.keys[(size_t)(pitch - kFirstKey)].named.value();
+        return 0.0;
+    }
+
+    double MidiPortsView::keyHeld(const std::string &name, int pitch) const
+    {
+        for (const auto &r : mPorts)
+            if (r.m.name == name && pitch >= kFirstKey && pitch <= kLastKey) return r.keys[(size_t)(pitch - kFirstKey)].held.value();
+        return 0.0;
+    }
+
+    bool MidiPortsView::press(const Point &p)
+    {
+        for (const auto &h : mHits)
+            if (h.part == kKeys && h.r.contains(p))
+            {
+                const PortRow *r = row(h.owner);
+                if (!r) return false;
+                mGrabbed = h.owner;
+                mGrabbedPiano = h.r;
+                mGrabAt = p;
+                mMoved = false;
+                mAnchor = mEnd = keyAt(h.r, p);
+                // taken by an end of the range that is there: the other end stays
+                const int lo = std::max(r->m.low, kFirstKey), hi = std::min(r->m.high, kLastKey);
+                if (lo > hi) return true;
+                const double left = keyIn(h.r, lo).x, right = keyIn(h.r, hi).right();
+                if (r->m.low > kFirstKey && std::abs(p.x - left) <= 5.0) mAnchor = hi;
+                else if (r->m.high < kLastKey && std::abs(p.x - right) <= 5.0) mAnchor = lo;
+                return true;
+            }
+        return false;
+    }
+
+    bool MidiPortsView::drag(const Point &p)
+    {
+        if (mGrabbed.empty()) return false;
+        if (std::abs(p.x - mGrabAt.x) > 3.0) mMoved = true;
+        mEnd = keyAt(mGrabbedPiano, Point{p.x, mGrabAt.y}); // sideways only: a hand that drifts up or down changes nothing
+        return true;
+    }
+
+    bool MidiPortsView::release()
+    {
+        if (mGrabbed.empty()) return false;
+        const std::string name = mGrabbed;
+        mGrabbed.clear();
+        PortRow *r = row(name);
+        if (!mMoved || !r) return true;
+        // the piano's own ends are open: a longer keyboard's keys pass too
+        const int lo = std::min(mAnchor, mEnd), hi = std::max(mAnchor, mEnd);
+        r->m.low = lo <= kFirstKey ? 0 : lo;    // it stays where it was let go while the line is on its way
+        r->m.high = hi >= kLastKey ? 127 : hi;
+        set(name, "--low " + std::to_string(lo <= kFirstKey ? 0 : lo) + " --high " + std::to_string(hi >= kLastKey ? 127 : hi));
+        return true;
+    }
+
+    bool MidiPortsView::doubleClick(const Point &p)
+    {
+        for (const auto &h : mHits)
+            if (h.part == kKeys && h.r.contains(p)) { set(std::string(h.owner), "--low 0 --high 127"); return true; }
+        return false;
+    }
+
+    void MidiPortsView::paintKeys(IRenderTarget &t, const PortRow &r, const Rect &piano, double a) const
+    {
+        const Color wOff = surface::knobCap(), bOff = palette::background();
+        auto keyColour = [&](int p) {
+            const auto &k = r.keys[(size_t)(p - kFirstKey)];
+            const Color base = black(p) ? lerpColor(bOff, machine::keyBottom(), k.in.value()) : lerpColor(wOff, machine::ivoryBottom(), k.in.value());
+            // pressed: the accent where it passes, a quieter light where the range stops it
+            return lerpColor(base, lerpColor(palette::mutedForeground(), palette::primary(), k.in.value()), k.held.value());
+        };
+        for (int pass = 0; pass < 2; ++pass) // the white keys, then the black over them
+            for (int p = kFirstKey; p <= kLastKey; ++p)
+            {
+                if (black(p) != (pass == 1)) continue;
+                const Rect k = keyIn(piano, p);
+                drawRoundedRect(t, Rect{k.x + 0.5, k.y, std::max(1.0, k.w - 1.0), k.h}, radius::hairline(), Paint::filled(faded(keyColour(p), a)));
+                if (p % 12 == 0) // each C named at its foot
+                {
+                    const std::string s = key(p);
+                    t.setFill(faded(lerpColor(palette::mutedForeground(), machine::keyBottom(), r.keys[(size_t)(p - kFirstKey)].in.value()), a));
+                    t.drawText(s, k.x + (k.w - t.measureText(s, 7.0, font::sans())) * 0.5, k.bottom() - 3.5, 7.0, font::sans());
+                }
+            }
+        // the names of the keys pressed, pointed at, and at the ends being dragged — each over its key, none over another
+        double after = -1e9;
+        for (int p = kFirstKey; p <= kLastKey; ++p)
+        {
+            const auto &k = r.keys[(size_t)(p - kFirstKey)];
+            const double on = k.named.value();
+            if (on <= 0.01) continue;
+            const std::string s = key(p);
+            const double tw = t.measureText(s, 10.0, font::monoMedium());
+            const Rect kr = keyIn(piano, p);
+            const double x = std::clamp(kr.x + (kr.w - tw) * 0.5, piano.x, piano.right() - tw);
+            if (x < after + 3.0) continue;
+            after = x + tw;
+            t.setFill(faded(lerpColor(palette::foreground(), palette::primary(), k.held.value() * k.in.value()), a * on));
+            t.drawText(s, x, textfit::baseline(piano.y - kNamesH * 0.5 - 1.0, 10.0), 10.0, font::monoMedium());
+        }
     }
 
     void MidiPortsView::set(const std::string &name, const std::string &flags) const
@@ -393,6 +569,10 @@ namespace solaris_ui
             const double rx = up.right() + 64.0, room = w - rx, chW = std::min(104.0, room * 0.35);
             chip(kRange, n, Rect{rx, c2 - kChipH * 0.5, std::max(30.0, room - chW - 8.0), kChipH}, r.range, r.learning.value(), a * on, palette::primary(), live);
             chip(kChannel, n, Rect{w - chW, c2 - kChipH * 0.5, chW, kChipH}, r.channel, 0.0, a * on, palette::primary(), live);
+            // line three: the piano — the keys it takes, the ones pressed now
+            const Rect piano{0.0, y + kKeysTop, w, kKeysH};
+            if (live) mHits.push_back({kKeys, n, piano});
+            paintKeys(t, r, piano, a * on);
             t.setStroke(faded(palette::border(), a), 1.0);
             t.beginPath(); t.moveTo(0.0, y + h - 0.5); t.lineTo(w, y + h - 0.5); t.strokePath();
             t.restore();

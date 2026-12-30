@@ -36,6 +36,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <tuple>
 #include <memory>
 #include <set>
 #include <string>
@@ -500,6 +501,8 @@ namespace solaris
         std::map<std::string, MacroRunState> mMacros; // the session's
         struct Move { std::string address, was, now; };
         std::vector<Move> mMoves;          // R-CTRL-3: what was set while a macro is recorded
+        std::set<std::tuple<int, int, int>> mKeysDown; // R-MIDI-4: (source, channel, key) held now
+        std::vector<int> heldAt(const MidiRoute &r, const std::vector<std::string> &sources) const; // … as they arrive at a named port
         std::map<std::pair<int, int>, int> mCcLast; // (source, controller) → its last value
         bool mInMacro = false;
         // R-CTRL-2 (ServiceSurface.cpp): a control surface on its own port — its codec, what it was last sent, its bank

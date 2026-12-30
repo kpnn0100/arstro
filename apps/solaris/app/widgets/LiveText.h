@@ -62,7 +62,7 @@ namespace solaris_ui
         bool placed = false;
         void to(double want, double ms, double nowMs)
         {
-            if (!placed) { p.set(want); placed = true; }
+            if (!placed || (ms <= 0.0 && want != last)) { p.set(want); placed = true; } // under the hand: no tween
             else if (want != last) p.animateTo(want, ms, artboard::Easing::EaseOutCubic, nowMs);
             last = want;
             p.update(nowMs);

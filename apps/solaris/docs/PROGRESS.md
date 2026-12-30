@@ -17,6 +17,9 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-30 (a port's range on a piano).** `[x]` R-MIDI-4 amended: every port on Settings › MIDI has an 88-key piano — keys
+played light where they arrive, the left button dragged across sets the range. `[!]` the user's own keyboard not tried.
+
 **2026-12-30 (a live show: MIDI ports, fixed instruments, macros).** `[x]` R-MIDI-4/5/6, R-CTRL-3 — Settings › MIDI
 names devices and chains ports; "MIDI Input…" fixes an instrument; every line monitored On is heard beside them; View ›
 Show Macros captures a key, builds or records what it does. `[!]` virtual keyboards and fake sound devices only: the

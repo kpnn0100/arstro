@@ -1066,7 +1066,20 @@ namespace solaris_ui
             mHover.setHovered(hoverId(local));
             mMidiPorts.hover(onMidiPage(local), mSection == kMidi && !anyComboOpen() && pageRect().contains(local));
             return true;
+        // R-MIDI-4: a port's range, drawn on its piano with the left button
+        case Gesture::Type::Down:
+            if (g.button == PointerButton::Left && mSection == kMidi && !anyComboOpen() && pageRect().contains(local)) mMidiPorts.press(onMidiPage(local));
+            return true;
+        case Gesture::Type::DragStart:
+        case Gesture::Type::Drag:
+            mMidiPorts.drag(onMidiPage(local));
+            return true;
+        case Gesture::Type::Up:
+        case Gesture::Type::Drop:
+            if (mMidiPorts.dragging()) { mMidiPorts.drag(onMidiPage(local)); mMidiPorts.release(); }
+            return true;
         case Gesture::Type::Scroll:
+            if (mMidiPorts.dragging()) return true; // the piano stays under the hand
             mPages[(size_t)mSection]->scroll.scrollBy(g.delta.y);
             return true;
         case Gesture::Type::Click:
@@ -1094,6 +1107,7 @@ namespace solaris_ui
                     return true;
                 }
             }
+            if (twice && mSection == kMidi && pageRect().contains(local) && mMidiPorts.doubleClick(onMidiPage(local))) return true;
             if (twice) return true;
             stopListening(); // a click anywhere else lets it go
             if (mSection == kKeyboard && mKeyReset.contains(local))

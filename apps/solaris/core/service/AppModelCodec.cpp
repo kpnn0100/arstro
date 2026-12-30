@@ -423,6 +423,7 @@ namespace solaris
             {"settings.midiPorts[].high", "number", "the highest"},
             {"settings.midiPorts[].channel", "number", "1 … 16; 0 any"},
             {"settings.midiPorts[].on", "bool", "off: nothing passes"},
+            {"settings.midiPorts[].held", "number[]", "the keys held now, as they arrive at it (before its own range and transpose)", false},
             {"settings.midiPorts[].connected", "bool", "a device that feeds it is listened to now"},
             {"settings.mappings", "object[]", "R-CTRL-1: the MIDI controls and what they move (`map add|remove|learn`)"},
             {"settings.mappings[].cc", "string", "`<n>` (any channel) or `<ch>/<n>`"},
@@ -943,8 +944,13 @@ namespace solaris
         {
             Json from = Json::array();
             for (const auto &f : x.from) from.push(Json::string(f));
-            midiPorts.push(Json::object().set("name", x.name).set("from", from).set("transpose", x.transpose).set("shift", x.shift).set("low", x.low)
-                               .set("high", x.high).set("channel", x.channel).set("on", x.on).set("connected", x.connected));
+            Json held = Json::array();
+            for (int k : x.held) held.push(Json::number(k));
+            Json port = Json::object();
+            port.set("name", x.name).set("from", from).set("transpose", x.transpose).set("shift", x.shift).set("low", x.low)
+                               .set("high", x.high).set("channel", x.channel).set("on", x.on).set("connected", x.connected);
+            if (!stable) port.set("held", held); // where the hands are now, not what the song is
+            midiPorts.push(port);
         }
         Json mappings = Json::array();
         for (const auto &x : m.settings.mappings) mappings.push(Json::object().set("cc", x.cc).set("address", x.address).set("inert", x.inert));

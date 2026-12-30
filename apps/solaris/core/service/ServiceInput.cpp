@@ -102,7 +102,7 @@ namespace solaris
         if (!mMidiIn->open(ports, [q, ctl, count](const MidiEvent &e) {
                 // the host's thread: no lock — a full queue drops (nobody is draining it)
                 q->push(e);
-                if (e.kind() == 0xB0 || e.mmc() || e.noteOn()) ctl->push(e); // R-CTRL-1/3: what a mapping, a macro, a capture and the transport read
+                if (e.kind() == 0xB0 || e.mmc() || e.noteOn() || e.noteOff()) ctl->push(e); // R-CTRL-1/3: what a mapping, a macro, a capture and the transport read
                 count->fetch_add(1, std::memory_order_relaxed);
             }, err))
         {
@@ -112,6 +112,7 @@ namespace solaris
         mMidiOpenFor = midiFor();
         mMidiHeard = mMidiIn->listening();
         mCcLast.clear();
+        mKeysDown.clear();
         mRouter->panic(); // the devices' places may have moved: nothing held under an old one is left ringing
         publishMidi();
         return true;

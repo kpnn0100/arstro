@@ -8677,6 +8677,50 @@ static void test_midi_ports_in_settings()
     for (int k : {72, 48}) { sltest::rigKey(0x90, k, 100); sltest::rigKey(0x80, k, 0); r.pump(100.0); }
     r.settle();
     assert(ports()[1].low == 48 && ports()[1].high == 72 && r.svc->model().midiLearning.empty());
+    // its piano: a key pressed lights where it arrives (midi10 is fed by midi1), and fades when it is let go
+    const auto page = [&](const artboard::Rect &k) { // a key's rect in the window: the piano's own place, and the key's in it
+        const artboard::Rect at = sh.midiPortRect(V::kKeys, "midi10"), in = sh.midiPorts().rectOf(V::kKeys, "midi10");
+        return artboard::Rect{k.x - in.x + at.x, k.y - in.y + at.y, k.w, k.h};
+    };
+    assert(sh.midiPorts().keyInRange("midi10", 47) == 0.0 && sh.midiPorts().keyInRange("midi10", 48) == 1.0 && sh.midiPorts().keyInRange("midi10", 73) == 0.0);
+    sltest::rigKey(0x90, 60, 100);
+    sltest::rigKey(0x90, 40, 100); // outside its range: shown all the same
+    r.settle();
+    assert(ports()[1].held == (std::vector<int>{40, 60}) && sh.midiPorts().keyHeld("midi10", 60) == 1.0 && sh.midiPorts().keyHeld("midi1", 40) == 1.0);
+    r.write(r.dir + "/midi-piano-held.png");
+    sltest::rigKey(0x80, 60, 0);
+    sltest::rigKey(0x90, 40, 0); // a note-on at no velocity is a key let go
+    r.frame();
+    r.frame();
+    r.frame();
+    assert(ports()[1].held.empty() && sh.midiPorts().keyHeld("midi10", 60) > 0.0 && sh.midiPorts().keyHeld("midi10", 60) < 1.0);
+    r.settle();
+    // dragged across: the range is the pointer's while held, ONE line when it is let go
+    const auto foot = [&](int k) { const artboard::Rect q = page(sh.midiPorts().keyRect("midi10", k)); return artboard::Point{cx(q), q.y + q.h - 6.0}; };
+    const auto sets = [&] { size_t n = 0; for (const auto &l : r.sent) n += l.rfind("midi set midi10 --low", 0) == 0; return n; };
+    const size_t before = sets();
+    r.drag(foot(53).x, foot(53).y, foot(64).x, foot(64).y, 8, false);
+    assert(sets() == before && sh.midiPorts().keyInRange("midi10", 53) == 1.0 && sh.midiPorts().keyInRange("midi10", 64) == 1.0 && sh.midiPorts().keyInRange("midi10", 65) == 0.0 &&
+           sh.midiPorts().keyInRange("midi10", 48) == 0.0);
+    assert(sh.midiPorts().keyNamed("midi10", 64) == 1.0 && sh.midiPorts().keyNamed("midi10", 62) == 0.0); // the end under the hand is named, not the one before
+    r.write(r.dir + "/midi-piano-drag.png");
+    r.app->pointer(2, foot(64).x, foot(64).y, 0, r.now);
+    r.settle();
+    assert(sets() == before + 1 && sentLine(r, "midi set midi10 --low 53 --high 64") && ports()[1].low == 53 && ports()[1].high == 64);
+    // taken by its upper end: the lower stays; let go past the last key it is open there
+    const artboard::Rect top = page(sh.midiPorts().keyRect("midi10", 64));
+    r.drag(top.x + top.w - 1.0, top.y + top.h - 6.0, foot(108).x + 60.0, foot(108).y);
+    r.settle();
+    assert(ports()[1].low == 53 && ports()[1].high == 127);
+    // a click, and the right button, change nothing; a double-click takes every key
+    const size_t was = sets();
+    r.click(foot(60).x, foot(60).y);
+    r.pump(600.0);
+    assert(sets() == was);
+    r.click(foot(60).x, foot(60).y);
+    r.click(foot(60).x, foot(60).y);
+    r.settle();
+    assert(ports()[1].low == 0 && ports()[1].high == 127);
     // off, and gone — its row shrinking out
     r.click(sh.midiPortRect(V::kOn, "midi10"));
     r.settle();
@@ -8688,7 +8732,7 @@ static void test_midi_ports_in_settings()
     assert(ports().size() == 1 && sh.midiPorts().portAmount("midi10") > 0.0 && sh.midiPorts().portAmount("midi10") < 1.0);
     r.settle();
     assert(sh.midiPorts().portAmount("midi10") == 0.0);
-    pass("Settings \xE2\x80\xBA MIDI: the devices plugged in; one click names one midi1, + Port chains midi2 from it, renamed in place; transpose, range learnt from two keys (cancelled by a click), on, gone — each ONE line, each row and light eased (R-MIDI-4)");
+    pass("Settings \xE2\x80\xBA MIDI: the devices plugged in; one click names one midi1, + Port chains midi2 from it, renamed in place; transpose, range learnt from two keys (cancelled by a click), shown and dragged on a piano whose keys light as they are played, on, gone — each ONE line, each row and light eased (R-MIDI-4)");
 }
 
 static void test_an_instrument_is_fixed_to_a_port_from_its_menu()

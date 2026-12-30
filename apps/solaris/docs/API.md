@@ -784,6 +784,7 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `settings.midiPorts[].high` | number | the highest |
 | `settings.midiPorts[].channel` | number | 1 … 16; 0 any |
 | `settings.midiPorts[].on` | bool | off: nothing passes |
+| `settings.midiPorts[].held` | number[] | the keys held now, as they arrive at it (before its own range and transpose) *(not in `--stable`)* |
 | `settings.midiPorts[].connected` | bool | a device that feeds it is listened to now |
 | `settings.mappings` | object[] | R-CTRL-1: the MIDI controls and what they move (`map add\|remove\|learn`) |
 | `settings.mappings[].cc` | string | `<n>` (any channel) or `<ch>/<n>` |

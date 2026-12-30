@@ -183,6 +183,7 @@ namespace solaris
         if (mMidiIn && mMidiIn->listening() != mMidiHeard) // R-MIDI-4: a device came or went
         {
             mMidiHeard = mMidiIn->listening();
+            mKeysDown.clear(); // its keys are up, or their places have moved
             publishMidi();
             std::vector<MidiPort> ports;
             std::string e;

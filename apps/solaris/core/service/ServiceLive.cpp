@@ -685,6 +685,15 @@ namespace solaris
         return false;
     }
 
+    std::vector<int> SolarisService::heldAt(const MidiRoute &r, const std::vector<std::string> &sources) const
+    {
+        std::set<int> at;
+        for (const auto &[source, channel, k] : mKeysDown)
+            if (source < (int)sources.size() && (!r.channel || r.channel == channel))
+                if (const int p = midiArrivesAt(mSettings.midiPorts, r.name, sources[(size_t)source], k, channel); p >= 0) at.insert(p);
+        return {at.begin(), at.end()};
+    }
+
     void SolarisService::midiModel()
     {
         const auto sources = midiSources();
@@ -695,7 +704,7 @@ namespace solaris
         };
         mModel.settings.midiPorts.clear();
         for (const auto &r : mSettings.midiPorts)
-            mModel.settings.midiPorts.push_back(MidiRouteModel{r.name, r.from, r.transpose, r.shift, r.low, r.high, r.channel, r.on, connected(r.name)});
+            mModel.settings.midiPorts.push_back(MidiRouteModel{r.name, r.from, r.transpose, r.shift, r.low, r.high, r.channel, r.on, connected(r.name), heldAt(r, sources)});
         mModel.midiLearning = mMidiLearning;
         mModel.macroLearning = mMacroLearning;
         mModel.macroRecording = mMacroRecording;

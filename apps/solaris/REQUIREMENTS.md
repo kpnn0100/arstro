@@ -1241,7 +1241,12 @@ a process is the host's (law 12).
   <name>` takes the range from the next two keys pressed. `midi transpose <name> <+n|-n|n>` shifts a port LIVE — on top
   of its setting, the session's, never saved. A key let go always ends the very note it began, whatever changed
   between. `midi panic` ends every note. A device plugged in again is heard again (Linux; its held notes end when it
-  goes). (✅ DR-MIDI-4, 2026-12-30.)
+  goes). (✅ DR-MIDI-4, 2026-12-30.) (**AMENDED, the user, 2026-12-30:** *"key range select need to be visualize, show a
+  piano, user can hit key to know the range, and select using left click drag and drop"* — every port on the page has a
+  PIANO of 88 keys: the keys it takes bright, the others dark; a key pressed on what feeds it lights, with its name, where
+  it arrives; the left button dragged across it selects the range (one `midi set --low --high` on release), begun at an
+  end of the range it moves that end; dragged to the piano's first or last key it is open at that end; a double-click
+  takes all keys. `settings.midiPorts[].held` says the same to a script.)
 - **R-MIDI-5 An instrument fixed to a named port** (same request: *"in project i can right click to fixed a midi device
   like midi 10 so when i hit a key in a range, it will go to the instrument, no matter what i am selecting"*). `set
   <ch>.midi=<name>|none`, the song's — a NAME, never a device; one this machine has not defined is kept and said.

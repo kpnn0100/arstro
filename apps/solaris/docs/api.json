@@ -4708,6 +4708,12 @@
       "stable": true
     },
     {
+      "path": "settings.midiPorts[].held",
+      "type": "number[]",
+      "summary": "the keys held now, as they arrive at it (before its own range and transpose)",
+      "stable": false
+    },
+    {
       "path": "settings.midiPorts[].connected",
       "type": "bool",
       "summary": "a device that feeds it is listened to now",

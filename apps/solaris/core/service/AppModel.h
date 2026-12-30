@@ -303,6 +303,7 @@ namespace solaris
         int transpose = 0, shift = 0, low = 0, high = 127, channel = 0;
         bool on = true;
         bool connected = false;  // a device that feeds it, however deep, is listened to now
+        std::vector<int> held;   // the keys held now, as they arrive at it — before its own range and transpose
     };
 
     /** R-CTRL-3: a macro. */

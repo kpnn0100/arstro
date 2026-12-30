@@ -87,8 +87,11 @@ namespace solaris
         bool learned = false;
         MidiEvent e;
         const auto sources = midiSources();
+        const auto down = mKeysDown;
         while (mCtlQ->pop(e))
         {
+            if (e.noteOn()) mKeysDown.insert({(int)e.source, (e.status & 0x0F) + 1, e.d1 & 0x7F}); // R-MIDI-4: what each port's piano lights
+            if (e.noteOff()) { mKeysDown.erase({(int)e.source, (e.status & 0x0F) + 1, e.d1 & 0x7F}); continue; }
             if (!e.mmc())
             {
                 const bool waiting = !mMapLearning.empty() && e.kind() == 0xB0;
@@ -134,6 +137,11 @@ namespace solaris
                     if (m.first == any) address = m.second;
             std::string text;
             if (!address.empty() && controlValue(address, e.d2 / 127.0, text)) moved[address] = text;
+        }
+        if (down != mKeysDown && mModel.settings.midiPorts.size() == mSettings.midiPorts.size())
+        {
+            for (size_t i = 0; i < mSettings.midiPorts.size(); ++i) mModel.settings.midiPorts[i].held = heldAt(mSettings.midiPorts[i], sources);
+            if (!mSettings.midiPorts.empty()) ++mModel.revision; // no more than this changed: no refresh
         }
         if (!moved.empty())
         {

@@ -5285,7 +5285,12 @@ thread `MidiRouter::handle` applies each step's channel, range, transpose and li
 note-on went: a note-off ends exactly that. Each event says which device sent it (`MidiEvent::source`). Linux
 (`host/MidiInAlsa.cpp`): devices joined and left through ALSA's announce port, a gone one's notes ended. Windows
 (`host/MidiWinmm.cpp`): tagged, not watched for new devices. The app listens while any port is named
-(`controlMidi`). The page: `app/widgets/MidiPortsView.*` over the MIDI page's rows, its height eased. Tests:
+(`controlMidi`). The page: `app/widgets/MidiPortsView.*` over the MIDI page's rows, its height eased.
+Each port has a piano, A0 … C8 (`MidiPortsView::paintKeys`): the keys taken bright, a pressed one lit and named — read
+from `settings.midiPorts[].held`, which the pump keeps from the control queue (`mKeysDown`, `heldAt`: as the key
+arrives, before the port's own range), bumping the model's revision only when a key goes down or up; not in the stable
+dump. `press` / `drag` / `release`: one `midi set --low --high` when let go; the first and last key mean open (0, 127);
+within 5 px of an end that end moves; `doubleClick` all keys. Tests:
 `test_the_midi_router`, `test_named_midi_ports`; UI `test_midi_ports_in_settings`. Measured with two virtual ALSA
 keyboards (unplug, replug); the user's own keyboard not tried.
 

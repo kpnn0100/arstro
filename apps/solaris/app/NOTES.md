@@ -122,6 +122,7 @@ helpers it borrows.
 | Settings › MIDI › a mapping's × | `map remove <cc>` (R-CTRL-1) |
 | Settings › MIDI › a device's "Name it midi1" · "+ Port" › what feeds it | `midi add midi<N> --from "<device>"` · `midi add midi<N> [--from <device\|port>]` (R-MIDI-4; `MidiPortsView`) |
 | Settings › MIDI › a port: its name · what feeds it · − + · keys · channel · On · × | `midi set <name> --name` · `--from <list\|none>` · `--transpose` · `midi learn <name>` / `--cancel`, `midi set --low --high` · `--channel` · `--on` · `midi remove` (R-MIDI-4) |
+| Settings › MIDI › a port's piano: dragged across · an end dragged · double-clicked · a key played on the keyboard | `midi set <name> --low <k> --high <k>` on release · the same · `--low 0 --high 127` · nothing sent, the key lights with its name (R-MIDI-4) |
 | Settings › MIDI, while looked at | `midi devices` every two seconds: a keyboard plugged in shows (R-MIDI-4) |
 | An instrument's track header or strip, right-click › MIDI Input… | `set <ch>.midi=<port>\|none` (R-MIDI-5; `MidiMenu.h`); its header then names the port before the instrument |
 | Song bar › View › Show Macros / Hide Macros | the view's — the Macros window (R-CTRL-3, `MacroPanel`) |
