@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solaris: Live performance mode (proposal)</title>
+<style>
+@font-face{font-family:"Roboto";font-weight:400;src:url(fonts/Roboto/Roboto-Regular.ttf)}
+@font-face{font-family:"Roboto";font-weight:500;src:url(fonts/Roboto/Roboto-Medium.ttf)}
+@font-face{font-family:"Roboto";font-weight:600;src:url(fonts/Roboto/Roboto-SemiBold.ttf)}
+@font-face{font-family:"JetBrains Mono";font-weight:500;src:url(fonts/JetBrainsMono/JetBrainsMono-Medium.ttf)}
+:root{--bg:#141414;--card:#1C1C1C;--sunk:#0D0D0E;--fg:#DBDBDB;--fg2:#AAAAAA;--mut:#7C7C7C;--sec:#252525;--line:rgba(255,255,255,.075);--now:#DD5A0C;--nowt:#FF8A45;--rec:#E5534B;--ok:#58B878;--mono:"JetBrains Mono",monospace}
+*{box-sizing:border-box}html,body{margin:0;background:#0A0A0A;color:var(--fg);font:14px/1.5 Roboto,sans-serif}
+main{max-width:1312px;margin:0 auto;padding:26px 16px 70px}
+h1{font-size:20px;font-weight:600;margin:0 0 6px}h2{font-size:16px;font-weight:600;margin:28px 0 8px}
+p{margin:0 0 8px;color:var(--fg2);max-width:96ch}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.num{font-family:var(--mono);font-weight:500;font-variant-numeric:tabular-nums}
+.tools{display:flex;gap:8px;align-items:center;margin:16px 0 12px;flex-wrap:wrap}
+.tools button{padding:6px 14px;background:var(--sec);border-radius:2px;transition:background .2s,color .2s}
+.tools button.on{background:var(--now);color:#fff}.tools span{color:var(--mut);margin-left:8px}
+#stage{overflow:auto;padding-bottom:6px}
+/* ── the window ─────────────────────────────────────────────── */
+.win{--w:1024px;--h:600px;--bar:40px;--map:46px;--mac:112px;--side:300px;--pin:3;
+  width:var(--w);height:var(--h);background:var(--bg);border:1px solid var(--line);border-radius:3px;overflow:hidden;user-select:none;position:relative;display:flex;flex-direction:column;transition:width .35s cubic-bezier(.4,0,.2,1),height .35s cubic-bezier(.4,0,.2,1)}
+.win.s800{--w:800px;--h:480px;--map:40px;--mac:96px;--pin:2}
+.win.s1280{--w:1280px;--h:720px;--side:340px;--mac:124px;--pin:4}
+.win:fullscreen{width:100vw;height:100vh;border:0}
+.bar{height:var(--bar);flex:none;display:flex;align-items:center;gap:14px;padding:0 6px 0 14px;background:var(--card);border-bottom:1px solid var(--line);white-space:nowrap}
+.bar .wm{font-weight:600;font-size:15px}.bar .wm i{color:var(--now);font-style:normal}
+.bar .sp{flex:1}.bar .m{color:var(--mut);font-size:13px}.bar .m b{font-family:var(--mono);font-weight:500;color:var(--fg);font-size:14px}
+.chip{height:28px;padding:0 10px;border-radius:2px;background:var(--sec);font-size:13px;transition:background .2s,color .2s}
+.chip:hover{background:#303030}.chip.on{background:#3A3A3A;color:#fff}
+.chip.mode{font-weight:500;color:#fff}.chip.mode::after{content:"";display:inline-block;margin-left:8px;border:4px solid transparent;border-top-color:var(--fg2);transform:translateY(3px)}
+.chip.panic{color:var(--rec);background:none;box-shadow:inset 0 0 0 1px rgba(229,83,75,.45)}.chip.panic:hover{background:rgba(229,83,75,.15)}
+.s800 .hide8{display:none}
+.rec{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rec);margin-right:6px}
+.menu{position:absolute;left:92px;top:38px;width:270px;background:#232323;border:1px solid var(--line);border-radius:3px;padding:4px;z-index:9;opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .15s,transform .15s}
+.menu.on{opacity:1;transform:none;pointer-events:auto}
+.menu div{padding:9px 10px;border-radius:2px;display:flex;justify-content:space-between;gap:12px}.menu div small{color:var(--mut)}.menu div.cur{background:#303030;color:#fff}
+/* the song map */
+.map{height:var(--map);flex:none;display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+.map .secs{flex:1;position:relative;display:flex;margin:7px 0 7px 14px;gap:2px;min-width:0}
+.sec{position:relative;background:var(--sec);border-radius:2px;font-size:12px;color:var(--mut);padding:0 7px;display:flex;align-items:center;overflow:hidden;transition:background .3s,color .3s;min-width:0}
+.sec.on{background:#3A2A20;color:#fff}.sec.done{opacity:.55}
+.head{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;border-radius:1px;pointer-events:none}
+.next{width:214px;flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 14px;color:var(--fg2);font-size:13px;white-space:nowrap}
+.next b{color:#fff;font-weight:500}.next .num{font-size:22px;color:var(--nowt);min-width:28px;text-align:right}
+.s800 .next{width:176px}
+/* the body: lines + side */
+.body{flex:1;display:flex;min-height:0;position:relative}
+.lines{flex:1;display:flex;flex-direction:column;min-width:0}
+.ln{flex:1 1 0;min-height:0;display:grid;grid-template-columns:4px 150px 10px 1fr 60px;align-items:center;border-bottom:1px solid var(--line);transition:flex-grow .3s cubic-bezier(.4,0,.2,1),opacity .3s,background .3s;overflow:hidden}
+.s800 .ln{grid-template-columns:4px 122px 10px 1fr 54px}
+.ln .st{align-self:stretch;background:var(--c)}
+.ln .who{padding:0 12px;text-align:left;align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.ln .who b{font-size:16px;font-weight:600;color:#fff;display:block;line-height:1.25}.ln .who small{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ln .lev{align-self:stretch;margin:9px 0;width:6px;background:var(--sunk);border-radius:1px;position:relative;overflow:hidden}.ln .lev i{position:absolute;left:0;right:0;bottom:0;background:var(--c);height:0}
+.ps{display:grid;grid-template-columns:repeat(var(--pin),1fr);gap:6px 18px;padding:0 16px;min-width:0;align-content:center}
+.p{min-width:0;display:none}.p.pin{display:block}.ln.open .p{display:block}
+.p .r{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:12px;color:var(--mut);white-space:nowrap}
+.p .r span{overflow:hidden;text-overflow:ellipsis}.p .r b{font-family:var(--mono);font-weight:500;font-size:13px;color:var(--fg2);transition:color .6s}
+.p .tk{height:4px;background:var(--sunk);border-radius:1px;margin-top:5px;position:relative;overflow:hidden}
+.p .tk i{position:absolute;inset:0 auto 0 0;background:var(--c);opacity:.55;transition:opacity .6s,background .6s}
+.p.hot .r b{color:#fff;transition:color .08s}.p.hot .r span{color:var(--fg)}.p.hot .tk i{opacity:1;background:var(--nowt);transition:opacity .08s,background .08s}
+.ln:not(.open) .p.pin~.p.pin~.p.pin~.p.pin~.p.pin{display:none}
+.s1024 .ln:not(.open) .p.pin~.p.pin~.p.pin~.p.pin,.s800 .ln:not(.open) .p.pin~.p.pin~.p.pin{display:none}
+.ln.open{flex-grow:3.2;background:var(--card)}.ln.open .ps{grid-template-columns:repeat(3,1fr);gap:12px 22px}
+.ln.off .who b,.ln.off .ps{opacity:.38}
+.ln .mu{margin-right:10px;height:44px;max-height:calc(100% - 8px);border-radius:2px;background:var(--sec);font-size:13px;color:var(--fg2);transition:background .2s,color .2s}
+.ln .mu:hover{background:#303030}.ln.off .mu{background:#3A3A3A;color:#fff}
+/* side: agent + monitor */
+.side{width:var(--side);flex:none;border-left:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;min-height:0;transition:transform .3s cubic-bezier(.4,0,.2,1),opacity .3s}
+.s800 .side{position:absolute;right:0;top:0;bottom:0;width:300px;transform:translateX(100%);opacity:0;z-index:5;box-shadow:-12px 0 24px rgba(0,0,0,.45)}
+.s800 .side.open{transform:none;opacity:1}
+.pane{flex:1;min-height:0;display:none;flex-direction:column}.pane.on{display:flex}
+.chat{flex:1;overflow:auto;padding:12px 12px 4px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+.msg{font-size:13px;line-height:1.45;max-width:100%;animation:in .25s both}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.msg.me{align-self:flex-end;background:#2C2C2C;border-radius:3px;padding:6px 10px;color:#fff}
+.msg.ai{color:var(--fg)}.msg.ai code{display:block;font:500 12px var(--mono);color:var(--fg2);background:var(--sunk);border-radius:2px;padding:5px 8px;margin-top:5px;white-space:pre-wrap;word-break:break-word}
+.msg.ai button{margin-top:5px;font-size:12px;color:var(--fg2);text-decoration:underline;text-underline-offset:3px}.msg.ai button:disabled{opacity:.4;cursor:default;text-decoration:none}
+.sug{display:flex;gap:6px;padding:6px 12px;overflow:auto;scrollbar-width:none;flex:none}
+.sug button{flex:none;font-size:12px;padding:5px 9px;border-radius:2px;background:var(--sec);color:var(--fg2);white-space:nowrap}.sug button:hover{background:#303030;color:#fff}
+.ask{display:flex;gap:6px;padding:6px 12px 12px;flex:none}
+.ask input{flex:1;min-width:0;height:40px;background:var(--sunk);border:1px solid var(--line);border-radius:2px;color:#fff;font:inherit;padding:0 10px}
+.ask button{width:56px;background:var(--now);color:#fff;border-radius:2px;font-weight:500}
+.mon{padding:12px;overflow:auto;gap:10px;scrollbar-width:thin}
+.mon .t{font-size:11px;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;margin-bottom:6px}
+.mets{display:flex;gap:6px;height:74px}.s800 .mets{height:56px}
+.met{flex:1;display:flex;flex-direction:column;gap:4px;align-items:center;min-width:0}
+.met .tk{flex:1;width:100%;background:var(--sunk);border-radius:1px;position:relative;overflow:hidden}.met .tk i{position:absolute;left:0;right:0;bottom:0;background:var(--c);height:0}
+.met small{font-size:10px;color:var(--mut);white-space:nowrap}
+.kv{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:13px;color:var(--fg2)}.kv b{font-family:var(--mono);font-weight:500;color:var(--fg);text-align:right}
+.kv .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#333;margin-left:6px;transition:background .25s}.kv .dot.on{background:var(--ok);transition:none}
+/* macros */
+.mac{height:var(--mac);flex:none;border-top:1px solid var(--line);background:var(--card);display:flex;gap:6px;padding:8px 10px;position:relative;z-index:6}
+.pads{flex:1.35;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;min-width:0}
+.pad{position:relative;border-radius:3px;background:var(--sec);text-align:left;padding:8px 10px;transition:background .18s,color .18s;overflow:hidden;min-width:0}
+.pad:hover{background:#303030}.pad b{display:block;font-size:15px;font-weight:600;white-space:nowrap}.pad small{font-size:11px;color:var(--mut);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pad kbd{position:absolute;right:8px;bottom:6px;font:500 11px var(--mono);color:var(--mut)}
+.pad.on{background:var(--now);color:#fff}.pad.on small,.pad.on kbd{color:rgba(255,255,255,.8)}
+.pad.fire{animation:fire .5s}@keyframes fire{from{box-shadow:inset 0 0 0 2px #fff}to{box-shadow:inset 0 0 0 2px transparent}}
+.knobs{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;min-width:0}
+.kn{background:var(--sunk);border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 4px;cursor:ns-resize;touch-action:none;min-width:0;text-align:center}
+.kn svg{flex:none;width:50px;height:46px}.s800 .kn svg{width:44px;height:40px}
+.kn svg text{font:500 11px var(--mono);fill:var(--fg)}
+.kn b{display:block;font-size:13px;font-weight:500;white-space:nowrap;line-height:1.3}.kn small{display:block;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.3}
+.s800 .kn small{display:none}
+.toast{position:absolute;left:50%;top:54px;transform:translate(-50%,-8px);background:#EDEDED;color:#111;padding:7px 14px;border-radius:3px;font-weight:500;font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:10}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+/* notes under the window */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 28px;max-width:1280px}
+.cols div{border-top:1px solid var(--line);padding-top:10px}.cols b{color:#fff;font-weight:500}
+ul{margin:0;padding-left:18px;color:var(--fg2);max-width:96ch}li{margin:3px 0}li b,p b{color:var(--fg);font-weight:500}
+table{border-collapse:collapse;max-width:960px;font-size:13px}td,th{text-align:left;padding:6px 14px 6px 0;border-bottom:1px solid var(--line);color:var(--fg2);vertical-align:top}th{color:var(--mut);font-weight:500}td:first-child{color:var(--fg);white-space:nowrap}
+</style></head><body><main>
+<h1>Solaris · Live performance mode</h1>
+<p>A proposal, working in this page (no sound; the song runs faster than real time so you can watch it). One small screen that shows only what you need while you play piano and sing: your lines, the few numbers that matter on each, your macros, and an agent to change anything else by asking.</p>
+<div class="tools">
+  <button data-size="s1024" class="on">7 inch · 1024 × 600</button><button data-size="s800">5 inch · 800 × 480</button><button data-size="s1280">Laptop · 1280 × 720</button>
+  <button id="full">Full screen</button><span>Keys 1–6 fire the macros. Drag a knob up and down. Tap a line's name to open it.</span>
+</div>
+<div id="stage"><div class="win s1024" id="win">
+  <div class="bar">
+    <span class="wm">solaris<i>.</i></span>
+    <button class="chip mode" id="mode">Live performance</button>
+    <span class="m hide8">Night Drive</span>
+    <span class="m"><b id="pos">1.1</b></span><span class="m"><b>128</b> bpm</span>
+    <button class="chip on" id="follow" title="Each section of the song fires its macro when it starts">Follow song</button>
+    <span class="sp"></span>
+    <span class="m hide8"><span class="rec"></span><b id="rect">00:00</b></span>
+    <span class="m">CPU <b id="cpu">21%</b></span>
+    <button class="chip panic" id="panic">Panic</button>
+    <button class="chip on" data-tab="agent">Agent</button><button class="chip" data-tab="mon">Monitor</button>
+  </div>
+  <div class="menu" id="menu">
+    <div class="cur"><span>Live performance</span><small>this proposal</small></div>
+    <div><span>Live looping</span><small>later</small></div>
+    <div><span>Edit</span><small>the full window</small></div>
+  </div>
+  <div class="map"><div class="secs" id="secs"><i class="head" id="head"></i></div>
+    <div class="next"><span>next <b id="nx">Verse</b> in</span><span class="num" id="nb">4</span><span>bars</span></div></div>
+  <div class="body">
+    <div class="lines" id="lines"></div>
+    <div class="side" id="side">
+      <div class="pane on" id="agent">
+        <div class="chat" id="chat"></div>
+        <div class="sug" id="sug"></div>
+        <form class="ask" id="ask"><input id="q" placeholder="Ask the agent…" autocomplete="off"><button>Send</button></form>
+      </div>
+      <div class="pane mon" id="mon">
+        <div><div class="t">Levels</div><div class="mets" id="mets"></div></div>
+        <div><div class="t">MIDI in</div><div class="kv" id="midi"></div></div>
+        <div><div class="t">Sound</div><div class="kv">
+          <span>Out · Main</span><b>Scarlett 1–2</b><span>In · Mic 1</span><b id="micdb">−18 dB</b>
+          <span>Loudness</span><b id="lufs">−14.2 LUFS</b><span>Delay</span><b>256 · 5.8 ms</b>
+          <span>Dropouts</span><b>0</b><span>Recording the show</span><b id="rect2">00:00</b></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="mac"><div class="pads" id="pads"></div><div class="knobs" id="knobs"></div></div>
+  <div class="toast" id="toast"></div>
+</div></div>
+
+<h2>What is on the screen</h2>
+<div class="cols">
+  <div><b>Lines.</b> One row for each thing that sounds: what you play (Piano, Lead), what you sing through (Voice) and what the song plays (Drums, Bass). Each row shows its level, where its notes come from, and two to four numbers you pinned. Nothing else.</div>
+  <div><b>Numbers that light.</b> A number is dim until something moves it: a macro, a knob, the song, or the agent. Then it lights for two seconds. You see what changed without reading the whole screen.</div>
+  <div><b>Open a line.</b> Tap its name and the row grows to show all its pinned numbers. The other rows shrink but stay. Tap again to close.</div>
+  <div><b>Song map.</b> The sections of the track with the play head, and a count of bars to the next one. With Follow song on, each section fires its macro by itself; your keys still work on top.</div>
+  <div><b>Macros.</b> Six pads and four knobs along the bottom, the ones you already made (View › Show Macros, Show Macro Knobs). A pad shows the key that fires it; a knob shows what it moves.</div>
+  <div><b>Agent.</b> The way to edit when there is no room for the full window. Ask in plain words; it answers with the lines it ran and an Undo. On the 5 inch size it slides over the lines and away again.</div>
+  <div><b>Monitor.</b> Every level at once, each MIDI port blinking when it sends, the microphone, loudness, delay, dropouts and the recording of the show.</div>
+  <div><b>Panic.</b> All notes off, at once. Always in the same corner.</div>
+</div>
+
+<h2>What exists today, and what this would add</h2>
+<table>
+<tr><th>Part</th><th>Today</th><th>To build</th></tr>
+<tr><td>Named MIDI ports, key ranges</td><td>Built (Settings › MIDI)</td><td>Shown on each line</td></tr>
+<tr><td>Several lines live at once</td><td>Built</td><td>—</td></tr>
+<tr><td>Macros and macro knobs</td><td>Built</td><td>The pads and knobs row; a pad lit while its scene is the current one</td></tr>
+<tr><td>Agent</td><td>Built as a panel of the full window</td><td>Its tab in this screen; rules for what it may do while sound plays</td></tr>
+<tr><td>Pinned numbers</td><td>Not built</td><td>Pin any number of an instrument to its line (right-click in Edit, or ask the agent)</td></tr>
+<tr><td>Song map</td><td>Markers exist on the ruler</td><td>The strip, the bar count, a marker that fires a macro</td></tr>
+<tr><td>Monitor</td><td>Meters, CPU exist</td><td>The one page; dropouts counted; the show recorded</td></tr>
+<tr><td>Modes</td><td>Not built</td><td>The mode chip: Live performance now, Live looping later, Edit to go back</td></tr>
+</table>
+
+<h2>Rules I would hold to</h2>
+<ul>
+<li><b>Nothing here stops the sound.</b> A change that needs the sound rebuilt (a new instrument, a new effect) is not offered while playing; the agent says so and does it when you stop.</li>
+<li><b>Every target is at least 44 pixels</b> and every word at least 11, so it works under a finger on a 5 inch panel.</li>
+<li><b>The song is not changed by a show</b> unless you say so: what macros, knobs and the agent move during a performance can be thrown away at the end, or kept.</li>
+</ul>
+
+<h2>What I need from you</h2>
+<ul>
+<li><b>Which screen</b> will you perform on: 5 inch, 7 inch, or the laptop?</li>
+<li><b>Touch or not?</b> Will you tap the screen, or only use the keyboard's keys and knobs?</li>
+<li><b>The agent while sound plays:</b> may it change a number at once, or must it show the change first and wait for your tap?</li>
+<li><b>Follow song:</b> do you want sections to fire macros by themselves, or only your own keys?</li>
+<li>Is anything missing from the rows, or is anything here still too much?</li>
+</ul>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const win=$('#win');
+// ── the demo's song ────────────────────────────────────────────
+const P=(n,v,pin=true)=>({n,v,t:v,pin,hot:-1e9});
+const lines=[
+ {id:'piano',n:'Piano',sub:'Grand · MIDI 1 · all keys',c:'#E2B45C',on:true,ps:[P('Reverb',.22),P('Brightness',.5),P('Level',.8),P('Lid',.6,false),P('Width',.7,false),P('Pedal noise',.2,false)]},
+ {id:'voice',n:'Voice',sub:'Aether · Mic 1',c:'#7FB7E6',on:true,ps:[P('Harmony',.1),P('Chorus',.15),P('Reverb',.3),P('Delay',.1),P('Tune',.6,false),P('Level',.78,false)]},
+ {id:'lead',n:'Lead',sub:'Pulsar · MIDI 2 · C4–C6',c:'#C58BE0',on:false,ps:[P('Cutoff',.4),P('Glide',.2),P('Level',.7),P('Unison',.5,false),P('Delay',.3,false),P('Drive',.2,false)]},
+ {id:'drums',n:'Drums',sub:'Drum Factory · the song',c:'#E5734B',on:false,ps:[P('Filter',1),P('Level',.8),P('Crush',0),P('Kick',.8,false),P('Snare',.7,false),P('Hats',.6,false)]},
+ {id:'bass',n:'Bass',sub:'Pulsar · the song',c:'#63C2A1',on:true,ps:[P('Cutoff',.35),P('Drive',.3),P('Level',.75),P('Sub',.6,false),P('Glide',.1,false),P('Width',.2,false)]},
+];
+const L=id=>lines.find(l=>l.id===id), PR=(id,n)=>L(id).ps.find(p=>p.n===n);
+const scenes={
+ Verse:{set:[['voice','Harmony',.1],['voice','Chorus',.15],['voice','Reverb',.3],['bass','Cutoff',.35],['bass','Drive',.3],['drums','Filter',1]],on:{drums:false,lead:false,bass:true}},
+ Chorus:{set:[['voice','Harmony',.7],['voice','Chorus',.6],['voice','Reverb',.45],['bass','Cutoff',.55]],on:{drums:true,lead:false,bass:true}},
+ Build:{set:[['voice','Reverb',.7],['bass','Cutoff',.8],['drums','Filter',.3],['lead','Cutoff',.4]],on:{drums:true,lead:true,bass:true}},
+ Drop:{set:[['voice','Harmony',.3],['voice','Reverb',.25],['bass','Cutoff',1],['bass','Drive',.7],['drums','Filter',1],['lead','Cutoff',.9]],on:{drums:true,lead:true,bass:true}},
+};
+const pads=[
+ {n:'Verse',k:'C1',d:'dry voice',scene:'Verse'},{n:'Chorus',k:'D1',d:'harmony, drums',scene:'Chorus'},
+ {n:'Build',k:'E1',d:'filter closes',scene:'Build'},{n:'Drop',k:'F1',d:'all open',scene:'Drop'},
+ {n:'Drums',k:'G1',d:'on / off',tog:'drums'},{n:'Key +1',k:'A1',d:'MIDI 1 up one',tr:1},
+];
+const knobs=[
+ {n:'Harmony',cc:21,v:.1,to:[['voice','Harmony',0,1]]},
+ {n:'Space',cc:22,v:.3,to:[['voice','Reverb',.1,.8],['piano','Reverb',.05,.6]]},
+ {n:'Filter',cc:23,v:.35,to:[['bass','Cutoff',0,1],['lead','Cutoff',.1,1]]},
+ {n:'Piano tone',cc:24,v:.5,to:[['piano','Brightness',0,1]]},
+];
+const song=[['Intro',4,'Verse'],['Verse',8,'Verse'],['Chorus',8,'Chorus'],['Build',4,'Build'],['Drop',8,'Drop'],['Verse',8,'Verse'],['Chorus',8,'Chorus'],['Build',4,'Build'],['Drop',8,'Drop'],['Outro',4,'Verse']];
+const total=song.reduce((a,s)=>a+s[1],0), BAR=1400; // ms a bar in this demo
+let scene='Verse',transpose=0,follow=true,t0=performance.now(),secNow=-1,undo=[];
+const pct=v=>Math.round(v*100)+'%';
+
+// ── build ──────────────────────────────────────────────────────
+$('#lines').innerHTML=lines.map(l=>`<div class="ln${l.on?'':' off'}" id="ln-${l.id}" style="--c:${l.c}"><i class="st"></i>
+ <button class="who" data-open="${l.id}"><b>${l.n}</b><small>${l.sub}</small></button><div class="lev"><i></i></div>
+ <div class="ps">${l.ps.map((p,i)=>`<div class="p${p.pin?' pin':''}" data-p="${l.id}:${i}"><div class="r"><span>${p.n}</span><b>${pct(p.v)}</b></div><div class="tk"><i></i></div></div>`).join('')}</div>
+ <button class="mu" data-mute="${l.id}">${l.on?'Mute':'Muted'}</button></div>`).join('');
+$('#secs').insertAdjacentHTML('afterbegin',song.map((s,i)=>`<div class="sec" data-sec="${i}" style="flex:${s[1]}">${s[0]}</div>`).join(''));
+$('#pads').innerHTML=pads.map((p,i)=>`<button class="pad" data-pad="${i}"><b>${p.n}</b><small>${p.d}</small><kbd>${p.k} · ${i+1}</kbd></button>`).join('');
+const arc=v=>{const a0=-225,a=a0+270*v,r=17,pt=d=>[22+r*Math.cos(d*Math.PI/180),22+r*Math.sin(d*Math.PI/180)],[x0,y0]=pt(a0),[x1,y1]=pt(a);return `M${x0} ${y0}A${r} ${r} 0 ${270*v>180?1:0} 1 ${x1} ${y1}`};
+$('#knobs').innerHTML=knobs.map((k,i)=>`<div class="kn" data-kn="${i}"><svg viewBox="0 2 44 40"><path d="${arc(1)}" fill="none" stroke="#2B2B2B" stroke-width="4" stroke-linecap="round"/><path class="a" d="${arc(k.v)}" fill="none" stroke="#DD5A0C" stroke-width="4" stroke-linecap="round"/><text class="num" x="22" y="26" text-anchor="middle">${pct(k.v)}</text></svg>
+ <b>${k.n}</b><small>${k.to.map(t=>L(t[0]).n+' '+t[1].toLowerCase()).join(' · ')}</small></div>`).join('');
+$('#mets').innerHTML=[...lines,{id:'master',n:'Main',c:'#DBDBDB'}].map(l=>`<div class="met" style="--c:${l.c}"><div class="tk"><i id="m-${l.id}"></i></div><small>${l.n}</small></div>`).join('');
+const ports=[['MIDI 1 · microKEY','piano'],['MIDI 2 · pads','lead'],['Control · knobs','kn']];
+$('#midi').innerHTML=ports.map((p,i)=>`<span>${p[0]}</span><b><i class="dot" id="d-${i}"></i></b>`).join('');
+
+// ── changes ────────────────────────────────────────────────────
+function setP(id,n,v,quiet){const p=PR(id,n);if(!p)return;if(!quiet)undo.push([id,n,p.t]);p.t=Math.max(0,Math.min(1,v));p.hot=performance.now()}
+function setOn(id,on){const l=L(id);if(l.on===on)return;l.on=on;const e=$('#ln-'+id);e.classList.toggle('off',!on);e.querySelector('.mu').textContent=on?'Mute':'Muted';paintPads()}
+function fire(i){const p=pads[i],e=$$('.pad')[i];e.classList.remove('fire');void e.offsetWidth;e.classList.add('fire');
+ if(p.scene){scene=p.scene;const s=scenes[p.scene];s.set.forEach(a=>setP(...a));Object.entries(s.on).forEach(([k,v])=>setOn(k,v));knobs.forEach(syncKnob)}
+ if(p.tog)setOn(p.tog,!L(p.tog).on);
+ if(p.tr){transpose+=p.tr;if(transpose>3)transpose=0;L('piano').sub=`Grand · MIDI 1 · ${transpose?'+'+transpose:'all keys'}`;$('#ln-piano small').textContent=L('piano').sub;toast(transpose?`MIDI 1 transposed +${transpose}`:'MIDI 1 back to no transpose')}
+ paintPads()}
+function paintPads(){$$('.pad').forEach((e,i)=>{const p=pads[i];e.classList.toggle('on',p.scene?p.scene===scene:p.tog?L(p.tog).on:transpose>0)})}
+function syncKnob(k){const [id,n,a,b]=k.to[0];k.v=Math.max(0,Math.min(1,(PR(id,n).t-a)/(b-a)));paintKnob(k)}
+function paintKnob(k){const e=$$('.kn')[knobs.indexOf(k)];e.querySelector('.a').setAttribute('d',arc(Math.max(.001,k.v)));e.querySelector('.num').textContent=pct(k.v)}
+function turn(k,v){k.v=Math.max(0,Math.min(1,v));k.to.forEach(([id,n,a,b])=>setP(id,n,a+(b-a)*k.v,true));paintKnob(k);blink(2)}
+let toastT;function toast(s){const e=$('#toast');e.textContent=s;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1800)}
+const blinks=[0,0,0];function blink(i){blinks[i]=performance.now()}
+
+// ── input ──────────────────────────────────────────────────────
+document.addEventListener('click',e=>{const b=e.target.closest('button,[data-sec]');$('#menu').classList.toggle('on',!!b&&b.id==='mode'&&!$('#menu').classList.contains('on'));if(!b)return;
+ if(b.dataset.size){win.classList.remove('s1024','s800','s1280');win.classList.add(b.dataset.size);$$('[data-size]').forEach(x=>x.classList.toggle('on',x===b));$('#side').classList.remove('open')}
+ if(b.dataset.pad)fire(+b.dataset.pad);
+ if(b.dataset.mute)setOn(b.dataset.mute,!L(b.dataset.mute).on);
+ if(b.dataset.open){const e=$('#ln-'+b.dataset.open),was=e.classList.contains('open');$$('.ln').forEach(x=>x.classList.remove('open'));e.classList.toggle('open',!was)}
+ if(b.dataset.tab){const small=win.classList.contains('s800'),side=$('#side'),same=$('#'+b.dataset.tab).classList.contains('on');
+   if(small&&same&&side.classList.contains('open'))side.classList.remove('open');else side.classList.add('open');
+   $$('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.tab));$$('[data-tab]').forEach(x=>x.classList.toggle('on',x===b))}
+ if(b.id==='follow'){follow=!follow;b.classList.toggle('on',follow);toast(follow?'Sections fire their macros':'Only your keys fire macros')}
+ if(b.id==='panic')toast('All notes off');
+ if(b.id==='full')win.requestFullscreen?.();
+ if(b.dataset.sec){const i=+b.dataset.sec;let bars=0;for(let k=0;k<i;k++)bars+=song[k][1];t0=performance.now()-bars*BAR;secNow=-1}
+ if(b.dataset.say)ask(b.dataset.say);
+ if(b.dataset.undo){const [id,n,v]=JSON.parse(b.dataset.undo);setP(id,n,v,true);knobs.forEach(syncKnob);b.disabled=true;b.textContent='Undone'}
+});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const i='123456'.indexOf(e.key);if(i>=0){fire(i);blink(0)}});
+$$('.kn').forEach((e,i)=>{let y0,v0;e.addEventListener('pointerdown',ev=>{y0=ev.clientY;v0=knobs[i].v;e.setPointerCapture(ev.pointerId)});
+ e.addEventListener('pointermove',ev=>{if(y0!=null)turn(knobs[i],v0+(y0-ev.clientY)/140)});e.addEventListener('pointerup',()=>y0=null);e.addEventListener('pointercancel',()=>y0=null)});
+
+// ── the agent (a few sentences it understands in this page) ────
+const chat=$('#chat');
+function say(who,html){chat.insertAdjacentHTML('beforeend',`<div class="msg ${who}">${html}</div>`);chat.scrollTop=1e6}
+const find=(w,list)=>list.find(x=>w.includes(x.n.toLowerCase()));
+function ask(q){say('me',q.replace(/</g,'&lt;'));const w=q.toLowerCase();setTimeout(()=>{
+ const l=find(w,lines); let m;
+ if(/unmute|turn on|bring in/.test(w)&&l){setOn(l.id,true);return say('ai',`${l.n} is on.<code>set ${l.id}.mute=0</code>`)}
+ if(/mute|turn off|take out/.test(w)&&l){setOn(l.id,false);return say('ai',`${l.n} is muted.<code>set ${l.id}.mute=1</code>`)}
+ if((m=w.match(/transpose\s*([+-]?\d+)/))){transpose=+m[1];L('piano').sub=`Grand · MIDI 1 · ${transpose?(transpose>0?'+':'')+transpose:'all keys'}`;$('#ln-piano small').textContent=L('piano').sub;paintPads();return say('ai',`The keyboard plays ${transpose} semitones from where you press.<code>midi transpose "MIDI 1" ${transpose}</code>`)}
+ if(/pin|show/.test(w)&&l){const p=l.ps.find(p=>!p.pin&&w.includes(p.n.toLowerCase()))||l.ps.find(p=>!p.pin);if(p){p.pin=true;p.hot=performance.now();const i=l.ps.indexOf(p);$(`[data-p="${l.id}:${i}"]`).classList.add('pin');
+   $$('.ln').forEach(x=>x.classList.remove('open'));$('#ln-'+l.id).classList.add('open');return say('ai',`${p.n} is pinned to ${l.n}. I opened the line so you can see it.<code>pin ${l.id}.${p.n.toLowerCase().replace(/ /g,'_')}</code>`)}}
+ if(/more|less|raise|lower|up|down/.test(w)){const line=l||L('voice'),p=line.ps.find(p=>w.includes(p.n.toLowerCase()))||line.ps[0],d=/less|lower|down/.test(w)?-.15:.15,old=p.t;
+   setP(line.id,p.n,p.t+d);knobs.forEach(syncKnob);return say('ai',`${line.n} ${p.n.toLowerCase()}: ${pct(old)} → ${pct(p.t)}.<code>set ${line.id}.${p.n.toLowerCase().replace(/ /g,'_')}=${p.t.toFixed(2)}</code><button data-undo='${JSON.stringify([line.id,p.n,old])}'>Undo</button>`)}
+ if(/what changed|what moved/.test(w)){const hot=lines.flatMap(l=>l.ps.filter(p=>performance.now()-p.hot<8000).map(p=>`${l.n} ${p.n.toLowerCase()} ${pct(p.t)}`));return say('ai',hot.length?'In the last few seconds: '+hot.join(', ')+'.':'Nothing moved in the last few seconds.')}
+ if(/add|new instrument|new effect/.test(w))return say('ai','That needs the sound rebuilt, so I will not do it while the song plays. I will do it when you stop, or tell me to do it now.');
+ if((m=find(w,pads))&&/key|when|make/.test(w))return say('ai',`I can set ${m.n} to fire from another key. Press the key you want and I will capture it.<code>macro learn ${m.n}</code>`);
+ say('ai','In this page I understand a few things: “more reverb on voice”, “mute drums”, “pin delay on lead”, “transpose +2”, “what changed”. The real agent takes any sentence and runs Solaris’s own command lines.');
+},350)}
+$('#ask').addEventListener('submit',e=>{e.preventDefault();const q=$('#q').value.trim();if(q){ask(q);$('#q').value=''}});
+$('#sug').innerHTML=['more reverb on voice','mute drums','pin delay on lead','less brightness on piano','transpose +2','what changed'].map(s=>`<button data-say="${s}">${s}</button>`).join('');
+say('ai','I can change anything the screen has no room for. Ask in your own words, or tap one below.');
+
+// ── the frame ──────────────────────────────────────────────────
+const lev=Object.fromEntries([...lines.map(l=>l.id),'master'].map(k=>[k,0]));
+function frame(now){
+ const bars=((now-t0)/BAR)%total; let acc=0,si=0; for(;si<song.length;si++){if(bars<acc+song[si][1])break;acc+=song[si][1]}
+ if(si!==secNow){secNow=si;$$('.sec').forEach((e,i)=>{e.classList.toggle('on',i===si);e.classList.toggle('done',i<si)});
+   if(follow){const i=pads.findIndex(p=>p.scene===song[si][2]);if(i>=0)fire(i)}}
+ const nxt=song[(si+1)%song.length]; $('#nx').textContent=nxt[0]; $('#nb').textContent=Math.ceil(acc+song[si][1]-bars);
+ const secs=$('#secs'); $('#head').style.left=(bars/total*secs.clientWidth)+'px';
+ $('#pos').textContent=(Math.floor(bars)+1)+'.'+(Math.floor(bars%1*4)+1);
+ const s=Math.floor((now-t0)/1000); $('#rect').textContent=$('#rect2').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+ const beat=(bars*4)%1, pulse=Math.pow(1-beat,2);
+ let sum=0;
+ lines.forEach(l=>{const el=$('#ln-'+l.id);
+   l.ps.forEach((p,i)=>{p.v+=(p.t-p.v)*.14;const e=el.children[3].children[i];e.querySelector('i').style.width=(p.v*100)+'%';e.querySelector('b').textContent=pct(p.v);e.classList.toggle('hot',now-p.hot<2000)});
+   const play=l.id==='piano'||l.id==='voice'?(.35+.4*Math.abs(Math.sin(now/470+l.n.length))+.15*Math.random()):(.3+.6*pulse);
+   const want=l.on?play*PR(l.id,'Level').v:0; lev[l.id]+=(want-lev[l.id])*(want>lev[l.id]?.5:.08); sum+=lev[l.id]*lev[l.id];
+   el.querySelector('.lev i').style.height=(lev[l.id]*100)+'%'; $('#m-'+l.id).style.height=(lev[l.id]*100)+'%'});
+ lev.master=Math.min(1,Math.sqrt(sum)*.62); $('#m-master').style.height=(lev.master*100)+'%';
+ if(Math.random()<.06)blink(0); if(L('lead').on&&Math.random()<.04)blink(1);
+ blinks.forEach((t,i)=>$('#d-'+i).classList.toggle('on',now-t<120));
+ if(Math.floor(now/500)!==frame.k){frame.k=Math.floor(now/500);$('#cpu').textContent=(19+Math.round(lines.filter(l=>l.on).length*1.6+Math.random()*2))+'%';$('#micdb').textContent='−'+Math.round(24-lev.voice*14)+' dB'}
+ requestAnimationFrame(frame)}
+if(location.search.includes('still'))win.style.transition='none';
+const h=location.hash.slice(1); if(h){const b=$(`[data-size="${h}"]`);if(b)b.click()}
+if(location.search.includes('mon'))$('[data-tab="mon"]').click();
+if(location.search.includes('open'))$('[data-open="voice"]').click();
+paintPads();requestAnimationFrame(frame);
+</script>
+</body></html>

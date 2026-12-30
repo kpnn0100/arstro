@@ -1831,6 +1831,20 @@ a process is the host's (law 12).
 - **R-LIVE-2 What every option needs first** (proposed): several lines live at once (today `strip arm` is one line —
   R-MIDI-2, R-REC-6: AMENDED by R-MIDI-5/6, 2026-12-30); a performance never edits the song; nothing built while playing (no
   engine swap mid-show); the click to one output only; foot switches and pads learned; the show recorded; Panic.
+- **R-LIVE-3 Modes, and the first one — Live performance** (proposed 2026-12-30, the user: *"propose me again a clean
+  perfomance mode / we will come to first mode "live performance" later will have "live looping" and more / live
+  performance mode must be easy to track the instrument param in cleanest form, minimized / should have agent tab /
+  can monitor a lot / the goal is to play piano while singing, maybe live a whole edm track so that macro play a
+  important role / the problem is on small display when perform, there will be no way to edit the full ui, so we need
+  minimal ui that can still function with help of agent"*). One page, `docs/performance/live-performance.html`, working,
+  at 1024 × 600, 800 × 480 and 1280 × 720: a mode chip (Live performance; Live looping later; Edit); one row a line
+  (level, where its notes come from, two to four PINNED numbers that light for two seconds when anything moves them; a
+  tap opens the row to all its pins); the song's sections with a bar count to the next, a section firing its macro
+  (Follow song); six macro pads and four macro knobs (R-CTRL-3/4) with their keys and destinations; a side panel with
+  two tabs — Agent (the way to edit what the screen has no room for; each answer its lines and an Undo) and Monitor
+  (every level, MIDI ports, microphone, loudness, delay, dropouts, the show's recording); Panic. Supersedes R-LIVE-1's
+  three options as the thing to choose; R-LIVE-2's base still holds. Nothing built. OPEN, the user's: which screen;
+  touch or not; may the agent change a number while sound plays without asking; Follow song or keys only.
 
 ## Reserved areas — 📋 SPECIFIED, not scheduled
 

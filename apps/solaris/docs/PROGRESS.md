@@ -17,6 +17,10 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2026-12-30 (Live performance mode — proposed again).** `[~]` R-LIVE-3: one working page,
+`docs/performance/live-performance.html` (lines with pinned numbers, song map, macros, Agent and Monitor tabs; 5 inch,
+7 inch, laptop). Nothing built; NEXT is the user's answers to its four questions.
+
 **2026-12-30 (the text field's caret).** `[x]` D-34 — the caret and the selection stand where the letters end (they were
 placed by a guessed width), Backspace takes a whole Vietnamese letter.
 `[x]` R-UI-40 — a click, Left / Right, Home / End move the caret; typing, Backspace and Delete work there.
