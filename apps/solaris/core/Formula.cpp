@@ -14,7 +14,7 @@ namespace solaris
         struct FuncName { const char *name; ExprOp::Func fn; };
         const FuncName kFuncs[] = {
             {"sin", ExprOp::Sin}, {"cos", ExprOp::Cos}, {"tan", ExprOp::Tan}, {"abs", ExprOp::Abs}, {"sign", ExprOp::Sign},
-            {"min", ExprOp::Min}, {"max", ExprOp::Max}, {"clamp", ExprOp::Clamp}, {"lerp", ExprOp::Lerp}, {"pow", ExprOp::PowF},
+            {"min", ExprOp::Min}, {"max", ExprOp::Max}, {"clamp", ExprOp::Clamp}, {"lerp", ExprOp::Lerp}, {"glide", ExprOp::Glide}, {"fade", ExprOp::Fade}, {"pow", ExprOp::PowF},
             {"exp", ExprOp::Exp}, {"log", ExprOp::Log}, {"sqrt", ExprOp::Sqrt}, {"floor", ExprOp::Floor}, {"ceil", ExprOp::Ceil},
             {"round", ExprOp::Round}, {"frac", ExprOp::Frac},
         };

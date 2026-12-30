@@ -275,6 +275,10 @@ namespace engine
         mLevelDown = 1.0 - std::exp(-1000.0 / (kLevelReleaseMs * mGraph.clock.rate));
         mBindValues.assign(mGraph.binds.size(), 0.0);
         mApplied.assign(mGraph.binds.size(), std::nan(""));
+        mKnobTo.assign(mGraph.binds.size(), 0.0);
+        mKnobStep = 1.0 - std::exp(-1000.0 * kControl / (kKnobMs * std::max(1.0, mGraph.clock.rate)));
+        for (size_t b = 0; b < mGraph.binds.size(); ++b)
+            if (const Bind &k = mGraph.binds[b]; k.kind == Bind::Knob && k.expr.ops.size() == 1) mKnobTo[b] = k.expr.ops[0].num;
         mMasterBound = false;
         mMasterA = mMasterB = mGraph.masterGain;
         for (size_t b = 0; b < mGraph.binds.size(); ++b)
@@ -388,6 +392,16 @@ namespace engine
     void Engine::evalBinds(long long sample, bool immediate)
     {
         if (mGraph.binds.empty()) return;
+        for (size_t b = 0; b < mGraph.binds.size(); ++b)
+        {
+            // R-CTRL-4: a knob on its way — at once where nothing ramps (build, seek)
+            Bind &k = mGraph.binds[b];
+            if (k.kind != Bind::Knob || k.expr.ops.size() != 1 || k.expr.ops[0].kind != ExprOp::Num) continue;
+            double &at = k.expr.ops[0].num;
+            if (at == mKnobTo[b]) continue;
+            at += (mKnobTo[b] - at) * mKnobStep;
+            if (immediate || std::fabs(mKnobTo[b] - at) < 1e-5) at = mKnobTo[b];
+        }
         // R-AUTO-15: a level is read as the samples BEFORE this boundary left it — whatever the strips' order, and the same
         // however time is chopped (pieces end on control boundaries)
         for (size_t l = 0; l < mGraph.levels.size(); ++l)
@@ -1141,6 +1155,11 @@ namespace engine
     {
         if (strip >= 0 && strip < (int)mGraph.strips.size()) mGraph.strips[strip].pan = pan;
     }
+    void Engine::setKnob(int bind, double value)
+    {
+        if (bind >= 0 && bind < (int)mGraph.binds.size() && mGraph.binds[(size_t)bind].kind == Bind::Knob) mKnobTo[(size_t)bind] = value;
+    }
+
     void Engine::setStripWidth(int strip, double width)
     {
         if (strip >= 0 && strip < (int)mGraph.strips.size()) mGraph.strips[strip].width = width;

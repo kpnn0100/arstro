@@ -875,7 +875,7 @@ namespace solaris
     }
 
     bool SolarisService::liveMessages(const Command &c, const std::vector<std::string> &strips, const std::map<std::string, std::pair<int, int>> &devices,
-                                      const std::map<std::string, int> &latency, bool formulas, std::vector<Player::Live> &msgs)
+                                      const std::map<std::string, int> &latency, const std::vector<std::string> &binds, std::vector<Player::Live> &msgs)
     {
         bool keys = false;
         for (const auto &sd : mProject.sends) keys |= sd.sidechain;
@@ -886,7 +886,12 @@ namespace solaris
             return false;
         };
         for (const auto &f : c.fields)
-            if (formulas && !structural && !readersOf(f.first).empty()) structural = true; // a formula reads it: its readers move too
+        {
+            // a formula this engine plays reads it: its readers move too, so it is compiled — a macro knob is not (R-CTRL-4)
+            const Knob *knob = mProject.knob(f.first.substr(0, f.first.find('.')));
+            if (structural || knob) continue;
+            for (const auto &a : readersOf(f.first)) structural = structural || std::find(binds.begin(), binds.end(), a) != binds.end();
+        }
         bool silences = false;
         for (const auto &f : c.fields)
         {
@@ -894,6 +899,17 @@ namespace solaris
             if (mFromPlugin.count(f.first)) continue; // R-VST-6: it came from the plugin — not sent back
             const auto dot = f.first.find('.');
             const std::string id = f.first.substr(0, dot), field = f.first.substr(dot + 1);
+            if (const Knob *k = mProject.knob(id))
+            {
+                const auto at = std::find(binds.begin(), binds.end(), f.first);
+                if (field != "value" || at == binds.end()) continue; // nothing playing follows it
+                Player::Live turn;
+                turn.kind = Player::Live::Knob;
+                turn.device = (int)(at - binds.begin());
+                turn.value = k->value;
+                msgs.push_back(turn);
+                continue;
+            }
             Player::Live m;
             int strip = -1;
             for (size_t i = 0; i < strips.size(); ++i)
@@ -1003,8 +1019,8 @@ namespace solaris
         mPlayer->setTempo(60.0 / mProject.header.bpm * mProject.header.sampleRate, std::max(1, std::atoi(mProject.header.sig.c_str())));
         std::vector<Player::Live> msgs;
         bool structural = c.kind != K::Set || bindingsTouched; // a formula or a curve changed: compile it
-        if (c.kind == K::MacroAdd || c.kind == K::MacroSet || c.kind == K::MacroDelete) return; // R-CTRL-3: nothing an engine plays
-        if (!structural) structural = liveMessages(c, mLiveStrips, mLiveDevices, mLiveLatency, true, msgs);
+        if (c.kind == K::MacroAdd || c.kind == K::MacroSet || c.kind == K::MacroDelete || c.kind == K::KnobSet || (c.kind == K::KnobAdd && !c.has("link"))) return; // R-CTRL-3: nothing an engine plays
+        if (!structural) structural = liveMessages(c, mLiveStrips, mLiveDevices, mLiveLatency, mLiveBinds, msgs);
         if (!structural)
         {
             for (const auto &m : msgs)

@@ -8237,6 +8237,149 @@ static void test_an_instrument_fixed_to_a_port()
     pass("instruments fixed to named MIDI ports (R-MIDI-5): kept by name before the machine has it, two play at once split by range with nothing armed; mutes and arming reach the running monitor without a gap or an allocation; loosed, it stops");
 }
 
+static void test_macro_knobs()
+{
+    // R-CTRL-4: a knob of the song's, linked to numbers by formulas, turned by a control of a named port
+    Run r;
+    r.ok("project new " + freshSong("knobs") + " --bpm 120");
+    r.ok("strip add --kind instrument --instrument pulsar");       // ch_2, dv_1
+    r.ok("midi add midi10 --from Pads");
+    r.ok("set dv_1.filter.cutoff=1000");
+    const auto knob = [&](size_t i) -> const KnobModel & { return r.svc.model().knobs[i]; };
+    const auto at = [&](const std::string &a) { return binding(r, a)->live; };
+    // made from a number: its name, and the KNOB goes to where the number is — nothing moves
+    assert(firstLine(r.ok("knob add --link dv_1.filter.cutoff")) == "kn_1" && knob(0).name == "Cutoff");
+    assert(knob(0).destinations.size() == 1 && knob(0).destinations[0].curve == "glide" && knob(0).destinations[0].label == "Cutoff" && contains(knob(0).destinations[0].owner, "Pulsar"));
+    assert(std::fabs(at("dv_1.filter.cutoff") - 1000.0) < 0.1);
+    const double lo = knob(0).destinations[0].from, hi = knob(0).destinations[0].to;
+    r.ok("set kn_1.value=0");
+    assert(std::fabs(at("dv_1.filter.cutoff") - lo) < 1e-6);
+    r.ok("set kn_1.value=0.5");                                    // half way is the ratio's middle, not the difference's
+    assert(std::fabs(at("dv_1.filter.cutoff") - std::sqrt(lo * hi)) < 0.01 * std::sqrt(lo * hi));
+    // a second one follows the knob; a range either way round; a gain from silence to where it stands, in loudness
+    r.ok("set ch_2.gain=-6");
+    r.ok("knob link kn_1 ch_2.gain");
+    assert(knob(0).value == 0.5 && knob(0).destinations.size() == 2 && knob(0).destinations[1].curve == "fade" && knob(0).destinations[1].from == -120.0 && knob(0).destinations[1].to == -6.0);
+    assert(std::fabs(at("ch_2.gain") + 12.02) < 0.01);             // half the amplitude
+    r.ok("knob link kn_1 ch_2.pan --from 1 --to -1");
+    assert(at("ch_2.pan") == 0.0);
+    r.ok("set kn_1.value=1");
+    assert(at("ch_2.pan") == -1.0 && std::fabs(at("ch_2.gain") + 6.0) < 1e-6);
+    r.ok("knob link kn_1 ch_2.pan --to 0");                        // again: its range changed, the end not given kept
+    assert(knob(0).destinations[2].from == 1.0 && knob(0).destinations[2].to == 0.0 && at("ch_2.pan") == 0.0);
+    assert(contains(r.ok("get ch_2.pan"), "=lerp(1.0, 0.0, kn_1.value)") && contains(r.ok("eval ch_2.pan --explain"), "a macro knob"));
+    // a formula of the user's own is a destination too
+    r.ok("set project.masterGain=\"=0 - 6 * kn_1.value\"");
+    assert(knob(0).destinations.size() == 4 && knob(0).destinations[3].curve.empty() && at("project.masterGain") == -6.0);
+    assert(contains(r.ok("knob list"), "ch_2.pan\t") && contains(r.ok("knob list"), "1.0 … 0.0"));
+    // the song keeps it all
+    assert(contains(r.text(), "#aknob id=kn_1 name=Cutoff value=1"));
+    Project again;
+    std::string err;
+    assert(parseProject(r.text(), again, err) && again.knobs.size() == 1 && serializeProject(again) == r.text());
+    // refused, changing nothing
+    assert(contains(r.no("set kn_1.value=1.2"), "0 … 1") && contains(r.no("knob link kn_9 ch_2.pan"), "no macro knob") && contains(r.no("knob link kn_1 dv_1.filter.nope"), "no parameter"));
+    assert(contains(r.no("set kn_1.value=\"=ch_2.pan\""), "loop") && contains(r.no("knob set kn_1 --cc 200"), "0 … 127") && contains(r.no("knob unlink kn_1 ch_1.pan"), "does not move"));
+    r.ok("strip add --kind audio --name Other");                   // ch_3
+    r.ok("auto create ch_3.pan");
+    assert(contains(r.no("knob link kn_1 ch_3.pan"), "driven by =au_1"));
+    assert(contains(r.no("knob delete kn_1"), "project.masterGain"));
+    // captured: the next control moved; then it turns the knob — from that port's devices only
+    r.ok("knob learn kn_1");
+    assert(r.svc.model().knobLearning == "kn_1");
+    r.fake.keyFrom(1, 0xB0, 21, 10);                               // a knob's small move is enough
+    r.svc.pump();
+    assert(r.svc.model().knobLearning.empty() && knob(0).control == "midi10 · CC 21" && knob(0).value == 1.0); // its value not taken
+    r.fake.keyFrom(0, 0xB0, 21, 0);
+    r.svc.pump();
+    assert(knob(0).value == 1.0);
+    for (int v : {100, 80, 64}) r.fake.keyFrom(1, 0xB0, 21, (uint8_t)v);
+    r.svc.pump();
+    assert(std::fabs(knob(0).value - 64.0 / 127.0) < 1e-5 && std::fabs(at("ch_2.pan") - (1.0 - 64.0 / 127.0)) < 1e-4);
+    // let go: it stays where the knob had it; the knob deleted, the rest too
+    const double pan = at("ch_2.pan"), cut = at("dv_1.filter.cutoff");
+    r.ok("knob unlink kn_1 ch_2.pan");
+    assert(knob(0).destinations.size() == 3 && std::fabs(std::stod(r.ok("get ch_2.pan")) - pan) < 1e-5);
+    r.ok("knob delete kn_1 --unbind");
+    assert(r.svc.model().knobs.empty() && std::fabs(std::stod(r.ok("get dv_1.filter.cutoff")) - cut) < 0.01 * cut);
+    r.ok("undo");
+    assert(knob(0).destinations.size() == 3);
+    // a knob automated: the automation has it, the control does not
+    r.ok("auto create kn_1.value");
+    r.fake.keyFrom(1, 0xB0, 21, 127);
+    r.svc.pump();
+    assert(knob(0).formula == "=au_2");
+    // a port this machine lacks: kept, and said
+    r.ok("midi remove midi10");
+    assert(contains(knob(0).problem, "no MIDI port named midi10"));
+    pass("macro knobs (R-CTRL-4): made from a number at that number's place; destinations listed with their range — glide, fade, straight, either way round, a formula of one's own; learnt from a named port's control and turned by it; let go where they stand; refusals change nothing");
+}
+
+static void test_a_knob_turned_live()
+{
+    // R-CTRL-4: turned while a note is held — stopped with the instrument live, then playing: heard, no engine rebuilt, no
+    // sample lost, nothing allocated on the audio thread
+    Run r;
+    auto host = r.fake.host();
+    host.liveLines = true;
+    SolarisService svc(host);
+    std::string err;
+    auto ok = [&](const std::string &l) { if (!svc.dispatchText(l, err)) std::printf("    `%s`: %s\n", l.c_str(), err.c_str()); assert(err.empty()); return svc.output(); };
+    const auto &cap = *r.fake.capture;
+    auto wait = [&](long long n) { for (int i = 0; i < 6000 && cap.frames.load() < n; ++i) ok("wait 0.005"); assert(cap.frames.load() >= n); };
+    auto level = [&] { const size_t n = (size_t)cap.frames.load(); return rmsOf(cap.sink, n - 4800, n); };
+    r.fake.capture->sink.reserve(2 * 12000000);
+    ok("project new " + freshSong("knoblive") + " --bpm 120");
+    ok("strip add --kind instrument --instrument pulsar");          // ch_2
+    ok("midi add midi1 --from Keys");
+    ok("set ch_2.midi=midi1");
+    ok("knob add Level --port midi1 --cc 20");
+    ok("knob link kn_1 ch_2.gain --from -60 --to 0");               // the knob to the top: 0 dB
+    ok("strip add --kind instrument --instrument pulsar");          // ch_3: an automated one, which the stopped song does not play
+    ok("auto create ch_3.pan");
+    assert(svc.model().knobs[0].value == 1.0);
+    r.fake.key(0x90, 57, 110);
+    wait(cap.frames.load() + 24000);
+    const double full = level();
+    assert(full > 0.005);
+    gThreadAllocs = 0;
+    gCountThreads = true;
+    const long long before = cap.frames.load();
+    for (int v = 126; v >= 64; --v) { r.fake.key(0xB0, 20, (uint8_t)v); ok("wait 0.001"); }
+    assert(cap.frames.load() >= before);                             // the same stream: a restart begins another
+    wait(cap.frames.load() + 14400);
+    const double half = level();                                    // the note is still held
+    std::printf("    stopped: %.4f at the top, %.4f at the middle (%.2f dB)\n", full, half, 20.0 * std::log10(half / full));
+    assert(std::fabs(20.0 * std::log10(half / full) + 6.0) < 1.5);
+    r.fake.key(0xB0, 20, 0);
+    wait(cap.frames.load() + 14400);
+    assert(level() < 0.01 * full);
+    gCountThreads = false;
+    assert(gThreadAllocs.load() == 0);
+    r.fake.key(0x80, 57, 0);
+    // playing
+    ok("clip add --strip ch_2 --length 32");
+    ok("note add pt_1 --pitch 45 --at 0 --length 32");
+    ok("set kn_1.value=1");
+    ok("transport play");
+    wait(cap.frames.load() + 24000);
+    const int swaps = svc.model().transport.swaps;
+    const double loud = level();
+    gThreadAllocs = 0;
+    gCountThreads = true;
+    r.fake.key(0xB0, 20, 64);
+    wait(cap.frames.load() + 14400);
+    const double mid = level();
+    gCountThreads = false;
+    std::printf("    playing: %.2f dB at the middle, %d engines built, %ld allocations\n", 20.0 * std::log10(mid / loud), svc.model().transport.swaps - swaps, gThreadAllocs.load());
+    assert(svc.model().transport.swaps == swaps && gThreadAllocs.load() == 0);
+    assert(std::fabs(20.0 * std::log10(mid / loud) + 6.0) < 1.5);
+    for (const auto &b : svc.model().bindings)
+        if (b.address == "ch_2.gain") assert(std::fabs(b.live + 5.93) < 0.1); // what it moves says where it is
+    ok("transport stop");
+    pass("a macro knob turned live (R-CTRL-4): a held note follows it with the song stopped and with it playing, by the level it should; no engine built, no stream restarted, nothing allocated on the audio thread");
+}
+
 static void test_macros()
 {
     Run r;
@@ -8515,6 +8658,8 @@ int main(int argc, char **argv)
     run("test_named_midi_ports", test_named_midi_ports);
     run("test_an_instrument_fixed_to_a_port", test_an_instrument_fixed_to_a_port);
     run("test_macros", test_macros);
+    run("test_macro_knobs", test_macro_knobs);
+    run("test_a_knob_turned_live", test_a_knob_turned_live);
     run("test_the_show", test_the_show);
     std::printf("\n%d passed, 0 failed\n", passed);
     return 0;

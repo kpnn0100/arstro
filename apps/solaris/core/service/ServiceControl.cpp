@@ -70,7 +70,7 @@ namespace solaris
     void SolarisService::controlMidi()
     {
         // the input listens while there are mappings, macros or named ports, or a learn waits (as it does for an armed strip) — asked once
-        if ((!mSettings.maps.empty() || !mMapLearning.empty() || !mProject.macros.empty() || !mSettings.midiPorts.empty()) && !mMidiIn && !mControlTried)
+        if ((!mSettings.maps.empty() || !mMapLearning.empty() || !mProject.macros.empty() || !mProject.knobs.empty() || !mSettings.midiPorts.empty()) && !mMidiIn && !mControlTried)
         {
             mControlTried = true;
             std::string err;
@@ -95,6 +95,7 @@ namespace solaris
             if (!e.mmc())
             {
                 const bool waiting = !mMapLearning.empty() && e.kind() == 0xB0;
+                if (!waiting && knobMidi(e, sources, moved)) { learned = true; continue; }  // R-CTRL-4 — it taught the knob: no macro runs
                 if (!waiting && macroMidi(e, sources)) { learned = true; continue; } // R-CTRL-3, R-MIDI-4
             }
             if (e.mmc())

@@ -397,7 +397,8 @@ namespace solaris
                     else if (bj != cr.bindAddresses.end())
                     {
                         v = values[(size_t)(bj - cr.bindAddresses.begin())];
-                        what = "a link — its formula " + mProject.binding(name)->formula;
+                        const Binding *own = mProject.binding(name);
+                        what = own ? "a link — its formula " + own->formula : std::string("a macro knob"); // R-CTRL-4: a bind of its own
                     }
                     else if (std::string heard; levelRead(mProject, name, heard))
                     {

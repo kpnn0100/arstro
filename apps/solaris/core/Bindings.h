@@ -27,7 +27,7 @@ namespace solaris
 {
     struct AddressSpec
     {
-        enum Kind { StripGain, StripPan, SendGain, MasterGain, DeviceParam } kind = StripGain;
+        enum Kind { StripGain, StripPan, SendGain, MasterGain, DeviceParam, Knob } kind = StripGain; // Knob: a macro knob's position (R-CTRL-4)
         std::string node, field;  // `dv_2`, `filter.cutoff`
         std::string owner;        // the strip's name (a device's: its rack's strip; the master's: "Master")
         std::string label, unit;  // "Cutoff", "Hz"
@@ -55,6 +55,25 @@ namespace solaris
     /** The project's bindings in evaluation order; the unreadable ones go to `problems`
      *  ("<address>: <why>"). */
     std::vector<OrderedBinding> orderBindings(const Project &p, std::vector<std::string> &problems);
+
+    /** R-CTRL-4: a formula that is a knob's travel over a range — `lerp|glide|fade(<from>, <to>, <kn>.value)`. */
+    struct KnobRange
+    {
+        std::string knob, curve; // "kn_1"; lerp | glide | fade
+        double from = 0, to = 1;
+        /** The address's value with the knob at `x`, and the knob's position for a value (clamped to 0 … 1). */
+        double at(double x) const;
+        double position(double value) const;
+        std::string formula() const;
+    };
+    bool knobRange(const std::string &formula, KnobRange &out);
+    /** The range a link to `spec` begins with: its curve by what it is; its whole travel — a gain from silence to where it
+     *  stands (0 dB when it is down). `logScale`: the registry's taper. */
+    KnobRange rangeFor(const Project &p, const AddressSpec &spec);
+
+    /** R-CTRL-4: the bindings a knob ALONE moves — no automation, clock or level anywhere under them: what is heard while
+     *  the song is stopped and a line is live (R-MIDI-6), where nothing else has a place in time to be read at. */
+    std::vector<Binding> knobBindings(const Project &p);
 
     /** Would `formula` on `address` be accepted beside the project's other bindings? (`p` unchanged.) */
     bool checkBinding(const Project &p, const std::string &address, const std::string &formula, std::string &err);

@@ -208,6 +208,14 @@ namespace solaris
         void syncLive(const Command *edit = nullptr);
         std::string scriptProblem(const std::string &script) const;
         std::string triggerText(const Macro &m) const;
+        // R-CTRL-4 (ServiceKnobs.cpp): macro knobs
+        bool knobCommand(const Command &c, std::string &err);
+        bool linkKnob(const std::string &id, const std::string &address, const Command &c, std::string &err);
+        bool letGo(const std::string &address, std::string &err); // its formula cleared, its value the one it had
+        std::string knobControl(const Knob &k) const;
+        bool knobMidi(const MidiEvent &e, const std::vector<std::string> &sources, std::map<std::string, std::string> &moved); // true: a capture ended
+        void knobModel();
+        std::string knobShape() const;                            // the formulas the monitor plays, as text
         bool macroMidi(const MidiEvent &e, const std::vector<std::string> &sources); // true: a capture ended
         void midiModel();
         bool autoCommand(const Command &c, std::string &err);   // ServiceAuto.cpp
@@ -400,7 +408,7 @@ namespace solaris
         void dropBindingsOf(const std::set<std::string> &nodes);         // the formulas driving these nodes go
         /** What a `set` changes, as messages for the engine whose strips and devices these are; true: it takes a new engine. */
         bool liveMessages(const Command &c, const std::vector<std::string> &strips, const std::map<std::string, std::pair<int, int>> &devices,
-                          const std::map<std::string, int> &latency, bool formulas, std::vector<Player::Live> &msgs);
+                          const std::map<std::string, int> &latency, const std::vector<std::string> &binds, std::vector<Player::Live> &msgs);
         void liveUpdate(const Command &c);            // after an edit while playing: live messages or an engine swap
         bool buildLive(std::unique_ptr<engine::Engine> &out, std::string &err);
         /** R-PLAY-4: the song as text with everything that only decides WHICH notes and wheels play left out (a pattern's
@@ -495,7 +503,9 @@ namespace solaris
         std::map<std::string, std::pair<int, int>> mMonitorDevices;
         std::map<std::string, int> mMonitorLatency;
         std::string mMonitorFor, mMonitorShape; // what it was started for; the song it plays, as text
-        std::string mMidiLearning, mMacroLearning, mMacroRecording;
+        std::string mMidiLearning, mMacroLearning, mMacroRecording, mKnobLearning;
+        std::vector<std::string> mMonitorBinds; // R-CTRL-4: the monitor's engine's binds
+        std::string mMonitorKnobs;              // … the formulas it was built with (`knobShape`)
         std::vector<int> mMidiLearnt;
         struct MacroRunState { bool engaged = false; long long runs = 0; };
         std::map<std::string, MacroRunState> mMacros; // the session's

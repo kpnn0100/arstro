@@ -7,6 +7,7 @@
 #include "Compile.h"
 #include "Engine.h"
 #include "Format.h"
+#include "Bindings.h"
 #include "SolarisService.h"
 #include "DriftIn.h"
 #include "TrimIn.h"
@@ -326,6 +327,7 @@ namespace solaris
         mMonitorStrips.clear();
         mMonitorDevices.clear();
         mMonitorLatency.clear();
+        mMonitorBinds.clear();
         mMonitorFor.clear();
         mPlayerInputs.clear();
         drainMidi();
@@ -339,9 +341,10 @@ namespace solaris
         stopMonitor();
         mMonitorFor = sig;
         mMonitorShape = monitorShape();
+        mMonitorKnobs = knobShape();
         Project p = mProject;
         p.clips.clear();
-        p.bindings.clear();
+        p.bindings = knobBindings(p); // R-CTRL-4: what the knobs move is heard with the song stopped
         CompileResult cr = compile(p, [this](const std::string &src) { return pcmFor(src); }, [this](const std::string &s, std::string &t, std::string &w) { return textFor(s, t, w); });
         attachPlugins(cr, p, PluginUse::Own); // R-VST-6: its own stream, its own instance
         auto eng = std::make_unique<engine::Engine>();
@@ -360,6 +363,7 @@ namespace solaris
         mMonitorStrips = cr.stripIds;
         mMonitor = std::make_unique<Player>();
         mMonitorDevices = cr.devices;
+        mMonitorBinds = cr.bindAddresses;
         for (const auto &d : cr.devices) mMonitorLatency[d.first] = eng->deviceLatency(d.second.first, d.second.second);
         attachInputs(*mMonitor, mMonitorStrips, false);
         if (mMidiQ) mMonitor->setMidi(mMidiQ.get(), mRouter.get());

@@ -5317,6 +5317,24 @@ pressed and left out of the table's notes unless `--through`. A CC fires as it r
 `app/widgets/MacroPanel.*` (`WindowLayer::openMacros`). Tests: `test_macros`, `test_the_show`; UI
 `test_the_macros_window`. Seen red without the trial of values, and with a row that did not ease.
 
+### DR-CTRL-4 Macro knobs (R-CTRL-4, 2026-12-30)
+
+`Knob` (`model/Project.h`, `#aknob`): a name, a position 0 … 1, a control (CC of a named port). Its `value` is an address
+(`describeAddress`, `AddressSpec::Knob`), so `set`, automation, `eval`, versions and formulas take it. `knobCommand`
+(`core/service/ServiceKnobs.cpp:80`); `linkKnob` (`:56`) writes the link as a FORMULA — `KnobRange` (`core/Bindings.h`):
+`lerp`, `glide` for a `logScale` parameter above 0, `fade` for a gain (silence … where it stands, 0 dB when that is under
+−60) — and, for a knob's first number, moves the knob to that number's place; a number an automation drives is refused.
+`letGo` (`:39`): unlinked, or its knob deleted, a number keeps the value it had. `knobMidi` (`:189`): the capture, and the
+control's moves gathered into one `set` a pump; a knob driven by a formula is not taken by its control; the router keeps
+that control from the instruments (`quietControls`). **Live:** `compile` makes a knob that is read and not driven a
+`Bind::Knob` of one number; `set kn_1.value` is a `Player::Live::Knob` message → `Engine::setKnob`, which glides there
+(12 ms) — no engine is built. The input monitor (R-MIDI-6) now plays the bindings a knob ALONE moves (`knobBindings`: no
+automation, clock or level under them) and starts again only when that set changes (`knobShape`). The model: `knobs[]`
+with `destinations[]` (curve "" = a formula of the user's own), `knobLearning`; the event `knob.learned`. The window:
+`app/widgets/KnobPanel.*` (`WindowLayer::openKnobs`), the shared menu's Macro Knob… (`ParamMenu`), a linked number saying
+the knob's name (`bindingText`). Tests: `test_macro_knobs`, `test_a_knob_turned_live` (−5.94 dB at the middle, stopped and
+playing, 0 engines built, 0 allocations), engine `test_a_knob_glides`; UI `test_the_macro_knobs_window`; shot `knobs-window`.
+
 ### DR-REC-6 The line added or chosen is armed (R-REC-6, 2026-12-21)
 `input add` (`core/service/ServiceInput.cpp`, `case K::InputAdd`): the new strip's `monitor = "on"`; at the command's
 end, where the host can capture, it becomes the armed line (`mArmed`, the model's `armed`, a `strip.armed` event) and

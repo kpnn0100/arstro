@@ -76,6 +76,7 @@ namespace solaris
             MidiDevices, // R-MIDI-2
             MidiAdd, MidiSet, MidiRemove, MidiPorts, MidiLearn, MidiTranspose, MidiPanic, // R-MIDI-4
             MacroAdd, MacroSet, MacroDelete, MacroList, MacroRun, MacroLearn, MacroRecord, // R-CTRL-3
+            KnobAdd, KnobSet, KnobDelete, KnobList, KnobLink, KnobUnlink, KnobLearn, // R-CTRL-4
             AssistStart, AssistSend, AssistStop, AssistAgents // R-AGENT-1
         };
         Kind kind = Kind::None;

@@ -36,7 +36,7 @@ namespace engine
     struct ExprOp
     {
         enum Kind : uint8_t { Num, Var, Neg, Add, Sub, Mul, Div, Pow, Fn } kind = Num;
-        enum Func : uint8_t { Sin, Cos, Tan, Abs, Sign, Min, Max, Clamp, Lerp, PowF, Exp, Log, Sqrt, Floor, Ceil, Round, Frac } fn = Sin;
+        enum Func : uint8_t { Sin, Cos, Tan, Abs, Sign, Min, Max, Clamp, Lerp, PowF, Exp, Log, Sqrt, Floor, Ceil, Round, Frac, Glide, Fade } fn = Sin;
         int index = 0;   // Var: the slot
         double num = 0;  // Num: the constant
     };
@@ -46,7 +46,7 @@ namespace engine
         switch (f)
         {
         case ExprOp::Min: case ExprOp::Max: case ExprOp::PowF: return 2;
-        case ExprOp::Clamp: case ExprOp::Lerp: return 3;
+        case ExprOp::Clamp: case ExprOp::Lerp: case ExprOp::Glide: case ExprOp::Fade: return 3;
         default: return 1;
         }
     }
@@ -90,6 +90,13 @@ namespace engine
                     case ExprOp::Max: v = std::max(a, b); break;
                     case ExprOp::Clamp: v = std::min(std::max(a, b), c); break;
                     case ExprOp::Lerp: v = a + (b - a) * c; break;
+                    case ExprOp::Glide: v = a * std::pow(b / a, c); break; // R-CTRL-4: in ratios — a and b of one sign, not 0
+                    case ExprOp::Fade: // R-CTRL-4: dB to dB, straight in amplitude — what a fader's travel sounds like
+                    {
+                        const double x = std::pow(10.0, a / 20.0), y = std::pow(10.0, b / 20.0);
+                        v = 20.0 * std::log10(std::max(1e-6, x + (y - x) * c));
+                        break;
+                    }
                     case ExprOp::PowF: v = std::pow(a, b); break;
                     case ExprOp::Exp: v = std::exp(a); break;
                     case ExprOp::Log: v = std::log(a); break;
@@ -230,7 +237,7 @@ namespace engine
     /** What a binding drives. Values are in the address's own units (dB, −1…1, Hz, …). */
     struct Bind
     {
-        enum Kind : uint8_t { StripGain, StripPan, SendGain, MasterGain, DeviceParam, MasterDeviceParam } kind = StripGain;
+        enum Kind : uint8_t { StripGain, StripPan, SendGain, MasterGain, DeviceParam, MasterDeviceParam, Knob } kind = StripGain; // Knob: drives nothing itself, read by later binds (R-CTRL-4)
         int strip = -1;      // StripGain/Pan, SendGain, DeviceParam
         int index = -1;      // SendGain: the send; DeviceParam/MasterDeviceParam: the device in the rack
         int param = -1;      // DeviceParam/MasterDeviceParam: the registry parameter's index

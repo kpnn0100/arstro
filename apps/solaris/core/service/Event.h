@@ -50,6 +50,7 @@ namespace solaris
             MidiShifted,      // port, shift — R-MIDI-4
             MacroLearned,     // macro, port, trigger — R-CTRL-3
             MacroRan,         // macro, press — R-CTRL-3
+            KnobLearned,      // knob, port, cc — R-CTRL-4
             SurfaceChanged,   // protocol, connected, bank, why — R-CTRL-2
             RecentsChanged,   // count
             TransportChanged, // playing, position, loop

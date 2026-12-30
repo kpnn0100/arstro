@@ -11,11 +11,16 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-12-30 — named MIDI ports, an instrument fixed to one, several lines live, macros with capture (R-MIDI-4/5/6, R-CTRL-3).*
+*Last updated: 2026-12-30 — macro knobs (R-CTRL-4); named MIDI ports, an instrument fixed to one, several lines live, macros with capture (R-MIDI-4/5/6, R-CTRL-3).*
 
 ---
 
 ## NEXT
+
+**2026-12-30 (macro knobs).** `[x]` R-CTRL-4 — the song's knobs, turned by a CC of a named port, linked to any number by a
+formula, their destinations listed; heard live with the song stopped or playing, no engine rebuilt. `[!]` a real
+controller and the user's ears not yet. Decisions: the control is the SONG's (as a macro's trigger), not the machine's as
+`map add`; the first link moves the knob, not the number; a switch or a choice is not linkable (a macro sets those).
 
 **2026-12-30 (a port's range on a piano).** `[x]` R-MIDI-4 amended: every port on Settings › MIDI has an 88-key piano — keys
 played light where they arrive, the left button dragged across sets the range. `[!]` the user's own keyboard not tried.

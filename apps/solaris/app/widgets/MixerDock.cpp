@@ -1507,10 +1507,12 @@ namespace solaris_ui
         p.value = h.part == Part::Pan ? num(v, 2) : dbText(v) + " dB";
         p.reset = "0"; // unity gain, the centre
         p.controls = controlsFor(mModel, p.address); // R-CTRL-1
+        p.knobs = knobsOf(mModel);                   // R-CTRL-4
         PropertyHooks hk;
         hk.command = [this](const std::string &l) { return send(l); };
         hk.rename = [this](const std::string &cur, Point at, std::function<void(const std::string &)> done) { if (onRename) onRename(cur, at, std::move(done)); };
         hk.copy = [this](const std::string &text) { if (onCopy) onCopy(text); };
+        hk.menu = [this](std::vector<cosmo_v2::ContextMenu::Item> items, Point at) { if (onMenu) onMenu(std::move(items), at); };
         onMenu(paramMenuItems(p, hk, world), world);
         return true;
     }

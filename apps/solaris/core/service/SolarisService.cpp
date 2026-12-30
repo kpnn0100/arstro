@@ -172,6 +172,7 @@ namespace solaris
             case K::PluginsScan: case K::PluginsList: case K::DeviceReload: case K::DeviceEditor: // R-VST-6: … and its plugins
             case K::PluginsFolders: case K::PluginsFolderAdd: case K::PluginsFolderRemove:          // R-VST-12: … and where they are
             case K::MidiAdd: case K::MidiSet: case K::MidiRemove: case K::MidiPorts: case K::MidiLearn: case K::MidiTranspose: case K::MidiPanic: // R-MIDI-4: the machine's
+            case K::KnobList: case K::KnobLearn: // R-CTRL-4
             case K::MacroList: case K::MacroRun: case K::MacroLearn: case K::MacroRecord: // R-CTRL-3: its lines are the edits
             case K::MapAdd: case K::MapRemove: case K::MapList: case K::MapLearn:                 // R-CTRL-1: … and its MIDI mappings
             case K::VersionList: case K::VersionDiff: case K::ProjectFiles:                       // R-VER, R-COLLECT-1: reading back
@@ -348,6 +349,9 @@ namespace solaris
         case K::MacroAdd: case K::MacroSet: case K::MacroDelete: case K::MacroList: case K::MacroRun: case K::MacroLearn: case K::MacroRecord:
             ok = macroCommand(c, err);
             break;
+        case K::KnobAdd: case K::KnobSet: case K::KnobDelete: case K::KnobList: case K::KnobLink: case K::KnobUnlink: case K::KnobLearn:
+            ok = knobCommand(c, err);
+            break;
         case K::VersionNew: case K::VersionList: case K::VersionOpen: case K::VersionDiff: case K::VersionFreeze:
         case K::VersionThaw: case K::VersionRebase: case K::VersionDelete: case K::Revert:
             ok = versionCommand(c, err);
@@ -469,7 +473,7 @@ namespace solaris
             static const std::vector<std::pair<std::string, std::string>> kinds = {
                 {"ch_", "strip"}, {"dv_", "device"}, {"pt_", "pattern"}, {"ln_", "lane"}, {"ac_", "clip"},
                 {"au_", "automation"}, {"sd_", "send"}, {"mx_", "mixer"}, {"prt_", "port"}, {"lg_", "group"}, {"mk_", "marker"}, {"cd_", "chord"},
-                {"vr_", "version"}, {"sc_", "scene"}, {"sl_", "slot"}, {"vd_", "video"}, {"mc_", "macro"}};
+                {"vr_", "version"}, {"sc_", "scene"}, {"sl_", "slot"}, {"vd_", "video"}, {"mc_", "macro"}, {"kn_", "knob"}};
             const std::string primary = mOutput.substr(0, mOutput.find('\n'));
             std::vector<std::string> fresh;
             for (const auto &id : mProject.allIds())
@@ -510,6 +514,7 @@ namespace solaris
             mArmed.clear();     // R-MIDI-2: another song: nothing armed
             mMacros.clear();    // R-CTRL-3
             mMacroLearning.clear();
+            mKnobLearning.clear();
             mMacroRecording.clear();
             mMoves.clear();
             for (auto &r : mSettings.midiPorts) r.shift = 0; // R-MIDI-4: a live shift is the last song's
@@ -1350,6 +1355,20 @@ namespace solaris
             stored = value;
             return true;
         }
+        if (Knob *k = p.knob(id)) // R-CTRL-4
+        {
+            if (f == "name")
+            {
+                if (value.empty()) { err = "a knob needs a name"; return false; }
+                k->name = stored = value;
+                return true;
+            }
+            if (f != "value") { err = id + "." + f + " cannot be set — a macro knob's `value` and `name` can (`knob set` does the rest)"; return false; }
+            if (!parseNumber(value, x) || !(x >= 0.0 && x <= 1.0)) { err = address + " is 0 … 1, got `" + value + "`"; return false; }
+            k->value = x;
+            stored = canonicalNumber(x);
+            return true;
+        }
         if (Automation *a = p.automation(id))
         {
             if (f == "name") { a->name = value; stored = value; mBindingsTouched = true; return true; }
@@ -1822,7 +1841,11 @@ namespace solaris
             value = bd->formula; // what decides it
             return true;
         }
-        if (const Automation *a = p.automation(id))
+        if (const Knob *k = p.knob(id)) // R-CTRL-4
+        {
+            put("name", k->name); put("value", canonicalNumber(k->value)); put("port", k->port.empty() ? "any" : k->port); put("cc", k->cc < 0 ? "none" : std::to_string(k->cc));
+        }
+        else if (const Automation *a = p.automation(id))
         {
             put("name", a->name); put("unit", a->unit); put("min", canonicalNumber(a->min)); put("max", canonicalNumber(a->max));
             put("from", a->from); put("points", std::to_string(a->points.size()));

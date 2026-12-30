@@ -212,6 +212,10 @@
       "doc": "R-CTRL-3: a macro ran — press 1 its lines, 2 its second press's.",
       "data": "{line, fields: {macro, press}}"
     },
+    "knob.learned": {
+      "doc": "R-CTRL-4: the MIDI control moved during a `knob learn` turns that macro knob.",
+      "data": "{line, fields: {knob, port, cc}}"
+    },
     "plugin.editor": {
       "doc": "R-VST-6: a plugin's own editor window opened (1) or closed (0) — by `device editor`, or its window's own close.",
       "data": "{line, fields: {device, open}}"

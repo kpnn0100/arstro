@@ -603,6 +603,24 @@ namespace solaris
             {K::MacroRecord, "macro record", "[<mc>]", 0, 1, {"stop", "cancel"},
              "Record what a macro does by doing it: every value set until `macro record --stop` becomes its lines, and the values they had "
              "before become its second press. --cancel keeps nothing.", "R-CTRL-3"},
+            {K::KnobAdd, "knob add", "[<name>]", 0, 1, {"value=<0-1>", "link=<address>", "port=<midi port|any>", "cc=<0-127>", "learn"},
+             "A macro knob (R-CTRL-4): a position 0 … 1 at `<kn>.value`, turned by CC --cc of the named MIDI port --port, and followed by "
+             "the numbers linked to it. --link: a number it moves at once (it then takes that number's name and place). --learn: the next "
+             "control moved turns it (`knob learn`). Prints its id.", "R-CTRL-4"},
+            {K::KnobSet, "knob set", "<kn>", 1, 1, {"name=<name>", "value=<0-1>", "port=<midi port|any>", "cc=<0-127|none>"},
+             "Change a macro knob: its name, its position, the MIDI control that turns it (--cc none: none).", "R-CTRL-4"},
+            {K::KnobDelete, "knob delete", "<kn>", 1, 1, {"unbind"},
+             "Delete a macro knob; what it moved stays where it is. Refused while a formula written by hand reads it, unless --unbind.", "R-CTRL-4"},
+            {K::KnobList, "knob list", "", 0, 0, {}, "Every macro knob: its position, its MIDI control, and every number it moves with its range.", "R-CTRL-4"},
+            {K::KnobLink, "knob link", "<kn> <address>", 2, 2, {"from=<value>", "to=<value>"},
+             "Make a number follow a macro knob: --from at its bottom, --to at its top (--from above --to: the other way round), else the "
+             "number's whole range — a gain, from silence to where it stands. It becomes a formula: `lerp`, `glide` for a logarithmic number, `fade` "
+             "for a gain. A knob's FIRST link moves the knob to where the number is. Again on a linked number: its range changed, or another "
+             "knob takes it.", "R-CTRL-4"},
+            {K::KnobUnlink, "knob unlink", "<kn> <address>", 2, 2, {}, "The number no longer follows the knob; it stays at the value it has.", "R-CTRL-4"},
+            {K::KnobLearn, "knob learn", "[<kn>]", 0, 1, {"cancel"},
+             "Capture: the next MIDI control moved turns this macro knob from then on, on the first named port that device feeds; --cancel "
+             "stops waiting.", "R-CTRL-4"},
             {K::MetersClear, "meters clear", "", 0, 0, {},
              "Clear the meters: every clip light and held peak, and the master's true peak and integrated loudness "
              "start again (the song is not edited; a click on a clip light).", "R-METER-2"},

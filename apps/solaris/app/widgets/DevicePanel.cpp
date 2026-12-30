@@ -959,6 +959,7 @@ namespace solaris_ui
         p.formula = spec.formula;
         p.bindable = spec.choices.empty();
         p.controls = controlsFor(mModel, p.address); // R-CTRL-1
+        p.knobs = knobsOf(mModel);                   // R-CTRL-4
         if (p.bindable)
         {
             double v = spec.value;
@@ -977,6 +978,7 @@ namespace solaris_ui
         h.command = [this](const std::string &l) { return onCommand ? onCommand(l) : false; };
         h.rename = [this](const std::string &cur, Point at, std::function<void(const std::string &)> done) { if (onRename) onRename(cur, at, std::move(done)); };
         h.copy = [this](const std::string &text) { if (onCopy) onCopy(text); };
+        h.menu = [this](std::vector<cosmo_v2::ContextMenu::Item> items, Point at) { if (onMenu) onMenu(std::move(items), at); };
         return paramMenuItems(p, h, world);
     }
 

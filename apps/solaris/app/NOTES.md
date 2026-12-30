@@ -125,6 +125,11 @@ helpers it borrows.
 | Settings › MIDI › a port's piano: dragged across · an end dragged · double-clicked · a key played on the keyboard | `midi set <name> --low <k> --high <k>` on release · the same · `--low 0 --high 127` · nothing sent, the key lights with its name (R-MIDI-4) |
 | Settings › MIDI, while looked at | `midi devices` every two seconds: a keyboard plugged in shows (R-MIDI-4) |
 | An instrument's track header or strip, right-click › MIDI Input… | `set <ch>.midi=<port>\|none` (R-MIDI-5; `MidiMenu.h`); its header then names the port before the instrument |
+| Song bar › View › Show Macro Knobs / Hide Macro Knobs | the view's — the Macro Knobs window (R-CTRL-4, `KnobPanel`) |
+| Macro Knobs window › "+ Knob" · a knob's MIDI chip · its name · × | `knob add --learn` · `knob learn <kn>`, again `knob learn --cancel` · `knob set <kn> --name` · `knob delete <kn> --unbind` (what it moved stays where it is) |
+| Macro Knobs window › a dial dragged · right-clicked | `set <kn>.value=<v>` (at most one every 33 ms, the last where it was let go) · the shared menu, and `knob set <kn> --cc none` |
+| Macro Knobs window › "+ Destination…" · an end of a range · a destination's × | `knob link <kn> <address>` · `knob link <kn> <address> --from\|--to <v>` (a formula of the user's own: `set <address>="=…"`) · `knob unlink <kn> <address>` |
+| Any number's menu › Macro Knob… (R-CTRL-4) | `knob link <kn> <address>` · `knob add --link <address>` · `knob unlink <kn> <address>` |
 | Song bar › View › Show Macros / Hide Macros | the view's — the Macros window (R-CTRL-3, `MacroPanel`) |
 | Macros window › "+ Macro" · a macro's trigger | `macro add --learn` · `macro learn <mc>`, again `macro learn --cancel` |
 | Macros window › its name · ▶ · On · × | `macro set <mc> --name` · `macro run <mc>` · `macro set <mc> --on` · `macro delete <mc>` |

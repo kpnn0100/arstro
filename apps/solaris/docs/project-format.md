@@ -88,6 +88,11 @@ press runs, the lines the next press runs instead; `through=true`: its key sound
 be a `set`, `midi transpose|panic`, `transport play|stop|seek|loop`, `launch`, `strip arm` or `meters clear` — a song holding
 another is refused.
 
+**Macro knobs (R-CTRL-4).** `#aknob id=kn_1 name=Chorus value=0.6 port=midi1 cc=20` — a position 0 … 1, and the control
+that turns it (`port` absent: any device; `cc` absent: none). What it moves is written where every formula is:
+`#abind address=ch_3.gain formula="=fade(-120.0, -6.0, kn_1.value)"` — `lerp`, `glide` or `fade` of its bottom, its top
+and the knob; any formula may read `kn_1.value`.
+
 **Frozen (R-PERF-3).** A strip may be FROZEN: `#atrack id=ch_2 name=Lead kind=instrument … frozen="Frozen/Lead
 ch_2.wav"` — the file (relative to the song) it plays from the start instead of its own work; its clips, notes and
 devices are kept, idle. Written only when set; `strip freeze <ch>` writes the file and the key, `strip unfreeze <ch>`

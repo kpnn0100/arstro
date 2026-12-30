@@ -22,6 +22,8 @@
 #include "pulsar/face/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
 #include "../../widgets/MacroPanel.h"
+#include "../../widgets/KnobPanel.h"
+#include "../../widgets/ParamMenu.h"
 #include "../../widgets/VideoPanel.h"
 #include "../../widgets/ParamMenu.h"
 #include "../../widgets/PianoRoll.h"
@@ -8770,6 +8772,124 @@ static void test_an_instrument_is_fixed_to_a_port_from_its_menu()
     pass("an instrument is fixed to a named MIDI port from its track's and its strip's menu, ONE line; its header names the port (R-MIDI-5)");
 }
 
+static void test_the_macro_knobs_window()
+{
+    // R-CTRL-4: "+ Knob" waits for its control at once; "+ Destination…" links a number through menus; the dial turned by
+    // hand and by the MIDI control; its destinations with their range; a parameter's own menu; unlinked, deleted
+    sltest::Rig r("ui-knobs", 1440, 900);
+    using P = arstro::solaris_ui::KnobPanel;
+    r.cmd("midi add midi1 --from \"Keystation 49\"");
+    r.cmd("project new " + r.song("Show") + ".slp --bpm 120");
+    r.cmd("strip add --kind instrument --instrument pulsar --name Keys");
+    r.cmd("strip add --kind bus --name Harmony");
+    std::string keys, harmony;
+    for (const auto &s : r.svc->model().strips)
+    {
+        if (s.name == "Keys") keys = s.id;
+        if (s.name == "Harmony") harmony = s.id;
+    }
+    r.settle();
+    auto &wl = r.app->project().windows();
+    wl.openKnobs();
+    r.settle();
+    auto &p = *wl.knobPanel();
+    const auto knobs = [&]() -> const std::vector<arstro::solaris::KnobModel> & { return r.svc->model().knobs; };
+    const auto pick = [&](const std::string &label) {
+        r.click(r.app->menu().itemRect(menuItem(r, label)));
+        r.settle();
+    };
+    r.write(r.dir + "/knobs-empty.png");
+    r.click(world(p, p.rectOf(P::kAdd)));
+    r.frame();
+    r.frame();
+    assert(sentLine(r, "knob add --learn") && knobs().size() == 1);
+    const std::string kn = knobs()[0].id;
+    assert(p.rowAmount(kn) > 0.0 && p.rowAmount(kn) < 1.0 && r.svc->model().knobLearning == kn);
+    r.settle();
+    assert(p.learning(kn) == 1.0);
+    sltest::rigKey(0xB0, 21, 30);
+    r.settle();
+    assert(knobs()[0].control == "midi1 \xC2\xB7 CC 21" && p.learning(kn) == 0.0 && knobs()[0].value == 0.0);
+    // a destination, from the menus: the harmony's volume — the knob goes to the top, where the fader is
+    r.click(world(p, p.rectOf(P::kLinkTo, kn)));
+    r.settle();
+    pick("Harmony\xE2\x80\xA6");
+    r.click(r.app->menu().itemRect(menuItem(r, "Volume")));
+    r.frame();
+    r.frame();
+    const std::string gain = harmony + ".gain";
+    assert(sentLine(r, "knob link " + kn + " " + gain) && p.linkAmount(kn, gain) > 0.0 && p.linkAmount(kn, gain) < 1.0);
+    r.settle();
+    assert(knobs()[0].value == 1.0 && p.turned(kn) == 1.0 && knobs()[0].destinations.size() == 1);
+    // … and a parameter of the synth's, through its groups
+    r.cmd("knob link " + kn + " dv_1.filter.cutoff");
+    r.settle();
+    assert(knobs()[0].destinations.size() == 2 && ::arstro::solaris_ui::shown(p.valueText("dv_1.filter.cutoff", 1200.0)) == "1.20 kHz");
+    // the dial: it follows the hand at once, its lines are few, the last is where it was let go
+    const artboard::Rect d = world(p, p.rectOf(P::kDial, kn));
+    const auto sets = [&] { size_t n = 0; for (const auto &l : r.sent) n += l.rfind("set " + kn + ".value=", 0) == 0; return n; };
+    r.drag(cx(d), d.y + 20.0, cx(d), d.y + 20.0 + 85.0, 10, false);
+    assert(std::fabs(p.turned(kn) - 0.5) < 0.02 && sets() >= 1 && sets() <= 8);
+    r.write(r.dir + "/knob-drag.png");
+    r.app->pointer(2, cx(d), d.y + 20.0 + 85.0, 0, r.now);
+    r.settle();
+    assert(std::fabs(knobs()[0].value - 0.5) < 0.02 && std::fabs(p.turned(kn) - knobs()[0].value) < 1e-4);
+    // the MIDI control: the dial eases to it
+    sltest::rigKey(0xB0, 21, 127);
+    r.frame();
+    r.frame();
+    assert(knobs()[0].value == 1.0 && p.turned(kn) > 0.5 && p.turned(kn) < 1.0);
+    r.settle();
+    assert(p.turned(kn) == 1.0);
+    // an end of its range, typed
+    r.click(world(p, p.rectOf(P::kFrom, kn, gain)));
+    r.settle();
+    artboard::KeyEvent typed;
+    typed.type = artboard::KeyEvent::Type::Text;
+    typed.text = "-24";
+    r.app->key(typed);
+    r.key(13);
+    r.settle();
+    assert(knobs()[0].destinations[0].from == -24.0 && knobs()[0].destinations[0].to == 0.0);
+    // renamed; the linked fader says the knob's name; its own menu links and unlinks
+    r.cmd("knob set " + kn + " --name Chorus");
+    r.settle();
+    assert(::arstro::solaris_ui::bindingText(knobs()[0].destinations[0].formula) == "Chorus" && ::arstro::solaris_ui::knobOf("=1 - " + kn + ".value").empty());
+    r.write(r.dir + "/knobs.png");
+    wl.close("knobs");
+    r.settle();
+    auto &dock = r.app->project().dock();
+    const artboard::Rect pan = world(dock, dock.panRect(keys));
+    r.app->pointer(0, cx(pan), cy(pan), 2, r.now);
+    r.app->pointer(2, cx(pan), cy(pan), 2, r.now);
+    r.settle();
+    pick("Macro Knob\xE2\x80\xA6");
+    r.write(r.dir + "/knob-menu.png");
+    pick("Chorus");
+    assert(sentLine(r, "knob link " + kn + " " + keys + ".pan") && knobs()[0].destinations.size() == 3);
+    r.app->pointer(0, cx(pan), cy(pan), 2, r.now);
+    r.app->pointer(2, cx(pan), cy(pan), 2, r.now);
+    r.settle();
+    pick("Macro Knob\xE2\x80\xA6");
+    pick("Unlink From Chorus");
+    assert(sentLine(r, "knob unlink " + kn + " " + keys + ".pan") && knobs()[0].destinations.size() == 2);
+    // in the window: let go by its ×, then deleted — each shrinking away
+    wl.openKnobs();
+    r.settle();
+    auto &q = *wl.knobPanel();
+    r.click(world(q, q.rectOf(P::kUnlink, kn, gain)));
+    r.frame();
+    r.frame();
+    assert(sentLine(r, "knob unlink " + kn + " " + gain) && q.linkAmount(kn, gain) > 0.0 && q.linkAmount(kn, gain) < 1.0);
+    r.settle();
+    r.click(world(q, q.rectOf(P::kRemove, kn)));
+    r.frame();
+    r.frame();
+    assert(knobs().empty() && q.rowAmount(kn) > 0.0 && q.rowAmount(kn) < 1.0);
+    r.settle();
+    pass("the Macro Knobs window: + Knob waits for its control at once; destinations found through menus or from a parameter's own, listed with their range and value; the dial follows the hand and eases to the MIDI control, few lines; an end typed; a linked number says the knob's name; let go and deleted, shrinking away (R-CTRL-4)");
+}
+
 static void test_the_macros_window()
 {
     // R-CTRL-3: View › Show Macros; "+ Macro" makes one that waits for its key at once; the key pressed becomes its
@@ -11217,6 +11337,7 @@ int main(int argc, char **argv)
     RUN(test_midi_ports_in_settings);
     RUN(test_an_instrument_is_fixed_to_a_port_from_its_menu);
     RUN(test_the_macros_window);
+    RUN(test_the_macro_knobs_window);
     RUN(test_a_surface_chosen_in_settings);
     RUN(test_the_cpu_in_the_song_bar);
     RUN(test_settings_puts_a_port_on_a_device);

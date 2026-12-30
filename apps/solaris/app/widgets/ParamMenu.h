@@ -30,6 +30,7 @@ namespace solaris_ui
         std::function<bool(const std::string &line)> command;
         std::function<void(const std::string &current, artboard::Point world, std::function<void(const std::string &)> done)> rename;
         std::function<void(const std::string &text)> copy;
+        std::function<void(std::vector<cosmo_v2::ContextMenu::Item>, artboard::Point world)> menu; // a second menu (Macro Knob…)
     };
 
     /** The property under the pointer. */
@@ -40,11 +41,15 @@ namespace solaris_ui
         std::string value;     // Copy Value: as shown, with its unit ("1.20 kHz", "-6.0 dB")
         std::string reset;     // Reset to Default's value as `set` takes it ("" = no reset)
         bool bindable = true;  // a number; a choice or a switch is neither bound nor read by a formula (R-AUTO-1)
+        bool learn = true;     // Learn MIDI CC is offered (not on a macro knob: its control is the song's)
+        std::vector<std::pair<std::string, std::string>> knobs; // R-CTRL-4: the song's macro knobs, id and name
         std::vector<std::string> controls; // R-CTRL-1: the MIDI controls that move it (`settings.mappings[]`)
     };
 
     /** R-CTRL-1: the MIDI controls the machine maps to `address`. */
     std::vector<std::string> controlsFor(const solaris::AppModel &m, const std::string &address);
+
+    std::vector<std::pair<std::string, std::string>> knobsOf(const solaris::AppModel &m);
 
     /** Create Automation, Formula…, Clear Binding, Reset to Default, Learn MIDI CC / Forget CC <n> (R-CTRL-1), Copy
      *  Address, Copy Value, Copy as Formula. */
@@ -52,7 +57,11 @@ namespace solaris_ui
 
     /** The automation a formula IS ("au_1" for "=au_1"); "" when it is a link or an expression. */
     std::string automationOf(const std::string &formula);
-    /** What decides a bound value, said in a value column (R-WIN-2): `auto au_1`, `= ch_2.gain`, `= <formula>` cut
+    /** R-CTRL-4: the macro knob a formula IS a link to ("kn_1" for "=lerp(0, 1, kn_1.value)"); "" when it is not one. */
+    std::string knobOf(const std::string &formula);
+    /** The names `bindingText` says those knobs by — the song's, told once for every widget as the model is bound. */
+    void setKnobNames(const solaris::AppModel &m);
+    /** What decides a bound value, said in a value column (R-WIN-2): `auto au_1`, a macro knob's name, `= ch_2.gain`, `= <formula>` cut
      *  to `maxChars` with an ellipsis. */
     std::string bindingText(const std::string &formula, size_t maxChars = 14);
 

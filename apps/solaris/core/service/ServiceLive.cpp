@@ -146,6 +146,8 @@ namespace solaris
                 if (sources[i].empty() || (!m.port.empty() && !midiFeeds(mSettings.midiPorts, m.port, sources[i]))) continue;
                 (m.kind == "note" ? t.quietNotes : t.quietControls)[i].set((size_t)m.number);
             }
+            for (const auto &k : mProject.knobs) // R-CTRL-4: a control that turns a knob is the knob's alone
+                if (k.cc >= 0 && k.cc <= 127 && !sources[i].empty() && (k.port.empty() || midiFeeds(mSettings.midiPorts, k.port, sources[i]))) t.quietControls[i].set((size_t)k.cc);
         }
         const std::string sig = t.signature();
         if (sig == mTableSig) { mRouter->collect(); return; }
@@ -208,6 +210,7 @@ namespace solaris
         p.scenes.clear();
         p.slots.clear();
         p.macros.clear();
+        p.knobs.clear(); // R-CTRL-4: what follows them is `knobShape`'s
         p.videos.clear();
         p.versions.clear();
         p.mainText.clear();
@@ -246,9 +249,10 @@ namespace solaris
         if (edit)
         {
             std::vector<Player::Live> msgs;
-            bool rebuild = edit->kind != K::Set || liveMessages(*edit, mMonitorStrips, mMonitorDevices, mMonitorLatency, false, msgs);
+            bool rebuild = edit->kind != K::Set || liveMessages(*edit, mMonitorStrips, mMonitorDevices, mMonitorLatency, mMonitorBinds, msgs);
             if (!rebuild)
                 for (const auto &m : msgs) rebuild = !mMonitor->send(m) || rebuild;
+            if (knobShape() != mMonitorKnobs) { startMonitor(); return; } // R-CTRL-4: a number linked, or let go
             const std::string shape = monitorShape();
             if (rebuild && shape != mMonitorShape) { startMonitor(); return; }
             mMonitorShape = shape;

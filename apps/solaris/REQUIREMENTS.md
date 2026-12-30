@@ -805,7 +805,7 @@ the object it belongs to, shows it on the timeline, and that property will use a
   `set <address>=<number>` clears it. One binding per address (R-G-3); a choice or a switch is not
   bindable.
 - **R-AUTO-2 The formula language:** numbers; `+ − * / ^`, parentheses, unary minus; `sin cos tan abs
-  sign min max clamp lerp pow exp log sqrt floor ceil round frac`; `pi`; the song's `beat`, `bar`,
+  sign min max clamp lerp glide fade pow exp log sqrt floor ceil round frac` (**`glide`, `fade` added 2026-12-30, R-CTRL-4**); `pi`; the song's `beat`, `bar`,
   `bpm` and `t` (seconds); an automation's id (`au_1` — its curve's value at the position); and any
   numeric address — a LINK (`ch_2.gain`, `dv_1.filter.cutoff`) reading that address's EVALUATED value.
   The result is clamped to the target's range (rounded when it is an integer). A syntax error or an
@@ -1571,6 +1571,20 @@ a process is the host's (law 12).
   nothing that writes, opens or runs a file. What a macro sets IS the song's value, as a mapped control's is (R-CTRL-1).
   A line that could never run — an unknown address, a value out of its range — is refused when it is written. `macro add
   --learn` makes one that waits for its key at once. The window: View › Show Macros. (✅ DR-CTRL-3, 2026-12-30.)
+- **R-CTRL-4 Macro knobs** (user request, 2026-12-30: *"also add macro knob for the whole project, so that i can link macro
+  knob to midi and use the macro in instrument param, macro should show desination of it"*). The song holds KNOBS (`knob
+  add|set|delete|list`): a name and a position, 0 … 1, at the address `kn_1.value` — a number like any other (R-AUTO-1):
+  set, automated, read by a formula. **Linked to MIDI:** `knob learn <kn>` binds the next control moved — a CC of a named
+  port, saved in the SONG as a macro's trigger is (R-CTRL-3), so other hardware can stand behind the port; that control
+  then turns the knob and no longer reaches an instrument. **Used in a parameter:** `knob link <kn> <address> [--from
+  --to]` — the knob's travel over a range of the address, which IS a formula (R-AUTO-2) and so is explained, saved and
+  cleared as one: `lerp` (straight), and two curves new for it, `glide` (in ratios, for a frequency or a time) and `fade`
+  (in loudness, for a gain). The first link moves the KNOB to where the parameter is, so linking changes no sound; an
+  unlinked parameter stays where the knob left it. One knob moves many; a parameter has one knob. **Its destinations** are
+  whatever reads it, a hand-written formula too, and the model lists them. **Live:** a knob turned moves its destinations
+  without rebuilding the engine — held notes go on — while the song plays AND while it is stopped with an instrument or a
+  line live (R-MIDI-6), gliding between a controller's 128 steps. The window: View › Show Macro Knobs; a parameter's menu:
+  Macro Knob…. (✅ DR-CTRL-4, 2026-12-30.)
 - **R-CTRL-2 Control surfaces**: a Mackie Control / HUI surface's faders, pans, mutes, solos and transport follow
   and move the mixer.
   (**Detailed before building it, N28 — 2026-10-17**, the design in discussion.md Round 10: `settings set

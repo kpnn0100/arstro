@@ -57,6 +57,7 @@ namespace solaris
             {EK::MidiShifted, "midi.shifted", {"port", "shift"}, "R-MIDI-4: a named port's live transpose, in semitones."},
             {EK::MacroLearned, "macro.learned", {"macro", "port", "trigger"}, "R-CTRL-3: the key or control used during a `macro learn` is its trigger (`note 36`, `cc 20`)."},
             {EK::MacroRan, "macro.ran", {"macro", "press"}, "R-CTRL-3: a macro ran — press 1 its lines, 2 its second press's."},
+            {EK::KnobLearned, "knob.learned", {"knob", "port", "cc"}, "R-CTRL-4: the MIDI control moved during a `knob learn` turns that macro knob."},
             {EK::PluginEditor, "plugin.editor", {"device", "open"}, "R-VST-6: a plugin's own editor window opened (1) or closed (0) — by `device editor`, or its window's own close."},
             {EK::RecentsChanged, "recents.changed", {"count"}, "Home's recent songs changed."},
             {EK::TransportChanged, "transport.changed", {"playing", "position", "loop"},

@@ -318,6 +318,27 @@ namespace solaris
         long long runs = 0;      // times it ran (the session's) — a face flashes when it moves
     };
 
+    /** R-CTRL-4: a number a macro knob moves. */
+    struct KnobLinkModel
+    {
+        std::string address, owner, label, unit; // "dv_1.filter.cutoff", "Keys · Pulsar", "Cutoff", "Hz"
+        std::string formula;
+        std::string curve;                       // lerp | glide | fade; "" a formula of the user's own (no range to show)
+        double from = 0, to = 1;                 // its value with the knob at the bottom, at the top
+    };
+
+    /** R-CTRL-4: a macro knob. */
+    struct KnobModel
+    {
+        std::string id, name;
+        double value = 0;                        // 0 … 1, its own; driven by a formula, what it reads is bindings[].live
+        std::string formula;                     // what drives the knob itself ("" nothing)
+        std::string port;
+        int cc = -1;
+        std::string control, problem;            // "midi10 · CC 20", "" none; what keeps it from being heard here
+        std::vector<KnobLinkModel> destinations; // every number that reads it
+    };
+
     /** R-CTRL-2: the control surface, as it is now (the session's). */
     struct SurfaceModel
     {
@@ -625,6 +646,8 @@ namespace solaris
         LoudnessModel loudness;                  // R-METER-1
         std::string armed;                       // R-MIDI-2: the strip the keyboard plays ("" none) — the session's
         std::vector<MacroModel> macros;          // R-CTRL-3: the song's
+        std::vector<KnobModel> knobs;            // R-CTRL-4: the song's
+        std::string knobLearning;                // R-CTRL-4: the knob whose control a `knob learn` waits for ('' none)
         std::string macroLearning, macroRecording; // R-CTRL-3: the macro that waits for a key; the one whose moves are kept ('' none)
         std::string midiLearning;                // R-MIDI-4: the named port waiting for its two keys ('' none)
         std::string mapLearning;                 // R-CTRL-1: the address a `map learn` waits to bind ('' none) — the session's

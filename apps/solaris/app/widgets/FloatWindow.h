@@ -41,6 +41,7 @@ namespace solaris_ui
     class AutomationPanel;
     class LoudnessPanel;
     class MacroPanel;
+    class KnobPanel;
     class VideoPanel;
     struct VideoImage;
 
@@ -137,6 +138,9 @@ namespace solaris_ui
         /** Open (or bring forward) the Macros window (R-CTRL-3). */
         FloatWindow &openMacros();
         MacroPanel *macroPanel() const;
+        /** Open (or bring forward) the Macro Knobs window (R-CTRL-4). */
+        FloatWindow &openKnobs();
+        KnobPanel *knobPanel() const;
         /** Open (or bring forward) the Video window — the song's picture at the heard position (R-VIDEO-1). */
         FloatWindow &openVideo();
         VideoPanel *videoPanel() const;

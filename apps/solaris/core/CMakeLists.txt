@@ -45,6 +45,7 @@ add_library(solaris_core STATIC
   service/RegistryModel.cpp
   service/Keymap.cpp
   service/ServiceLive.cpp
+  service/ServiceKnobs.cpp
   service/ServiceInput.cpp
   service/ServiceAssist.cpp   # R-AGENT-1: the four verbs over cosmo's conversation
   # cosmo's agent conversation, COMPILED IN PLACE (linked, never copied - as R-UI-4 reuses its widgets): it

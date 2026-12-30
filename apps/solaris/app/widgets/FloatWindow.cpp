@@ -14,6 +14,7 @@
 #include "AutomationPanel.h"
 #include "LoudnessPanel.h"
 #include "MacroPanel.h"
+#include "KnobPanel.h"
 #include "VideoPanel.h"
 #include "../../../interstellar/app/widgets/Glyphs.h"
 #include "../../../interstellar/app/widgets/TextFit.h"
@@ -360,6 +361,31 @@ namespace solaris_ui
         return w ? static_cast<MacroPanel *>(&w->content()) : nullptr;
     }
 
+    FloatWindow &WindowLayer::openKnobs()
+    {
+        FloatWindow *w = window("knobs");
+        if (!w)
+        {
+            auto panel = std::make_shared<KnobPanel>();
+            panel->onCommand = [this](const std::string &l) { return onCommand ? onCommand(l) : false; };
+            panel->onMenu = [this](std::vector<cosmo_v2::ContextMenu::Item> items, Point world) { if (onMenu) onMenu(std::move(items), world); };
+            panel->onRename = [this](const std::string &cur, Point world, std::function<void(const std::string &)> done) { if (onRename) onRename(cur, world, std::move(done)); };
+            panel->onCopy = [this](const std::string &text) { if (onCopy) onCopy(text); };
+            panel->bind(mModel);
+            w = &place(std::make_shared<FloatWindow>("knobs", panel), 585.0, 390.0); // the Macros window's
+            w->setTitle(say("Macro Knobs"));
+        }
+        w->open();
+        bind(mModel, mInteracting);
+        return *w;
+    }
+
+    KnobPanel *WindowLayer::knobPanel() const
+    {
+        FloatWindow *w = window("knobs");
+        return w ? static_cast<KnobPanel *>(&w->content()) : nullptr;
+    }
+
     FloatWindow &WindowLayer::openVideo()
     {
         FloatWindow *w = window("video");
@@ -539,6 +565,7 @@ namespace solaris_ui
                 if (!panel.present() && w.isOpen()) w.close(); // an automation deleted by anyone takes its window with it
             }
             else if (kv.first == "loudness") static_cast<LoudnessPanel &>(w.content()).bind(m);
+            else if (kv.first == "knobs") static_cast<KnobPanel &>(w.content()).bind(m);
             else if (kv.first == "macros") static_cast<MacroPanel &>(w.content()).bind(m);
             else if (kv.first == "video") // R-VIDEO-1: titled by its file
             {

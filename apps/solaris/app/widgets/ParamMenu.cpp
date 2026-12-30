@@ -13,6 +13,7 @@ namespace solaris_ui
     namespace
     {
         std::string q(const std::string &s) { return s.find_first_of(" \t\"") == std::string::npos && !s.empty() ? s : "\"" + s + "\""; }
+        std::vector<std::pair<std::string, std::string>> &names() { static std::vector<std::pair<std::string, std::string>> n; return n; }
         std::string body(const std::string &formula)
         {
             std::string b = formula.size() > 1 ? formula.substr(1) : std::string();
@@ -30,8 +31,31 @@ namespace solaris_ui
         return b;
     }
 
+    std::string knobOf(const std::string &formula)
+    {
+        const std::string b = body(formula);
+        if (b.rfind("lerp(", 0) != 0 && b.rfind("glide(", 0) != 0 && b.rfind("fade(", 0) != 0) return std::string();
+        const auto at = b.rfind(", kn_");
+        const std::string tail = at == std::string::npos ? std::string() : b.substr(at + 2);
+        const auto dot = tail.find(".value)");
+        if (dot == std::string::npos || dot + 7 != tail.size() || std::count(b.begin(), b.end(), ',') != 2) return std::string();
+        return tail.substr(0, dot);
+    }
+
+    std::vector<std::pair<std::string, std::string>> knobsOf(const solaris::AppModel &m)
+    {
+        std::vector<std::pair<std::string, std::string>> out;
+        for (const auto &k : m.knobs) out.emplace_back(k.id, k.name);
+        return out;
+    }
+
+    void setKnobNames(const solaris::AppModel &m) { names() = knobsOf(m); }
+
     std::string bindingText(const std::string &formula, size_t maxChars)
     {
+        if (const std::string kn = knobOf(formula); !kn.empty()) // the user's own name for what moves it; its place is on the control
+            for (const auto &n : names())
+                if (n.first == kn) return n.second;
         const std::string au = automationOf(formula);
         if (!au.empty()) return fillIn(tr("auto {1}"), au); // an automation (R-ACCESS-2: said in the language drawn)
         // a link, or a formula — cut to the column: the whole formula is one `get` away, and its menu shows it
@@ -72,12 +96,31 @@ namespace solaris_ui
                              }});
             if (!p.formula.empty()) items.push_back({say("Clear Binding"), [cmd, address] { if (cmd) cmd("bind clear " + address); }});
         }
+        if (const std::string by = knobOf(p.formula); p.bindable && h.menu && (p.formula.empty() || !by.empty()))
+        {
+            // R-CTRL-4: a knob of the song's takes it — one that is there, or a new one named after it
+            auto menu = h.menu;
+            items.push_back({say("Macro Knob\xE2\x80\xA6"), [menu, cmd, address, world, by, knobs = p.knobs] {
+                                 std::vector<cosmo_v2::ContextMenu::Item> list;
+                                 for (const auto &k : knobs)
+                                 {
+                                     cosmo_v2::ContextMenu::Item i{k.second, [cmd, address, id = k.first] { if (cmd) cmd("knob link " + id + " " + address); }};
+                                     i.enabled = k.first != by && k.first + ".value" != address;
+                                     list.push_back(i);
+                                 }
+                                 if (!knobs.empty()) list.push_back(cosmo_v2::ContextMenu::Item::sep());
+                                 if (by.empty()) list.push_back({say("New Macro Knob"), [cmd, address] { if (cmd) cmd("knob add --link " + address); }});
+                                 for (const auto &k : knobs)
+                                     if (k.first == by) list.push_back({say("Unlink From {1}", k.second), [cmd, address, by] { if (cmd) cmd("knob unlink " + by + " " + address); }});
+                                 menu(std::move(list), world);
+                             }});
+        }
         if (!p.reset.empty())
         {
             const std::string def = p.reset;
             items.push_back({say("Reset to Default"), [cmd, address, def] { if (cmd) cmd("set " + address + "=" + def); }});
         }
-        if (p.bindable)
+        if (p.bindable && p.learn)
         {
             // R-CTRL-1: the next MIDI control moved moves it; one that does, forgotten
             items.push_back({say("Learn MIDI CC"), [cmd, address] { if (cmd) cmd("map learn " + address); }});

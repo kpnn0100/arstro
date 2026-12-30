@@ -62,7 +62,7 @@ namespace solaris
             static const std::map<std::string, std::string> noun = {
                 {"atrack", "strip"}, {"amixer", "mixer"}, {"apattern", "pattern"}, {"aclip", "clip"}, {"alane", "lane"}, {"arack", "rack"},
                 {"abind", "formula"}, {"aauto", "automation"}, {"asend", "send"}, {"aport", "port"}, {"amarker", "marker"},
-                {"atempo", "tempo change"}, {"alanegroup", "lane group"}, {"ascene", "scene"}, {"aslot", "slot"}, {"amacro", "macro"}, {"avideo", "video"},
+                {"atempo", "tempo change"}, {"alanegroup", "lane group"}, {"ascene", "scene"}, {"aslot", "slot"}, {"amacro", "macro"}, {"aknob", "knob"}, {"avideo", "video"},
                 {"aversion", "version"}, {"aeffect", "device"}};
             const auto nn = noun.find(n.tag);
             const std::string w = nn != noun.end() ? nn->second : (n.tag.size() > 1 && n.tag[0] == 'a' ? n.tag.substr(1) : n.tag);

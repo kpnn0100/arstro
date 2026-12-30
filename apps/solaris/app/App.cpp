@@ -1,4 +1,5 @@
 #include "App.h"
+#include "widgets/ParamMenu.h" // R-CTRL-4: the macro knobs' names
 #include "../../interstellar/app/widgets/TextFit.h"
 #include "widgets/FloatWindow.h"
 #include "widgets/PianoRoll.h"
@@ -238,7 +239,7 @@ namespace solaris_ui
             for (const auto &c : m.clips) noteClip |= c.id == one && !c.pattern.empty();
         }
         std::string key = m.undoLabel + "|" + m.redoLabel + "|" + (mProject->dockOpen() ? "1" : "0") + (mProject->browserOpen() ? "1" : "0") + (mProject->sessionOpen() ? "1" : "0") +
-                          (mProject->windows().isOpen("video") ? "1" : "0") + (mProject->windows().isOpen("macros") ? "1" : "0") + (mProject->agentOpen() ? "1" : "0") + (m.settings.metronome ? "1" : "0") + (m.settings.showIds ? "1" : "0") +
+                          (mProject->windows().isOpen("video") ? "1" : "0") + (mProject->windows().isOpen("macros") ? "1" : "0") + (mProject->windows().isOpen("knobs") ? "1" : "0") + (mProject->agentOpen() ? "1" : "0") + (m.settings.metronome ? "1" : "0") + (m.settings.showIds ? "1" : "0") +
                           (anyClip ? "1" : "0") + (canPaste ? "1" : "0") + (noteClip ? "1" : "0") + (m.history.empty() ? "0" : "1");
         for (const char *id : {"song.new", "song.open", "song.save", "song.saveAs", "song.settings", "song.undo", "song.redo", "lanes.duplicate", "lanes.delete", "lanes.copy", "lanes.paste",
                                "lanes.split"})
@@ -349,6 +350,11 @@ namespace solaris_ui
             row(mProject->windows().isOpen("video") ? say("Hide Video") : say("Show Video"), [this, again] { // R-VIDEO-1: the song's picture, in a window
                     if (mProject->windows().isOpen("video")) mProject->windows().close("video");
                     else mProject->windows().openVideo().onClosed = again; // closed by its ×: the menu says Show again
+                    again();
+                }),
+            row(mProject->windows().isOpen("knobs") ? say("Hide Macro Knobs") : say("Show Macro Knobs"), [this, again] { // R-CTRL-4
+                    if (mProject->windows().isOpen("knobs")) mProject->windows().close("knobs");
+                    else mProject->windows().openKnobs().onClosed = again;
                     again();
                 }),
             row(mProject->windows().isOpen("macros") ? say("Hide Macros") : say("Show Macros"), [this, again] { // R-CTRL-3
@@ -848,6 +854,7 @@ namespace solaris_ui
             mLoopSong = m.projectPath;
         }
         mHome->bind(m);
+        setKnobNames(m); // R-CTRL-4: what a linked number says moves it
         mProject->bind(m);
         mSettings->bind(m);
         mRelink->bind(m); // R-COLLECT-1: what is missing now

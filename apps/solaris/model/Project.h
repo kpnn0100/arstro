@@ -353,6 +353,17 @@ namespace solaris
         Remarks remarks;
     };
 
+    /** R-CTRL-4: a macro knob — a position a MIDI control turns and formulas read (`kn_1.value`). */
+    struct Knob
+    {
+        std::string id, name;
+        double value = 0.0;             // 0 … 1
+        std::string port;               // a named MIDI port; "" any device
+        int cc = -1;                    // the controller that turns it; -1 none
+        Fields unknown;
+        Remarks remarks;
+    };
+
     /** R-VIDEO-1: the song's picture — its first frame shows `offset` seconds into the song (its clock, the tempo map's);
      *  negative, the picture began before the song. One a song. */
     struct Video
@@ -414,6 +425,7 @@ namespace solaris
         std::vector<Scene> scenes;      // R-LAUNCH-1: the session grid's rows, in creation order (`order` places them)
         std::vector<Slot> slots;        // R-LAUNCH-1: its cells
         std::vector<Macro> macros;      // R-CTRL-3: in creation order
+        std::vector<Knob> knobs;        // R-CTRL-4: in creation order
         std::vector<Video> videos;      // R-VIDEO-1: its picture — one at most
         std::vector<Version> versions;  // R-VER: in creation order, each based on main or an earlier one
         /** R-VER: the version open — its resolution is what the nodes above hold ("" = main, the song itself). Never
@@ -441,6 +453,8 @@ namespace solaris
         const Scene *scene(const std::string &id) const;
         Macro *macro(const std::string &id);   // R-CTRL-3
         const Macro *macro(const std::string &id) const;
+        Knob *knob(const std::string &id);     // R-CTRL-4
+        const Knob *knob(const std::string &id) const;
         Slot *slot(const std::string &id);
         const Slot *slot(const std::string &id) const;
         /** Scenes by order (the grid's rows). */

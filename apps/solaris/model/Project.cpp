@@ -86,6 +86,8 @@ namespace solaris
     const Scene *Project::scene(const std::string &id) const { return findId(scenes, id); }
     Macro *Project::macro(const std::string &id) { return findId(macros, id); }
     const Macro *Project::macro(const std::string &id) const { return findId(macros, id); }
+    Knob *Project::knob(const std::string &id) { return findId(knobs, id); }
+    const Knob *Project::knob(const std::string &id) const { return findId(knobs, id); }
     Slot *Project::slot(const std::string &id) { return findId(slots, id); }
     const Slot *Project::slot(const std::string &id) const { return findId(slots, id); }
     std::vector<const Scene *> Project::scenesInOrder() const
@@ -186,6 +188,7 @@ namespace solaris
         for (const auto &x : scenes) ids.push_back(x.id); // R-LAUNCH-1
         for (const auto &x : slots) ids.push_back(x.id);
         for (const auto &x : macros) ids.push_back(x.id); // R-CTRL-3
+        for (const auto &x : knobs) ids.push_back(x.id);  // R-CTRL-4
         for (const auto &x : videos) ids.push_back(x.id); // R-VIDEO-1
         for (const auto &x : tempos) ids.push_back(x.id);
         for (const auto &x : versions) ids.push_back(x.id); // R-VER
@@ -461,6 +464,15 @@ namespace solaris
             else if (k == "on") n.on = r.boolean(k, v, true);
             else n.unknown.emplace_back(k, v);
         }
+        void apply(Reader &r, Knob &n, const std::string &k, const std::string &v) // R-CTRL-4
+        {
+            if (k == "id") n.id = v;
+            else if (k == "name") n.name = v;
+            else if (k == "value") n.value = r.num(k, v, 0.0);
+            else if (k == "port") n.port = v;
+            else if (k == "cc") n.cc = r.integer(k, v, -1);
+            else n.unknown.emplace_back(k, v);
+        }
         void apply(Reader &r, Slot &n, const std::string &k, const std::string &v)
         {
             if (k == "id") n.id = v;
@@ -656,7 +668,7 @@ namespace solaris
         Reader r{report ? report : &localReport, {}};
 
         // What a continuation line or a comment attaches to.
-        enum class Cur { None, Port, Mixer, Strip, Send, Rack, Device, Lane, Group, Pattern, Note, Expr, Clip, Auto, Point, Bind, Marker, Tempo, Raw, Version, Scene, Slot, Video, Chord, Macro };
+        enum class Cur { None, Port, Mixer, Strip, Send, Rack, Device, Lane, Group, Pattern, Note, Expr, Clip, Auto, Point, Bind, Marker, Tempo, Raw, Version, Scene, Slot, Video, Chord, Macro, Knob };
         Cur cur = Cur::None;
         bool seenNode = false, sawMagic = false, sawTracks = false, sawAutoClips = false;
         std::map<std::string, std::vector<Note>> inlineNotes; // note clips written the suite's inline way
@@ -683,6 +695,7 @@ namespace solaris
             case Cur::Scene: return &p.scenes.back().remarks;
             case Cur::Slot: return &p.slots.back().remarks;
             case Cur::Macro: return &p.macros.back().remarks;
+            case Cur::Knob: return &p.knobs.back().remarks;
             case Cur::Video: return &p.videos.back().remarks;
             case Cur::Tempo: return &p.tempos.back().remarks;
             case Cur::Version: return &p.versions.back().remarks;
@@ -799,6 +812,7 @@ namespace solaris
                 else if (tok.type == "ascene") { p.scenes.emplace_back(); fill(p.scenes.back()); cur = Cur::Scene; } // R-LAUNCH-1
                 else if (tok.type == "aslot") { p.slots.emplace_back(); fill(p.slots.back()); cur = Cur::Slot; }
                 else if (tok.type == "amacro") { p.macros.emplace_back(); fill(p.macros.back()); cur = Cur::Macro; } // R-CTRL-3
+                else if (tok.type == "aknob") { p.knobs.emplace_back(); fill(p.knobs.back()); cur = Cur::Knob; } // R-CTRL-4
                 else if (tok.type == "avideo") { p.videos.emplace_back(); fill(p.videos.back()); cur = Cur::Video; } // R-VIDEO-1
                 else { p.raw.push_back(RawNode{{line}}); cur = Cur::Raw; }
                 continue;
@@ -1206,6 +1220,11 @@ namespace solaris
                  Line("amacro").kv("id", n.id).str("name", n.name).strIf("port", n.port).kvIf(!n.kind.empty(), n.kind.empty() ? "note" : n.kind, std::to_string(n.number))
                      .strIf("do", n.script).strIf("again", n.again).kvIf(n.through, "through", "true").kvIf(!n.on, "on", "false").unknown(n.unknown),
                  n.remarks);
+        group(!p.knobs.empty()); // R-CTRL-4
+        for (const auto &n : p.knobs)
+            emit(out, "",
+                 Line("aknob").kv("id", n.id).str("name", n.name).kv("value", canonicalNumber(n.value)).strIf("port", n.port).kvIf(n.cc >= 0, "cc", std::to_string(n.cc)).unknown(n.unknown),
+                 n.remarks);
         group(!p.videos.empty()); // R-VIDEO-1
         for (const auto &n : p.videos)
             emit(out, "", Line("avideo").kv("id", n.id).str("src", n.src).kv("offset", canonicalNumber(n.offset)).unknown(n.unknown), n.remarks);
@@ -1419,6 +1438,11 @@ namespace solaris
         }
         for (const auto &s : p.strips) // R-MIDI-5
             if (!s.midi.empty() && s.kind != "instrument") e.push_back("strip " + s.id + " is fixed to the MIDI port `" + s.midi + "` but plays no notes");
+        for (const auto &k : p.knobs) // R-CTRL-4
+        {
+            if (!(k.value >= 0.0 && k.value <= 1.0)) e.push_back("knob " + k.id + "'s value is " + canonicalNumber(k.value) + " (0 … 1)");
+            if (k.cc < -1 || k.cc > 127) e.push_back("knob " + k.id + "'s control is CC " + std::to_string(k.cc) + " (0 … 127)");
+        }
         for (const auto &m : p.macros) // R-CTRL-3
             if (!m.kind.empty() && (m.number < 0 || m.number > 127)) e.push_back("macro " + m.id + "'s trigger is " + m.kind + " " + std::to_string(m.number) + " (0 … 127)");
         for (const auto &l : p.lanes) // R-ARR-3: a lane's group is one the song has
@@ -1546,12 +1570,12 @@ namespace solaris
                     e.push_back(b.address + "'s binding `" + b.formula + "` is not a formula — a formula starts with `=`");
                 const auto dot = b.address.find('.');
                 const std::string node = b.address.substr(0, dot);
-                bool exists = node == "project" || p.strip(node) != nullptr;
+                bool exists = node == "project" || p.strip(node) != nullptr || p.knob(node) != nullptr;
                 for (const auto &sd : p.sends) exists |= sd.id == node;
                 for (const auto &r : p.racks)
                     for (const auto &d : r.devices) exists |= d.id == node;
                 if (dot == std::string::npos || dot + 1 >= b.address.size() || !exists)
-                    e.push_back("a binding drives `" + b.address + "`, which is no strip, send, device or project field");
+                    e.push_back("a binding drives `" + b.address + "`, which is no strip, send, device, knob or project field");
             }
             for (const auto &a : p.automations)
             {

@@ -163,6 +163,10 @@ namespace engine
         // ── live edits, from the thread that renders (the player drains them between blocks) ──
         void setStripGain(int strip, double linear);
         void setStripPan(int strip, double pan);
+        /** R-CTRL-4: a macro knob nothing drives (bind `bind`, of kind Knob) turned to `value`: the binds that read it follow
+         *  from the next control period, gliding there (`kKnobMs`) so a controller's 128 steps are not heard. */
+        void setKnob(int bind, double value);
+        static constexpr double kKnobMs = 12.0;
         void setStripWidth(int strip, double width);   // R-MIX-20: 0 … 2; the next block ramps to it
         void setStripInvert(int strip, bool invert);   // … the next block crosses through silence to it
         void setStripSilent(int strip, bool silent);
@@ -243,6 +247,8 @@ namespace engine
         int mTapCap = 0;
         long long mPos = 0;
         std::vector<double> mVars, mBindValues, mApplied;   // sized at build: evaluation never allocates
+        std::vector<double> mKnobTo;                        // R-CTRL-4: where each Knob bind is going (one per bind)
+        double mKnobStep = 1.0;                             // … how much of the way a control period goes
         std::vector<double> mLevelValues;                   // R-AUTO-15: each read strip's level, as the last control period left it
         double mLevelUp = 1.0, mLevelDown = 1.0;            // … its envelope's attack and release, a sample
         bool mMasterBound = false;

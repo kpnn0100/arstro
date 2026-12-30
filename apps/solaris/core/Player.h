@@ -52,7 +52,7 @@ namespace solaris
     public:
         struct Live
         {
-            enum Kind { StripGain, StripPan, StripSilent, MasterGain, DeviceParam, DeviceBypass, Seek, Swap, ClearMeters, StripWidth, StripInvert,
+            enum Kind { StripGain, StripPan, StripSilent, MasterGain, DeviceParam, DeviceBypass, Seek, Swap, ClearMeters, StripWidth, StripInvert, Knob, // Knob: `device` the bind (R-CTRL-4)
                         Launch, LaunchBack, Notes } kind = Seek; // Launch: `name` the slot's id ("" stops), `sample` where, `value` its phase
             int strip = 0, device = 0;         // strip −1 = the master's rack
             double value = 0;

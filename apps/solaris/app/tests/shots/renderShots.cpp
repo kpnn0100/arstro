@@ -1834,6 +1834,20 @@ namespace
                  r.cmd("transport play");
                  for (int k = 0; k < 90; ++k) { std::this_thread::sleep_for(std::chrono::milliseconds(16)); r.frame(); }
              }},
+            {"knobs-window", // R-CTRL-4: the song's macro knobs — one moving three numbers, half way; one waiting for its control
+             [](sltest::Rig &r) {
+                 mixedSong(r, "Night Drive");
+                 r.cmd("midi add midi1 --from \"Keystation 49\"");
+                 r.cmd("knob add Chorus --port midi1 --cc 20");
+                 r.cmd("knob link kn_1 dv_2.filter.cutoff");
+                 r.cmd("knob link kn_1 ch_3.gain");
+                 r.cmd("knob link kn_1 ch_2.pan --from -1 --to 1");
+                 r.cmd("set kn_1.value=0.6");
+                 r.cmd("knob add \"Harmony level\" --learn");
+                 r.settle();
+                 r.app->project().windows().openKnobs();
+                 r.settle();
+             }},
             {"macros-window", // R-CTRL-3: the song's macros — a chorus (its second press waiting), one waiting for its key; the synth
                               // fixed to midi10, said under its name (R-MIDI-5)
              [](sltest::Rig &r) {

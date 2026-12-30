@@ -394,6 +394,25 @@ namespace solaris
             {"macros[].on", "bool", "off: it rests"},
             {"macros[].engaged", "bool", "its next press runs `again`"},
             {"macros[].runs", "number", "times it ran in this session"},
+            {"knobs", "object[]", "R-CTRL-4: the song's macro knobs, in creation order"},
+            {"knobs[].id", "string", "kn_1 …"},
+            {"knobs[].name", "string", ""},
+            {"knobs[].value", "number", "its position, 0 … 1 (driven by a formula: `bindings[].live` says where it is)"},
+            {"knobs[].formula", "string", "what drives the knob itself; empty = nothing"},
+            {"knobs[].port", "string", "the named MIDI port its control is on; empty = any device"},
+            {"knobs[].cc", "number", "the controller that turns it; -1 = none"},
+            {"knobs[].control", "string", "that control in words: `midi10 · CC 20`"},
+            {"knobs[].problem", "string", "what keeps its control from being heard here; empty = nothing"},
+            {"knobs[].destinations", "object[]", "every number that reads it"},
+            {"knobs[].destinations[].address", "string", ""},
+            {"knobs[].destinations[].owner", "string", "the strip, and the device on it"},
+            {"knobs[].destinations[].label", "string", ""},
+            {"knobs[].destinations[].unit", "string", ""},
+            {"knobs[].destinations[].formula", "string", ""},
+            {"knobs[].destinations[].curve", "string", "lerp | glide | fade; empty = a formula written by hand (from, to say nothing)"},
+            {"knobs[].destinations[].from", "number", "its value with the knob at the bottom"},
+            {"knobs[].destinations[].to", "number", "… at the top"},
+            {"knobLearning", "string", "the macro knob whose control a `knob learn` waits for"},
             {"macroLearning", "string", "the macro whose trigger a `macro learn` waits for"},
             {"macroRecording", "string", "the macro a `macro record` keeps the moves of"},
             {"midiLearning", "string", "the named port a `midi learn` waits for two keys on"},
@@ -984,6 +1003,17 @@ namespace solaris
             macros.push(Json::object().set("id", x.id).set("name", x.name).set("port", x.port).set("kind", x.kind).set("number", x.number)
                             .set("trigger", x.trigger).set("script", x.script).set("again", x.again).set("problem", x.problem).set("through", x.through)
                             .set("on", x.on).set("engaged", x.engaged).set("runs", (double)x.runs));
+        Json knobs = Json::array(); // R-CTRL-4
+        for (const auto &x : m.knobs)
+        {
+            Json to = Json::array();
+            for (const auto &d : x.destinations)
+                to.push(Json::object().set("address", d.address).set("owner", d.owner).set("label", d.label).set("unit", d.unit).set("formula", d.formula)
+                            .set("curve", d.curve).set("from", d.from).set("to", d.to));
+            knobs.push(Json::object().set("id", x.id).set("name", x.name).set("value", x.value).set("formula", x.formula).set("port", x.port).set("cc", x.cc)
+                           .set("control", x.control).set("problem", x.problem).set("destinations", to));
+        }
+        j.set("knobs", knobs).set("knobLearning", m.knobLearning);
         j.set("macros", macros).set("macroLearning", m.macroLearning).set("macroRecording", m.macroRecording).set("midiLearning", m.midiLearning);
         j.set("surface", Json::object().set("protocol", m.surface.protocol).set("connected", m.surface.connected).set("why", m.surface.why).set("bank", (long long)m.surface.bank));
         if (!stable) j.set("midiMessages", (int)m.midiMessages);

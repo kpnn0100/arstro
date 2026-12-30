@@ -187,6 +187,13 @@ A line is `<verb…> <positional…> [--flag value]…`; chain lines with ` : ` 
 | `macro run <mc>` | Run a macro as its trigger would. A line that is refused is said; the others still run. | R-CTRL-3 |
 | `macro learn [<mc>] [--cancel]` | Capture: the next key or control used on a MIDI device becomes the macro's trigger (on its --port when it has one, else on the first named port that device feeds); --cancel stops waiting. | R-CTRL-3 |
 | `macro record [<mc>] [--stop] [--cancel]` | Record what a macro does by doing it: every value set until `macro record --stop` becomes its lines, and the values they had before become its second press. --cancel keeps nothing. | R-CTRL-3 |
+| `knob add [<name>] [--value <0-1>] [--link <address>] [--port <midi port\|any>] [--cc <0-127>] [--learn]` | A macro knob (R-CTRL-4): a position 0 … 1 at `<kn>.value`, turned by CC --cc of the named MIDI port --port, and followed by the numbers linked to it. --link: a number it moves at once (it then takes that number's name and place). --learn: the next control moved turns it (`knob learn`). Prints its id. | R-CTRL-4 |
+| `knob set <kn> [--name <name>] [--value <0-1>] [--port <midi port\|any>] [--cc <0-127\|none>]` | Change a macro knob: its name, its position, the MIDI control that turns it (--cc none: none). | R-CTRL-4 |
+| `knob delete <kn> [--unbind]` | Delete a macro knob; what it moved stays where it is. Refused while a formula written by hand reads it, unless --unbind. | R-CTRL-4 |
+| `knob list` | Every macro knob: its position, its MIDI control, and every number it moves with its range. | R-CTRL-4 |
+| `knob link <kn> <address> [--from <value>] [--to <value>]` | Make a number follow a macro knob: --from at its bottom, --to at its top (--from above --to: the other way round), else the number's whole range — a gain, from silence to where it stands. It becomes a formula: `lerp`, `glide` for a logarithmic number, `fade` for a gain. A knob's FIRST link moves the knob to where the number is. Again on a linked number: its range changed, or another knob takes it. | R-CTRL-4 |
+| `knob unlink <kn> <address>` | The number no longer follows the knob; it stays at the value it has. | R-CTRL-4 |
+| `knob learn [<kn>] [--cancel]` | Capture: the next MIDI control moved turns this macro knob from then on, on the first named port that device feeds; --cancel stops waiting. | R-CTRL-4 |
 | `meters clear` | Clear the meters: every clip light and held peak, and the master's true peak and integrated loudness start again (the song is not edited; a click on a clip light). | R-METER-2 |
 | `transport record [--from <beats>] [--count-in <bars>] [--overdub] [--strip <ch>]` | --strip <ch> (R-REC-4): arm that line first (an instrument or an audio line with an input) — the track the user chose; with no --strip and nothing armed, the song's first input line is armed. Play and record the armed strip's keyboard (R-MIDI-2): at `transport stop` what was played becomes a new note clip on its track from the bar it began in — or, with --overdub, notes added to the strip's clip under the start — each note where it was HEARD, its start on the `recordQuantize` grid; one undo takes it back. --count-in (else `settings countIn`) bars of click first, the song waiting. With an AUDIO line armed (R-REC-1): its input from where recording begins to the stop, written beside the song (`Recordings/<strip> <n>.wav`) and put on the strip as a clip where it began — moved earlier by the output's and the input's latency, kept only inside `transport punch` — one undo. And what the session grid plays (R-LAUNCH-1) — with nothing armed, only that: each strip's span lands as clips on its lane, its own clips under it cut, so the song plays back what was heard. | R-MIDI-2 |
 | `clip comp <ac> --take <n> [--from <beats>] [--to <beats>]` | Choose which take plays where (R-REC-2): take <n> (1-based) from --from to --to (song beats; the whole clip without them) — ONE edit, the range overwriting what it covers. Where no range says, the last take plays; the seams are crossfaded 5 ms. A loop recording makes the takes. | R-REC-2 |
@@ -223,7 +230,8 @@ A line is `<verb…> <positional…> [--flag value]…`; chain lines with ` : ` 
 | `<device>.<reading>` (read only, R-FX-17) | what a device that measures reads now while playing — a tuner's `frequency`, `note`, `cents`, `level`; 0 stopped; a `set` is refused |
 | `<plugin device>.p<id>` (type `vst3`, R-VST-6) | 0 … 1 — another maker's plugin's parameter by its id (its title is `devices[].params[].label`); read: also `.plugin` (its class id) |
 | `<automation>.name` · `.unit` · `.min` · `.max` · `.length` · `.rest` (read: also `.from` · `.points` · `.of`) | text · text · number · number · beats > 0 (its own time; a clip longer repeats it) · in its range (before its first clip) — R-AUTO-14; `.loop`/`.at` refused (R-AUTO-12 withdrawn) |
-| any NUMBER above (a strip's gain/pan, a send's gain, `project.masterGain`, a numeric device parameter) `=<formula>` | binds it (R-AUTO-1): numbers, `+ - * / ^ ( )`, `sin cos tan abs sign min max clamp lerp pow exp log sqrt floor ceil round frac`, `pi`, `beat bar bpm t`, an automation id (`au_1`), another numeric address (a link), a strip's LEVEL (`ch_1.level`: its output's envelope, 0 … 1, up in 2 ms and down in 120 — read only, heard only while the song plays or renders, R-AUTO-15: `dv_3.band1.gain==0-9*ch_1.level` ducks a band by a kick). `get` prints the formula; a plain number clears it |
+| `<knob>.value` · `.name` (read: also `.port` · `.cc`) (R-CTRL-4) | 0 … 1, a macro knob's position — a number like any other: automated, read by a formula (`lerp(a, b, kn_1.value)` straight, `glide(…)` in ratios, `fade(…)` dB in loudness) · text |
+| any NUMBER above (a strip's gain/pan, a send's gain, `project.masterGain`, a numeric device parameter) `=<formula>` | binds it (R-AUTO-1): numbers, `+ - * / ^ ( )`, `sin cos tan abs sign min max clamp lerp glide fade pow exp log sqrt floor ceil round frac`, `pi`, `beat bar bpm t`, an automation id (`au_1`), another numeric address (a link), a strip's LEVEL (`ch_1.level`: its output's envelope, 0 … 1, up in 2 ms and down in 120 — read only, heard only while the song plays or renders, R-AUTO-15: `dv_3.band1.gain==0-9*ch_1.level` ducks a band by a kick). `get` prints the formula; a plain number clears it |
 
 ## Notation (R-SVC-8)
 
@@ -355,6 +363,7 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `midi.shifted` | port, shift | R-MIDI-4: a named port's live transpose, in semitones. |
 | `macro.learned` | macro, port, trigger | R-CTRL-3: the key or control used during a `macro learn` is its trigger (`note 36`, `cc 20`). |
 | `macro.ran` | macro, press | R-CTRL-3: a macro ran — press 1 its lines, 2 its second press's. |
+| `knob.learned` | knob, port, cc | R-CTRL-4: the MIDI control moved during a `knob learn` turns that macro knob. |
 | `plugin.editor` | device, open | R-VST-6: a plugin's own editor window opened (1) or closed (0) — by `device editor`, or its window's own close. |
 | `recents.changed` | count | Home's recent songs changed. |
 | `transport.changed` | playing, position, loop | Play, stop, seek or loop: playing 1/0, position in beats, loop `from-to` or `off`. |
@@ -755,6 +764,25 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `macros[].on` | bool | off: it rests |
 | `macros[].engaged` | bool | its next press runs `again` |
 | `macros[].runs` | number | times it ran in this session |
+| `knobs` | object[] | R-CTRL-4: the song's macro knobs, in creation order |
+| `knobs[].id` | string | kn_1 … |
+| `knobs[].name` | string |  |
+| `knobs[].value` | number | its position, 0 … 1 (driven by a formula: `bindings[].live` says where it is) |
+| `knobs[].formula` | string | what drives the knob itself; empty = nothing |
+| `knobs[].port` | string | the named MIDI port its control is on; empty = any device |
+| `knobs[].cc` | number | the controller that turns it; -1 = none |
+| `knobs[].control` | string | that control in words: `midi10 · CC 20` |
+| `knobs[].problem` | string | what keeps its control from being heard here; empty = nothing |
+| `knobs[].destinations` | object[] | every number that reads it |
+| `knobs[].destinations[].address` | string |  |
+| `knobs[].destinations[].owner` | string | the strip, and the device on it |
+| `knobs[].destinations[].label` | string |  |
+| `knobs[].destinations[].unit` | string |  |
+| `knobs[].destinations[].formula` | string |  |
+| `knobs[].destinations[].curve` | string | lerp \| glide \| fade; empty = a formula written by hand (from, to say nothing) |
+| `knobs[].destinations[].from` | number | its value with the knob at the bottom |
+| `knobs[].destinations[].to` | number | … at the top |
+| `knobLearning` | string | the macro knob whose control a `knob learn` waits for |
 | `macroLearning` | string | the macro whose trigger a `macro learn` waits for |
 | `macroRecording` | string | the macro a `macro record` keeps the moves of |
 | `midiLearning` | string | the named port a `midi learn` waits for two keys on |

@@ -1789,6 +1789,80 @@
       "requirement": "R-CTRL-3"
     },
     {
+      "verb": "knob add",
+      "usage": "knob add [<name>] [--value <0-1>] [--link <address>] [--port <midi port|any>] [--cc <0-127>] [--learn]",
+      "args": "[<name>]",
+      "flags": [
+        "value=<0-1>",
+        "link=<address>",
+        "port=<midi port|any>",
+        "cc=<0-127>",
+        "learn"
+      ],
+      "summary": "A macro knob (R-CTRL-4): a position 0 … 1 at `<kn>.value`, turned by CC --cc of the named MIDI port --port, and followed by the numbers linked to it. --link: a number it moves at once (it then takes that number's name and place). --learn: the next control moved turns it (`knob learn`). Prints its id.",
+      "requirement": "R-CTRL-4"
+    },
+    {
+      "verb": "knob set",
+      "usage": "knob set <kn> [--name <name>] [--value <0-1>] [--port <midi port|any>] [--cc <0-127|none>]",
+      "args": "<kn>",
+      "flags": [
+        "name=<name>",
+        "value=<0-1>",
+        "port=<midi port|any>",
+        "cc=<0-127|none>"
+      ],
+      "summary": "Change a macro knob: its name, its position, the MIDI control that turns it (--cc none: none).",
+      "requirement": "R-CTRL-4"
+    },
+    {
+      "verb": "knob delete",
+      "usage": "knob delete <kn> [--unbind]",
+      "args": "<kn>",
+      "flags": [
+        "unbind"
+      ],
+      "summary": "Delete a macro knob; what it moved stays where it is. Refused while a formula written by hand reads it, unless --unbind.",
+      "requirement": "R-CTRL-4"
+    },
+    {
+      "verb": "knob list",
+      "usage": "knob list",
+      "args": "",
+      "flags": [],
+      "summary": "Every macro knob: its position, its MIDI control, and every number it moves with its range.",
+      "requirement": "R-CTRL-4"
+    },
+    {
+      "verb": "knob link",
+      "usage": "knob link <kn> <address> [--from <value>] [--to <value>]",
+      "args": "<kn> <address>",
+      "flags": [
+        "from=<value>",
+        "to=<value>"
+      ],
+      "summary": "Make a number follow a macro knob: --from at its bottom, --to at its top (--from above --to: the other way round), else the number's whole range — a gain, from silence to where it stands. It becomes a formula: `lerp`, `glide` for a logarithmic number, `fade` for a gain. A knob's FIRST link moves the knob to where the number is. Again on a linked number: its range changed, or another knob takes it.",
+      "requirement": "R-CTRL-4"
+    },
+    {
+      "verb": "knob unlink",
+      "usage": "knob unlink <kn> <address>",
+      "args": "<kn> <address>",
+      "flags": [],
+      "summary": "The number no longer follows the knob; it stays at the value it has.",
+      "requirement": "R-CTRL-4"
+    },
+    {
+      "verb": "knob learn",
+      "usage": "knob learn [<kn>] [--cancel]",
+      "args": "[<kn>]",
+      "flags": [
+        "cancel"
+      ],
+      "summary": "Capture: the next MIDI control moved turns this macro knob from then on, on the first named port that device feeds; --cancel stops waiting.",
+      "requirement": "R-CTRL-4"
+    },
+    {
       "verb": "meters clear",
       "usage": "meters clear",
       "args": "",
@@ -2140,6 +2214,15 @@
         "press"
       ],
       "summary": "R-CTRL-3: a macro ran — press 1 its lines, 2 its second press's."
+    },
+    {
+      "name": "knob.learned",
+      "fields": [
+        "knob",
+        "port",
+        "cc"
+      ],
+      "summary": "R-CTRL-4: the MIDI control moved during a `knob learn` turns that macro knob."
     },
     {
       "name": "plugin.editor",
@@ -4531,6 +4614,120 @@
       "path": "macros[].runs",
       "type": "number",
       "summary": "times it ran in this session",
+      "stable": true
+    },
+    {
+      "path": "knobs",
+      "type": "object[]",
+      "summary": "R-CTRL-4: the song's macro knobs, in creation order",
+      "stable": true
+    },
+    {
+      "path": "knobs[].id",
+      "type": "string",
+      "summary": "kn_1 …",
+      "stable": true
+    },
+    {
+      "path": "knobs[].name",
+      "type": "string",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "knobs[].value",
+      "type": "number",
+      "summary": "its position, 0 … 1 (driven by a formula: `bindings[].live` says where it is)",
+      "stable": true
+    },
+    {
+      "path": "knobs[].formula",
+      "type": "string",
+      "summary": "what drives the knob itself; empty = nothing",
+      "stable": true
+    },
+    {
+      "path": "knobs[].port",
+      "type": "string",
+      "summary": "the named MIDI port its control is on; empty = any device",
+      "stable": true
+    },
+    {
+      "path": "knobs[].cc",
+      "type": "number",
+      "summary": "the controller that turns it; -1 = none",
+      "stable": true
+    },
+    {
+      "path": "knobs[].control",
+      "type": "string",
+      "summary": "that control in words: `midi10 · CC 20`",
+      "stable": true
+    },
+    {
+      "path": "knobs[].problem",
+      "type": "string",
+      "summary": "what keeps its control from being heard here; empty = nothing",
+      "stable": true
+    },
+    {
+      "path": "knobs[].destinations",
+      "type": "object[]",
+      "summary": "every number that reads it",
+      "stable": true
+    },
+    {
+      "path": "knobs[].destinations[].address",
+      "type": "string",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "knobs[].destinations[].owner",
+      "type": "string",
+      "summary": "the strip, and the device on it",
+      "stable": true
+    },
+    {
+      "path": "knobs[].destinations[].label",
+      "type": "string",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "knobs[].destinations[].unit",
+      "type": "string",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "knobs[].destinations[].formula",
+      "type": "string",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "knobs[].destinations[].curve",
+      "type": "string",
+      "summary": "lerp | glide | fade; empty = a formula written by hand (from, to say nothing)",
+      "stable": true
+    },
+    {
+      "path": "knobs[].destinations[].from",
+      "type": "number",
+      "summary": "its value with the knob at the bottom",
+      "stable": true
+    },
+    {
+      "path": "knobs[].destinations[].to",
+      "type": "number",
+      "summary": "… at the top",
+      "stable": true
+    },
+    {
+      "path": "knobLearning",
+      "type": "string",
+      "summary": "the macro knob whose control a `knob learn` waits for",
       "stable": true
     },
     {

@@ -626,6 +626,24 @@ namespace solaris
                 g.levels.push_back(stripIndex.at(heard));
             }
         std::map<std::string, int> bindOf;
+        // R-CTRL-4: a knob a formula reads and nothing drives is a bind of its own, a number the engine can be told anew —
+        // so turning it is a message, never another engine
+        for (const auto &k : p.knobs)
+        {
+            const std::string address = k.id + ".value";
+            if (p.binding(address)) continue;
+            bool read = false;
+            for (const auto &ob : ordered) read = read || std::find(ob.formula.names.begin(), ob.formula.names.end(), address) != ob.formula.names.end();
+            if (!read) continue;
+            engine::Bind b;
+            b.kind = engine::Bind::Knob;
+            b.own = k.value;
+            b.expr.ops.resize(1);
+            b.expr.ops[0].num = k.value;
+            bindOf[address] = (int)g.binds.size();
+            r.bindAddresses.push_back(address);
+            g.binds.push_back(std::move(b));
+        }
         for (const auto &ob : ordered)
         {
             engine::Bind b;
@@ -656,6 +674,9 @@ namespace solaris
             }
             case AddressSpec::MasterGain:
                 b.kind = engine::Bind::MasterGain;
+                break;
+            case AddressSpec::Knob:
+                b.kind = engine::Bind::Knob;
                 break;
             case AddressSpec::DeviceParam:
             {

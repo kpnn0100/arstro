@@ -571,6 +571,51 @@ static void test_live_render_allocates_nothing_and_takes_live_edits()
     pass("live: after prepare, rendering and every live edit allocate nothing (R-PLAY-2)");
 }
 
+static void test_a_knob_glides()
+{
+    // R-CTRL-4: a knob told a new place while the engine runs — its reader goes there with no step a listener hears, and the
+    // curves: glide's middle is the ratio's, fade's the amplitude's
+    auto num = [](double v) { ExprOp o; o.num = v; return o; };
+    auto fn = [](ExprOp::Func f) { ExprOp o; o.kind = ExprOp::Fn; o.fn = f; return o; };
+    Expr e;
+    e.ops = {num(100), num(6400), num(0.5), fn(ExprOp::Glide)};
+    assert(std::fabs(e.eval(nullptr) - 800.0) < 1e-9);
+    e.ops = {num(-120), num(0), num(0.5), fn(ExprOp::Fade)};
+    assert(std::fabs(e.eval(nullptr) + 6.0206) < 1e-3);
+    MixGraph g = basic();
+    Region r;
+    r.pcm = constant(0.05f, 96000);
+    r.frames = r.srcFrames = 96000;
+    g.strips[0].regions = {r};
+    Bind knob, gain;
+    knob.kind = Bind::Knob;
+    knob.own = 1.0;
+    knob.expr.ops = {num(1.0)};
+    gain.kind = Bind::StripGain;
+    gain.strip = 0;
+    gain.lo = -120;
+    gain.hi = 12;
+    ExprOp var;
+    var.kind = ExprOp::Var;
+    var.index = kClockSlots; // no curve, no level: the first bind
+    gain.expr.ops = {num(-120), num(0), var, fn(ExprOp::Fade)};
+    g.binds = {knob, gain};
+    Engine a;
+    std::string err;
+    assert(a.build(g, err));
+    const PortBuffers before = renderAll(a, 9600, 128);
+    a.setKnob(0, 0.5);
+    a.setKnob(1, 0.0); // a bind that is no knob: nothing
+    const PortBuffers after = renderAll(a, 9600, 128);
+    const auto &x = after.ports[0][0];
+    double jump = std::fabs(x[0] - before.ports[0][0].back());
+    for (size_t i = 1; i < x.size(); ++i) jump = std::max(jump, (double)std::fabs(x[i] - x[i - 1]));
+    std::printf("    from %.5f to %.5f, the largest step %.6f\n", before.ports[0][0].back(), x.back(), jump);
+    assert(std::fabs(before.ports[0][0].back() - 0.05) < 1e-4 && std::fabs(x.back() - 0.025) < 1e-4);
+    assert(jump < 0.0001); // the whole way is 0.025
+    pass("a macro knob (R-CTRL-4): told a new place it glides there — half the amplitude at the middle, no step; glide in ratios, fade in amplitude");
+}
+
 static void test_bindings_drive_gain_and_parameters_at_control_rate()
 {
     // a quiet constant (below the compressor's threshold, so it only applies its makeup) through a
@@ -1153,6 +1198,7 @@ int main()
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     test_a_region_plays_exactly_where_it_is();
+    test_a_knob_glides();
     test_pan_and_fade_laws_are_interstellars();
     test_loops_offsets_and_offline_media();
     test_mute_sends_and_ports();
