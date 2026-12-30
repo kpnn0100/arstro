@@ -2534,6 +2534,12 @@ a process is the host's (law 12).
   the device's readings, so the panel shows no readings band over this face. In the plugin the same face, no menu and no
   meters.
 
+- **R-UI-40 The caret moves inside a typed text** ✅ (DR-UI-40) (the user, 2026-12-30: *"yes, add click and arrow keys to
+  move the cursor"*, after D-34). In the field every name, formula and number is typed in: a press puts the caret between
+  the two letters it lands nearest; Left and Right step one letter, Home and End go to the ends; typing, Backspace and
+  Delete act at the caret. While the whole text is selected, Left / Home go to its start and Right / End to its end. A
+  text longer than the field scrolls with the caret. Not asked for and not there: selecting a PART of the text, copy and
+  paste.
 - **R-UI-38 Grand's face** ✅ (DR-UI-38) (the user, 2026-12-13: *"nice piano, but it need a better UI, a UI that show
   visual of a real piano with show technical aspect to show that the simulate of physics, adjusting parameter will
   change the visual too, so that user understand what it will change"*; they chose K "Night" of the third round of

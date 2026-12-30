@@ -173,7 +173,7 @@ skill, which never fixes; fixed by `arstro.solaris.implement`). Reproductions li
   it left half of an "á".
 - **Fix:** the three are measured with the font that draws (`measureText`, in the paint); letters are dropped whole; the
   caret and the wash are a line of text tall, centred on it, and ride the menu's rise with the field.
-- **Not touched:** the caret still stands only at the END (no arrows, no click between letters). Artboard's `TextBox`
+- **Not touched:** the caret stood only at the END (moved since: R-UI-40). Artboard's `TextBox`
   (the agent panel) was already measured.
 - **Guard:** `test_the_caret_stands_where_the_text_ends` reads the frame's pixels — seen red (wash 549, letters 484).
 

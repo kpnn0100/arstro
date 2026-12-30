@@ -907,8 +907,8 @@ photo/filmstrip/preset-tree `onContext` callbacks via the App.
 menu) or `openRename(name,x,y)` (top-bar name click — opens straight to it). One eased
 `AnimatedProperty mRename` (260 ms EaseInOut): the first half collapses the items to a "Rename"
 header (`renameContentH`), the second grows the light textbox (`fieldRect`, `palette::inputLight` /
-`inputLightText`, accent caret + select-all wash, `kCaretH` 16 px, at `measureText`'s width; `renameFieldRect()` for a test). `focusable`; `handleKey` does type/replace-on-
-select-all/Backspace/Enter=commit(`onRename`)/Escape=cancel; click-away cancels. `isRenaming()`
+`inputLightText`, accent caret + select-all wash, `kCaretH` 16 px, at `measureText`'s width; `renameFieldRect()`, `renameCaret()` for a test; `mStops` the letters' edges a press aims at). `focusable`; `handleKey` does type/replace-on-
+select-all/Left/Right/Home/End/Backspace/Delete/Enter=commit(`onRename`)/Escape=cancel; click-away cancels. `isRenaming()`
 drives `App::isTextEditing()` (host suppresses single-key shortcuts). OPT-IN for a host that draws in its language
 (Solaris R-ACCESS-2): `relabel(labels)` replaces the open items' words, nothing closed or moved; `renameTitle` (default
 "Rename") is the rename header's word. Cosmo leaves both alone.

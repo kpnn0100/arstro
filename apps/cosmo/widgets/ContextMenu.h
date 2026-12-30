@@ -75,6 +75,8 @@ namespace cosmo_v2
         bool isRenaming() const { return mOpen && mRenaming; }
         /** The light field the name is typed in (local coordinates; no height until it has grown). */
         artboard::Rect renameFieldRect() const { return fieldRect(); }
+        /** Where the next letter goes: a byte offset into the text, never inside a letter. */
+        int renameCaret() const { return (int)mCaret; }
         std::function<void(const std::string &)> onRename;
         std::string renameTitle = "Rename"; // the rename header (opt-in: Solaris draws it in its language, R-ACCESS-2)
 
@@ -110,6 +112,13 @@ namespace cosmo_v2
 
         bool mRenaming = false;
         std::string mRenameText;
+        size_t mCaret = 0;                          // byte offset, always between two letters
+        double mBlinkT0 = 0.0;                      // the blink restarts, showing, at every move and edit
+        mutable size_t mFirst = 0;                  // the first letter shown (a long text scrolls)
+        mutable std::vector<std::pair<size_t, double>> mStops;  // each shown letter's edge, as last painted
+        void placeCaret(size_t at);
+        void placeCaretAt(double localX);
+        void replaceText(size_t from, size_t to, const std::string &with);
         bool mSelectAll = false;                    // whole field selected: first edit replaces it
         double mPreRenameItemsH = 0.0;              // items height captured when rename began (to shrink from)
         double mNowMs = 0.0;

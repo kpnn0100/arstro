@@ -5065,6 +5065,16 @@ model), `DevicePanel::build` / `layout` / `readingsH` (0 under this face), `Floa
 the threshold handle; a shell's value eases; a knob; the side-chain switch lights its row, eased; a double-click; the
 menu; frames looked at) and plugin `test_venturis_editor_is_its_face`.
 
+### DR-UI-40 The caret moves inside a typed text (R-UI-40, 2026-12-30)
+
+cosmo's `ContextMenu` rename field (`../cosmo/widgets/ContextMenu.cpp`), so cosmo has it too (its DR-TREE-5). `mCaret` is a
+byte offset always between two letters (`prevLetter` / `nextLetter`: code points); every edit goes through `replaceText`,
+which replaces the whole text while it is selected. The paint measures each shown letter's edge into `mStops`
+(measuring is only valid there); `placeCaretAt` takes the edge nearest a press, on Down. `mFirst` is the first letter
+shown: it follows the caret by whole letters and comes back when the end leaves room. The blink restarts, showing, at each
+move. A test reads `renameCaret()`, `renameFieldRect()`. Guard: `test_the_caret_is_moved_by_a_click_and_by_the_arrows`
+(the frame's pixels, a press on every column of "Điệp khúc").
+
 ### DR-UI-38 Grand's face (R-UI-38, 2026-12-17)
 
 `instrument/grand/face/GrandEditor.{h,cpp}` behind `GrandAccess` (value, set, reading, menu, note). One projection

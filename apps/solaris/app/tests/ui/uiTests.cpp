@@ -6549,6 +6549,113 @@ static void test_the_caret_stands_where_the_text_ends()
     pass("the text field's caret stands right after the last letter — narrow, wide, Vietnamese, a formula, a name too long — the selection's wash ends with the letters, and Backspace takes a whole letter (D-34)");
 }
 
+static void test_the_caret_is_moved_by_a_click_and_by_the_arrows()
+{
+    // the user, 2026-12-30: "yes, add click and arrow keys to move the cursor"
+    sltest::Rig r("caret-moves", 1440, 900);
+    r.cmd("project new " + r.song("caret-moves"));
+    r.settle();
+    auto &menu = r.app->menu();
+    std::string committed;
+    menu.onRename = [&](const std::string &s) { committed = s; };
+    auto type = [&](const std::string &s) {
+        artboard::KeyEvent e;
+        e.type = artboard::KeyEvent::Type::Text;
+        e.text = s;
+        r.app->key(e);
+    };
+    auto open = [&](const std::string &s) { menu.openRename(s, 400, 300); r.settle(); };
+    auto look = [&]() { r.frame(); return fieldPixels(r); }; // the caret shows on the very next frame after a move
+    const int kLeft = 37, kRight = 39, kHome = 36, kEnd = 35, kDel = 46;
+
+    // the arrows: out of the selection, then a letter at a time; what is typed goes in there
+    open("Lead Vocal");
+    r.key(kRight);
+    assert(menu.renameCaret() == 10);
+    const FieldPixels atEnd = look();
+    assert(atEnd.caretL > atEnd.inkR && atEnd.washR < 0); // nothing selected any more
+    for (int k = 0; k < 5; ++k) r.key(kLeft);
+    assert(menu.renameCaret() == 5);
+    const FieldPixels mid = look();
+    assert(mid.caretL > mid.inkL && mid.caretL < atEnd.caretL - 15);
+    r.write(r.dir + "/middle.png");
+    type("Big ");
+    r.key(kHome);
+    r.key(kLeft); // nowhere further
+    assert(menu.renameCaret() == 0 && look().caretL >= 0 && look().caretL <= atEnd.inkL);
+    r.key(kDel); // the letter after
+    type("l");
+    r.key(kEnd);
+    r.key(kRight);
+    type("s");
+    r.key(8);
+    r.key(8); // the letters before
+    r.key(13);
+    assert(committed == "lead Big Voca");
+    r.settle();
+    open("Bass"); // Home out of the selection: typing there keeps the name
+    r.key(kLeft);
+    type("Sub ");
+    r.key(13);
+    assert(committed == "Sub Bass");
+    r.settle();
+
+    // a click: between the two letters it lands between, to the nearer edge — whole Vietnamese letters
+    open("\xC4\x90i\xE1\xBB\x87p kh\xC3\xBA" "c"); // Điệp khúc
+    const artboard::Rect f = world(menu, menu.renameFieldRect());
+    r.click(f.right() - 6, cy(f)); // past the text: its end
+    const FieldPixels end = look();
+    assert(menu.renameCaret() == 13 && end.caretL > end.inkR);
+    r.click(f.x + 2, cy(f));
+    assert(menu.renameCaret() == 0);
+    int seen = 0, at = 0;
+    for (int x = end.inkL; x <= end.inkR + 2; ++x)
+    {
+        r.click(x, cy(f));
+        const int c = menu.renameCaret();
+        assert(c == 0 || c == 2 || c == 3 || c == 6 || c == 7 || c == 8 || c == 9 || c == 10 || c == 12 || c == 13);
+        const FieldPixels p = look();
+        assert(p.caretL >= 0 && std::abs(p.caretL - x) <= 6); // the caret is where the press was
+        assert(c >= at);
+        if (c > at) ++seen;
+        at = c;
+    }
+    assert(seen == 9); // every place between its nine letters was reached
+    r.key(kHome);
+    r.key(kRight); // over "Đ", two bytes
+    r.key(kRight);
+    r.key(kDel); // "ệ", three
+    r.key(13);
+    assert(committed == "\xC4\x90ip kh\xC3\xBA" "c");
+    r.settle();
+
+    // a text longer than the field: the caret is always in sight, and the letters stay inside
+    const std::string lng = "A name far too long for the field it is typed in, whose end must stay in sight";
+    open(lng);
+    r.key(kEnd);
+    r.key(kHome);
+    FieldPixels p = look();
+    r.write(r.dir + "/long-home.png");
+    assert(p.caretL >= 0 && p.caretL <= p.inkL + 1 && p.inkR < f.right() - 6);
+    for (size_t k = 0; k < lng.size(); ++k)
+    {
+        r.key(kRight);
+        p = look();
+        assert(menu.renameCaret() == (int)k + 1 && p.caretL >= f.x + 6 && p.caretR < f.right() - 4 && p.inkR < f.right() - 6);
+    }
+    for (size_t k = 0; k < 60; ++k) r.key(kLeft);
+    p = look();
+    assert(p.caretL >= f.x + 6);
+    r.click(p.caretL + 40, cy(f)); // a click in a scrolled text
+    const int c = menu.renameCaret();
+    assert(c > (int)lng.size() - 60);
+    type("|");
+    r.key(13);
+    assert(committed == lng.substr(0, (size_t)c) + "|" + lng.substr((size_t)c));
+    r.settle();
+    pass("the text field's caret goes where the letters are clicked and by the arrows, Home and End; typing, Backspace and Delete work there, a whole Vietnamese letter at a time; a text too long for the field scrolls with it (R-UI-40)");
+}
+
 static void test_markers_on_the_ruler()
 {
     // R-ARR-1: the ruler's band — a marker's flag clicked seeks to it, double-clicked loops its section, dragged moves
@@ -11390,6 +11497,7 @@ int main(int argc, char **argv)
     RUN(test_the_rolls_note_tools);
     RUN(test_markers_on_the_ruler);
     RUN(test_the_caret_stands_where_the_text_ends);
+    RUN(test_the_caret_is_moved_by_a_click_and_by_the_arrows);
     RUN(test_time_edits_from_the_ruler);
     RUN(test_lane_groups_on_the_timeline);
     RUN(test_an_input_line_from_the_browser_and_one_key_records);

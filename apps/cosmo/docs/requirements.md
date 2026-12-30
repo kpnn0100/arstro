@@ -708,7 +708,9 @@ The textbox seeds with the current group name (e.g. "Group 1"), takes **keyboard
 text selected** (first keystroke replaces it; Backspace clears the selection), and is styled as an
 **elegant light field** — near-white background, near-black text (`palette::inputLight` /
 `inputLightText`), one accent caret + selection wash, both placed by the MEASURED width of the text (never the
-estimate; Solaris D-34) and one text line tall; Backspace takes a whole letter (a code point). **Enter** commits (`onRename` →
+estimate; Solaris D-34) and one text line tall; Backspace takes a whole letter (a code point).
+The caret is placed by a press and moved by Left / Right / Home / End; typing, Backspace and Delete act there, and a
+long text scrolls with it (Solaris R-UI-40). **Enter** commits (`onRename` →
 `EditSession::renameGroup(node, name)`, then re-sync), **Escape** or click-away cancels. While a
 rename textbox is focused the app's single-key shortcuts are suppressed (`App::isTextEditing`).
 
