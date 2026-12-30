@@ -1845,6 +1845,11 @@ a process is the host's (law 12).
   (every level, MIDI ports, microphone, loudness, delay, dropouts, the show's recording); Panic. Supersedes R-LIVE-1's
   three options as the thing to choose; R-LIVE-2's base still holds. Nothing built. OPEN, the user's: which screen;
   touch or not; may the agent change a number while sound plays without asking; Follow song or keys only.
+  (**AMENDED (the user, 2026-12-30:** *"this is more suitable for live beat performance, but for live acoustic, there
+  shouldn't have time running like this just macro and macro knob"***):** the page is TWO modes. **Live acoustic**
+  (shown first, proposed to be built first): no clock, tempo, position, song map or Follow song — the lines (Piano,
+  Voice, a layer), the macro pads and the macro knobs, these the largest thing on the screen, with the same Agent and
+  Monitor tabs and Panic. **Live beat**: what was proposed above, the song running.)
 
 ## Reserved areas — 📋 SPECIFIED, not scheduled
 

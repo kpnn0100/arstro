@@ -100,11 +100,23 @@ button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:1
 .pad.on{background:var(--now);color:#fff}.pad.on small,.pad.on kbd{color:rgba(255,255,255,.8)}
 .pad.fire{animation:fire .5s}@keyframes fire{from{box-shadow:inset 0 0 0 2px #fff}to{box-shadow:inset 0 0 0 2px transparent}}
 .knobs{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;min-width:0}
+.kn>div{min-width:0;max-width:100%}
 .kn{background:var(--sunk);border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 4px;cursor:ns-resize;touch-action:none;min-width:0;text-align:center}
 .kn svg{flex:none;width:50px;height:46px}.s800 .kn svg{width:44px;height:40px}
 .kn svg text{font:500 11px var(--mono);fill:var(--fg)}
 .kn b{display:block;font-size:13px;font-weight:500;white-space:nowrap;line-height:1.3}.kn small{display:block;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.3}
 .s800 .kn small{display:none}
+/* Live acoustic: no clock, no song map — lines above, macros large below */
+.acoustic .beat{display:none}
+.win.acoustic{--mac:204px}.win.s800.acoustic{--mac:172px}.win.s1280.acoustic{--mac:236px}
+.acoustic .mac{flex-direction:column}.acoustic .pads{flex:1.1}.acoustic .knobs{flex:1}
+.acoustic .pad b{font-size:18px}.acoustic .pad small{font-size:12px}
+.acoustic .kn{flex-direction:row;justify-content:flex-start;text-align:left;gap:10px;padding:0 12px}
+.acoustic .kn svg{width:66px;height:60px}.s800.acoustic .kn svg{width:50px;height:46px}
+.acoustic .kn b{font-size:15px}.s800.acoustic .kn small{display:block}.s800.acoustic .kn{padding:0 6px;gap:6px}
+.acoustic .ps{grid-template-columns:repeat(3,1fr);gap:9px 22px}
+.acoustic .ln:not(.open) .p.pin{display:block!important}
+.menu div[data-mode]{cursor:pointer}.menu div[data-mode]:hover{background:#2C2C2C}.menu div.soon{color:var(--mut)}
 .toast{position:absolute;left:50%;top:54px;transform:translate(-50%,-8px);background:#EDEDED;color:#111;padding:7px 14px;border-radius:3px;font-weight:500;font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:10}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 /* notes under the window */
@@ -113,31 +125,34 @@ button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:1
 ul{margin:0;padding-left:18px;color:var(--fg2);max-width:96ch}li{margin:3px 0}li b,p b{color:var(--fg);font-weight:500}
 table{border-collapse:collapse;max-width:960px;font-size:13px}td,th{text-align:left;padding:6px 14px 6px 0;border-bottom:1px solid var(--line);color:var(--fg2);vertical-align:top}th{color:var(--mut);font-weight:500}td:first-child{color:var(--fg);white-space:nowrap}
 </style></head><body><main>
-<h1>Solaris · Live performance mode</h1>
-<p>A proposal, working in this page (no sound; the song runs faster than real time so you can watch it). One small screen that shows only what you need while you play piano and sing: your lines, the few numbers that matter on each, your macros, and an agent to change anything else by asking.</p>
+<h1>Solaris · Live performance modes</h1>
+<p>A proposal, working in this page (no sound). One small screen that shows only what you need while you perform, and an agent to change anything else by asking. Two modes, chosen from the chip beside the name:</p>
+<ul style="margin-bottom:8px"><li><b>Live acoustic</b> (shown first): you play piano and sing. No clock, no tempo, no song running. Your lines, your macros and your macro knobs, nothing else.</li>
+<li><b>Live beat</b>: a track plays under you. Adds the song's sections, a count of bars to the next one, and sections that can fire macros by themselves. The demo song runs fast so you can watch it.</li></ul>
 <div class="tools">
   <button data-size="s1024" class="on">7 inch · 1024 × 600</button><button data-size="s800">5 inch · 800 × 480</button><button data-size="s1280">Laptop · 1280 × 720</button>
-  <button id="full">Full screen</button><span>Keys 1–6 fire the macros. Drag a knob up and down. Tap a line's name to open it.</span>
+  <button id="full">Full screen</button><button data-mode="acoustic" class="on">Mode: Live acoustic</button><button data-mode="beat">Mode: Live beat</button><span>Keys 1–6 fire the macros. Drag a knob. Tap a line's name to open it.</span>
 </div>
 <div id="stage"><div class="win s1024" id="win">
   <div class="bar">
     <span class="wm">solaris<i>.</i></span>
-    <button class="chip mode" id="mode">Live performance</button>
-    <span class="m hide8">Night Drive</span>
-    <span class="m"><b id="pos">1.1</b></span><span class="m"><b>128</b> bpm</span>
-    <button class="chip on" id="follow" title="Each section of the song fires its macro when it starts">Follow song</button>
+    <button class="chip mode" id="mode">Live acoustic</button>
+    <span class="m hide8 beat">Night Drive</span>
+    <span class="m beat"><b id="pos">1.1</b></span><span class="m beat"><b>128</b> bpm</span>
+    <button class="chip on beat" id="follow" title="Each section of the song fires its macro when it starts">Follow song</button>
     <span class="sp"></span>
-    <span class="m hide8"><span class="rec"></span><b id="rect">00:00</b></span>
+    <span class="m hide8 beat"><span class="rec"></span><b id="rect">00:00</b></span>
     <span class="m">CPU <b id="cpu">21%</b></span>
     <button class="chip panic" id="panic">Panic</button>
     <button class="chip on" data-tab="agent">Agent</button><button class="chip" data-tab="mon">Monitor</button>
   </div>
   <div class="menu" id="menu">
-    <div class="cur"><span>Live performance</span><small>this proposal</small></div>
-    <div><span>Live looping</span><small>later</small></div>
-    <div><span>Edit</span><small>the full window</small></div>
+    <div data-mode="acoustic"><span>Live acoustic</span><small>macros and knobs, no clock</small></div>
+    <div data-mode="beat"><span>Live beat</span><small>the song runs</small></div>
+    <div class="soon"><span>Live looping</span><small>later</small></div>
+    <div class="soon"><span>Edit</span><small>the full window</small></div>
   </div>
-  <div class="map"><div class="secs" id="secs"><i class="head" id="head"></i></div>
+  <div class="map beat"><div class="secs" id="secs"><i class="head" id="head"></i></div>
     <div class="next"><span>next <b id="nx">Verse</b> in</span><span class="num" id="nb">4</span><span>bars</span></div></div>
   <div class="body">
     <div class="lines" id="lines"></div>
@@ -163,11 +178,11 @@ table{border-collapse:collapse;max-width:960px;font-size:13px}td,th{text-align:l
 
 <h2>What is on the screen</h2>
 <div class="cols">
-  <div><b>Lines.</b> One row for each thing that sounds: what you play (Piano, Lead), what you sing through (Voice) and what the song plays (Drums, Bass). Each row shows its level, where its notes come from, and two to four numbers you pinned. Nothing else.</div>
+  <div><b>Lines.</b> One row for each thing that sounds: what you play (Piano), what you sing through (Voice), a layer a macro brings in (Strings); in Live beat also what the song plays (Drums, Bass). Each row shows its level, where its notes come from, and the numbers you pinned. Nothing else.</div>
   <div><b>Numbers that light.</b> A number is dim until something moves it: a macro, a knob, the song, or the agent. Then it lights for two seconds. You see what changed without reading the whole screen.</div>
   <div><b>Open a line.</b> Tap its name and the row grows to show all its pinned numbers. The other rows shrink but stay. Tap again to close.</div>
-  <div><b>Song map.</b> The sections of the track with the play head, and a count of bars to the next one. With Follow song on, each section fires its macro by itself; your keys still work on top.</div>
-  <div><b>Macros.</b> Six pads and four knobs along the bottom, the ones you already made (View › Show Macros, Show Macro Knobs). A pad shows the key that fires it; a knob shows what it moves.</div>
+  <div><b>Song map (Live beat only).</b> The sections of the track with the play head, and a count of bars to the next one. With Follow song on, each section fires its macro by itself; your keys still work on top.</div>
+  <div><b>Macros.</b> Six pads and four knobs along the bottom (in Live acoustic they are the largest thing on the screen), the ones you already made (View › Show Macros, Show Macro Knobs). A pad shows the key that fires it; a knob shows what it moves.</div>
   <div><b>Agent.</b> The way to edit when there is no room for the full window. Ask in plain words; it answers with the lines it ran and an Undo. On the 5 inch size it slides over the lines and away again.</div>
   <div><b>Monitor.</b> Every level at once, each MIDI port blinking when it sends, the microphone, loudness, delay, dropouts and the recording of the show.</div>
   <div><b>Panic.</b> All notes off, at once. Always in the same corner.</div>
@@ -183,7 +198,7 @@ table{border-collapse:collapse;max-width:960px;font-size:13px}td,th{text-align:l
 <tr><td>Pinned numbers</td><td>Not built</td><td>Pin any number of an instrument to its line (right-click in Edit, or ask the agent)</td></tr>
 <tr><td>Song map</td><td>Markers exist on the ruler</td><td>The strip, the bar count, a marker that fires a macro</td></tr>
 <tr><td>Monitor</td><td>Meters, CPU exist</td><td>The one page; dropouts counted; the show recorded</td></tr>
-<tr><td>Modes</td><td>Not built</td><td>The mode chip: Live performance now, Live looping later, Edit to go back</td></tr>
+<tr><td>Modes</td><td>Not built</td><td>The mode chip: Live acoustic first, Live beat, Live looping later, Edit to go back</td></tr>
 </table>
 
 <h2>Rules I would hold to</h2>
@@ -198,7 +213,7 @@ table{border-collapse:collapse;max-width:960px;font-size:13px}td,th{text-align:l
 <li><b>Which screen</b> will you perform on: 5 inch, 7 inch, or the laptop?</li>
 <li><b>Touch or not?</b> Will you tap the screen, or only use the keyboard's keys and knobs?</li>
 <li><b>The agent while sound plays:</b> may it change a number at once, or must it show the change first and wait for your tap?</li>
-<li><b>Follow song:</b> do you want sections to fire macros by themselves, or only your own keys?</li>
+<li><b>Live acoustic first?</b> I would build it first and Live beat after. In Live beat, should sections fire macros by themselves, or only your own keys?</li>
 <li>Is anything missing from the rows, or is anything here still too much?</li>
 </ul>
 </main>
@@ -207,49 +222,74 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const win=$('#win');
 // ── the demo's song ────────────────────────────────────────────
 const P=(n,v,pin=true)=>({n,v,t:v,pin,hot:-1e9});
-const lines=[
+const beatLines=[
  {id:'piano',n:'Piano',sub:'Grand · MIDI 1 · all keys',c:'#E2B45C',on:true,ps:[P('Reverb',.22),P('Brightness',.5),P('Level',.8),P('Lid',.6,false),P('Width',.7,false),P('Pedal noise',.2,false)]},
  {id:'voice',n:'Voice',sub:'Aether · Mic 1',c:'#7FB7E6',on:true,ps:[P('Harmony',.1),P('Chorus',.15),P('Reverb',.3),P('Delay',.1),P('Tune',.6,false),P('Level',.78,false)]},
  {id:'lead',n:'Lead',sub:'Pulsar · MIDI 2 · C4–C6',c:'#C58BE0',on:false,ps:[P('Cutoff',.4),P('Glide',.2),P('Level',.7),P('Unison',.5,false),P('Delay',.3,false),P('Drive',.2,false)]},
  {id:'drums',n:'Drums',sub:'Drum Factory · the song',c:'#E5734B',on:false,ps:[P('Filter',1),P('Level',.8),P('Crush',0),P('Kick',.8,false),P('Snare',.7,false),P('Hats',.6,false)]},
  {id:'bass',n:'Bass',sub:'Pulsar · the song',c:'#63C2A1',on:true,ps:[P('Cutoff',.35),P('Drive',.3),P('Level',.75),P('Sub',.6,false),P('Glide',.1,false),P('Width',.2,false)]},
 ];
+let lines,scenes,pads,knobs,mode;
 const L=id=>lines.find(l=>l.id===id), PR=(id,n)=>L(id).ps.find(p=>p.n===n);
-const scenes={
+const beatScenes={
  Verse:{set:[['voice','Harmony',.1],['voice','Chorus',.15],['voice','Reverb',.3],['bass','Cutoff',.35],['bass','Drive',.3],['drums','Filter',1]],on:{drums:false,lead:false,bass:true}},
  Chorus:{set:[['voice','Harmony',.7],['voice','Chorus',.6],['voice','Reverb',.45],['bass','Cutoff',.55]],on:{drums:true,lead:false,bass:true}},
  Build:{set:[['voice','Reverb',.7],['bass','Cutoff',.8],['drums','Filter',.3],['lead','Cutoff',.4]],on:{drums:true,lead:true,bass:true}},
  Drop:{set:[['voice','Harmony',.3],['voice','Reverb',.25],['bass','Cutoff',1],['bass','Drive',.7],['drums','Filter',1],['lead','Cutoff',.9]],on:{drums:true,lead:true,bass:true}},
 };
-const pads=[
+const beatPads=[
  {n:'Verse',k:'C1',d:'dry voice',scene:'Verse'},{n:'Chorus',k:'D1',d:'harmony, drums',scene:'Chorus'},
  {n:'Build',k:'E1',d:'filter closes',scene:'Build'},{n:'Drop',k:'F1',d:'all open',scene:'Drop'},
  {n:'Drums',k:'G1',d:'on / off',tog:'drums'},{n:'Key +1',k:'A1',d:'MIDI 1 up one',tr:1},
 ];
-const knobs=[
+const beatKnobs=[
  {n:'Harmony',cc:21,v:.1,to:[['voice','Harmony',0,1]]},
  {n:'Space',cc:22,v:.3,to:[['voice','Reverb',.1,.8],['piano','Reverb',.05,.6]]},
  {n:'Filter',cc:23,v:.35,to:[['bass','Cutoff',0,1],['lead','Cutoff',.1,1]]},
  {n:'Piano tone',cc:24,v:.5,to:[['piano','Brightness',0,1]]},
 ];
+const SETS={beat:{lines:beatLines,scenes:beatScenes,pads:beatPads,knobs:beatKnobs,sug:['more reverb on voice','mute drums','pin delay on lead','less brightness on piano','transpose +2','what changed']},
+ acoustic:{sug:['more reverb on voice','less brightness on piano','pin tune on voice','unmute strings','transpose +2','what changed'],
+  lines:[
+   {id:'piano',n:'Piano',sub:'Grand · MIDI 1 · all keys',c:'#E2B45C',on:true,ps:[P('Reverb',.22),P('Brightness',.5),P('Level',.8),P('Lid',.6),P('Width',.7,false),P('Pedal noise',.2,false)]},
+   {id:'voice',n:'Voice',sub:'Aether · Mic 1',c:'#7FB7E6',on:true,ps:[P('Harmony',.1),P('Chorus',.15),P('Reverb',.3),P('Delay',.1),P('Level',.78),P('Tune',.6,false)]},
+   {id:'strings',n:'Strings',sub:'Pulsar · MIDI 1 · under the piano',c:'#C58BE0',on:false,ps:[P('Level',.5),P('Brightness',.4),P('Attack',.6),P('Reverb',.5,false),P('Width',.8,false),P('Octave',.5,false)]}],
+  scenes:{
+   Verse:{set:[['voice','Harmony',.1],['voice','Chorus',.15],['voice','Reverb',.3],['voice','Delay',.1],['piano','Reverb',.22],['piano','Brightness',.5]],on:{strings:false}},
+   Chorus:{set:[['voice','Harmony',.7],['voice','Chorus',.5],['voice','Reverb',.45],['strings','Level',.5]],on:{strings:true}},
+   Bridge:{set:[['voice','Harmony',.35],['voice','Delay',.45],['voice','Reverb',.6],['piano','Brightness',.3],['strings','Level',.3]],on:{strings:true}},
+   Ending:{set:[['voice','Harmony',.8],['voice','Reverb',.75],['piano','Reverb',.5],['strings','Level',.7]],on:{strings:true}}},
+  pads:[{n:'Verse',k:'C1',d:'dry voice',scene:'Verse'},{n:'Chorus',k:'D1',d:'harmony, strings',scene:'Chorus'},{n:'Bridge',k:'E1',d:'delay, soft piano',scene:'Bridge'},
+   {n:'Ending',k:'F1',d:'big and wide',scene:'Ending'},{n:'Strings',k:'G1',d:'on / off',tog:'strings'},{n:'Key +1',k:'A1',d:'MIDI 1 up one',tr:1}],
+  knobs:[{n:'Harmony',cc:21,v:.1,to:[['voice','Harmony',0,1]]},{n:'Space',cc:22,v:.3,to:[['voice','Reverb',.1,.8],['piano','Reverb',.05,.6]]},
+   {n:'Piano tone',cc:23,v:.5,to:[['piano','Brightness',0,1]]},{n:'Strings',cc:24,v:.5,to:[['strings','Level',0,1]]}]}};
 const song=[['Intro',4,'Verse'],['Verse',8,'Verse'],['Chorus',8,'Chorus'],['Build',4,'Build'],['Drop',8,'Drop'],['Verse',8,'Verse'],['Chorus',8,'Chorus'],['Build',4,'Build'],['Drop',8,'Drop'],['Outro',4,'Verse']];
 const total=song.reduce((a,s)=>a+s[1],0), BAR=1400; // ms a bar in this demo
 let scene='Verse',transpose=0,follow=true,t0=performance.now(),secNow=-1,undo=[];
 const pct=v=>Math.round(v*100)+'%';
 
 // ── build ──────────────────────────────────────────────────────
-$('#lines').innerHTML=lines.map(l=>`<div class="ln${l.on?'':' off'}" id="ln-${l.id}" style="--c:${l.c}"><i class="st"></i>
- <button class="who" data-open="${l.id}"><b>${l.n}</b><small>${l.sub}</small></button><div class="lev"><i></i></div>
- <div class="ps">${l.ps.map((p,i)=>`<div class="p${p.pin?' pin':''}" data-p="${l.id}:${i}"><div class="r"><span>${p.n}</span><b>${pct(p.v)}</b></div><div class="tk"><i></i></div></div>`).join('')}</div>
- <button class="mu" data-mute="${l.id}">${l.on?'Mute':'Muted'}</button></div>`).join('');
-$('#secs').insertAdjacentHTML('afterbegin',song.map((s,i)=>`<div class="sec" data-sec="${i}" style="flex:${s[1]}">${s[0]}</div>`).join(''));
-$('#pads').innerHTML=pads.map((p,i)=>`<button class="pad" data-pad="${i}"><b>${p.n}</b><small>${p.d}</small><kbd>${p.k} · ${i+1}</kbd></button>`).join('');
 const arc=v=>{const a0=-225,a=a0+270*v,r=17,pt=d=>[22+r*Math.cos(d*Math.PI/180),22+r*Math.sin(d*Math.PI/180)],[x0,y0]=pt(a0),[x1,y1]=pt(a);return `M${x0} ${y0}A${r} ${r} 0 ${270*v>180?1:0} 1 ${x1} ${y1}`};
-$('#knobs').innerHTML=knobs.map((k,i)=>`<div class="kn" data-kn="${i}"><svg viewBox="0 2 44 40"><path d="${arc(1)}" fill="none" stroke="#2B2B2B" stroke-width="4" stroke-linecap="round"/><path class="a" d="${arc(k.v)}" fill="none" stroke="#DD5A0C" stroke-width="4" stroke-linecap="round"/><text class="num" x="22" y="26" text-anchor="middle">${pct(k.v)}</text></svg>
- <b>${k.n}</b><small>${k.to.map(t=>L(t[0]).n+' '+t[1].toLowerCase()).join(' · ')}</small></div>`).join('');
-$('#mets').innerHTML=[...lines,{id:'master',n:'Main',c:'#DBDBDB'}].map(l=>`<div class="met" style="--c:${l.c}"><div class="tk"><i id="m-${l.id}"></i></div><small>${l.n}</small></div>`).join('');
-const ports=[['MIDI 1 · microKEY','piano'],['MIDI 2 · pads','lead'],['Control · knobs','kn']];
-$('#midi').innerHTML=ports.map((p,i)=>`<span>${p[0]}</span><b><i class="dot" id="d-${i}"></i></b>`).join('');
+$('#secs').insertAdjacentHTML('afterbegin',song.map((s,i)=>`<div class="sec" data-sec="${i}" style="flex:${s[1]}">${s[0]}</div>`).join(''));
+const ports=['MIDI 1 · microKEY','MIDI 2 · pads','Control · knobs'];
+$('#midi').innerHTML=ports.map((p,i)=>`<span>${p}</span><b><i class="dot" id="d-${i}"></i></b>`).join('');
+let lev={};
+function build(m){
+ mode=m;({lines,scenes,pads,knobs}=SETS[m]);scene='Verse';transpose=0;lev={};secNow=-1;t0=performance.now();
+ win.classList.toggle('acoustic',m==='acoustic');$('#mode').textContent=m==='acoustic'?'Live acoustic':'Live beat';
+ $$('.tools [data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+ $('#lines').innerHTML=lines.map(l=>`<div class="ln${l.on?'':' off'}" id="ln-${l.id}" style="--c:${l.c}"><i class="st"></i>
+  <button class="who" data-open="${l.id}"><b>${l.n}</b><small>${l.sub}</small></button><div class="lev"><i></i></div>
+  <div class="ps">${l.ps.map((p,i)=>`<div class="p${p.pin?' pin':''}" data-p="${l.id}:${i}"><div class="r"><span>${p.n}</span><b>${pct(p.v)}</b></div><div class="tk"><i></i></div></div>`).join('')}</div>
+  <button class="mu" data-mute="${l.id}">${l.on?'Mute':'Muted'}</button></div>`).join('');
+ $('#pads').innerHTML=pads.map((p,i)=>`<button class="pad" data-pad="${i}"><b>${p.n}</b><small>${p.d}</small><kbd>${p.k} · ${i+1}</kbd></button>`).join('');
+ $('#knobs').innerHTML=knobs.map((k,i)=>`<div class="kn" data-kn="${i}"><svg viewBox="0 2 44 40"><path d="${arc(1)}" fill="none" stroke="#2B2B2B" stroke-width="4" stroke-linecap="round"/><path class="a" d="${arc(Math.max(.001,k.v))}" fill="none" stroke="#DD5A0C" stroke-width="4" stroke-linecap="round"/><text class="num" x="22" y="26" text-anchor="middle">${pct(k.v)}</text></svg>
+  <div><b>${k.n}</b><small>${k.to.map(t=>L(t[0]).n+' '+t[1].toLowerCase()).join(' · ')}</small></div></div>`).join('');
+ $$('.kn').forEach((e,i)=>{let y0,v0;e.addEventListener('pointerdown',ev=>{y0=ev.clientY;v0=knobs[i].v;e.setPointerCapture(ev.pointerId)});
+  e.addEventListener('pointermove',ev=>{if(y0!=null)turn(knobs[i],v0+(y0-ev.clientY)/140)});e.addEventListener('pointerup',()=>y0=null);e.addEventListener('pointercancel',()=>y0=null)});
+ $('#mets').innerHTML=[...lines,{id:'master',n:'Main',c:'#DBDBDB'}].map(l=>`<div class="met" style="--c:${l.c}"><div class="tk"><i id="m-${l.id}"></i></div><small>${l.n}</small></div>`).join('');
+ $('#sug').innerHTML=SETS[m].sug.map(s=>`<button data-say="${s}">${s}</button>`).join('');
+ paintPads()}
 
 // ── changes ────────────────────────────────────────────────────
 function setP(id,n,v,quiet){const p=PR(id,n);if(!p)return;if(!quiet)undo.push([id,n,p.t]);p.t=Math.max(0,Math.min(1,v));p.hot=performance.now()}
@@ -267,8 +307,9 @@ let toastT;function toast(s){const e=$('#toast');e.textContent=s;e.classList.add
 const blinks=[0,0,0];function blink(i){blinks[i]=performance.now()}
 
 // ── input ──────────────────────────────────────────────────────
-document.addEventListener('click',e=>{const b=e.target.closest('button,[data-sec]');$('#menu').classList.toggle('on',!!b&&b.id==='mode'&&!$('#menu').classList.contains('on'));if(!b)return;
+document.addEventListener('click',e=>{const b=e.target.closest('button,[data-sec],[data-mode]');$('#menu').classList.toggle('on',!!b&&b.id==='mode'&&!$('#menu').classList.contains('on'));if(!b)return;
  if(b.dataset.size){win.classList.remove('s1024','s800','s1280');win.classList.add(b.dataset.size);$$('[data-size]').forEach(x=>x.classList.toggle('on',x===b));$('#side').classList.remove('open')}
+ if(b.dataset.mode&&b.dataset.mode!==mode){build(b.dataset.mode);toast(mode==='acoustic'?'Live acoustic: no clock':'Live beat: the song runs')}
  if(b.dataset.pad)fire(+b.dataset.pad);
  if(b.dataset.mute)setOn(b.dataset.mute,!L(b.dataset.mute).on);
  if(b.dataset.open){const e=$('#ln-'+b.dataset.open),was=e.classList.contains('open');$$('.ln').forEach(x=>x.classList.remove('open'));e.classList.toggle('open',!was)}
@@ -283,8 +324,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-sec
  if(b.dataset.undo){const [id,n,v]=JSON.parse(b.dataset.undo);setP(id,n,v,true);knobs.forEach(syncKnob);b.disabled=true;b.textContent='Undone'}
 });
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const i='123456'.indexOf(e.key);if(i>=0){fire(i);blink(0)}});
-$$('.kn').forEach((e,i)=>{let y0,v0;e.addEventListener('pointerdown',ev=>{y0=ev.clientY;v0=knobs[i].v;e.setPointerCapture(ev.pointerId)});
- e.addEventListener('pointermove',ev=>{if(y0!=null)turn(knobs[i],v0+(y0-ev.clientY)/140)});e.addEventListener('pointerup',()=>y0=null);e.addEventListener('pointercancel',()=>y0=null)});
 
 // ── the agent (a few sentences it understands in this page) ────
 const chat=$('#chat');
@@ -305,35 +344,39 @@ function ask(q){say('me',q.replace(/</g,'&lt;'));const w=q.toLowerCase();setTime
  say('ai','In this page I understand a few things: “more reverb on voice”, “mute drums”, “pin delay on lead”, “transpose +2”, “what changed”. The real agent takes any sentence and runs Solaris’s own command lines.');
 },350)}
 $('#ask').addEventListener('submit',e=>{e.preventDefault();const q=$('#q').value.trim();if(q){ask(q);$('#q').value=''}});
-$('#sug').innerHTML=['more reverb on voice','mute drums','pin delay on lead','less brightness on piano','transpose +2','what changed'].map(s=>`<button data-say="${s}">${s}</button>`).join('');
 say('ai','I can change anything the screen has no room for. Ask in your own words, or tap one below.');
 
 // ── the frame ──────────────────────────────────────────────────
-const lev=Object.fromEntries([...lines.map(l=>l.id),'master'].map(k=>[k,0]));
 function frame(now){
- const bars=((now-t0)/BAR)%total; let acc=0,si=0; for(;si<song.length;si++){if(bars<acc+song[si][1])break;acc+=song[si][1]}
- if(si!==secNow){secNow=si;$$('.sec').forEach((e,i)=>{e.classList.toggle('on',i===si);e.classList.toggle('done',i<si)});
-   if(follow){const i=pads.findIndex(p=>p.scene===song[si][2]);if(i>=0)fire(i)}}
- const nxt=song[(si+1)%song.length]; $('#nx').textContent=nxt[0]; $('#nb').textContent=Math.ceil(acc+song[si][1]-bars);
- const secs=$('#secs'); $('#head').style.left=(bars/total*secs.clientWidth)+'px';
- $('#pos').textContent=(Math.floor(bars)+1)+'.'+(Math.floor(bars%1*4)+1);
+ let pulse=0;
+ if(mode==='beat'){
+  const bars=((now-t0)/BAR)%total; let acc=0,si=0; for(;si<song.length;si++){if(bars<acc+song[si][1])break;acc+=song[si][1]}
+  if(si!==secNow){secNow=si;$$('.sec').forEach((e,i)=>{e.classList.toggle('on',i===si);e.classList.toggle('done',i<si)});
+    if(follow){const i=pads.findIndex(p=>p.scene===song[si][2]);if(i>=0)fire(i)}}
+  const nxt=song[(si+1)%song.length]; $('#nx').textContent=nxt[0]; $('#nb').textContent=Math.ceil(acc+song[si][1]-bars);
+  $('#head').style.left=(bars/total*$('#secs').clientWidth)+'px';
+  $('#pos').textContent=(Math.floor(bars)+1)+'.'+(Math.floor(bars%1*4)+1);
+  pulse=Math.pow(1-(bars*4)%1,2);
+ }
  const s=Math.floor((now-t0)/1000); $('#rect').textContent=$('#rect2').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
- const beat=(bars*4)%1, pulse=Math.pow(1-beat,2);
  let sum=0;
  lines.forEach(l=>{const el=$('#ln-'+l.id);
    l.ps.forEach((p,i)=>{p.v+=(p.t-p.v)*.14;const e=el.children[3].children[i];e.querySelector('i').style.width=(p.v*100)+'%';e.querySelector('b').textContent=pct(p.v);e.classList.toggle('hot',now-p.hot<2000)});
-   const play=l.id==='piano'||l.id==='voice'?(.35+.4*Math.abs(Math.sin(now/470+l.n.length))+.15*Math.random()):(.3+.6*pulse);
-   const want=l.on?play*PR(l.id,'Level').v:0; lev[l.id]+=(want-lev[l.id])*(want>lev[l.id]?.5:.08); sum+=lev[l.id]*lev[l.id];
+   const hand=.35+.4*Math.abs(Math.sin(now/470+l.n.length))+.15*Math.random();
+   const play=l.id==='piano'||l.id==='voice'?hand:l.id==='strings'?.45+.1*Math.sin(now/900):(.3+.6*pulse);
+   const want=l.on?play*PR(l.id,'Level').v:0, was=lev[l.id]||0; lev[l.id]=was+(want-was)*(want>was?.5:.08); sum+=lev[l.id]*lev[l.id];
    el.querySelector('.lev i').style.height=(lev[l.id]*100)+'%'; $('#m-'+l.id).style.height=(lev[l.id]*100)+'%'});
  lev.master=Math.min(1,Math.sqrt(sum)*.62); $('#m-master').style.height=(lev.master*100)+'%';
- if(Math.random()<.06)blink(0); if(L('lead').on&&Math.random()<.04)blink(1);
+ if(Math.random()<.06)blink(0); if(L('lead')?.on&&Math.random()<.04)blink(1);
  blinks.forEach((t,i)=>$('#d-'+i).classList.toggle('on',now-t<120));
- if(Math.floor(now/500)!==frame.k){frame.k=Math.floor(now/500);$('#cpu').textContent=(19+Math.round(lines.filter(l=>l.on).length*1.6+Math.random()*2))+'%';$('#micdb').textContent='−'+Math.round(24-lev.voice*14)+' dB'}
+ if(Math.floor(now/500)!==frame.k){frame.k=Math.floor(now/500);$('#cpu').textContent=(mode==='beat'?19:9)+Math.round(lines.filter(l=>l.on).length*1.6+Math.random()*2)+'%';$('#micdb').textContent='−'+Math.round(24-(lev.voice||0)*14)+' dB'}
  requestAnimationFrame(frame)}
+build(location.search.includes('beat')?'beat':'acoustic');
 if(location.search.includes('still'))win.style.transition='none';
 const h=location.hash.slice(1); if(h){const b=$(`[data-size="${h}"]`);if(b)b.click()}
 if(location.search.includes('mon'))$('[data-tab="mon"]').click();
 if(location.search.includes('open'))$('[data-open="voice"]').click();
-paintPads();requestAnimationFrame(frame);
+if(location.search.includes('chorus'))fire(1);
+requestAnimationFrame(frame);
 </script>
 </body></html>

@@ -19,7 +19,8 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 **2026-12-30 (Live performance mode — proposed again).** `[~]` R-LIVE-3: one working page,
 `docs/performance/live-performance.html` (lines with pinned numbers, song map, macros, Agent and Monitor tabs; 5 inch,
-7 inch, laptop). Nothing built; NEXT is the user's answers to its four questions.
+7 inch, laptop). Amended the same day: two modes — Live acoustic (no clock: lines, macros, knobs) first, Live beat (the
+song runs) after. Nothing built; NEXT is the user's answers to its questions.
 
 **2026-12-30 (the text field's caret).** `[x]` D-34 — the caret and the selection stand where the letters end (they were
 placed by a guessed width), Backspace takes a whole Vietnamese letter.
