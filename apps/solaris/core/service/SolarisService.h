@@ -94,6 +94,9 @@ namespace solaris
             std::function<std::unique_ptr<IAudioIn>()> audioIn;
             /** … through a named driver ("pipewire"), as `audioOutFor`; null when the build has none — `audioIn` the fallback. */
             std::function<std::unique_ptr<IAudioIn>(const std::string &driver)> audioInFor;
+            /** R-MIDI-6: this host stays open and pumps (a window): fixed instruments and monitored inputs sound while the
+             *  song is stopped, with nothing armed. A one-shot shell leaves it off. */
+            bool liveLines = false;
             std::string settingsPath; // the machine's settings file ("" = not persisted)
             std::string recentsPath;  // the recent songs, one path per line ("" = not persisted)
             std::string presetsPath;        // R-PRESET-1: the user's presets folder ("" = none can be saved)
@@ -114,7 +117,8 @@ namespace solaris
                                                            std::string &err)> loadPlugin;
         };
 
-        explicit SolarisService(Host host = Host());
+        SolarisService();
+        explicit SolarisService(Host host);
         ~SolarisService();
         SolarisService(const SolarisService &other);   // a copy never plays (getAddress probes on one)
 
@@ -185,7 +189,26 @@ namespace solaris
         void startMonitor();                         // armed and stopped: the strip heard through the song's mix
         void stopMonitor();
         void drainMidi();                            // no consumer runs: what waited is stale
-        int armedIn(const std::vector<std::string> &strips) const;
+        // R-MIDI-4/5/6, R-CTRL-3 (ServiceMidi.cpp): named ports, fixed instruments, every live line, macros
+        bool midiPortCommand(const Command &c, std::string &err);
+        bool macroCommand(const Command &c, std::string &err);
+        MidiRoute *midiRoute(const std::string &name);
+        const MidiRoute *midiRoute(const std::string &name) const;
+        void keepMidiDevices(const std::vector<MidiPort> &ports); // R-MIDI-4: the machine's MIDI inputs as listed now, each marked when listened to
+        std::vector<std::string> midiSources() const;   // the devices listened to, by an event's `source`
+        bool pinned(const Strip &s) const;              // fixed to a port this machine has
+        void publishMidi();                             // the router's table, when it changed
+        std::vector<std::string> liveInputs(bool playing) const;
+        bool inputHeard(const Strip &s, bool playing) const;
+        bool monitorWanted(std::string &sig) const;
+        std::string monitorShape() const;
+        /** The live lines as the song, the settings and the arming now have them: the player told, or the monitor told,
+         *  started or stopped. `edit`: the command that just landed. */
+        void syncLive(const Command *edit = nullptr);
+        std::string scriptProblem(const std::string &script) const;
+        std::string triggerText(const Macro &m) const;
+        bool macroMidi(const MidiEvent &e, const std::vector<std::string> &sources); // true: a capture ended
+        void midiModel();
         bool autoCommand(const Command &c, std::string &err);   // ServiceAuto.cpp
         // R-SVC-8 (ServiceCompose.cpp): notes in bulk and by name, steps, pattern edits; the read-back views
         bool composeCommand(const Command &c, std::string &err);
@@ -346,7 +369,7 @@ namespace solaris
         // the take landed as a WAV beside the song and a clip of it
         std::unique_ptr<IAudioIn> openInput(const Strip &s, int &channels, std::string &err);
         bool monitorHears(const Strip &s, bool playing, bool recording) const;
-        void attachInput(Player &pl, const std::vector<std::string> &strips, bool playing, bool recording);
+        void attachInputs(Player &pl, const std::vector<std::string> &strips, bool playing);
         bool commitAudioTake(Player::Take take, double outLatency, double inLatency, long long graphLatency, std::string &err);
         /** A marker's id → its beat, and its section's end — `transport seek|loop <mk>`. False: not a marker. */
         bool markerSpan(const std::string &id, double &from, double &to) const;
@@ -374,6 +397,9 @@ namespace solaris
         double songEndBeats() const;
         std::vector<std::string> readersOf(const std::string &name) const; // addresses whose formula reads `name`
         void dropBindingsOf(const std::set<std::string> &nodes);         // the formulas driving these nodes go
+        /** What a `set` changes, as messages for the engine whose strips and devices these are; true: it takes a new engine. */
+        bool liveMessages(const Command &c, const std::vector<std::string> &strips, const std::map<std::string, std::pair<int, int>> &devices,
+                          const std::map<std::string, int> &latency, bool formulas, std::vector<Player::Live> &msgs);
         void liveUpdate(const Command &c);            // after an edit while playing: live messages or an engine swap
         bool buildLive(std::unique_ptr<engine::Engine> &out, std::string &err);
         /** R-PLAY-4: the song as text with everything that only decides WHICH notes and wheels play left out (a pattern's
@@ -459,7 +485,23 @@ namespace solaris
         std::shared_ptr<std::atomic<long long>> mMidiCount = std::make_shared<std::atomic<long long>>(0);
         std::unique_ptr<IMidiIn> mMidiIn;
         std::string mMidiOpenFor;          // the `midiInputs` (and the surface's port it leaves out) it was opened with
-        std::string midiFor() const { return mSettings.midiInputs + (mSettings.surface != "none" ? "|" + mSettings.surfacePort : std::string()); }
+        std::string midiFor() const;
+        std::string mMidiTried;            // … it was last asked to open with, for the fixed instruments (said once)
+        std::vector<std::string> mMidiHeard; // `listening()` as last seen: a device came or went
+        std::unique_ptr<MidiRouter> mRouter;
+        std::string mTableSig;             // the table it plays, as text
+        std::vector<std::string> mPlayerInputs; // the strips the running player's (or monitor's) inputs feed, by place
+        std::map<std::string, std::pair<int, int>> mMonitorDevices;
+        std::map<std::string, int> mMonitorLatency;
+        std::string mMonitorFor, mMonitorShape; // what it was started for; the song it plays, as text
+        std::string mMidiLearning, mMacroLearning, mMacroRecording;
+        std::vector<int> mMidiLearnt;
+        struct MacroRunState { bool engaged = false; long long runs = 0; };
+        std::map<std::string, MacroRunState> mMacros; // the session's
+        struct Move { std::string address, was, now; };
+        std::vector<Move> mMoves;          // R-CTRL-3: what was set while a macro is recorded
+        std::map<std::pair<int, int>, int> mCcLast; // (source, controller) → its last value
+        bool mInMacro = false;
         // R-CTRL-2 (ServiceSurface.cpp): a control surface on its own port — its codec, what it was last sent, its bank
         void surfacePump();
         void startSurface();

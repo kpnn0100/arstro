@@ -75,6 +75,7 @@
 #include "../Theme.h"
 #include "../Cursor.h"
 #include "AppModel.h"
+#include "LiveText.h"
 #include "VideoPanel.h"
 #include "../A11y.h"
 #include "../../../interstellar/app/widgets/AnimatedRows.h"
@@ -343,6 +344,7 @@ namespace solaris_ui
             int colour = -1;
             std::string automation;       // an automation row: its id
             std::string strip, sub;       // R-LANE-3: an instrument's track — whose, and the instrument named under it
+            std::string midi;             // R-MIDI-5: the named MIDI port its instrument is fixed to ("" none)
             std::string port, device;     // R-REC-3: an input line's track — its input port's name, and the device it hears (as shown)
             std::string group, groupName; // R-ARR-3: the lane group it is in, or (folded) the group it IS
             std::string takeClip;         // R-REC-2: a take's row — whose clip, and which take (1-based)
@@ -356,7 +358,9 @@ namespace solaris_ui
             artboard::AnimatedProperty amt{0.0};
             bool want = false, placed = false;
             std::string sub;              // the last shown, so it fades out as it was
+            LiveText line;                // … cross-fading when it changes (its instrument, its MIDI port)
         };
+        std::vector<solaris::MidiRouteModel> mMidiPorts; // R-MIDI-5: what its menu offers
         /** An automation's curve as drawn: eased from what was shown to what the model says. */
         struct AutoLive
         {

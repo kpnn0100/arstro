@@ -81,6 +81,7 @@ namespace solaris
         bool phase = false;             // R-MIX-20: its polarity inverted (both channels)
         double width = 100.0;           // … its stereo width, % (0 mono … 200 the side doubled)
         bool soloSafe = false;          // … a bus no solo silences
+        std::string midi;               // R-MIDI-5: the named MIDI port it is fixed to ("" the armed strip's keyboard) — a name, never a device
         Fields unknown;
         Remarks remarks;
     };
@@ -337,6 +338,21 @@ namespace solaris
         Remarks remarks;
     };
 
+    /** R-CTRL-3: a key or a control of a named MIDI port that runs lines of the grammar — `script`, and (when there is
+     *  one) `again` at the next press, in turn. The lines are separated by `;`. */
+    struct Macro
+    {
+        std::string id, name;
+        std::string port;               // a named MIDI port; "" any device
+        std::string kind;               // note | cc; "" no trigger yet
+        int number = -1;                // the key as pressed on the device, or the controller
+        std::string script, again;
+        bool through = false;           // its key sounds too
+        bool on = true;
+        Fields unknown;
+        Remarks remarks;
+    };
+
     /** R-VIDEO-1: the song's picture — its first frame shows `offset` seconds into the song (its clock, the tempo map's);
      *  negative, the picture began before the song. One a song. */
     struct Video
@@ -397,6 +413,7 @@ namespace solaris
         std::vector<RawNode> raw;
         std::vector<Scene> scenes;      // R-LAUNCH-1: the session grid's rows, in creation order (`order` places them)
         std::vector<Slot> slots;        // R-LAUNCH-1: its cells
+        std::vector<Macro> macros;      // R-CTRL-3: in creation order
         std::vector<Video> videos;      // R-VIDEO-1: its picture — one at most
         std::vector<Version> versions;  // R-VER: in creation order, each based on main or an earlier one
         /** R-VER: the version open — its resolution is what the nodes above hold ("" = main, the song itself). Never
@@ -422,6 +439,8 @@ namespace solaris
         const TempoPoint *tempo(const std::string &id) const;
         Scene *scene(const std::string &id);   // R-LAUNCH-1
         const Scene *scene(const std::string &id) const;
+        Macro *macro(const std::string &id);   // R-CTRL-3
+        const Macro *macro(const std::string &id) const;
         Slot *slot(const std::string &id);
         const Slot *slot(const std::string &id) const;
         /** Scenes by order (the grid's rows). */

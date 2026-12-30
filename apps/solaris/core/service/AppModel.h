@@ -124,6 +124,8 @@ namespace solaris
         bool mute = false, solo = false;
         std::string input;                      // R-REC-1: the input port it monitors and records ("" none)
         std::string monitor = "auto";           // R-REC-1: auto | on | off
+        std::string midi;                       // R-MIDI-5: the named MIDI port it is fixed to ("" none)
+        std::string midiProblem;                // … why that port brings it nothing on this machine ("" it does)
         bool audible = true;                    // false when muted or silenced by another strip's solo
         std::vector<SendModel> sends;
         std::vector<DeviceModel> devices;
@@ -293,6 +295,28 @@ namespace solaris
         bool inert = false; // the open song has no such address (or no song is open)
     };
 
+    /** R-MIDI-4: a named MIDI port. */
+    struct MidiRouteModel
+    {
+        std::string name;
+        std::vector<std::string> from;
+        int transpose = 0, shift = 0, low = 0, high = 127, channel = 0;
+        bool on = true;
+        bool connected = false;  // a device that feeds it, however deep, is listened to now
+    };
+
+    /** R-CTRL-3: a macro. */
+    struct MacroModel
+    {
+        std::string id, name, port, kind;
+        int number = -1;
+        std::string trigger;     // "midi10 · C2", "midi1 · CC 20"; "" none yet
+        std::string script, again, problem;
+        bool through = false, on = true;
+        bool engaged = false;    // its next press runs `again`
+        long long runs = 0;      // times it ran (the session's) — a face flashes when it moves
+    };
+
     /** R-CTRL-2: the control surface, as it is now (the session's). */
     struct SurfaceModel
     {
@@ -325,6 +349,7 @@ namespace solaris
         std::string recordQuantize = "off";      // R-MIDI-2
         int countIn = 0;
         std::vector<KeyActionModel> keys;        // R-SET-4: every shortcut, in the sheet's order
+        std::vector<MidiRouteModel> midiPorts;   // R-MIDI-4: the named ports
         std::vector<MapModel> mappings;          // R-CTRL-1: the MIDI controls and what they move
         std::string surface = "none";            // R-CTRL-2: none | mcu | hui
         std::string surfacePort;                 // … its port, in and out
@@ -598,6 +623,9 @@ namespace solaris
         TransportModel transport;
         LoudnessModel loudness;                  // R-METER-1
         std::string armed;                       // R-MIDI-2: the strip the keyboard plays ("" none) — the session's
+        std::vector<MacroModel> macros;          // R-CTRL-3: the song's
+        std::string macroLearning, macroRecording; // R-CTRL-3: the macro that waits for a key; the one whose moves are kept ('' none)
+        std::string midiLearning;                // R-MIDI-4: the named port waiting for its two keys ('' none)
         std::string mapLearning;                 // R-CTRL-1: the address a `map learn` waits to bind ('' none) — the session's
         SurfaceModel surface;                    // R-CTRL-2
         std::vector<MidiPortModel> midiDevices;  // `midi devices`: this machine's MIDI inputs

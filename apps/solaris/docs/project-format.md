@@ -78,6 +78,16 @@ A route to a strip on the same or an earlier mixer is **refused**, naming both e
 unless set: heard while armed and stopped or recording). An input port is `#aport id=prt_2 name=Mic dir=in
 channels=1`; `port add` makes one.
 
+**A fixed MIDI port (R-MIDI-5).** An instrument strip may name the MIDI port that plays it whatever is armed:
+`#atrack id=ch_2 name=Piano kind=instrument … midi=midi10` — a NAME the machine's settings give a meaning (`midi add`),
+never a device; written only when set.
+
+**Macros (R-CTRL-3).** `#amacro id=mc_1 name=Chorus port=midi1 cc=20 do="set ch_2.mute=false; set ch_3.gain=-2"
+again="set ch_2.mute=true; set ch_3.gain=-6"` — its trigger (`note=` or `cc=`; `port` absent: any device), the lines a
+press runs, the lines the next press runs instead; `through=true`: its key sounds too; `on=false`: resting. A line may
+be a `set`, `midi transpose|panic`, `transport play|stop|seek|loop`, `launch`, `strip arm` or `meters clear` — a song holding
+another is refused.
+
 **Frozen (R-PERF-3).** A strip may be FROZEN: `#atrack id=ch_2 name=Lead kind=instrument … frozen="Frozen/Lead
 ch_2.wav"` — the file (relative to the song) it plays from the start instead of its own work; its clips, notes and
 devices are kept, idle. Written only when set; `strip freeze <ch>` writes the file and the key, `strip unfreeze <ch>`

@@ -210,6 +210,7 @@ namespace solaris
         }
         for (const auto &m : mSettings.maps) mModel.settings.mappings.push_back(MapModel{m.first, m.second, mapInert(m.second)}); // R-CTRL-1
         mModel.mapLearning = mMapLearning;
+        midiModel(); // R-MIDI-4: the machine's named ports — on Home too
         mModel.settings.surface = mSettings.surface; // R-CTRL-2
         mModel.settings.surfacePort = mSettings.surfacePort;
         mModel.settings.threads = mSettings.threads; // R-PERF-2
@@ -536,6 +537,7 @@ namespace solaris
             }
             mModel.bindings.push_back(bm);
         }
+        midiModel(); // R-MIDI-4/5, R-CTRL-3: the strips' ports, the macros
         auto formulaOf = [&](const std::string &address) {
             const Binding *b = p.binding(address);
             return b ? b->formula : std::string();

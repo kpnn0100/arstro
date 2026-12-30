@@ -24,6 +24,7 @@ namespace solaris
     struct MidiEvent
     {
         uint8_t status = 0, d1 = 0, d2 = 0;
+        uint8_t source = 0; // R-MIDI-4: the device it came from — its place in `IMidiIn::listening()`
         int kind() const { return status & 0xF0; }
         bool mmc() const { return status == 0xF0 && d2 == 0x7F; }
         bool noteOn() const { return kind() == 0x90 && d2 > 0; }
@@ -45,7 +46,8 @@ namespace solaris
          *  on the host's thread. */
         virtual bool open(const std::vector<std::string> &ports, std::function<void(const MidiEvent &)> sink, std::string &err) = 0;
         virtual void close() = 0;
-        /** The ports it listens to now. */
+        /** The ports it listens to, by place: a place never changes while it is open, so an event's `source` keeps its
+         *  meaning — "" where a device was and is not plugged in now. */
         virtual std::vector<std::string> listening() const = 0;
     };
 

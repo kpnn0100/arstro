@@ -7,6 +7,7 @@
  *  suite's `key = value`, one per line, a folder per `folder` line, a port per `port.<name>` line.
  */
 #pragma once
+#include "MidiRouter.h"
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,6 +54,8 @@ namespace solaris
         std::vector<std::pair<std::string, std::string>> keys;
         // R-CTRL-1: `map.<cc> = <address>` — a MIDI control (`<n>` or `<ch>/<n>`) and the number it moves
         std::vector<std::pair<std::string, std::string>> maps;
+        // R-MIDI-4: the named ports — `midiport.<name> = transpose=… low=… high=… channel=… on=…`, a `.from` line a source
+        std::vector<MidiRoute> midiPorts;
 
         std::string text() const;
         static Settings parse(const std::string &text);

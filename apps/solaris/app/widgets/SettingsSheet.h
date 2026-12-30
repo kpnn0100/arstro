@@ -26,6 +26,7 @@
 #include "../A11y.h"
 #include "../Words.h"
 #include "AppModel.h"
+#include "MidiPortsView.h"
 #include "../../../interstellar/app/widgets/EasedScroll.h"
 #include "../../../cosmo/widgets/HoverFade.h"
 #include "../../../../core/Artboard/src/ui/concrete/ComboBox.h"
@@ -110,6 +111,11 @@ namespace solaris_ui
         std::function<void()> onAddPluginFolder;
         /** R-DEV-1: the menu a port's device field opens (the app's context menu, over the sheet). */
         std::function<void(std::vector<cosmo_v2::ContextMenu::Item> items, artboard::Point world)> onMenu;
+        /** R-MIDI-4: a named MIDI port's name typed (the app's rename field, over the sheet). */
+        std::function<void(const std::string &current, artboard::Point world, std::function<void(const std::string &)> done)> onRename;
+        /** R-MIDI-4: the MIDI page's devices and named ports; `midiPortRect` in window coordinates, scrolled to when hidden. */
+        const MidiPortsView &midiPorts() const { return mMidiPorts; }
+        artboard::Rect midiPortRect(MidiPortsView::Part part, const std::string &owner = std::string()) const;
 
         // R-SET-5: the sections — geometry in window coordinates, from the last layout
         void showSection(int s); // as a click on the rail
@@ -286,6 +292,10 @@ namespace solaris_ui
         void paintPorts(artboard::IRenderTarget &t, double w, double oy, double px, double py) const;
         void openPortMenu(const PortRow &r, const artboard::Point &world);
         bool mMapPlaced = false;
+        artboard::Point onMidiPage(const artboard::Point &p) const;
+        double mMidiAsked = -1e9; // when the MIDI page last asked what is plugged in
+        MidiPortsView mMidiPorts;                                       // R-MIDI-4: above the MIDI page's rows
+        double pageLead(int s) const { return s == kMidi ? mMidiPorts.height() : 0.0; } // … which begin under it
         mutable artboard::Rect mDone, mAddFolder;
         // R-VST-12: the plugin folders, keyed by path — a removed one stays to shrink out; the scan, sent once shown
         struct PluginFolderRow

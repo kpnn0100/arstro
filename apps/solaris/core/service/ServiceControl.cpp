@@ -69,19 +69,31 @@ namespace solaris
 
     void SolarisService::controlMidi()
     {
-        // the input listens while there are mappings or a learn waits (as it does for an armed strip) — asked once
-        if ((!mSettings.maps.empty() || !mMapLearning.empty()) && !mMidiIn && !mControlTried)
+        // the input listens while there are mappings, macros or named ports, or a learn waits (as it does for an armed strip) — asked once
+        if ((!mSettings.maps.empty() || !mMapLearning.empty() || !mProject.macros.empty() || !mSettings.midiPorts.empty()) && !mMidiIn && !mControlTried)
         {
             mControlTried = true;
             std::string err;
             if (!ensureMidi(err)) emit(Event(Event::Kind::Info).with("text", "the MIDI mappings cannot listen: " + err));
+            else
+            {
+                std::vector<MidiPort> ports;
+                if (mHost.listMidiInputs && mHost.listMidiInputs(ports, err)) keepMidiDevices(ports);
+                refreshModel(); // the ports say they are connected
+            }
         }
         if (!mCtlQ) return;
         std::map<std::string, std::string> moved; // address → its value text, the last of each
         bool learned = false;
         MidiEvent e;
+        const auto sources = midiSources();
         while (mCtlQ->pop(e))
         {
+            if (!e.mmc())
+            {
+                const bool waiting = !mMapLearning.empty() && e.kind() == 0xB0;
+                if (!waiting && macroMidi(e, sources)) { learned = true; continue; } // R-CTRL-3, R-MIDI-4
+            }
             if (e.mmc())
             {
                 // MIDI Machine Control: a keyboard's transport keys

@@ -159,6 +159,10 @@ namespace solaris_ui
 
         mSettings->onCommand = [this](const std::string &line) { dispatch(line); };
         mSettings->onMenu = [this](std::vector<cosmo_v2::ContextMenu::Item> items, Point world) { openMenu(std::move(items), world); }; // R-DEV-1
+        mSettings->onRename = [this](const std::string &cur, Point world, std::function<void(const std::string &)> done) { // R-MIDI-4
+            mMenu->onRename = std::move(done);
+            mMenu->openRename(cur, world.x, world.y);
+        };
         // R-EXPORT-1: the sheet's choices, then the host names the file — ONE render line
         // R-COLLECT-1: Relink's rows and its search — the host names the file or the folder, then ONE line
         mRelink->onLocate = [this](const std::string &path) {
@@ -234,7 +238,7 @@ namespace solaris_ui
             for (const auto &c : m.clips) noteClip |= c.id == one && !c.pattern.empty();
         }
         std::string key = m.undoLabel + "|" + m.redoLabel + "|" + (mProject->dockOpen() ? "1" : "0") + (mProject->browserOpen() ? "1" : "0") + (mProject->sessionOpen() ? "1" : "0") +
-                          (mProject->windows().isOpen("video") ? "1" : "0") + (mProject->agentOpen() ? "1" : "0") + (m.settings.metronome ? "1" : "0") + (m.settings.showIds ? "1" : "0") +
+                          (mProject->windows().isOpen("video") ? "1" : "0") + (mProject->windows().isOpen("macros") ? "1" : "0") + (mProject->agentOpen() ? "1" : "0") + (m.settings.metronome ? "1" : "0") + (m.settings.showIds ? "1" : "0") +
                           (anyClip ? "1" : "0") + (canPaste ? "1" : "0") + (noteClip ? "1" : "0") + (m.history.empty() ? "0" : "1");
         for (const char *id : {"song.new", "song.open", "song.save", "song.saveAs", "song.settings", "song.undo", "song.redo", "lanes.duplicate", "lanes.delete", "lanes.copy", "lanes.paste",
                                "lanes.split"})
@@ -345,6 +349,11 @@ namespace solaris_ui
             row(mProject->windows().isOpen("video") ? say("Hide Video") : say("Show Video"), [this, again] { // R-VIDEO-1: the song's picture, in a window
                     if (mProject->windows().isOpen("video")) mProject->windows().close("video");
                     else mProject->windows().openVideo().onClosed = again; // closed by its ×: the menu says Show again
+                    again();
+                }),
+            row(mProject->windows().isOpen("macros") ? say("Hide Macros") : say("Show Macros"), [this, again] { // R-CTRL-3
+                    if (mProject->windows().isOpen("macros")) mProject->windows().close("macros");
+                    else mProject->windows().openMacros().onClosed = again;
                     again();
                 }),
             Item::sep(),

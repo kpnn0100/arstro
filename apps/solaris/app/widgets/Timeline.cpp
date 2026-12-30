@@ -1,4 +1,5 @@
 #include "Timeline.h"
+#include "MidiMenu.h"
 #include "ParamMenu.h"
 #include "../../../interstellar/app/widgets/TextFit.h"
 #include <algorithm>
@@ -108,6 +109,7 @@ namespace solaris_ui
 
     void Timeline::bind(const solaris::AppModel &m)
     {
+        mMidiPorts = m.settings.midiPorts; // R-MIDI-5
         mModelRef = &m;
         mBeatsPerBar = std::max(1, std::atoi(m.sig.c_str()));
         mArmed = m.armed; // R-MIDI-2
@@ -203,6 +205,8 @@ namespace solaris_ui
                     {
                         for (const auto &d : st.devices)
                             if (d.instrument && r.sub.empty()) r.sub = d.label;
+                        r.midi = st.midi; // R-MIDI-5: fixed to a named port — said before its instrument
+                        if (!st.midi.empty()) r.sub = st.midi + "  \xC2\xB7  " + r.sub;
                         // R-REC-3: an input line's track shows the device it hears, in a combo
                         if (st.kind == "audio" && !st.input.empty())
                             for (const auto &po : m.ports)
@@ -954,6 +958,8 @@ namespace solaris_ui
             TrackLive &tk = mTracks[row.lane];
             const bool want = !row.strip.empty();
             if (!row.sub.empty()) tk.sub = row.sub;
+            tk.line.set(tk.sub);
+            tk.line.advance(nowMs);
             if (!tk.placed)
             {
                 tk.amt.set(want ? 1.0 : 0.0); // nowhere to travel from: placed
@@ -1803,6 +1809,10 @@ namespace solaris_ui
                     // its rack and every value, a track of its own under this one — ONE line
                     if (mRows[(size_t)ri].port.empty())
                     {
+                        // R-MIDI-5 (user request 2026-12-30): fixed to a named MIDI port, it plays whatever is chosen
+                        items.push_back({say("MIDI Input\xE2\x80\xA6"), [this, owner, now = mRows[(size_t)ri].midi, world] {
+                                             if (onMenu) onMenu(midiInputItems(mMidiPorts, owner, now, onCommand), world);
+                                         }});
                         items.push_back({say("Duplicate Instrument"), [this, owner] { if (onCommand) onCommand("strip duplicate " + owner); }});
                         items.push_back({say("Delete Instrument"), [this, owner] { if (onCommand) onCommand("strip delete " + owner + " --with-clips"); }});
                     }
@@ -2305,8 +2315,7 @@ namespace solaris_ui
             else if (const auto tk = mTracks.find(d.lane); tk != mTracks.end() && tk->second.amt.value() > 0.001 && !tk->second.sub.empty())
             {
                 // R-LANE-3: an instrument's track names its instrument
-                t.setFill(fade(palette::mutedForeground(), a * tk->second.amt.value()));
-                t.drawText(textfit::ellipsize(t, tk->second.sub, subW, 9.0, font::sans()), 12.0, textfit::baseline(r.y + 31.0, 9.0), 9.0, font::sans());
+                tk->second.line.draw(t, 12.0, r.y + 31.0, subW, 9.0, font::sans(), fade(palette::mutedForeground(), a * tk->second.amt.value()));
             }
             t.setStroke(fade(palette::border(), a), 1.0);
             t.beginPath(); t.moveTo(0, r.bottom() - 0.5); t.lineTo(W, r.bottom() - 0.5); t.strokePath();

@@ -413,7 +413,9 @@ namespace
         bool canRecord = true;
         std::string inMode = "loop", inDevice; // R-REC-1: the capture's sound; the device it was opened on
         std::shared_ptr<std::function<void(const MidiEvent &)>> midi = std::make_shared<std::function<void(const MidiEvent &)>>();
-        void key(uint8_t status, uint8_t d1, uint8_t d2) const { if (*midi) (*midi)(MidiEvent{status, d1, d2}); }
+        void key(uint8_t status, uint8_t d1, uint8_t d2) const { keyFrom(0, status, d1, d2); }
+        /** R-MIDI-4: from the device at that place (0 Keys, 1 Pads). */
+        void keyFrom(uint8_t source, uint8_t status, uint8_t d1, uint8_t d2) const { if (*midi) (*midi)(MidiEvent{status, d1, d2, source}); }
         // R-CTRL-2: a surface on port "X-Touch" (listed only when a test asks), what it sends us and what we send it
         bool withSurface = false;
         std::shared_ptr<std::function<void(const MidiEvent &)>> surfaceIn = std::make_shared<std::function<void(const MidiEvent &)>>();
@@ -8033,136 +8035,487 @@ static void test_lanes_are_reordered()
     pass("lane move reorders the lanes — renumbered, refused out of range, undone (R-LANE-1)");
 }
 
-int main()
+
+// ── R-MIDI-4/5/6, R-CTRL-3: named ports, fixed instruments, live lines, macros ───────────────────
+
+static void test_the_midi_router()
 {
+    // pure: the table and the audio thread's half, note by note
+    auto route = [](const char *n, std::vector<std::string> from, int tr, int lo, int hi) {
+        MidiRoute r;
+        r.name = n; r.from = std::move(from); r.transpose = tr; r.low = lo; r.high = hi;
+        return r;
+    };
+    std::vector<MidiRoute> routes = {route("midi1", {"Keys"}, 12, 0, 127), route("midi10", {"midi1", "Pads"}, -5, 60, 80)};
+    assert(midiFeeds(routes, "midi10", "Keys") && midiFeeds(routes, "midi10", "Pads") && !midiFeeds(routes, "midi1", "Pads"));
+    assert(midiArrivesAt(routes, "midi10", "Keys", 50, 1) == 62 && midiArrivesAt(routes, "midi1", "Pads", 50, 1) == -1);
+    routes[0].from.push_back("midi10");
+    assert(midiCircle(routes, "midi1") == "midi1 -> midi10 -> midi1");
+    routes[0].from.pop_back();
+    assert(midiCircle(routes, "midi1").empty());
+
+    struct N { int strip, pitch, vel; bool operator==(const N &o) const { return strip == o.strip && pitch == o.pitch && vel == o.vel; } };
+    std::vector<N> got;
+    std::vector<std::pair<int, double>> turned;
+    auto note = [&](int s, int p, int v) { got.push_back({s, p, v}); };
+    auto control = [&](int s, int, double v) { turned.push_back({s, v}); };
+    MidiRouter router;
+    auto table = [&](int strip) { // strip 0 fixed to midi10, strip 1 armed
+        MidiTable t;
+        compileMidi(routes, {"Keys", "Pads"}, {MidiFixed{100, strip, "midi10"}, MidiFixed{101, strip + 1, ""}}, t);
+        t.armed = 1;
+        t.armedFree = true;
+        t.keyboard[0] = t.keyboard[1] = true;
+        return t;
+    };
+    auto send = [&](uint8_t st, uint8_t d1, uint8_t d2, uint8_t src) { got.clear(); router.handle(MidiEvent{st, d1, d2, src}, note, control); };
+    router.publish(table(0));
+    router.begin(note);
+    send(0x90, 50, 100, 0);                                       // Keys 50 → midi1 62 → in 60…80 → 57, the fixed one only
+    assert((got == std::vector<N>{{0, 57, 100}}));
+    send(0x90, 20, 90, 0);                                        // 32: outside the range → the armed one, as pressed
+    assert((got == std::vector<N>{{1, 20, 90}}));
+    // the transpose changed and the engine renumbered while both are held: each off ends the note its key began
+    routes[1].transpose = 7;
+    got.clear();
+    router.publish(table(4));
+    router.begin(note);
+    assert(got.empty());
+    send(0x80, 50, 0, 0);
+    assert((got == std::vector<N>{{4, 57, 0}}));
+    send(0x90, 20, 0, 0);                                         // an on of velocity 0 is an off
+    assert((got == std::vector<N>{{5, 20, 0}}));
+    send(0x90, 50, 100, 0);
+    assert((got == std::vector<N>{{4, 69, 100}}));
+    // the same note from another device: it ends when the last key goes; the pedal holds it then
+    send(0x90, 62, 80, 1);                                        // Pads 62 → 69
+    assert((got == std::vector<N>{{4, 69, 0}, {4, 69, 80}}));
+    send(0x80, 50, 0, 0);
+    assert(got.empty());
+    send(0xB0, 64, 127, 1);
+    send(0x80, 62, 0, 1);
+    assert(got.empty());
+    send(0xB0, 64, 0, 1);
+    assert((got == std::vector<N>{{4, 69, 0}}));
+    send(0xE0, 0x7F, 0x7F, 0);                                     // a wheel reaches both, once each
+    assert(turned.size() == 2 && turned[0].first == 4 && turned[1].first == 5 && turned[0].second > 0.99);
+    // the instrument no longer played: what it held ends; a trigger's key is silent; panic ends all
+    send(0x90, 50, 100, 0);
+    MidiTable only;
+    compileMidi(routes, {"Keys", "Pads"}, {MidiFixed{101, 3, ""}}, only);
+    only.armed = 0;
+    only.armedFree = true;
+    only.keyboard[0] = true;
+    only.quietNotes[0].set(40);
+    got.clear();
+    router.publish(only);
+    router.begin(note);
+    assert((got == std::vector<N>{{4, 69, 0}}));
+    send(0x90, 40, 100, 0);
+    assert(got.empty());
+    send(0x90, 41, 100, 1);                                       // Pads is not one of the keyboards
+    assert(got.empty());
+    send(0x90, 41, 100, 0);
+    got.clear();
+    router.panic();
+    router.begin(note);
+    assert((got == std::vector<N>{{3, 41, 0}}));
+    send(0x80, 41, 0, 0);
+    assert(got.empty());
+    pass("the MIDI router (R-MIDI-4/5): a chain's ranges and transposes in order; a fixed instrument takes its keys, the armed one the rest; an off ends the note its key began whatever changed; shared notes, the pedal, a trigger's silence, panic");
+}
+
+static void test_named_midi_ports()
+{
+    Run r;
+    r.ok("project new " + freshSong("midiports") + " --bpm 120");
+    assert(r.ok("midi add midi1 --from Keys --transpose +2") == "midi1\n");
+    r.ok("midi add midi10 --from midi1,Pads --low C3 --high 72");
+    const auto &ports = r.svc.model().settings.midiPorts;
+    assert(ports.size() == 2 && ports[0].transpose == 2 && ports[1].from.size() == 2 && ports[1].low == 48 && ports[1].high == 72);
+    assert(contains(r.ok("midi ports"), "midi10\tmidi1, Pads\tkeys C3…C5"));
+    const Settings back = Settings::parse(r.ok("settings print"));
+    assert(back.midiPorts.size() == 2 && back.midiPorts[1].from == std::vector<std::string>({"midi1", "Pads"}) && back.midiPorts[1].low == 48 && back.midiPorts[0].transpose == 2);
+    // refusals change nothing
+    assert(contains(r.no("midi set midi1 --from midi10"), "from itself: midi1 -> midi10 -> midi1"));
+    assert(contains(r.no("midi add midi1"), "already") && contains(r.no("midi add \"a b\""), "letters, digits") && contains(r.no("midi set nope --on off"), "there are: midi1, midi10"));
+    assert(contains(r.no("midi set midi10 --low 80 --high 40"), "above the highest") && contains(r.no("midi set midi1 --channel 17"), "1 … 16"));
+    assert(r.svc.model().settings.midiPorts[1].low == 48 && r.svc.model().settings.midiPorts[0].from == std::vector<std::string>{"Keys"});
+    // live: a step, a set; never in the settings
+    r.ok("midi transpose midi1 +1");
+    r.ok("midi transpose midi1 +1");
+    r.ok("midi transpose midi1 -3");
+    assert(r.svc.model().settings.midiPorts[0].shift == -1 && r.svc.model().settings.midiPorts[0].transpose == 2);
+    assert(!contains(r.ok("settings print"), "shift") && contains(r.events.back(), "midi.shifted port=midi1 shift=-1"));
+    r.ok("midi transpose midi1 0");
+    // the range from two keys, as they arrive: midi1 adds two on the way to midi10
+    r.ok("midi learn midi10");
+    assert(r.svc.model().midiLearning == "midi10");
+    r.fake.key(0x90, 70, 100);
+    r.fake.key(0x80, 70, 0);
+    r.fake.key(0x90, 50, 100);
+    r.svc.pump();
+    assert(r.svc.model().midiLearning.empty() && r.svc.model().settings.midiPorts[1].low == 52 && r.svc.model().settings.midiPorts[1].high == 72);
+    // called something else, the ports it feeds follow; removed, they lose it
+    r.ok("midi set midi1 --name left");
+    assert(r.svc.model().settings.midiPorts[1].from[0] == "left");
+    r.ok("midi remove left");
+    assert(r.svc.model().settings.midiPorts.size() == 1 && r.svc.model().settings.midiPorts[0].from == std::vector<std::string>{"Pads"});
+    assert(r.svc.model().undoDepth == 0);                          // the machine's: never an edit
+    pass("named MIDI ports (R-MIDI-4): added, chained, filtered, kept in the settings; a circle, a bad range, a taken name refused; the live transpose the session's; a range learnt from two keys as they arrive; renamed and removed, their followers follow");
+}
+
+/** The level of what was heard from frame `a` to `b`. */
+static double rmsOf(const std::vector<float> &x, size_t a, size_t b)
+{
+    double s = 0;
+    for (size_t i = 2 * a; i < 2 * b; ++i) s += (double)x[i] * x[i];
+    return std::sqrt(s / (double)(2 * (b - a)));
+}
+
+static void test_an_instrument_fixed_to_a_port()
+{
+    // R-MIDI-5/6: fixed instruments sound with nothing armed, two at once, whatever is armed; a value set reaches the
+    // running monitor with no restart
+    Run r;
+    auto host = r.fake.host();
+    host.liveLines = true;                                        // a window
+    SolarisService svc(host);
+    std::string err;
+    auto ok = [&](const std::string &l) { if (!svc.dispatchText(l, err)) std::printf("    `%s`: %s\n", l.c_str(), err.c_str()); assert(err.empty()); return svc.output(); };
+    auto wait = [&](long long n) { for (int i = 0; i < 4000 && r.fake.capture->frames.load() < n; ++i) ok("wait 0.005"); assert(r.fake.capture->frames.load() >= n); };
+    const auto &cap = *r.fake.capture;
+    r.fake.capture->sink.reserve(2 * 8000000);
+    ok("project new " + freshSong("pinned") + " --bpm 120");
+    ok("strip add --kind instrument --instrument pulsar");         // ch_2
+    ok("strip add --kind instrument --instrument pulsar");         // ch_3
+    assert(cap.frames.load() == 0);                                // nothing live: nothing plays
+    ok("set ch_2.midi=midi10");                                    // named before this machine defines it: kept, and said
+    assert(contains(serializeProject(*svc.project()), "midi=\"midi10\"") || contains(serializeProject(*svc.project()), "midi=midi10"));
+    assert(contains(svc.model().strips[1].midiProblem, "no MIDI port named midi10") || contains(svc.model().strips[0].midiProblem, "no MIDI port named midi10"));
+    assert(cap.frames.load() == 0);
+    ok("midi add midi10 --from Keys --high 59");                   // now it plays, nothing armed
+    ok("midi add midi2 --from Keys --low 60");
+    ok("set ch_3.midi=midi2");
+    wait(cap.frames.load() + 9600);
+    const size_t a = cap.frames.load();
+    assert(peakOf(cap.sink, 0, 2 * a) == 0.0f);
+    gThreadAllocs = 0;
+    gCountThreads = true;
+    r.fake.key(0x90, 45, 110);
+    wait((long long)a + 14400);
+    assert(peakOf(cap.sink, 2 * a, 2 * (a + 14400)) > 0.02f);
+    // the lower one muted while both are held: only the upper is heard, and the stream never stopped
+    r.fake.key(0x90, 72, 110);
+    const size_t frames = cap.frames.load();
+    ok("set ch_2.mute=true");
+    ok("strip arm ch_3");
+    ok("strip arm ch_2");                                          // arming touches no fixed line
+    assert(cap.frames.load() >= (long long)frames);
+    wait((long long)frames + 14400);
+    const size_t b = cap.frames.load();
+    assert(rmsOf(cap.sink, b - 4800, b) > 0.005);
+    ok("set ch_3.mute=true");
+    wait((long long)b + 9600);
+    const size_t c = cap.frames.load();
+    assert(peakOf(cap.sink, 2 * (c - 2400), 2 * c) < 1e-4f);
+    gCountThreads = false;
+    if (gThreadAllocs.load()) std::printf("    %ld allocations on the audio thread\n", gThreadAllocs.load());
+    assert(gThreadAllocs.load() == 0);
+    err.clear();
+    ok("strip add --kind audio --name A");
+    assert(!svc.dispatchText("set ch_4.midi=midi10", err) && contains(err, "plays no notes"));
+    assert(!svc.dispatchText("set ch_2.midi=\"micro KEY\"", err) && contains(err, "name the device first"));
+    err.clear();
+    ok("set ch_2.midi=none");
+    ok("set ch_3.midi=none");
+    ok("strip arm none");
+    ok("wait 0.02");
+    const long long still = cap.frames.load();
+    ok("wait 0.05");
+    assert(cap.frames.load() == still);                            // no line live: the monitor is gone
+    pass("instruments fixed to named MIDI ports (R-MIDI-5): kept by name before the machine has it, two play at once split by range with nothing armed; mutes and arming reach the running monitor without a gap or an allocation; loosed, it stops");
+}
+
+static void test_macros()
+{
+    Run r;
+    r.ok("project new " + freshSong("macros") + " --bpm 120");
+    r.ok("strip add --kind instrument --instrument pulsar");       // ch_2
+    r.ok("midi add midi10 --from Pads");
+    assert(firstLine(r.ok("macro add Up --port midi10 --note C2 --do \"midi transpose midi10 +1; set ch_2.gain=-6\"")) == "mc_1");
+    assert(contains(r.text(), "#amacro id=mc_1") && r.svc.model().macros[0].trigger == "midi10 · C2" && r.svc.model().macros[0].problem.empty());
+    Project again;
+    std::string err;
+    assert(parseProject(r.text(), again, err) && again.macros.size() == 1 && again.macros[0].script == "midi transpose midi10 +1; set ch_2.gain=-6" && serializeProject(again) == r.text());
+    // what a script may not hold
+    assert(contains(r.no("macro set mc_1 --do \"render --out x.wav\""), "may only") && contains(r.no("macro set mc_1 --do \"macro run mc_1\""), "may only"));
+    assert(contains(r.no("macro set mc_1 --do \"project save\""), "may only") && contains(r.no("macro set mc_1 --do \"set ch_9.gain=0\""), "ch_9"));
+    assert(contains(r.no("macro set mc_1 --do \"set ch_2.mute=maybe\""), "true/false") && contains(r.no("macro set mc_1 --do \"set ch_2.gain=loud\""), "loud")); // a value it could never take
+    assert(contains(r.no("macro set mc_1 --do \"sett ch_2.gain=0\""), "sett") && contains(r.no("macro set mc_1 --note 3 --cc 4"), "one trigger"));
+    assert(r.svc.model().macros[0].script == "midi transpose midi10 +1; set ch_2.gain=-6");
+    // fired by its key — from Pads, not from Keys; the transpose it makes does not move its trigger
+    r.fake.keyFrom(0, 0x90, 36, 100);
+    r.svc.pump();
+    assert(r.svc.model().macros[0].runs == 0);
+    for (int i = 0; i < 3; ++i) { r.fake.keyFrom(1, 0x90, 36, 100); r.fake.keyFrom(1, 0x80, 36, 0); r.svc.pump(); }
+    assert(r.svc.model().macros[0].runs == 3 && r.svc.model().settings.midiPorts[0].shift == 3 && r.ok("get ch_2.gain") == "-6.0\n");
+    // captured: the next control used; then as it rises past half, once a press
+    r.ok("macro add Loud --do \"set ch_2.gain=0\" --again \"set ch_2.gain=-12\"");
+    r.ok("macro learn mc_2");
+    assert(r.svc.model().macroLearning == "mc_2");
+    r.fake.keyFrom(1, 0xB0, 20, 127);
+    r.svc.pump();
+    assert(r.svc.model().macroLearning.empty() && r.svc.model().macros[1].trigger == "midi10 · CC 20" && r.svc.model().macros[1].runs == 0);
+    r.fake.keyFrom(1, 0xB0, 20, 0);
+    r.fake.keyFrom(1, 0xB0, 20, 127);
+    r.fake.keyFrom(1, 0xB0, 20, 0);
+    r.svc.pump();
+    assert(r.ok("get ch_2.gain") == "0.0\n" && r.svc.model().macros[1].engaged);
+    for (int v : {10, 50, 70, 90, 127}) r.fake.keyFrom(1, 0xB0, 20, (uint8_t)v); // a fader: once
+    r.svc.pump();
+    assert(r.ok("get ch_2.gain") == "-12.0\n" && !r.svc.model().macros[1].engaged && r.svc.model().macros[1].runs == 2);
+    // recorded by doing it: what was set, and back
+    r.ok("macro add Chorus");
+    assert(contains(r.no("macro run mc_3"), "does nothing yet"));
+    r.ok("macro record mc_3");
+    r.ok("set ch_2.gain=-3");
+    r.ok("set ch_2.gain=-2");
+    r.ok("set ch_2.pan=0.5");
+    r.ok("macro record --stop");
+    assert(r.svc.model().macros[2].script == "set ch_2.gain=-2.0 ch_2.pan=0.5" && r.svc.model().macros[2].again == "set ch_2.gain=-12.0 ch_2.pan=0.0" && r.svc.model().macros[2].engaged);
+    r.ok("macro run mc_3");
+    assert(r.ok("get ch_2.gain") == "-12.0\n" && r.ok("get ch_2.pan") == "0.0\n");
+    r.ok("macro run mc_3");
+    assert(r.ok("get ch_2.gain") == "-2.0\n");
+    // a line that no longer works is said, before the show and at the press; the others still run
+    r.ok("macro add Both --do \"set ch_2.gain=-9; strip arm ch_2\"");
+    r.ok("macro set mc_4 --do \"midi transpose midi10 0; set ch_2.pan=-1\"");
+    r.ok("midi remove midi10");
+    assert(contains(r.svc.model().macros[3].problem, "no MIDI port named midi10") && contains(r.svc.model().macros[0].problem, "no MIDI port named midi10"));
+    assert(contains(r.no("macro run mc_4"), "1 of 2 lines") && r.ok("get ch_2.pan") == "-1.0\n");
+    r.ok("macro delete mc_1");
+    r.ok("undo");
+    assert(r.svc.model().macros.size() == 4);
+    pass("macros (R-CTRL-3): a key or control of a named port runs lines of the grammar, a second press the others; captured; recorded by doing, with the way back; a transpose never moves a trigger; files and unknown lines refused; what would fail is said before it is needed");
+}
+
+static void test_the_show()
+{
+    // the user's show, 2026-12-30: a keyboard plays the piano while a voice is sung through Aether; in the chorus one
+    // control raises the voice's chorus and harmony and brings the drums in; again, they go. No engine is rebuilt.
+    Run r;
+    r.fake.inMode = "tone";                                        // the voice: a 1 kHz sine at 0.5
+    r.fake.capture->sink.reserve(2 * 8000000);
+    const auto &cap = *r.fake.capture;
+    r.ok("project new " + freshSong("show") + " --bpm 120");
+    r.ok("clip add --instrument drumfactory --at 0 --length 64");  // ch_2 dv_1 pt_1: the drums, muted till the chorus
+    for (int i = 0; i < 8; ++i) r.ok("note add pt_1 --pitch 36 --at " + std::to_string(i));
+    r.ok("set ch_2.mute=true ch_2.gain=6");
+    r.ok("strip add --kind instrument --instrument grand");        // ch_3: the piano
+    r.ok("midi add midi1 --from Keys");
+    r.ok("set ch_3.midi=midi1");
+    const std::string vox = firstLine(r.ok("input add --name Voice"));
+    const std::string fx = firstLine(r.ok("device add " + vox + " --type aether"));
+    r.ok("set " + fx + ".gate.on=off " + fx + ".tune.on=off " + fx + ".harmony.on=on " + fx + ".chorus.send=0 " + fx + ".harmony.send=0");
+    r.ok("midi add pads --from Pads");
+    const std::string mc = firstLine(r.ok("macro add Chorus --port pads --cc 20"));
+    r.ok("transport play --from 0");
+    waitFrames(r, cap.frames.load() + 24000);
+    r.ok("strip arm ch_2");                                         // another track selected: neither line cares
+    const size_t verse = cap.frames.load();
+    waitFrames(r, verse + 24000);
+    const double voice = rmsOf(cap.sink, verse, verse + 24000);
+    assert(voice > 0.05);                                          // the voice is heard while the song plays, unarmed
+    r.fake.keyFrom(0, 0x90, 48, 120);
+    const size_t struck = cap.frames.load();
+    waitFrames(r, struck + 24000);
+    // a tone beside the piano: C3's fundamental, 130.8 Hz
+    auto at = [&](double hz, size_t from, size_t n) {
+        double c = 0, s = 0;
+        for (size_t i = 0; i < n; ++i)
+        {
+            const double w = 0.5 - 0.5 * std::cos(2 * M_PI * i / n), x = cap.sink[2 * (from + i)] * w;
+            c += x * std::cos(2 * M_PI * hz * i / 48000);
+            s += x * std::sin(2 * M_PI * hz * i / 48000);
+        }
+        return 4 * std::sqrt(c * c + s * s) / n;
+    };
+    const double piano = at(261.6, struck + 4800, 19200), before = at(261.6, struck - 19200, 19200);
+    if (!(piano > 20 * before && piano > 0.002)) std::printf("    the piano's second partial: %g before, %g struck\n", before, piano);
+    assert(piano > 20 * before && piano > 0.002);
+    // the chorus, recorded once by doing it — then one control
+    r.ok("macro record " + mc);
+    r.ok("set " + fx + ".chorus.send=0.8 " + fx + ".harmony.send=0.9");
+    r.ok("set ch_2.mute=false");
+    r.ok("macro record --stop");
+    r.ok("macro run " + mc);                                        // back to the verse
+    assert(r.ok("get ch_2.mute") == "true\n" && r.ok("get " + fx + ".chorus.send") == "0.0\n");
+    const int swaps = r.svc.model().transport.swaps;
+    for (int turn = 0; turn < 3; ++turn)
+    {
+        r.fake.keyFrom(1, 0xB0, 20, 127);
+        r.fake.keyFrom(1, 0xB0, 20, 0);
+        const size_t f = cap.frames.load();
+        waitFrames(r, f + 24000);
+        const bool chorus = turn % 2 == 0;
+        assert(r.ok("get ch_2.mute") == (chorus ? "false\n" : "true\n"));
+        assert(r.ok("get " + fx + ".chorus.send") == (chorus ? "0.8\n" : "0.0\n") && r.ok("get " + fx + ".harmony.send") == (chorus ? "0.9\n" : "0.0\n"));
+        assert(rmsOf(cap.sink, f + 12000, f + 24000) > 0.5 * voice); // the voice never drops out
+    }
+    if (r.svc.model().transport.swaps != swaps) std::printf("    %d engine swaps\n", r.svc.model().transport.swaps - swaps);
+    assert(r.svc.model().transport.swaps == swaps);                // values only: nothing rebuilt under the hands
+    r.ok("transport stop");
+    pass("the show: a piano on a fixed port and a voice through Aether live together while the song plays, another track armed; one control raises chorus and harmony and unmutes the drums, again takes them back — no engine rebuilt, the voice never dropping");
+}
+
+// --only <part of a name>: those tests; --shard <i>/<n>: every n-th from the i-th (1…n) — parts that run side by side, each
+// with a SOLARIS_TEST_DIR of its own. Neither: every test.
+int main(int argc, char **argv)
+{
+    std::string only;
+    int shard = 1, shards = 1, at = 0;
+    for (int i = 1; i + 1 < argc; i += 2)
+    {
+        if (std::string(argv[i]) == "--only") only = argv[i + 1];
+        else if (std::string(argv[i]) != "--shard" || std::sscanf(argv[i + 1], "%d/%d", &shard, &shards) != 2 || shards < 1) { std::fprintf(stderr, "--only <name> or --shard <i>/<n>\n"); return 2; }
+    }
+    auto run = [&](const char *name, void (*test)()) {
+        if (std::string(name).find(only) != std::string::npos && at++ % shards == shard - 1) test();
+    };
     gMainThread = std::this_thread::get_id();
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    test_grammar_table_parses_and_rejects();
-    test_event_and_model_tables();
-    test_the_users_agent_is_a_conversation_the_service_keeps();
-    test_a_new_song_has_its_mixers_and_round_trips();
-    test_every_sample_file_gets_its_own_strip();
-    test_an_instrument_drop_is_one_command_and_a_refusal_says_nothing_changed();
-    test_a_relative_src_is_found_in_the_songs_folder();
-    test_note_move_and_quantize_edit_the_pattern();
-    test_strip_relink_moves_every_clip_in_one_edit();
-    test_undo_and_redo_every_edit();
-    test_history_is_a_tree();
-    test_formulas_bind_numbers_and_refuse_what_cannot_be_read();
-    test_a_formula_reads_a_strips_level();
-    test_an_automated_gain_renders_its_curve();
-    test_a_bezier_gain_renders_what_eval_says_and_the_formula_says();
-    test_automation_clips_place_and_repeat_an_automation();
-    test_a_song_from_before_automation_clips_plays_as_it_did();
-    test_a_sidechain_key_goes_forward_to_a_strip();
-    test_routing_only_goes_forward_and_refusals_change_nothing();
-    test_set_and_get_through_the_registry();
-    test_patterns_are_shared_by_their_clips();
-    test_solo_mute_matrix_and_audit();
-    test_render_writes_the_mix_deterministically();
-    test_the_dump_and_the_document();
-    test_the_machine_settings_folders_devices_and_recents();
-    test_autosave_and_recovery();
-    test_keys_are_settings();
-    test_live_playback_is_the_offline_render();
-    test_a_clip_is_trimmed_from_its_start();
-    test_a_drum_is_asked_for_by_name();
-    test_an_instrument_is_duplicated();
-    test_a_note_edit_while_playing_keeps_what_sounds();
-    test_the_metronome_clicks_live_and_never_in_a_render();
-    test_audition_plays_a_sample_outside_the_song();
-    test_a_note_preview_is_the_strip_heard_outside_the_song();
-    test_notes_move_and_delete_a_selection_as_one_edit();
-    test_a_pattern_grows_to_hold_its_notes();
-    test_edits_while_playing_are_heard();
-    test_meters_measure_what_plays();
-    test_the_driver_and_its_fallback();
-    test_a_keyboard_plays_the_armed_strip();
-    test_record_the_keyboard_into_a_clip();
-    test_expression_lanes_play_the_wheels();
-    test_expression_lanes_go_through_midi_files();
-    test_notes_and_lane_points_moved_by_the_wheel();
-    test_the_keyboards_wheels_play_and_record();
-    test_markers_name_places_and_sections();
-    test_time_insert_and_delete_move_the_whole_song();
-    test_lane_groups_gather_fold_and_move_together();
-    test_record_audio_lands_where_it_was_played();
-    test_an_armed_audio_line_is_monitored_as_set();
-    test_an_input_line_an_output_and_one_key_to_record();
-    test_a_looped_recording_makes_takes_and_a_comp_chooses();
-    test_scale_lock_places_and_moves_notes_on_the_scale();
-    test_a_clip_is_split_and_plays_the_same();
-    test_overlapping_clips_on_a_lane_crossfade();
-    test_consolidate_renders_clips_into_one();
-    test_separate_splits_a_clip_in_two();
-    test_to_midi_transcribes_a_melody();
-    test_chords_detect_and_clear();
-    test_slice_cuts_a_clip();
-    test_a_warped_clip_follows_the_tempo();
-    test_a_tempo_map_moves_time();
-    test_the_metronome_follows_the_tempo_map();
-    test_presets_are_saved_loaded_and_dropped();
-    test_the_shipped_presets_load();
-    test_templates_start_songs();
-    test_the_sample_library_tags_and_finds();
-    test_plugins_are_scanned_and_listed();
-    test_plugin_folders_are_the_users_to_edit();
-    test_a_plugin_plays_in_a_song();
-    test_a_plugins_own_editor();
-    test_midi_learn_and_the_transport_keys();
-    test_the_surface_codecs();
-    test_a_control_surface();
-    test_the_cpu_meter();
-    test_the_engine_on_several_threads();
-    test_freeze_and_bounce();
-    test_drum_factory_takes_a_drawn_sound_in_one_line();
-    test_every_instrument_drops_as_one_line_and_sounds();
-    test_a_vca_moves_its_members();
-    test_a_vca_moves_its_members_live();
-    test_per_strip_tools();
-    test_per_strip_tools_live();
-    test_versions_of_a_song();
-    test_collect_and_relink();
-    test_the_session_grid();
-    test_launching_is_heard();
-    test_launches_are_recorded_into_the_arrangement();
-    test_a_video_lane();
-    test_a_song_shared_through_a_folder();
-    test_the_ui_scale_and_contrast_are_settings();
-    test_the_language_is_a_setting();
-    test_a_follower_alone();
-    test_a_port_on_another_device_follows_the_clock();
-    test_an_input_on_the_clocks_device_drops_its_backlog();
-    test_an_input_held_alone();
-    test_an_input_on_another_device_follows_the_clock();
-    test_note_chance_is_rolled_per_pass_and_the_render_stays_pure();
-    test_the_note_tools_humanise_groove_legato_arpeggiate();
-    test_held_peak_holds_then_falls();
-    test_render_measure();
-    test_loop_and_seek();
-    test_stop_returns_to_the_cue_or_stays();
-    test_a_clip_plays_looped_and_gives_the_songs_loop_back();
-    test_a_bound_value_is_published_live();
-    test_a_refusal_is_an_event_and_lands_in_lastError();
-    test_the_notation_tables();
-    test_comment_lines_print_nothing();
-    test_everything_made_is_said();
-    test_notes_in_bulk_and_by_name();
-    test_steps_and_pattern_edits();
-    test_a_clip_joins_its_strips_lane();
-    test_reading_a_song_back();
-    test_an_instruments_groups_are_titled();
-    test_a_clip_copied_onto_another_lane();
-    test_a_selection_of_clips_is_copied_and_deleted_in_one_edit();
-    test_midi_files();
-    test_instrument_tracks();
-    test_a_song_from_before_tracks_adopts_them();
-    test_latency_is_compensated_and_a_render_starts_on_the_beat();
-    test_delivery_formats();
-    test_a_parameter_takes_the_players_name();
-    test_a_sound_becomes_a_devices_wavetable_kept_in_the_song();
-    test_forward_is_processing_order_and_moves_renumber();
-    test_lanes_are_reordered();
+    run("test_grammar_table_parses_and_rejects", test_grammar_table_parses_and_rejects);
+    run("test_event_and_model_tables", test_event_and_model_tables);
+    run("test_the_users_agent_is_a_conversation_the_service_keeps", test_the_users_agent_is_a_conversation_the_service_keeps);
+    run("test_a_new_song_has_its_mixers_and_round_trips", test_a_new_song_has_its_mixers_and_round_trips);
+    run("test_every_sample_file_gets_its_own_strip", test_every_sample_file_gets_its_own_strip);
+    run("test_an_instrument_drop_is_one_command_and_a_refusal_says_nothing_changed", test_an_instrument_drop_is_one_command_and_a_refusal_says_nothing_changed);
+    run("test_a_relative_src_is_found_in_the_songs_folder", test_a_relative_src_is_found_in_the_songs_folder);
+    run("test_note_move_and_quantize_edit_the_pattern", test_note_move_and_quantize_edit_the_pattern);
+    run("test_strip_relink_moves_every_clip_in_one_edit", test_strip_relink_moves_every_clip_in_one_edit);
+    run("test_undo_and_redo_every_edit", test_undo_and_redo_every_edit);
+    run("test_history_is_a_tree", test_history_is_a_tree);
+    run("test_formulas_bind_numbers_and_refuse_what_cannot_be_read", test_formulas_bind_numbers_and_refuse_what_cannot_be_read);
+    run("test_a_formula_reads_a_strips_level", test_a_formula_reads_a_strips_level);
+    run("test_an_automated_gain_renders_its_curve", test_an_automated_gain_renders_its_curve);
+    run("test_a_bezier_gain_renders_what_eval_says_and_the_formula_says", test_a_bezier_gain_renders_what_eval_says_and_the_formula_says);
+    run("test_automation_clips_place_and_repeat_an_automation", test_automation_clips_place_and_repeat_an_automation);
+    run("test_a_song_from_before_automation_clips_plays_as_it_did", test_a_song_from_before_automation_clips_plays_as_it_did);
+    run("test_a_sidechain_key_goes_forward_to_a_strip", test_a_sidechain_key_goes_forward_to_a_strip);
+    run("test_routing_only_goes_forward_and_refusals_change_nothing", test_routing_only_goes_forward_and_refusals_change_nothing);
+    run("test_set_and_get_through_the_registry", test_set_and_get_through_the_registry);
+    run("test_patterns_are_shared_by_their_clips", test_patterns_are_shared_by_their_clips);
+    run("test_solo_mute_matrix_and_audit", test_solo_mute_matrix_and_audit);
+    run("test_render_writes_the_mix_deterministically", test_render_writes_the_mix_deterministically);
+    run("test_the_dump_and_the_document", test_the_dump_and_the_document);
+    run("test_the_machine_settings_folders_devices_and_recents", test_the_machine_settings_folders_devices_and_recents);
+    run("test_autosave_and_recovery", test_autosave_and_recovery);
+    run("test_keys_are_settings", test_keys_are_settings);
+    run("test_live_playback_is_the_offline_render", test_live_playback_is_the_offline_render);
+    run("test_a_clip_is_trimmed_from_its_start", test_a_clip_is_trimmed_from_its_start);
+    run("test_a_drum_is_asked_for_by_name", test_a_drum_is_asked_for_by_name);
+    run("test_an_instrument_is_duplicated", test_an_instrument_is_duplicated);
+    run("test_a_note_edit_while_playing_keeps_what_sounds", test_a_note_edit_while_playing_keeps_what_sounds);
+    run("test_the_metronome_clicks_live_and_never_in_a_render", test_the_metronome_clicks_live_and_never_in_a_render);
+    run("test_audition_plays_a_sample_outside_the_song", test_audition_plays_a_sample_outside_the_song);
+    run("test_a_note_preview_is_the_strip_heard_outside_the_song", test_a_note_preview_is_the_strip_heard_outside_the_song);
+    run("test_notes_move_and_delete_a_selection_as_one_edit", test_notes_move_and_delete_a_selection_as_one_edit);
+    run("test_a_pattern_grows_to_hold_its_notes", test_a_pattern_grows_to_hold_its_notes);
+    run("test_edits_while_playing_are_heard", test_edits_while_playing_are_heard);
+    run("test_meters_measure_what_plays", test_meters_measure_what_plays);
+    run("test_the_driver_and_its_fallback", test_the_driver_and_its_fallback);
+    run("test_a_keyboard_plays_the_armed_strip", test_a_keyboard_plays_the_armed_strip);
+    run("test_record_the_keyboard_into_a_clip", test_record_the_keyboard_into_a_clip);
+    run("test_expression_lanes_play_the_wheels", test_expression_lanes_play_the_wheels);
+    run("test_expression_lanes_go_through_midi_files", test_expression_lanes_go_through_midi_files);
+    run("test_notes_and_lane_points_moved_by_the_wheel", test_notes_and_lane_points_moved_by_the_wheel);
+    run("test_the_keyboards_wheels_play_and_record", test_the_keyboards_wheels_play_and_record);
+    run("test_markers_name_places_and_sections", test_markers_name_places_and_sections);
+    run("test_time_insert_and_delete_move_the_whole_song", test_time_insert_and_delete_move_the_whole_song);
+    run("test_lane_groups_gather_fold_and_move_together", test_lane_groups_gather_fold_and_move_together);
+    run("test_record_audio_lands_where_it_was_played", test_record_audio_lands_where_it_was_played);
+    run("test_an_armed_audio_line_is_monitored_as_set", test_an_armed_audio_line_is_monitored_as_set);
+    run("test_an_input_line_an_output_and_one_key_to_record", test_an_input_line_an_output_and_one_key_to_record);
+    run("test_a_looped_recording_makes_takes_and_a_comp_chooses", test_a_looped_recording_makes_takes_and_a_comp_chooses);
+    run("test_scale_lock_places_and_moves_notes_on_the_scale", test_scale_lock_places_and_moves_notes_on_the_scale);
+    run("test_a_clip_is_split_and_plays_the_same", test_a_clip_is_split_and_plays_the_same);
+    run("test_overlapping_clips_on_a_lane_crossfade", test_overlapping_clips_on_a_lane_crossfade);
+    run("test_consolidate_renders_clips_into_one", test_consolidate_renders_clips_into_one);
+    run("test_separate_splits_a_clip_in_two", test_separate_splits_a_clip_in_two);
+    run("test_to_midi_transcribes_a_melody", test_to_midi_transcribes_a_melody);
+    run("test_chords_detect_and_clear", test_chords_detect_and_clear);
+    run("test_slice_cuts_a_clip", test_slice_cuts_a_clip);
+    run("test_a_warped_clip_follows_the_tempo", test_a_warped_clip_follows_the_tempo);
+    run("test_a_tempo_map_moves_time", test_a_tempo_map_moves_time);
+    run("test_the_metronome_follows_the_tempo_map", test_the_metronome_follows_the_tempo_map);
+    run("test_presets_are_saved_loaded_and_dropped", test_presets_are_saved_loaded_and_dropped);
+    run("test_the_shipped_presets_load", test_the_shipped_presets_load);
+    run("test_templates_start_songs", test_templates_start_songs);
+    run("test_the_sample_library_tags_and_finds", test_the_sample_library_tags_and_finds);
+    run("test_plugins_are_scanned_and_listed", test_plugins_are_scanned_and_listed);
+    run("test_plugin_folders_are_the_users_to_edit", test_plugin_folders_are_the_users_to_edit);
+    run("test_a_plugin_plays_in_a_song", test_a_plugin_plays_in_a_song);
+    run("test_a_plugins_own_editor", test_a_plugins_own_editor);
+    run("test_midi_learn_and_the_transport_keys", test_midi_learn_and_the_transport_keys);
+    run("test_the_surface_codecs", test_the_surface_codecs);
+    run("test_a_control_surface", test_a_control_surface);
+    run("test_the_cpu_meter", test_the_cpu_meter);
+    run("test_the_engine_on_several_threads", test_the_engine_on_several_threads);
+    run("test_freeze_and_bounce", test_freeze_and_bounce);
+    run("test_drum_factory_takes_a_drawn_sound_in_one_line", test_drum_factory_takes_a_drawn_sound_in_one_line);
+    run("test_every_instrument_drops_as_one_line_and_sounds", test_every_instrument_drops_as_one_line_and_sounds);
+    run("test_a_vca_moves_its_members", test_a_vca_moves_its_members);
+    run("test_a_vca_moves_its_members_live", test_a_vca_moves_its_members_live);
+    run("test_per_strip_tools", test_per_strip_tools);
+    run("test_per_strip_tools_live", test_per_strip_tools_live);
+    run("test_versions_of_a_song", test_versions_of_a_song);
+    run("test_collect_and_relink", test_collect_and_relink);
+    run("test_the_session_grid", test_the_session_grid);
+    run("test_launching_is_heard", test_launching_is_heard);
+    run("test_launches_are_recorded_into_the_arrangement", test_launches_are_recorded_into_the_arrangement);
+    run("test_a_video_lane", test_a_video_lane);
+    run("test_a_song_shared_through_a_folder", test_a_song_shared_through_a_folder);
+    run("test_the_ui_scale_and_contrast_are_settings", test_the_ui_scale_and_contrast_are_settings);
+    run("test_the_language_is_a_setting", test_the_language_is_a_setting);
+    run("test_a_follower_alone", test_a_follower_alone);
+    run("test_a_port_on_another_device_follows_the_clock", test_a_port_on_another_device_follows_the_clock);
+    run("test_an_input_on_the_clocks_device_drops_its_backlog", test_an_input_on_the_clocks_device_drops_its_backlog);
+    run("test_an_input_held_alone", test_an_input_held_alone);
+    run("test_an_input_on_another_device_follows_the_clock", test_an_input_on_another_device_follows_the_clock);
+    run("test_note_chance_is_rolled_per_pass_and_the_render_stays_pure", test_note_chance_is_rolled_per_pass_and_the_render_stays_pure);
+    run("test_the_note_tools_humanise_groove_legato_arpeggiate", test_the_note_tools_humanise_groove_legato_arpeggiate);
+    run("test_held_peak_holds_then_falls", test_held_peak_holds_then_falls);
+    run("test_render_measure", test_render_measure);
+    run("test_loop_and_seek", test_loop_and_seek);
+    run("test_stop_returns_to_the_cue_or_stays", test_stop_returns_to_the_cue_or_stays);
+    run("test_a_clip_plays_looped_and_gives_the_songs_loop_back", test_a_clip_plays_looped_and_gives_the_songs_loop_back);
+    run("test_a_bound_value_is_published_live", test_a_bound_value_is_published_live);
+    run("test_a_refusal_is_an_event_and_lands_in_lastError", test_a_refusal_is_an_event_and_lands_in_lastError);
+    run("test_the_notation_tables", test_the_notation_tables);
+    run("test_comment_lines_print_nothing", test_comment_lines_print_nothing);
+    run("test_everything_made_is_said", test_everything_made_is_said);
+    run("test_notes_in_bulk_and_by_name", test_notes_in_bulk_and_by_name);
+    run("test_steps_and_pattern_edits", test_steps_and_pattern_edits);
+    run("test_a_clip_joins_its_strips_lane", test_a_clip_joins_its_strips_lane);
+    run("test_reading_a_song_back", test_reading_a_song_back);
+    run("test_an_instruments_groups_are_titled", test_an_instruments_groups_are_titled);
+    run("test_a_clip_copied_onto_another_lane", test_a_clip_copied_onto_another_lane);
+    run("test_a_selection_of_clips_is_copied_and_deleted_in_one_edit", test_a_selection_of_clips_is_copied_and_deleted_in_one_edit);
+    run("test_midi_files", test_midi_files);
+    run("test_instrument_tracks", test_instrument_tracks);
+    run("test_a_song_from_before_tracks_adopts_them", test_a_song_from_before_tracks_adopts_them);
+    run("test_latency_is_compensated_and_a_render_starts_on_the_beat", test_latency_is_compensated_and_a_render_starts_on_the_beat);
+    run("test_delivery_formats", test_delivery_formats);
+    run("test_a_parameter_takes_the_players_name", test_a_parameter_takes_the_players_name);
+    run("test_a_sound_becomes_a_devices_wavetable_kept_in_the_song", test_a_sound_becomes_a_devices_wavetable_kept_in_the_song);
+    run("test_forward_is_processing_order_and_moves_renumber", test_forward_is_processing_order_and_moves_renumber);
+    run("test_lanes_are_reordered", test_lanes_are_reordered);
+    run("test_the_midi_router", test_the_midi_router);
+    run("test_named_midi_ports", test_named_midi_ports);
+    run("test_an_instrument_fixed_to_a_port", test_an_instrument_fixed_to_a_port);
+    run("test_macros", test_macros);
+    run("test_the_show", test_the_show);
     std::printf("\n%d passed, 0 failed\n", passed);
     return 0;
 }

@@ -196,6 +196,22 @@
       "doc": "R-CTRL-1: the MIDI control moved during a `map learn` is bound to the address (on its channel: `<ch>/<n>`).",
       "data": "{line, fields: {cc, address}}"
     },
+    "midi.range": {
+      "doc": "R-MIDI-4: the two keys pressed during a `midi learn` are the port's range.",
+      "data": "{line, fields: {port, low, high}}"
+    },
+    "midi.shifted": {
+      "doc": "R-MIDI-4: a named port's live transpose, in semitones.",
+      "data": "{line, fields: {port, shift}}"
+    },
+    "macro.learned": {
+      "doc": "R-CTRL-3: the key or control used during a `macro learn` is its trigger (`note 36`, `cc 20`).",
+      "data": "{line, fields: {macro, port, trigger}}"
+    },
+    "macro.ran": {
+      "doc": "R-CTRL-3: a macro ran — press 1 its lines, 2 its second press's.",
+      "data": "{line, fields: {macro, press}}"
+    },
     "plugin.editor": {
       "doc": "R-VST-6: a plugin's own editor window opened (1) or closed (0) — by `device editor`, or its window's own close.",
       "data": "{line, fields: {device, open}}"

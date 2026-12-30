@@ -1231,6 +1231,28 @@ a process is the host's (law 12).
   keyboard's transport keys (R-CTRL-1) with it. A port is the device's name as Windows shows it. Audio in on Windows
   was already there (WASAPI capture, R-DEV-8's amendment of 2026-12-13) — checked, nothing to add. `[!]` cross-built
   only: not yet run on a Windows machine.)
+- **R-MIDI-4 Named MIDI ports** (the user, 2026-12-30: *"in setting midi show midi device, and can define that as a name
+  like midi1, so later use different hardware i can use different device as midi1 … it like a mixer of midi like
+  microkey49 -> midi1 -> midi10 -> …. each need it own filter like transpose, like i can transpose all midi in midi10,
+  enable a range"*). This machine's settings hold NAMED PORTS (`midi add|set|remove|ports`): a name (letters, digits,
+  `_`, `-`), what feeds it — any number of devices and other named ports, never in a circle — and its filter: a
+  channel (or any), a RANGE of keys (as they arrive at the port) and a TRANSPOSE applied after it, each step of a chain
+  its own; off, nothing passes. Other hardware: the port's `--from` changed, no song touched (law 7). `midi learn
+  <name>` takes the range from the next two keys pressed. `midi transpose <name> <+n|-n|n>` shifts a port LIVE — on top
+  of its setting, the session's, never saved. A key let go always ends the very note it began, whatever changed
+  between. `midi panic` ends every note. A device plugged in again is heard again (Linux; its held notes end when it
+  goes). (✅ DR-MIDI-4, 2026-12-30.)
+- **R-MIDI-5 An instrument fixed to a named port** (same request: *"in project i can right click to fixed a midi device
+  like midi 10 so when i hit a key in a range, it will go to the instrument, no matter what i am selecting"*). `set
+  <ch>.midi=<name>|none`, the song's — a NAME, never a device; one this machine has not defined is kept and said.
+  Any number of instruments play so at once, whatever is armed. The ARMED strip gets what no fixed instrument took; a
+  fixed strip hears its own port only. (**AMENDS R-MIDI-2:** the keyboard reached the armed strip alone.) (✅ DR-MIDI-5, 2026-12-30.)
+- **R-MIDI-6 Several lines live at once** (same request: *"plug in a midi that play piano, meanwhile i sing"*). Every
+  audio line whose monitoring is `on` is heard, armed or not, beside every fixed instrument and the armed line — while
+  the song plays, and, in the app's window, while it is stopped. Arming another track touches none of them; a value
+  changed while stopped reaches the running monitor as it reaches the player — no restart, no gap. (**AMENDS
+  R-REC-1/R-REC-6:** one armed line only was heard. What R records is still the armed line.) (✅ DR-MIDI-6, 2026-12-30; the user's own keyboard and
+  microphone not tried.)
 - **R-MIDI-3 Expression lanes**: pitch bend and any CC on a note clip as a lane in the piano roll (points, like
   automation), played into the instrument (the DSP instruments take pitch bend ±2 semitones and mod wheel →
   their filter or vibrato); recorded from the keyboard. (The DSP half built 2026-10-16 —
@@ -1531,6 +1553,19 @@ a process is the host's (law 12).
   waits, as for an armed strip. The model: `settings.mappings[]` (cc, address, inert) and `mapLearning`. In the window
   (part 2): a number's menu offers Learn MIDI CC — and Forget CC <n> when it has one; while a learn waits the song bar
   says so; the Settings sheet's MIDI page lists the mappings, each removable.)
+- **R-CTRL-3 Macros** (the user, 2026-12-30: *"must have macro that run a script, like when i create a macro, trigger on a
+  note of midi10 hit, it will do midi1 transpose +1 or mute a channel, etc to do a live perform. macro must have
+  capturing so that i can fast bind a key when create event"*). The song holds MACROS (`macro add|set|delete|list`): a
+  trigger — a key or a control (CC, as it rises past half) of a named port, or of any device — and a SCRIPT: Solaris's
+  own command lines, `;` between them; an optional second script (`--again`) is what the next press does, then the first
+  again. A trigger is the key AS PRESSED on the port's devices, before any filter: a transpose never moves it. A
+  trigger key makes no sound unless `--through`. **Capture:** `macro learn <mc>` binds the next key or control used.
+  **Recording what it does:** `macro record <mc>` … `--stop`: every value set in between becomes the script, and the
+  values they had before become the second press. `macro run <mc>` fires it by hand. A song may come from someone
+  else: a script may only hold what a show needs (`set`, `midi`, `transport`, `launch`, `strip arm`, `meters clear`) —
+  nothing that writes, opens or runs a file. What a macro sets IS the song's value, as a mapped control's is (R-CTRL-1).
+  A line that could never run — an unknown address, a value out of its range — is refused when it is written. `macro add
+  --learn` makes one that waits for its key at once. The window: View › Show Macros. (✅ DR-CTRL-3, 2026-12-30.)
 - **R-CTRL-2 Control surfaces**: a Mackie Control / HUI surface's faders, pans, mutes, solos and transport follow
   and move the mixer.
   (**Detailed before building it, N28 — 2026-10-17**, the design in discussion.md Round 10: `settings set
@@ -1775,7 +1810,7 @@ a process is the host's (law 12).
   screen, a voice column that records loops, effects on the whole mix held by hand. **C Rig** — patches, four loops
   recorded live, keyboard zones, one big and three small knobs. Claude recommends A first; B and C as later views.
 - **R-LIVE-2 What every option needs first** (proposed): several lines live at once (today `strip arm` is one line —
-  R-MIDI-2, R-REC-6: this would AMEND them); a performance never edits the song; nothing built while playing (no
+  R-MIDI-2, R-REC-6: AMENDED by R-MIDI-5/6, 2026-12-30); a performance never edits the song; nothing built while playing (no
   engine swap mid-show); the click to one output only; foot switches and pads learned; the show recorded; Panic.
 
 ## Reserved areas — 📋 SPECIFIED, not scheduled

@@ -573,6 +573,36 @@ namespace solaris
             {K::MidiDevices, "midi devices", "", 0, 0, {},
              "This machine's MIDI inputs (ALSA sequencer ports), each marked when Solaris listens to it — the names "
              "`settings set midiInputs=` takes.", "R-MIDI-2"},
+            {K::MidiAdd, "midi add", "<name>", 1, 1, {"from=<device|port,…>", "transpose=<semitones>", "low=<pitch>", "high=<pitch>", "channel=<1-16|any>"},
+             "Name a MIDI port (R-MIDI-4): what a song and a macro call it, whatever hardware feeds it — `midi add midi1 --from "
+             "\"microKEY-49 MIDI 1\"`, `midi add midi10 --from midi1`. Its filter: a channel, the keys from --low to --high as "
+             "they arrive, then --transpose. The machine's setting, not an edit.", "R-MIDI-4"},
+            {K::MidiSet, "midi set", "<name>", 1, 1, {"from=<device|port,…>", "transpose=<semitones>", "low=<pitch>", "high=<pitch>", "channel=<1-16|any>", "on=<on|off>", "name=<name>"},
+             "Change a named MIDI port: what feeds it (--from none: nothing), its filter, --on off to pass nothing, --name to call "
+             "it something else (the ports it feeds follow).", "R-MIDI-4"},
+            {K::MidiRemove, "midi remove", "<name>", 1, 1, {}, "Forget a named MIDI port; ports it fed lose that source.", "R-MIDI-4"},
+            {K::MidiPorts, "midi ports", "", 0, 0, {}, "Every named MIDI port: what feeds it, its keys, its transpose (and the live shift on top).", "R-MIDI-4"},
+            {K::MidiLearn, "midi learn", "[<name>]", 0, 1, {"cancel"},
+             "Take a named port's range from the next two keys pressed on what feeds it — its lowest and its highest; --cancel stops waiting.", "R-MIDI-4"},
+            {K::MidiTranspose, "midi transpose", "<name> <+n|-n|n>", 2, 2, {},
+             "Shift a named port LIVE, on top of its own transpose: +n and -n step, a plain number sets (0: none). The session's, never "
+             "saved — what a macro uses. Keys held keep the note they began.", "R-MIDI-4"},
+            {K::MidiPanic, "midi panic", "", 0, 0, {}, "End every note the keyboards hold.", "R-MIDI-4"},
+            {K::MacroAdd, "macro add", "[<name>]", 0, 1, {"port=<midi port|any>", "note=<pitch>", "cc=<0-127>", "do=<lines>", "again=<lines>", "through", "learn"},
+             "A macro (R-CTRL-3): when --note (the key as pressed on the device, before any filter) or --cc (as it rises past half) of the "
+             "named MIDI port --port comes, run --do — command lines, `;` between them: set, midi, transport, launch, strip arm, meters "
+             "clear. --again: what the next press runs instead, in turn. Its key makes no sound unless --through. --learn: the next key or control used becomes its trigger (`macro learn`). Prints its id.", "R-CTRL-3"},
+            {K::MacroSet, "macro set", "<mc>", 1, 1, {"name=<name>", "port=<midi port|any>", "note=<pitch>", "cc=<0-127>", "do=<lines>", "again=<lines>", "through=<on|off>", "on=<on|off>"},
+             "Change a macro: its trigger, its lines (--again none: no second press), whether its key sounds, --on off to rest it.", "R-CTRL-3"},
+            {K::MacroDelete, "macro delete", "<mc>", 1, 1, {}, "Delete a macro.", "R-CTRL-3"},
+            {K::MacroList, "macro list", "", 0, 0, {}, "Every macro: its trigger and its lines.", "R-CTRL-3"},
+            {K::MacroRun, "macro run", "<mc>", 1, 1, {}, "Run a macro as its trigger would. A line that is refused is said; the others still run.", "R-CTRL-3"},
+            {K::MacroLearn, "macro learn", "[<mc>]", 0, 1, {"cancel"},
+             "Capture: the next key or control used on a MIDI device becomes the macro's trigger (on its --port when it has one, else on "
+             "the first named port that device feeds); --cancel stops waiting.", "R-CTRL-3"},
+            {K::MacroRecord, "macro record", "[<mc>]", 0, 1, {"stop", "cancel"},
+             "Record what a macro does by doing it: every value set until `macro record --stop` becomes its lines, and the values they had "
+             "before become its second press. --cancel keeps nothing.", "R-CTRL-3"},
             {K::MetersClear, "meters clear", "", 0, 0, {},
              "Clear the meters: every clip light and held peak, and the master's true peak and integrated loudness "
              "start again (the song is not edited; a click on a clip light).", "R-METER-2"},

@@ -253,6 +253,9 @@ namespace solaris_ui
 
     SettingsSheet::SettingsSheet()
     {
+        mMidiPorts.onCommand = [this](const std::string &l) { if (onCommand) onCommand(l); }; // R-MIDI-4
+        mMidiPorts.onMenu = [this](std::vector<cosmo_v2::ContextMenu::Item> items, Point world) { if (onMenu) onMenu(std::move(items), world); };
+        mMidiPorts.onRename = [this](const std::string &cur, Point world, std::function<void(const std::string &)> done) { if (onRename) onRename(cur, world, std::move(done)); };
         // fixed choices; the devices come from the model
         for (int r : kRates)
         {
@@ -324,6 +327,7 @@ namespace solaris_ui
         mFolders = s.folders;
         mSettings = s;
         mSurface = m.surface;
+        mMidiPorts.bind(m); // R-MIDI-4
         // R-CTRL-1: the mapping rows, keyed by control — a forgotten one stays to shrink out, a new one is appended
         for (auto &r : mMapRows)
         {
@@ -736,7 +740,7 @@ namespace solaris_ui
             int i = 0;
             for (int r : kPageRows[s])
             {
-                const double top = rowTop(s, i);
+                const double top = pageLead(s) + rowTop(s, i);
                 Segment *c = mCombos[r] ? (Segment *)mCombos[r].get() : (Segment *)mToggles[r].get();
                 c->x.set(pr.w - 8.0 - c->width.value());
                 c->y.set(oy + top + (kRowH - c->height.value()) * 0.5);
@@ -888,6 +892,12 @@ namespace solaris_ui
             mScanFade.animateTo(0.0, motion::kCrossFadeMs, Easing::EaseOutCubic, nowMs);
         }
         mScanFade.update(nowMs);
+        mMidiPorts.advance(nowMs); // R-MIDI-4
+        if (mSection == kMidi && isOpen() && nowMs - mMidiAsked >= 2000.0) // … a keyboard plugged in while the page is looked at shows on it
+        {
+            mMidiAsked = nowMs;
+            if (onCommand) onCommand("midi devices");
+        }
         // R-CTRL-1: the mapping rows grow in and shrink out; the first placement is set
         for (auto &r : mMapRows)
         {
@@ -983,6 +993,22 @@ namespace solaris_ui
         onMenu(std::move(items), world);
     }
 
+    Point SettingsSheet::onMidiPage(const Point &p) const
+    {
+        const Rect pr = pageRect();
+        return Point{p.x - pr.x, p.y - pr.y};
+    }
+
+    Rect SettingsSheet::midiPortRect(MidiPortsView::Part part, const std::string &owner) const
+    {
+        Rect r = mMidiPorts.rectOf(part, owner);
+        if (r.w <= 0.0) return r;
+        const Rect pr = pageRect();
+        r.x += pr.x;
+        r.y += pr.y;
+        return r;
+    }
+
     double SettingsSheet::mapRowAmount(const std::string &cc) const
     {
         for (const auto &r : mMapRows)
@@ -1038,6 +1064,7 @@ namespace solaris_ui
         {
         case Gesture::Type::Move:
             mHover.setHovered(hoverId(local));
+            mMidiPorts.hover(onMidiPage(local), mSection == kMidi && !anyComboOpen() && pageRect().contains(local));
             return true;
         case Gesture::Type::Scroll:
             mPages[(size_t)mSection]->scroll.scrollBy(g.delta.y);
@@ -1085,6 +1112,7 @@ namespace solaris_ui
                             if (r.p.name == f.first && !r.leaving) openPortMenu(r, Point{f.second.x, f.second.bottom() + 2.0});
                         return true;
                     }
+            if (mSection == kMidi && pageRect().contains(local) && mMidiPorts.click(onMidiPage(local), local)) return true; // R-MIDI-4
             if (mSection == kMidi) // R-CTRL-1: a mapping forgotten — one line
                 for (size_t i = 0; i < mMapRemove.size() && i < mMapRemoveCc.size(); ++i)
                     if (mMapRemove[i].contains(local)) { if (onCommand) onCommand("map remove " + mMapRemoveCc[i]); return true; }
@@ -1203,6 +1231,7 @@ namespace solaris_ui
         else if (s == kKeyboard) paintKeyboard(t, w, oy, px, py);
         else if (s == kMidi)
         {
+            mMidiPorts.paint(t, w, oy + kPageTop - 8.0); // R-MIDI-4: the devices and the named ports first
             paintRows(t, s, w, oy); // R-CTRL-2: the surface's rows, then R-CTRL-1's mapped controls
             paintMidi(t, w, oy, px, py);
         }
@@ -1260,7 +1289,7 @@ namespace solaris_ui
         for (size_t i = 0; i < rows.size(); ++i)
         {
             const int r = rows[i];
-            const double top = oy + rowTop(s, (int)i);
+            const double top = oy + pageLead(s) + rowTop(s, (int)i);
             const std::string note = rowNote(r);
             const double room = w - (isToggle(r) ? 40.0 : kComboW) - 20.0;
             t.setFill(palette::foreground());
@@ -1289,19 +1318,19 @@ namespace solaris_ui
                 if (g.title && !g.rows.empty())
                 {
                     t.setFill(palette::mutedForeground());
-                    t.drawText(upper(tr(g.title)), 0.0, oy + rowTop(s, n) - 8.0, 9.0, font::sansSemiBold(), 0.13 * 9.0);
+                    t.drawText(upper(tr(g.title)), 0.0, oy + pageLead(s) + rowTop(s, n) - 8.0, 9.0, font::sansSemiBold(), 0.13 * 9.0);
                 }
                 n += (int)g.rows.size();
             }
         }
-        mPages[(size_t)s]->contentH = kPageTop + rowsH(s) + 8.0;
+        mPages[(size_t)s]->contentH = pageLead(s) + kPageTop + rowsH(s) + 8.0;
     }
 
     void SettingsSheet::paintMidi(IRenderTarget &t, double w, double oy, double px, double py) const
     {
         // R-CTRL-1: each MIDI control and the number it moves — one the open song lacks dimmed, saying so; × forgets it
         // under the surface's rows: the mapped controls, titled as a section (R-SET-5's micro-label)
-        double fy = oy + kPageTop + rowsH(kMidi) + 20.0;
+        double fy = oy + pageLead(kMidi) + kPageTop + rowsH(kMidi) + 20.0;
         t.setFill(palette::mutedForeground());
         const std::string head = upper(tr("Mapped controls"));
         t.drawText(head, 0.0, fy, 9.0, font::sansSemiBold(), 0.13 * 9.0);

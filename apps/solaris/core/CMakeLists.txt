@@ -9,6 +9,7 @@ add_library(solaris_core STATIC
   Bindings.cpp
   Settings.cpp
   Player.cpp
+  MidiRouter.cpp
   Follower.cpp
   DriftIn.cpp
   Auditioner.cpp
@@ -38,11 +39,12 @@ add_library(solaris_core STATIC
   service/ServiceLibrary.cpp
   service/ServicePlugins.cpp
   service/ServiceControl.cpp
+  service/ServiceMidi.cpp
   service/ServiceSurface.cpp
   service/Notation.cpp
   service/RegistryModel.cpp
   service/Keymap.cpp
-  service/ServiceMidi.cpp
+  service/ServiceLive.cpp
   service/ServiceInput.cpp
   service/ServiceAssist.cpp   # R-AGENT-1: the four verbs over cosmo's conversation
   # cosmo's agent conversation, COMPILED IN PLACE (linked, never copied - as R-UI-4 reuses its widgets): it

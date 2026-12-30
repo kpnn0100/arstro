@@ -44,11 +44,16 @@ namespace solaris
         }
     }
 
-    int SolarisService::armedIn(const std::vector<std::string> &strips) const
+    std::string SolarisService::midiFor() const
     {
-        if (mArmed.empty()) return -1;
-        const auto it = std::find(strips.begin(), strips.end(), mArmed);
-        return it == strips.end() ? -1 : (int)(it - strips.begin());
+        // what the inputs are opened for: the keyboards chosen, the devices the named ports use, never the surface's port
+        std::set<std::string> used;
+        for (const auto &m : mSettings.midiPorts)
+            for (const auto &f : m.from)
+                if (!midiRoute(f)) used.insert(f);
+        std::string s = mSettings.midiInputs + (mSettings.surface != "none" ? "|" + mSettings.surfacePort : std::string());
+        for (const auto &u : used) s += "\n" + u;
+        return s;
     }
 
     void SolarisService::drainMidi()
@@ -56,12 +61,15 @@ namespace solaris
         if (!mMidiQ) return;
         MidiEvent e;
         while (mMidiQ->pop(e)) {}
+        if (mRouter) mRouter->reset();
+        mTableSig.clear(); // the next player gets its table
     }
 
     bool SolarisService::ensureMidi(std::string &err)
     {
         if (!mHost.midiIn) { err = "this build has no MIDI input"; return false; }
         if (!mMidiQ) mMidiQ = std::make_shared<LockFreeQueue<MidiEvent>>(1024);
+        if (!mRouter) mRouter = std::make_unique<MidiRouter>(); // R-MIDI-4
         if (!mCtlQ) mCtlQ = std::make_shared<LockFreeQueue<MidiEvent>>(1024); // R-CTRL-1: controllers, for the service
         if (mMidiIn && mMidiOpenFor == midiFor()) return true;
         if (!mMidiIn) mMidiIn = mHost.midiIn();
@@ -70,6 +78,10 @@ namespace solaris
         auto count = mMidiCount;
         // R-CTRL-2: never the surface's port — a fader's pitch bend is no bend wheel
         std::vector<std::string> ports = portsOf(mSettings.midiInputs);
+        if (!ports.empty()) // R-MIDI-4: and what the named ports are fed by
+            for (const auto &m : mSettings.midiPorts)
+                for (const auto &f : m.from)
+                    if (!midiRoute(f) && std::find(ports.begin(), ports.end(), f) == ports.end()) ports.push_back(f);
         if (mSettings.surface != "none" && !mSettings.surfacePort.empty())
         {
             if (ports.empty() && mHost.listMidiInputs) // every port but the surface's
@@ -78,6 +90,9 @@ namespace solaris
                 std::string e;
                 if (mHost.listMidiInputs(all, e))
                     for (const auto &p : all) ports.push_back(p.id);
+                for (const auto &m : mSettings.midiPorts) // one not plugged in yet is waited for
+                    for (const auto &f : m.from)
+                        if (!midiRoute(f) && std::find(ports.begin(), ports.end(), f) == ports.end()) ports.push_back(f);
                 if (ports.empty()) ports.push_back("\x01none");
             }
             ports.erase(std::remove(ports.begin(), ports.end(), mSettings.surfacePort), ports.end());
@@ -87,7 +102,7 @@ namespace solaris
         if (!mMidiIn->open(ports, [q, ctl, count](const MidiEvent &e) {
                 // the host's thread: no lock — a full queue drops (nobody is draining it)
                 q->push(e);
-                if (e.kind() == 0xB0 || e.mmc()) ctl->push(e); // R-CTRL-1: what a mapping or a learn, and the transport, read
+                if (e.kind() == 0xB0 || e.mmc() || e.noteOn()) ctl->push(e); // R-CTRL-1/3: what a mapping, a macro, a capture and the transport read
                 count->fetch_add(1, std::memory_order_relaxed);
             }, err))
         {
@@ -95,6 +110,10 @@ namespace solaris
             return false;
         }
         mMidiOpenFor = midiFor();
+        mMidiHeard = mMidiIn->listening();
+        mCcLast.clear();
+        mRouter->panic(); // the devices' places may have moved: nothing held under an old one is left ringing
+        publishMidi();
         return true;
     }
 
@@ -140,17 +159,28 @@ namespace solaris
         return !playing || recording; // auto: stopped, or recording — not while the song plays back
     }
 
-    void SolarisService::attachInput(Player &pl, const std::vector<std::string> &strips, bool playing, bool recording)
+    void SolarisService::attachInputs(Player &pl, const std::vector<std::string> &strips, bool playing)
     {
-        // an armed audio line: its input read beside the output (before `start`), heard as its monitoring says
+        // R-MIDI-6: every live audio line — its input read beside the output (before `start`), heard as its monitoring says
         mInputErr.clear();
-        const Strip *s = mArmed.empty() ? nullptr : mProject.strip(mArmed);
-        if (!s || s->kind != "audio") return;
-        int channels = 2;
-        auto in = openInput(*s, channels, mInputErr);
-        if (!in) { emit(Event(Event::Kind::Info).with("text", "the input cannot be heard: " + mInputErr)); return; }
-        pl.setInput(std::move(in), channels);
-        pl.setMonitor(armedIn(strips), monitorHears(*s, playing, recording));
+        mPlayerInputs.clear();
+        if (!mHost.audioIn) return;
+        for (const auto &id : liveInputs(playing))
+        {
+            const Strip *s = mProject.strip(id);
+            int channels = 2;
+            std::string why;
+            auto in = openInput(*s, channels, why);
+            if (!in)
+            {
+                if (id == mArmed) mInputErr = why;
+                emit(Event(Event::Kind::Info).with("text", "the input of " + s->name + " cannot be heard: " + why));
+                continue;
+            }
+            const auto at = std::find(strips.begin(), strips.end(), id);
+            pl.addInput(std::move(in), channels, at == strips.end() ? -1 : (int)(at - strips.begin()), inputHeard(*s, playing));
+            mPlayerInputs.push_back(id);
+        }
     }
 
     bool SolarisService::commitAudioTake(Player::Take take, double outLatency, double inLatency, long long graphLatency, std::string &err)
@@ -293,17 +323,21 @@ namespace solaris
     {
         mMonitor.reset(); // its thread joins; its engine goes with it
         mMonitorStrips.clear();
+        mMonitorDevices.clear();
+        mMonitorLatency.clear();
+        mMonitorFor.clear();
+        mPlayerInputs.clear();
         drainMidi();
     }
 
     void SolarisService::startMonitor()
     {
-        // armed, open, nothing playing: the strip heard through the song's mix — no clip, no automation, no metronome
-        if (!mOpen || mArmed.empty() || (mPlayer && mPlayer->running())) return;
-        const Strip *armed = mProject.strip(mArmed);
-        const bool audio = armed && armed->kind == "audio"; // R-REC-1: its input, unless its monitoring is off
-        if (audio ? (!mHost.audioIn || armed->monitor == "off" || armed->input.empty()) : !mMidiQ) return;
+        // open, nothing playing, a line to hear (R-MIDI-6): the song's mix — no clip, no automation, no metronome
+        std::string sig;
+        if ((mPlayer && mPlayer->running()) || !monitorWanted(sig)) return;
         stopMonitor();
+        mMonitorFor = sig;
+        mMonitorShape = monitorShape();
         Project p = mProject;
         p.clips.clear();
         p.bindings.clear();
@@ -324,12 +358,11 @@ namespace solaris
         if (!out) { emit(Event(Event::Kind::Info).with("text", "the input monitor cannot play: " + err)); return; }
         mMonitorStrips = cr.stripIds;
         mMonitor = std::make_unique<Player>();
-        if (audio) attachInput(*mMonitor, mMonitorStrips, false, false);
-        else
-        {
-            mMonitor->setMidi(mMidiQ.get());
-            mMonitor->setArmed(armedIn(mMonitorStrips));
-        }
+        mMonitorDevices = cr.devices;
+        for (const auto &d : cr.devices) mMonitorLatency[d.first] = eng->deviceLatency(d.second.first, d.second.second);
+        attachInputs(*mMonitor, mMonitorStrips, false);
+        if (mMidiQ) mMonitor->setMidi(mMidiQ.get(), mRouter.get());
+        publishMidi();
         mMonitor->start(std::move(out), std::move(eng), routes, 2, mSettings.bufferSize, 0, 0);
     }
 
@@ -587,10 +620,8 @@ namespace solaris
             // from the next play). A machine that cannot capture still gets its line; arming says why when asked
             if (!armNew.empty() && mHost.audioIn)
             {
-                if (mPlayer) mPlayer->setArmed(-1);
                 mArmed = armNew;
-                mModel.armed = armNew;
-                if (!(mPlayer && mPlayer->running())) startMonitor();
+                mModel.armed = armNew; // … `syncLive` starts it once the command has landed
                 mPending.push_back(Event(Event::Kind::StripArmed).with("strip", armNew));
             }
             mOutput = out;
@@ -601,16 +632,9 @@ namespace solaris
             if (!mHost.listMidiInputs) { err = "this build has no MIDI input"; return false; }
             std::vector<MidiPort> ports;
             if (!mHost.listMidiInputs(ports, err)) return false;
-            const std::vector<std::string> on = mMidiIn ? mMidiIn->listening() : std::vector<std::string>{};
-            mModel.midiDevices.clear();
+            keepMidiDevices(ports);
             mOutput.clear();
-            for (const auto &pt : ports)
-            {
-                const bool listening = std::find(on.begin(), on.end(), pt.id) != on.end();
-                mModel.midiDevices.push_back(MidiPortModel{pt.id, pt.name, listening});
-                mOutput += pt.id + (listening ? "  (listening)" : "") + "\n";
-            }
-            mMidiPorts = mModel.midiDevices;
+            for (const auto &pt : mMidiPorts) mOutput += pt.id + (pt.listening ? "  (listening)" : "") + "\n";
             if (ports.empty()) mOutput = "no MIDI inputs\n";
             return true;
         }
@@ -620,9 +644,8 @@ namespace solaris
             if (ch == "none")
             {
                 mArmed.clear();
-                if (mPlayer) mPlayer->setArmed(-1);
-                stopMonitor();
                 mModel.armed.clear();
+                syncLive();
                 emit(Event(Event::Kind::StripArmed).with("strip", ""));
                 return true;
             }
@@ -649,10 +672,10 @@ namespace solaris
                     return false;
                 }
                 if (!mHost.audioIn) { err = "this build cannot record audio (no capture)"; return false; }
-                if (mPlayer) mPlayer->setArmed(-1);
                 mArmed = ch;
                 mModel.armed = ch;
-                if (!(mPlayer && mPlayer->running())) startMonitor(); // playing: its input is heard from the next play
+                if (!mMonitor) mMonitorFor.clear(); // asked for: tried again
+                syncLive(); // playing: an input not open yet is heard from the next play
                 emit(Event(Event::Kind::StripArmed).with("strip", ch));
                 return true;
             }
@@ -660,8 +683,8 @@ namespace solaris
             if (!ensureMidi(err)) return false;
             mArmed = ch;
             mModel.armed = ch;
-            if (mPlayer && mPlayer->running()) mPlayer->setArmed(armedIn(mLiveStrips));
-            else startMonitor();
+            if (!mMonitor) mMonitorFor.clear(); // asked for: tried again
+            syncLive();
             emit(Event(Event::Kind::StripArmed).with("strip", ch));
             return true;
         }

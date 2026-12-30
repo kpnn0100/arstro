@@ -46,6 +46,12 @@ namespace solaris
         o << "countIn = " << countIn << "\n";
         for (const auto &k : keys) o << "key." << k.first << " = " << k.second << "\n";
         for (const auto &m : maps) o << "map." << m.first << " = " << m.second << "\n";
+        for (const auto &m : midiPorts)
+        {
+            o << "midiport." << m.name << " = transpose=" << m.transpose << " low=" << m.low << " high=" << m.high << " channel=" << m.channel
+              << " on=" << (m.on ? 1 : 0) << "\n";
+            for (const auto &f : m.from) o << "midiport." << m.name << ".from = " << f << "\n";
+        }
         return o.str();
     }
 
@@ -97,6 +103,31 @@ namespace solaris
             else if (k == "countIn") { const int b = std::atoi(v.c_str()); if (b >= 0 && b <= 4) s.countIn = b; }
             else if (k.rfind("key.", 0) == 0 && k.size() > 4) s.keys.emplace_back(k.substr(4), v); // checked when used (keysOf)
             else if (k.rfind("map.", 0) == 0 && k.size() > 4) s.maps.emplace_back(k.substr(4), v); // R-CTRL-1: checked when used
+            else if (k.rfind("midiport.", 0) == 0 && k.size() > 9) // R-MIDI-4
+            {
+                std::string name = k.substr(9);
+                const bool from = name.size() > 5 && name.compare(name.size() - 5, 5, ".from") == 0;
+                if (from) name.resize(name.size() - 5);
+                MidiRoute *r = nullptr;
+                for (auto &m : s.midiPorts)
+                    if (m.name == name) r = &m;
+                if (!r) { s.midiPorts.push_back(MidiRoute()); r = &s.midiPorts.back(); r->name = name; }
+                if (from) { if (!v.empty()) r->from.push_back(v); continue; }
+                std::istringstream words(v);
+                std::string w;
+                while (words >> w)
+                {
+                    const auto e = w.find('=');
+                    if (e == std::string::npos) continue;
+                    const std::string f = w.substr(0, e);
+                    const int n = std::atoi(w.c_str() + e + 1);
+                    if (f == "transpose" && n >= -60 && n <= 60) r->transpose = n;
+                    else if (f == "low" && n >= 0 && n <= 127) r->low = n;
+                    else if (f == "high" && n >= 0 && n <= 127) r->high = n;
+                    else if (f == "channel" && n >= 0 && n <= 16) r->channel = n;
+                    else if (f == "on") r->on = n != 0;
+                }
+            }
         }
         return s;
     }

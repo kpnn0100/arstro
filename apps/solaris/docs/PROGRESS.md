@@ -11,11 +11,19 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-12-21 — a deleted instrument leaves nothing; Settings in segments; an input line, R to record, an output from the mixer (R-MIX-24, R-SET-7, R-REC-3/4, R-DEV-10).*
+*Last updated: 2026-12-30 — named MIDI ports, an instrument fixed to one, several lines live, macros with capture (R-MIDI-4/5/6, R-CTRL-3).*
 
 ---
 
 ## NEXT
+
+**2026-12-30 (a live show: MIDI ports, fixed instruments, macros).** `[x]` R-MIDI-4/5/6, R-CTRL-3 — Settings › MIDI
+names devices and chains ports; "MIDI Input…" fixes an instrument; every line monitored On is heard beside them; View ›
+Show Macros captures a key, builds or records what it does. `[!]` virtual keyboards and fake sound devices only: the
+user's keyboard, microphone and ears not yet; Windows cross-built, not run, and does not notice a device plugged in
+later. NEXT: the user's rehearsal, then what it shows. Decisions: a macro sets the song's REAL values (undo steps, "unsaved"),
+as a mapped control does; a trigger is the key as pressed, so a transpose never moves it; a value it could never take is
+refused when written.
 
 **2026-12-22 (a performance mode — proposed).** `[~]` three options as one working page,
 `docs/performance/design-options.html` (R-LIVE-1, R-LIVE-2): A Stage, B Launch, C Rig. Nothing built; NEXT is the user's

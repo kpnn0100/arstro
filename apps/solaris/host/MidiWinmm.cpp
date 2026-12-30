@@ -94,6 +94,7 @@ namespace solaris_host
         struct Device
         {
             Impl *owner = nullptr;
+            uint8_t source = 0; // its place in `listening()` (R-MIDI-4)
             HMIDIIN handle = nullptr;
             MIDIHDR header[kSysexBuffers]{};
             char data[kSysexBuffers][kSysexBytes]{};
@@ -111,7 +112,7 @@ namespace solaris_host
             if (msg == MIM_DATA)
             {
                 solaris::MidiEvent m;
-                if (midiEventFromShort((uint8_t)(p1 & 0xFF), (uint8_t)((p1 >> 8) & 0xFF), (uint8_t)((p1 >> 16) & 0xFF), m) && self.sink) self.sink(m);
+                if (midiEventFromShort((uint8_t)(p1 & 0xFF), (uint8_t)((p1 >> 8) & 0xFF), (uint8_t)((p1 >> 16) & 0xFF), m) && self.sink) { m.source = d->source; self.sink(m); }
             }
             else if (msg == MIM_LONGDATA)
             {
@@ -147,6 +148,7 @@ namespace solaris_host
             if (!ports.empty() && std::find(ports.begin(), ports.end(), name) == ports.end()) continue;
             auto d = std::make_unique<Impl::Device>();
             d->owner = mImpl.get();
+            d->source = (uint8_t)std::min<size_t>(mListening.size(), 255);
             d->sysex.reserve(4 * (size_t)kSysexBytes + kSysexBytes); // the callback never grows it
             const MMRESULT r = midiInOpen(&d->handle, i, (DWORD_PTR)&Impl::onMidi, (DWORD_PTR)d.get(), CALLBACK_FUNCTION);
             if (r != MMSYSERR_NOERROR)

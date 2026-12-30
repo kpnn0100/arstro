@@ -93,6 +93,8 @@ namespace solaris
 
     std::string SolarisService::liveShape(Project p)
     {
+        p.macros.clear();                         // R-CTRL-3
+        for (auto &st : p.strips) st.midi.clear(); // R-MIDI-5: the router's
         for (auto &pt : p.patterns)
         {
             pt.notes.clear();
@@ -178,6 +180,15 @@ namespace solaris
         if (mPreview) mPreview->collect(); // R-ROLL-7: what its thread is done with, freed here
         mModel.midiMessages = mMidiCount->load(std::memory_order_relaxed); // R-MIDI-2: the keyboard's activity
         if (mMonitor) mMonitor->collect();
+        if (mMidiIn && mMidiIn->listening() != mMidiHeard) // R-MIDI-4: a device came or went
+        {
+            mMidiHeard = mMidiIn->listening();
+            publishMidi();
+            std::vector<MidiPort> ports;
+            std::string e;
+            if (mHost.listMidiInputs && mHost.listMidiInputs(ports, e)) keepMidiDevices(ports); // … and the list says so
+            refreshModel();
+        }
         if (mAudition)
         {
             // the preview runs on its own: its progress, and its end when it reaches it
@@ -249,7 +260,7 @@ namespace solaris
                 t.devices.push_back(d);
                 mDriftOf[st.device] = st.driftPpm;
             }
-            if (const DriftIn *in = mPlayer->driftInput()) // an input on another device, held to the clock
+            for (const DriftIn *in : mPlayer->driftInputs()) // an input on another device, held to the clock
             {
                 const DriftIn::State st = in->state();
                 AudioDeviceModel d;
@@ -547,9 +558,11 @@ namespace solaris
             if (!transportCommand(play, err)) { mCountInFrames = 0; return false; }
             if (audio)
             {
-                if (!mPlayer->hasInput()) { const std::string why = mInputErr; stopPlayer(); err = "cannot record " + mArmed + ": " + why; return false; }
-                mPlayer->setMonitor(armedIn(mLiveStrips), monitorHears(*armed, true, true));
-                mPlayer->startTake();
+                const auto in = std::find(mPlayerInputs.begin(), mPlayerInputs.end(), mArmed);
+                if (in == mPlayerInputs.end()) { const std::string why = mInputErr; stopPlayer(); err = "cannot record " + mArmed + ": " + why; return false; }
+                const int k = (int)(in - mPlayerInputs.begin());
+                mPlayer->setHeard(k, (int)(std::find(mLiveStrips.begin(), mLiveStrips.end(), mArmed) - mLiveStrips.begin()), monitorHears(*armed, true, true));
+                mPlayer->startTake(k);
             }
             else if (armed) mPlayer->setRecording(true);
             mRecordingAudio = audio;
@@ -669,8 +682,8 @@ namespace solaris
             }
             mPlayer->setClockDelay(clockDelay);
             mPlayer->setThreads(WorkerPool::threadsFor(mSettings.threads, mSettings.cpuPercent)); // R-PERF-2
-            if (mMidiQ) { mPlayer->setMidi(mMidiQ.get()); mPlayer->setArmed(armedIn(mLiveStrips)); }
-            attachInput(*mPlayer, mLiveStrips, true, false); // R-REC-1: an armed audio line's input, beside the output
+            if (mMidiQ) mPlayer->setMidi(mMidiQ.get(), mRouter.get()); // its table: `syncLive`, below
+            attachInputs(*mPlayer, mLiveStrips, true); // R-REC-1, R-MIDI-6: every live audio line's input, beside the output
             mPlayer->setCountIn(mCountInFrames); // R-MIDI-2: a recording's count-in, else none
             mCountInFrames = 0;
             mPlayer->setLoop(mLoopTo > mLoopFrom ? (long long)std::llround(sampleOfBeat(mLoopFrom)) : 0,
@@ -681,6 +694,7 @@ namespace solaris
             mPlayGen = mLiveGen; // transport.swaps counts from here
             mPlayer->setMono(mMono); // R-MIX-20: the listener's mono check, kept across plays
             mPlayer->start(std::move(out), std::move(eng), routes, 2, mSettings.bufferSize, (long long)std::llround(sampleOfBeat(mPosition)), mLiveGen);
+            syncLive();
             announce();
             return true;
         }
@@ -715,7 +729,7 @@ namespace solaris
                 if (mRecordingAudio)
                 {
                     outLat = mPlayer->latency();
-                    inLat = mPlayer->inputLatency();
+                    inLat = mPlayer->inputLatency((int)(std::find(mPlayerInputs.begin(), mPlayerInputs.end(), mRecordStrip) - mPlayerInputs.begin()));
                     graphLat = mPlayer->graphLatency();
                     if (mOpen) mPosition = beatOfSample((double)stoppedAt);
                     mPlayer->stop();
@@ -741,7 +755,8 @@ namespace solaris
                     return false; // the take: an edit (dispatch restores on failure)
                 if (!commitLaunches(stopBeat, err)) return false; // R-LAUNCH-1: and what the session played
             }
-            startMonitor(); // R-MIDI-2: armed — the keyboard is heard again, through the monitor
+            drainMidi();
+            syncLive(); // R-MIDI-2/6: the live lines are heard again, through the monitor
             announce();
             return true;
         }
@@ -858,19 +873,19 @@ namespace solaris
         }
     }
 
-    void SolarisService::liveUpdate(const Command &c)
+    bool SolarisService::liveMessages(const Command &c, const std::vector<std::string> &strips, const std::map<std::string, std::pair<int, int>> &devices,
+                                      const std::map<std::string, int> &latency, bool formulas, std::vector<Player::Live> &msgs)
     {
-        const bool bindingsTouched = mBindingsTouched;
-        mBindingsTouched = false;
-        if (!mPlayer || !mPlayer->running()) return;
-        // the metronome follows the tempo and the bar (atomics: cheap, whatever the edit was)
-        mPlayer->setTempo(60.0 / mProject.header.bpm * mProject.header.sampleRate, std::max(1, std::atoi(mProject.header.sig.c_str())));
         bool keys = false;
         for (const auto &sd : mProject.sends) keys |= sd.sidechain;
-        std::vector<Player::Live> msgs;
-        bool structural = c.kind != K::Set || bindingsTouched; // a formula or a curve changed: compile it
+        bool structural = false;
+        auto keying = [&](const std::string &id) {
+            for (const auto &sd : mProject.sends)
+                if (sd.sidechain && sd.from == id) return true;
+            return false;
+        };
         for (const auto &f : c.fields)
-            if (!structural && !readersOf(f.first).empty()) structural = true; // a formula reads it: its readers move too
+            if (formulas && !structural && !readersOf(f.first).empty()) structural = true; // a formula reads it: its readers move too
         bool silences = false;
         for (const auto &f : c.fields)
         {
@@ -880,8 +895,8 @@ namespace solaris
             const std::string id = f.first.substr(0, dot), field = f.first.substr(dot + 1);
             Player::Live m;
             int strip = -1;
-            for (size_t i = 0; i < mLiveStrips.size(); ++i)
-                if (mLiveStrips[i] == id) strip = (int)i;
+            for (size_t i = 0; i < strips.size(); ++i)
+                if (strips[i] == id) strip = (int)i;
             if (id == "project" && field == "masterGain")
             {
                 m.kind = Player::Live::MasterGain;
@@ -911,7 +926,8 @@ namespace solaris
                 m.strip = strip;
                 m.value = mProject.strip(id)->phase ? 1 : 0;
             }
-            else if (strip >= 0 && field == "mute" && keys) { structural = true; break; } // a muted strip stops keying: compile it (R-MIX-15)
+            else if (strip >= 0 && field == "mute" && keying(id)) { structural = true; break; } // a muted strip stops keying: compile it (R-MIX-15)
+            else if (strip >= 0 && (field == "midi" || field == "monitor")) continue; // R-MIDI-5: the router's and the inputs' (`syncLive`)
             else if (strip >= 0 && (field == "mute" || field == "solo" || field == "soloSafe")) { silences = true; continue; }
             else if (const Strip *vca = mProject.strip(id); vca && vca->kind == "vca" && field == "gain")
             {
@@ -921,8 +937,8 @@ namespace solaris
                 {
                     if (o->vca != id) continue;
                     if (mProject.binding(o->id + ".gain")) { structural = true; break; }
-                    for (size_t i = 0; i < mLiveStrips.size(); ++i)
-                        if (mLiveStrips[i] == o->id)
+                    for (size_t i = 0; i < strips.size(); ++i)
+                        if (strips[i] == o->id)
                         {
                             Player::Live mm;
                             mm.kind = Player::Live::StripGain;
@@ -936,9 +952,9 @@ namespace solaris
             }
             else if (const Strip *vca = mProject.strip(id); vca && vca->kind == "vca" && field == "mute" && keys) { structural = true; break; }
             else if (const Strip *vca = mProject.strip(id); vca && vca->kind == "vca" && (field == "mute" || field == "solo")) { silences = true; continue; }
-            else if (mLiveDevices.count(id))
+            else if (devices.count(id))
             {
-                const auto where = mLiveDevices[id];
+                const auto where = devices.at(id);
                 m.strip = where.first;
                 m.device = where.second;
                 const DeviceNode *d = mProject.device(id);
@@ -949,8 +965,8 @@ namespace solaris
                     const int pi = t ? t->paramIndex(field) : -1;
                     if (pi < 0 || field.size() >= sizeof m.name) { structural = true; break; }
                     // R-MIX-17: a value that moves the device's latency (a limiter's lookahead) re-plans the compensation
-                    const auto was = mLiveLatency.find(id);
-                    if (was != mLiveLatency.end() && latencyOf(*d) != was->second) { structural = true; break; }
+                    const auto was = latency.find(id);
+                    if (was != latency.end() && latencyOf(*d) != was->second) { structural = true; break; }
                     double v = t->params[pi].def;
                     for (const auto &kv : d->params)
                         if (kv.first == field) parseParam(t->params[pi], kv.second, v);
@@ -965,15 +981,29 @@ namespace solaris
         if (!structural && silences)
         {
             const auto silent = silentStrips(mProject);
-            for (size_t i = 0; i < mLiveStrips.size(); ++i)
+            for (size_t i = 0; i < strips.size(); ++i)
             {
                 Player::Live m;
                 m.kind = Player::Live::StripSilent;
                 m.strip = (int)i;
-                m.value = silent.count(mLiveStrips[i]) ? 1 : 0;
+                m.value = silent.count(strips[i]) ? 1 : 0;
                 msgs.push_back(m);
             }
         }
+        return structural;
+    }
+
+    void SolarisService::liveUpdate(const Command &c)
+    {
+        const bool bindingsTouched = mBindingsTouched;
+        mBindingsTouched = false;
+        if (!mPlayer || !mPlayer->running()) return;
+        // the metronome follows the tempo and the bar (atomics: cheap, whatever the edit was)
+        mPlayer->setTempo(60.0 / mProject.header.bpm * mProject.header.sampleRate, std::max(1, std::atoi(mProject.header.sig.c_str())));
+        std::vector<Player::Live> msgs;
+        bool structural = c.kind != K::Set || bindingsTouched; // a formula or a curve changed: compile it
+        if (c.kind == K::MacroAdd || c.kind == K::MacroSet || c.kind == K::MacroDelete) return; // R-CTRL-3: nothing an engine plays
+        if (!structural) structural = liveMessages(c, mLiveStrips, mLiveDevices, mLiveLatency, true, msgs);
         if (!structural)
         {
             for (const auto &m : msgs)

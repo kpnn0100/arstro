@@ -74,6 +74,8 @@ namespace solaris
             TransportPlay, TransportStop, TransportSeek, TransportLoop, TransportRecord, TransportMono, Wait, Audition, NotePreview, NoteRelease,
             MetersClear, // R-METER-2
             MidiDevices, // R-MIDI-2
+            MidiAdd, MidiSet, MidiRemove, MidiPorts, MidiLearn, MidiTranspose, MidiPanic, // R-MIDI-4
+            MacroAdd, MacroSet, MacroDelete, MacroList, MacroRun, MacroLearn, MacroRecord, // R-CTRL-3
             AssistStart, AssistSend, AssistStop, AssistAgents // R-AGENT-1
         };
         Kind kind = Kind::None;

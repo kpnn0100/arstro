@@ -1639,6 +1639,156 @@
       "requirement": "R-MIDI-2"
     },
     {
+      "verb": "midi add",
+      "usage": "midi add <name> [--from <device|port,…>] [--transpose <semitones>] [--low <pitch>] [--high <pitch>] [--channel <1-16|any>]",
+      "args": "<name>",
+      "flags": [
+        "from=<device|port,…>",
+        "transpose=<semitones>",
+        "low=<pitch>",
+        "high=<pitch>",
+        "channel=<1-16|any>"
+      ],
+      "summary": "Name a MIDI port (R-MIDI-4): what a song and a macro call it, whatever hardware feeds it — `midi add midi1 --from \"microKEY-49 MIDI 1\"`, `midi add midi10 --from midi1`. Its filter: a channel, the keys from --low to --high as they arrive, then --transpose. The machine's setting, not an edit.",
+      "requirement": "R-MIDI-4"
+    },
+    {
+      "verb": "midi set",
+      "usage": "midi set <name> [--from <device|port,…>] [--transpose <semitones>] [--low <pitch>] [--high <pitch>] [--channel <1-16|any>] [--on <on|off>] [--name <name>]",
+      "args": "<name>",
+      "flags": [
+        "from=<device|port,…>",
+        "transpose=<semitones>",
+        "low=<pitch>",
+        "high=<pitch>",
+        "channel=<1-16|any>",
+        "on=<on|off>",
+        "name=<name>"
+      ],
+      "summary": "Change a named MIDI port: what feeds it (--from none: nothing), its filter, --on off to pass nothing, --name to call it something else (the ports it feeds follow).",
+      "requirement": "R-MIDI-4"
+    },
+    {
+      "verb": "midi remove",
+      "usage": "midi remove <name>",
+      "args": "<name>",
+      "flags": [],
+      "summary": "Forget a named MIDI port; ports it fed lose that source.",
+      "requirement": "R-MIDI-4"
+    },
+    {
+      "verb": "midi ports",
+      "usage": "midi ports",
+      "args": "",
+      "flags": [],
+      "summary": "Every named MIDI port: what feeds it, its keys, its transpose (and the live shift on top).",
+      "requirement": "R-MIDI-4"
+    },
+    {
+      "verb": "midi learn",
+      "usage": "midi learn [<name>] [--cancel]",
+      "args": "[<name>]",
+      "flags": [
+        "cancel"
+      ],
+      "summary": "Take a named port's range from the next two keys pressed on what feeds it — its lowest and its highest; --cancel stops waiting.",
+      "requirement": "R-MIDI-4"
+    },
+    {
+      "verb": "midi transpose",
+      "usage": "midi transpose <name> <+n|-n|n>",
+      "args": "<name> <+n|-n|n>",
+      "flags": [],
+      "summary": "Shift a named port LIVE, on top of its own transpose: +n and -n step, a plain number sets (0: none). The session's, never saved — what a macro uses. Keys held keep the note they began.",
+      "requirement": "R-MIDI-4"
+    },
+    {
+      "verb": "midi panic",
+      "usage": "midi panic",
+      "args": "",
+      "flags": [],
+      "summary": "End every note the keyboards hold.",
+      "requirement": "R-MIDI-4"
+    },
+    {
+      "verb": "macro add",
+      "usage": "macro add [<name>] [--port <midi port|any>] [--note <pitch>] [--cc <0-127>] [--do <lines>] [--again <lines>] [--through] [--learn]",
+      "args": "[<name>]",
+      "flags": [
+        "port=<midi port|any>",
+        "note=<pitch>",
+        "cc=<0-127>",
+        "do=<lines>",
+        "again=<lines>",
+        "through",
+        "learn"
+      ],
+      "summary": "A macro (R-CTRL-3): when --note (the key as pressed on the device, before any filter) or --cc (as it rises past half) of the named MIDI port --port comes, run --do — command lines, `;` between them: set, midi, transport, launch, strip arm, meters clear. --again: what the next press runs instead, in turn. Its key makes no sound unless --through. --learn: the next key or control used becomes its trigger (`macro learn`). Prints its id.",
+      "requirement": "R-CTRL-3"
+    },
+    {
+      "verb": "macro set",
+      "usage": "macro set <mc> [--name <name>] [--port <midi port|any>] [--note <pitch>] [--cc <0-127>] [--do <lines>] [--again <lines>] [--through <on|off>] [--on <on|off>]",
+      "args": "<mc>",
+      "flags": [
+        "name=<name>",
+        "port=<midi port|any>",
+        "note=<pitch>",
+        "cc=<0-127>",
+        "do=<lines>",
+        "again=<lines>",
+        "through=<on|off>",
+        "on=<on|off>"
+      ],
+      "summary": "Change a macro: its trigger, its lines (--again none: no second press), whether its key sounds, --on off to rest it.",
+      "requirement": "R-CTRL-3"
+    },
+    {
+      "verb": "macro delete",
+      "usage": "macro delete <mc>",
+      "args": "<mc>",
+      "flags": [],
+      "summary": "Delete a macro.",
+      "requirement": "R-CTRL-3"
+    },
+    {
+      "verb": "macro list",
+      "usage": "macro list",
+      "args": "",
+      "flags": [],
+      "summary": "Every macro: its trigger and its lines.",
+      "requirement": "R-CTRL-3"
+    },
+    {
+      "verb": "macro run",
+      "usage": "macro run <mc>",
+      "args": "<mc>",
+      "flags": [],
+      "summary": "Run a macro as its trigger would. A line that is refused is said; the others still run.",
+      "requirement": "R-CTRL-3"
+    },
+    {
+      "verb": "macro learn",
+      "usage": "macro learn [<mc>] [--cancel]",
+      "args": "[<mc>]",
+      "flags": [
+        "cancel"
+      ],
+      "summary": "Capture: the next key or control used on a MIDI device becomes the macro's trigger (on its --port when it has one, else on the first named port that device feeds); --cancel stops waiting.",
+      "requirement": "R-CTRL-3"
+    },
+    {
+      "verb": "macro record",
+      "usage": "macro record [<mc>] [--stop] [--cancel]",
+      "args": "[<mc>]",
+      "flags": [
+        "stop",
+        "cancel"
+      ],
+      "summary": "Record what a macro does by doing it: every value set until `macro record --stop` becomes its lines, and the values they had before become its second press. --cancel keeps nothing.",
+      "requirement": "R-CTRL-3"
+    },
+    {
       "verb": "meters clear",
       "usage": "meters clear",
       "args": "",
@@ -1956,6 +2106,40 @@
         "address"
       ],
       "summary": "R-CTRL-1: the MIDI control moved during a `map learn` is bound to the address (on its channel: `<ch>/<n>`)."
+    },
+    {
+      "name": "midi.range",
+      "fields": [
+        "port",
+        "low",
+        "high"
+      ],
+      "summary": "R-MIDI-4: the two keys pressed during a `midi learn` are the port's range."
+    },
+    {
+      "name": "midi.shifted",
+      "fields": [
+        "port",
+        "shift"
+      ],
+      "summary": "R-MIDI-4: a named port's live transpose, in semitones."
+    },
+    {
+      "name": "macro.learned",
+      "fields": [
+        "macro",
+        "port",
+        "trigger"
+      ],
+      "summary": "R-CTRL-3: the key or control used during a `macro learn` is its trigger (`note 36`, `cc 20`)."
+    },
+    {
+      "name": "macro.ran",
+      "fields": [
+        "macro",
+        "press"
+      ],
+      "summary": "R-CTRL-3: a macro ran — press 1 its lines, 2 its second press's."
     },
     {
       "name": "plugin.editor",
@@ -2283,6 +2467,18 @@
       "path": "strips[].input",
       "type": "string",
       "summary": "R-REC-1: the input port it monitors and records; empty = none",
+      "stable": true
+    },
+    {
+      "path": "strips[].midi",
+      "type": "string",
+      "summary": "R-MIDI-5: the named MIDI port it is fixed to; empty = the keyboard reaches it when armed",
+      "stable": true
+    },
+    {
+      "path": "strips[].midiProblem",
+      "type": "string",
+      "summary": "… why that port brings nothing on this machine; empty = it does",
       "stable": true
     },
     {
@@ -4254,6 +4450,108 @@
       "stable": true
     },
     {
+      "path": "macros",
+      "type": "object[]",
+      "summary": "R-CTRL-3: the song's macros, in creation order",
+      "stable": true
+    },
+    {
+      "path": "macros[].id",
+      "type": "string",
+      "summary": "mc_1 …",
+      "stable": true
+    },
+    {
+      "path": "macros[].name",
+      "type": "string",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "macros[].port",
+      "type": "string",
+      "summary": "the named MIDI port it listens to; empty = any device",
+      "stable": true
+    },
+    {
+      "path": "macros[].kind",
+      "type": "string",
+      "summary": "note | cc; empty = no trigger yet",
+      "stable": true
+    },
+    {
+      "path": "macros[].number",
+      "type": "number",
+      "summary": "the key as pressed on the device, or the controller",
+      "stable": true
+    },
+    {
+      "path": "macros[].trigger",
+      "type": "string",
+      "summary": "the trigger in words: `midi10 · C2`",
+      "stable": true
+    },
+    {
+      "path": "macros[].script",
+      "type": "string",
+      "summary": "its lines, `;` between them",
+      "stable": true
+    },
+    {
+      "path": "macros[].again",
+      "type": "string",
+      "summary": "what the next press runs instead; empty = the same again",
+      "stable": true
+    },
+    {
+      "path": "macros[].problem",
+      "type": "string",
+      "summary": "what would keep it from working here; empty = nothing",
+      "stable": true
+    },
+    {
+      "path": "macros[].through",
+      "type": "bool",
+      "summary": "its key sounds too",
+      "stable": true
+    },
+    {
+      "path": "macros[].on",
+      "type": "bool",
+      "summary": "off: it rests",
+      "stable": true
+    },
+    {
+      "path": "macros[].engaged",
+      "type": "bool",
+      "summary": "its next press runs `again`",
+      "stable": true
+    },
+    {
+      "path": "macros[].runs",
+      "type": "number",
+      "summary": "times it ran in this session",
+      "stable": true
+    },
+    {
+      "path": "macroLearning",
+      "type": "string",
+      "summary": "the macro whose trigger a `macro learn` waits for",
+      "stable": true
+    },
+    {
+      "path": "macroRecording",
+      "type": "string",
+      "summary": "the macro a `macro record` keeps the moves of",
+      "stable": true
+    },
+    {
+      "path": "midiLearning",
+      "type": "string",
+      "summary": "the named port a `midi learn` waits for two keys on",
+      "stable": true
+    },
+    {
       "path": "mapLearning",
       "type": "string",
       "summary": "R-CTRL-1: the address a `map learn` waits to bind ('' none) — the session's",
@@ -4353,6 +4651,66 @@
       "path": "settings.keys[].defaults",
       "type": "string[]",
       "summary": "what `default` gives back",
+      "stable": true
+    },
+    {
+      "path": "settings.midiPorts",
+      "type": "object[]",
+      "summary": "R-MIDI-4: the named MIDI ports (`midi add|set|remove`)",
+      "stable": true
+    },
+    {
+      "path": "settings.midiPorts[].name",
+      "type": "string",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "settings.midiPorts[].from",
+      "type": "string[]",
+      "summary": "devices and other named ports",
+      "stable": true
+    },
+    {
+      "path": "settings.midiPorts[].transpose",
+      "type": "number",
+      "summary": "semitones",
+      "stable": true
+    },
+    {
+      "path": "settings.midiPorts[].shift",
+      "type": "number",
+      "summary": "the live transpose on top (`midi transpose`), the session's",
+      "stable": true
+    },
+    {
+      "path": "settings.midiPorts[].low",
+      "type": "number",
+      "summary": "the lowest key that passes, as it arrives",
+      "stable": true
+    },
+    {
+      "path": "settings.midiPorts[].high",
+      "type": "number",
+      "summary": "the highest",
+      "stable": true
+    },
+    {
+      "path": "settings.midiPorts[].channel",
+      "type": "number",
+      "summary": "1 … 16; 0 any",
+      "stable": true
+    },
+    {
+      "path": "settings.midiPorts[].on",
+      "type": "bool",
+      "summary": "off: nothing passes",
+      "stable": true
+    },
+    {
+      "path": "settings.midiPorts[].connected",
+      "type": "bool",
+      "summary": "a device that feeds it is listened to now",
       "stable": true
     },
     {

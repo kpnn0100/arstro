@@ -62,15 +62,54 @@ namespace solaris_host
                                            SND_SEQ_PORT_TYPE_MIDI_GENERIC | SND_SEQ_PORT_TYPE_APPLICATION);
         if (mPort < 0) { err = "the ALSA sequencer gave no port"; close(); return false; }
         mListening.clear();
-        for (const auto &f : readablePorts(mSeq, snd_seq_client_id(mSeq)))
-        {
-            if (!ports.empty() && std::find(ports.begin(), ports.end(), f.name) == ports.end()) continue;
-            if (snd_seq_connect_from(mSeq, mPort, f.client, f.port) >= 0) mListening.push_back(f.name);
-        }
+        mWanted = ports;
+        mPlaces.clear();
+        for (const auto &f : readablePorts(mSeq, snd_seq_client_id(mSeq))) join(f.name, f.client, f.port);
+        // R-MIDI-4: told when a device comes or goes, so one plugged in again is heard again
+        snd_seq_connect_from(mSeq, mPort, SND_SEQ_CLIENT_SYSTEM, SND_SEQ_PORT_SYSTEM_ANNOUNCE);
         mSink = std::move(sink);
         mRun.store(true);
         mThread = std::thread([this] { run(); });
         return true;
+    }
+
+    void MidiInAlsa::join(const std::string &name, int client, int port)
+    {
+        if (!mWanted.empty() && std::find(mWanted.begin(), mWanted.end(), name) == mWanted.end()) return;
+        if (snd_seq_connect_from(mSeq, mPort, client, port) < 0) return;
+        std::lock_guard<std::mutex> hold(mNames);
+        // its own place again when it had one: an event's `source` keeps its meaning
+        size_t at = 0;
+        while (at < mPlaces.size() && !(mPlaces[at].client < 0 && mPlaces[at].name == name)) ++at;
+        if (at == mPlaces.size())
+        {
+            mPlaces.push_back(Place{name, -1, -1});
+            mListening.push_back(std::string());
+        }
+        mPlaces[at].client = client;
+        mPlaces[at].port = port;
+        mListening[at] = name;
+    }
+
+    void MidiInAlsa::leave(int client, int port)
+    {
+        for (size_t i = 0; i < mPlaces.size(); ++i)
+        {
+            if (mPlaces[i].client != client || (port >= 0 && mPlaces[i].port != port)) continue;
+            {
+                std::lock_guard<std::mutex> hold(mNames);
+                mPlaces[i].client = -1;
+                mListening[i].clear();
+            }
+            for (int d1 : {64, 123}) // what it held is let go: the pedal up, every note off
+                for (int ch = 0; ch < 16 && mSink; ++ch) mSink(solaris::MidiEvent{(uint8_t)(0xB0 | ch), (uint8_t)d1, 0, (uint8_t)std::min<size_t>(i, 255)});
+        }
+    }
+
+    std::vector<std::string> MidiInAlsa::listening() const
+    {
+        std::lock_guard<std::mutex> hold(mNames);
+        return mListening;
     }
 
     void MidiInAlsa::run()
@@ -110,9 +149,22 @@ namespace solaris_host
                     m = {(uint8_t)(0xE0 | (ev->data.control.channel & 0x0F)), (uint8_t)(v & 0x7F), (uint8_t)(v >> 7)};
                     break;
                 }
+                case SND_SEQ_EVENT_PORT_START:
+                {
+                    const int client = ev->data.addr.client, port = ev->data.addr.port;
+                    for (const auto &f : readablePorts(mSeq, snd_seq_client_id(mSeq)))
+                        if (f.client == client && f.port == port) join(f.name, client, port);
+                    continue;
+                }
+                case SND_SEQ_EVENT_PORT_EXIT: leave(ev->data.addr.client, ev->data.addr.port); continue;
+                case SND_SEQ_EVENT_CLIENT_EXIT: leave(ev->data.addr.client, -1); continue;
                 default:
                     continue;
                 }
+                size_t at = 0;
+                while (at < mPlaces.size() && !(mPlaces[at].client == ev->source.client && mPlaces[at].port == ev->source.port)) ++at;
+                if (at >= mPlaces.size() || at > 255) continue; // not one it listens to
+                m.source = (uint8_t)at;
                 if (mSink) mSink(m);
             }
         }
@@ -125,6 +177,8 @@ namespace solaris_host
         if (mSeq) snd_seq_close(mSeq);
         mSeq = nullptr;
         mPort = -1;
+        mPlaces.clear();
+        std::lock_guard<std::mutex> hold(mNames);
         mListening.clear();
     }
 

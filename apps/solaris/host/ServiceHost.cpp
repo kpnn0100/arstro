@@ -51,6 +51,7 @@ solaris::SolarisService::Host desktopServiceHost()
     h.audioOutFor = [](const std::string &d) { return d == "pipewire" ? std::unique_ptr<solaris::IAudioOut>(new solaris_host::AudioOutPipewire()) : nullptr; }; // R-DEV-9
     h.audioInFor = [](const std::string &d) { return d == "pipewire" ? std::unique_ptr<solaris::IAudioIn>(new solaris_host::AudioInPipewire()) : nullptr; }; // R-REC-1
 #endif
+    h.liveLines = true; // R-MIDI-6: a window — its live lines sound while the song is stopped
 #ifdef SOLARIS_HAVE_ALSA
     h.listMidiInputs = solaris_host::listMidiInputs; // R-MIDI-2
     h.midiIn = [] { return std::unique_ptr<solaris::IMidiIn>(new solaris_host::MidiInAlsa()); };

@@ -21,6 +21,7 @@
 #include "grand/face/GrandEditor.h"
 #include "pulsar/face/PulsarDeck.h"
 #include "../../widgets/LoudnessPanel.h"
+#include "../../widgets/MacroPanel.h"
 #include "../../widgets/VideoPanel.h"
 #include "../../widgets/ParamMenu.h"
 #include "../../widgets/PianoRoll.h"
@@ -8612,6 +8613,210 @@ static void test_midi_learn_in_the_window()
     pass("MIDI learn in the window (R-CTRL-1): Learn MIDI CC in a fader's and a knob's menu (one line); the song bar's pill eases in, a click cancels, it eases out; Forget CC; Settings › MIDI lists them, one inert, × forgets one, its row shrinking out");
 }
 
+static void test_midi_ports_in_settings()
+{
+    // R-MIDI-4: Settings › MIDI lists the devices plugged in; one click names one, "+ Port" chains another from it; the
+    // filter's chips each send ONE line; the range is learnt from two keys; everything eases
+    sltest::Rig r("ui-midiports", 1440, 900);
+    using arstro::solaris_ui::SettingsSheet;
+    using V = arstro::solaris_ui::MidiPortsView;
+    r.settle();
+    r.app->openSettings();
+    r.settle();
+    auto &sh = r.app->settings();
+    r.click(sh.railRect(SettingsSheet::kMidi));
+    r.settle();
+    const auto &ports = [&]() -> const std::vector<arstro::solaris::MidiRouteModel> & { return r.svc->model().settings.midiPorts; };
+    assert(ports().empty() && sh.midiPortRect(V::kNameDevice, "Keystation 49").w > 0.0);
+    r.click(sh.midiPortRect(V::kNameDevice, "Keystation 49"));
+    r.frame();
+    r.frame();
+    assert(sentLine(r, "midi add midi1 --from \"Keystation 49\"") && sh.midiPorts().portAmount("midi1") > 0.0 && sh.midiPorts().portAmount("midi1") < 1.0);
+    r.settle();
+    assert(ports().size() == 1 && ports()[0].connected && sh.midiPorts().portAmount("midi1") == 1.0);
+    assert(sh.midiPortRect(V::kNameDevice, "Keystation 49").w == 0.0); // it has a name now
+    // "+ Port": what feeds it is asked first — midi1
+    r.click(sh.midiPortRect(V::kAdd));
+    r.settle();
+    r.click(r.app->menu().itemRect(menuItem(r, "midi1")));
+    r.settle();
+    assert(sentLine(r, "midi add midi2 --from midi1") && ports().size() == 2 && ports()[1].from == std::vector<std::string>{"midi1"} && ports()[1].connected);
+    // renamed: its row stays where it is
+    r.click(sh.midiPortRect(V::kName, "midi2"));
+    r.settle();
+    assert(r.app->menu().isRenaming());
+    r.app->menu().onRename("midi10");
+    r.app->menu().close();
+    r.frame();
+    r.frame();
+    assert(sentLine(r, "midi set midi2 --name midi10") && sh.midiPorts().portAmount("midi10") == 1.0);
+    r.settle();
+    // transpose up twice and down once; the keys learnt from two presses; a click while it waits cancels
+    r.click(sh.midiPortRect(V::kUp, "midi10"));
+    r.settle();
+    r.click(sh.midiPortRect(V::kUp, "midi10"));
+    r.settle();
+    r.click(sh.midiPortRect(V::kDown, "midi10"));
+    r.settle();
+    assert(ports()[1].transpose == 1);
+    r.click(sh.midiPortRect(V::kRange, "midi10"));
+    r.settle();
+    r.click(r.app->menu().itemRect(menuItem(r, "Learn from two keys\xE2\x80\xA6")));
+    r.frame();
+    r.frame();
+    assert(r.svc->model().midiLearning == "midi10" && sh.midiPorts().learnAmount("midi10") > 0.0 && sh.midiPorts().learnAmount("midi10") < 1.0);
+    r.settle();
+    r.write(r.dir + "/midi-learning.png");
+    r.click(sh.midiPortRect(V::kRange, "midi10"));
+    r.settle();
+    assert(r.svc->model().midiLearning.empty() && sh.midiPorts().learnAmount("midi10") == 0.0);
+    r.click(sh.midiPortRect(V::kRange, "midi10"));
+    r.settle();
+    r.click(r.app->menu().itemRect(menuItem(r, "Learn from two keys\xE2\x80\xA6")));
+    r.settle();
+    for (int k : {72, 48}) { sltest::rigKey(0x90, k, 100); sltest::rigKey(0x80, k, 0); r.pump(100.0); }
+    r.settle();
+    assert(ports()[1].low == 48 && ports()[1].high == 72 && r.svc->model().midiLearning.empty());
+    // off, and gone — its row shrinking out
+    r.click(sh.midiPortRect(V::kOn, "midi10"));
+    r.settle();
+    assert(!ports()[1].on);
+    r.write(r.dir + "/midi-ports.png");
+    r.click(sh.midiPortRect(V::kRemove, "midi10"));
+    r.frame();
+    r.frame();
+    assert(ports().size() == 1 && sh.midiPorts().portAmount("midi10") > 0.0 && sh.midiPorts().portAmount("midi10") < 1.0);
+    r.settle();
+    assert(sh.midiPorts().portAmount("midi10") == 0.0);
+    pass("Settings \xE2\x80\xBA MIDI: the devices plugged in; one click names one midi1, + Port chains midi2 from it, renamed in place; transpose, range learnt from two keys (cancelled by a click), on, gone — each ONE line, each row and light eased (R-MIDI-4)");
+}
+
+static void test_an_instrument_is_fixed_to_a_port_from_its_menu()
+{
+    // R-MIDI-5: a track's header and its strip offer "MIDI Input…": the named ports, and the chosen one's keyboard
+    sltest::Rig r("ui-midifixed", 1440, 900);
+    r.cmd("midi add midi1 --from \"Keystation 49\"");
+    r.cmd("midi add midi10 --from midi1 --low C4");
+    r.cmd("project new " + r.song("Fixed") + ".slp --bpm 120");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
+    r.settle();
+    auto &tl = r.app->project().timeline();
+    const std::string ch = r.svc->model().clips[0].track;
+    const artboard::Rect head = world(tl, tl.rowRect(0));
+    r.click(head.x + 60.0, head.y + 14.0, 2);
+    r.settle();
+    assert(menuItem(r, "MIDI Input\xE2\x80\xA6") >= 0);
+    r.click(r.app->menu().itemRect(menuItem(r, "MIDI Input\xE2\x80\xA6")));
+    r.settle();
+    assert(menuItem(r, "Always midi1") >= 0 && menuItem(r, "Always midi10") >= 0);
+    r.click(r.app->menu().itemRect(menuItem(r, "Always midi10")));
+    r.settle();
+    assert(sentLine(r, "set " + ch + ".midi=midi10") && r.svc->model().strips[0].id == ch && r.svc->model().strips[0].midi == "midi10");
+    assert(tl.trackLabel(r.svc->model().clips[0].lane).rfind("midi10", 0) == 0); // its header says so
+    r.write(r.dir + "/fixed.png");
+    // and from the mixer, back to the chosen instrument's keyboard
+    auto &d = r.app->project().dock();
+    r.click(world(d, artboard::Rect{d.cardRect(ch).x, d.cardRect(ch).y + 4.0, d.cardRect(ch).w, 14.0}), 2);
+    r.settle();
+    r.click(r.app->menu().itemRect(menuItem(r, "MIDI Input\xE2\x80\xA6")));
+    r.settle();
+    r.click(r.app->menu().itemRect(0));
+    r.settle();
+    assert(sentLine(r, "set " + ch + ".midi=none") && r.svc->model().strips[0].midi.empty());
+    pass("an instrument is fixed to a named MIDI port from its track's and its strip's menu, ONE line; its header names the port (R-MIDI-5)");
+}
+
+static void test_the_macros_window()
+{
+    // R-CTRL-3: View › Show Macros; "+ Macro" makes one that waits for its key at once; the key pressed becomes its
+    // trigger; "+ Do…" turns a channel on (and back at the next press); the key runs it, its row flashing; Record keeps moves
+    sltest::Rig r("ui-macros", 1440, 900);
+    using P = arstro::solaris_ui::MacroPanel;
+    r.cmd("midi add midi1 --from \"Keystation 49\"");
+    r.cmd("project new " + r.song("Show") + ".slp --bpm 120");
+    r.cmd("clip add --src kick.wav --at 0");
+    r.cmd("clip add --instrument pulsar --at 0 --length 4");
+    const std::string drums = r.svc->model().clips[0].track;
+    r.cmd("set " + drums + ".name=Drums");
+    r.cmd("set " + drums + ".mute=true");
+    r.settle();
+    auto &wl = r.app->project().windows();
+    wl.openMacros();
+    r.settle();
+    auto &p = *wl.macroPanel();
+    const auto macros = [&]() -> const std::vector<arstro::solaris::MacroModel> & { return r.svc->model().macros; };
+    const auto muted = [&] {
+        for (const auto &s : r.svc->model().strips) if (s.id == drums) return s.mute;
+        return false;
+    };
+    r.click(world(p, p.rectOf(P::kAdd)));
+    r.frame();
+    r.frame();
+    assert(sentLine(r, "macro add --learn") && macros().size() == 1);
+    const std::string mc = macros()[0].id;
+    assert(p.rowAmount(mc) > 0.0 && p.rowAmount(mc) < 1.0 && r.svc->model().macroLearning == mc);
+    r.settle();
+    assert(p.learning(mc) == 1.0);
+    r.write(r.dir + "/macro-learning.png");
+    sltest::rigKey(0x90, 36, 100);
+    sltest::rigKey(0x80, 36, 0);
+    r.settle();
+    assert(macros()[0].trigger == "midi1 \xC2\xB7 C2" && macros()[0].runs == 0 && p.learning(mc) == 0.0);
+    // what it does, from the menu
+    r.click(world(p, p.rectOf(P::kDo, mc)));
+    r.settle();
+    r.click(r.app->menu().itemRect(menuItem(r, "Turn a channel on\xE2\x80\xA6")));
+    r.settle();
+    r.click(r.app->menu().itemRect(menuItem(r, "Drums")));
+    r.settle();
+    assert(macros()[0].script == "set " + drums + ".mute=false" && macros()[0].again == "set " + drums + ".mute=true" && muted());
+    r.click(world(p, p.rectOf(P::kDo, mc)));
+    r.settle();
+    r.click(r.app->menu().itemRect(menuItem(r, "Transpose a MIDI port\xE2\x80\xA6")));
+    r.settle();
+    r.click(r.app->menu().itemRect(menuItem(r, "midi1\xE2\x80\xA6")));
+    r.settle();
+    r.click(r.app->menu().itemRect(menuItem(r, "midi1 +1")));
+    r.settle();
+    assert(macros()[0].script == "set " + drums + ".mute=false; midi transpose midi1 +1" && macros()[0].again == "set " + drums + ".mute=true; midi transpose midi1 +1");
+    assert(::arstro::solaris_ui::shown(p.inWords(macros()[0].script)) == "Drums on  \xC2\xB7  midi1 +1");
+    // the key itself: the drums come on, the row flashes; again, they go off
+    const auto press = [&] { sltest::rigKey(0x90, 36, 100); sltest::rigKey(0x80, 36, 0); };
+    press();
+    r.pump(64.0);
+    assert(!muted() && macros()[0].engaged && macros()[0].runs == 1 && p.flash(mc) > 0.0 && p.flash(mc) < 1.0);
+    r.write(r.dir + "/macro-flash.png");
+    r.settle();
+    press();
+    r.settle();
+    assert(muted() && !macros()[0].engaged && r.svc->model().settings.midiPorts[0].shift == 2);
+    // Record: a mute clicked in the window becomes a second macro's
+    r.cmd("macro add Chorus --port midi1 --cc 20");
+    r.settle();
+    const std::string m2 = macros()[1].id;
+    r.click(world(p, p.rectOf(P::kRecord, m2)));
+    r.settle();
+    assert(r.svc->model().macroRecording == m2 && p.recording(m2) == 1.0);
+    r.cmd("set " + drums + ".gain=-3");
+    r.settle();
+    r.write(r.dir + "/macro-recording.png");
+    r.click(world(p, p.rectOf(P::kRecord, m2)));
+    r.settle();
+    assert(sentLine(r, "macro record --stop") && macros()[1].script == "set " + drums + ".gain=-3.0" && !macros()[1].again.empty());
+    // a second press typed; off; deleted, its row shrinking
+    r.click(world(p, p.rectOf(P::kOn, m2)));
+    r.settle();
+    assert(!macros()[1].on);
+    r.write(r.dir + "/macros.png");
+    r.click(world(p, p.rectOf(P::kRemove, m2)));
+    r.frame();
+    r.frame();
+    assert(macros().size() == 1 && p.rowAmount(m2) > 0.0 && p.rowAmount(m2) < 1.0);
+    r.settle();
+    assert(p.rowAmount(m2) == 0.0);
+    pass("the Macros window: + Macro waits for its key at once and the key pressed is its trigger; + Do\xE2\x80\xA6 turns a channel on (and off at the next press) and transposes a port; the key runs it, its row flashing; Record keeps a move and what it was; on, deleted — each ONE line, eased (R-CTRL-3)");
+}
+
 static void test_a_surface_chosen_in_settings()
 {
     // R-CTRL-2 (N28 part 2): Settings › MIDI — the control surface and its port are combos (each choice one `settings
@@ -10845,8 +11050,13 @@ static void test_an_audio_clip_draws_its_waveform()
 int main(int argc, char **argv)
 {
     // solaris_app_ui_tests [--only SUBSTR]: every test, or the ones whose name holds SUBSTR (as the shots' --only)
-    const std::string only = argc > 2 && std::string(argv[1]) == "--only" ? argv[2] : "";
-#define RUN(test) do { if (only.empty() || std::string(#test).find(only) != std::string::npos) test(); } while (0)
+    // --shard i/n: every n-th from the i-th (1…n) — parts that run side by side, each in a SOLARIS_UI_TEST_DIR of its own
+    std::string only;
+    int shard = 1, shards = 1, at = 0;
+    for (int i = 1; i + 1 < argc; i += 2)
+        if (std::string(argv[i]) == "--only") only = argv[i + 1];
+        else if (std::string(argv[i]) != "--shard" || std::sscanf(argv[i + 1], "%d/%d", &shard, &shards) != 2 || shards < 1) { std::fprintf(stderr, "--only <name> or --shard <i>/<n>\n"); return 2; }
+#define RUN(test) do { if (std::string(#test).find(only) != std::string::npos && at++ % shards == shard - 1) test(); } while (0)
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     arstro::cosmo_v2::registerEmbeddedFonts();
     RUN(test_new_song_cross_fades_from_home);
@@ -10960,6 +11170,9 @@ int main(int argc, char **argv)
     RUN(test_the_ui_scale_and_high_contrast);
     RUN(test_the_keyboard_reaches_every_control);
     RUN(test_midi_learn_in_the_window);
+    RUN(test_midi_ports_in_settings);
+    RUN(test_an_instrument_is_fixed_to_a_port_from_its_menu);
+    RUN(test_the_macros_window);
     RUN(test_a_surface_chosen_in_settings);
     RUN(test_the_cpu_in_the_song_bar);
     RUN(test_settings_puts_a_port_on_a_device);

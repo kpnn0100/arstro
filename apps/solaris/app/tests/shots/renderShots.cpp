@@ -1665,6 +1665,8 @@ namespace
              [](sltest::Rig &r) {
                  mixedSong(r, "Night Drive");
                  r.cmd("settings set surface=mcu surfacePort=\"Keystation 49\"");
+                 r.cmd("midi add midi1 --from \"Keystation 49\"");             // R-MIDI-4: a chain of named ports
+                 r.cmd("midi add midi10 --from midi1 --low C4 --high C6 --transpose 12");
                  r.cmd("map add 74 ch_3.gain");
                  r.cmd("map add 2/21 dv_3.p7");
                  r.cmd("map add 7 project.masterGain");
@@ -1831,6 +1833,21 @@ namespace
                  r.settle();
                  r.cmd("transport play");
                  for (int k = 0; k < 90; ++k) { std::this_thread::sleep_for(std::chrono::milliseconds(16)); r.frame(); }
+             }},
+            {"macros-window", // R-CTRL-3: the song's macros — a chorus (its second press waiting), one waiting for its key; the synth
+                              // fixed to midi10, said under its name (R-MIDI-5)
+             [](sltest::Rig &r) {
+                 mixedSong(r, "Night Drive");
+                 r.cmd("midi add midi1 --from \"Keystation 49\"");
+                 r.cmd("midi add midi10 --from midi1 --low C4");
+                 r.cmd("set ch_3.midi=midi10");
+                 r.cmd("macro add Chorus --port midi1 --cc 20 --do \"set ch_2.mute=false; set ch_3.gain=-2; midi transpose midi10 +1\" --again \"set ch_2.mute=true; set ch_3.gain=-6; midi transpose midi10 0\"");
+                 r.cmd("macro add Hush --port midi1 --note C2 --do \"midi panic\"");
+                 r.cmd("macro run mc_1");
+                 r.cmd("macro add \"Last verse\" --learn");
+                 r.settle();
+                 r.app->project().windows().openMacros();
+                 r.settle();
              }},
             {"loudness-window", // R-METER-1: played and stopped — the master's LUFS chip opened its window
              [](sltest::Rig &r) {

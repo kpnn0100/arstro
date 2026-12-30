@@ -9,6 +9,7 @@
 #include "MidiIn.h"
 #include "MidiOut.h"
 #include <atomic>
+#include <mutex>
 #include <thread>
 
 struct _snd_seq;
@@ -25,7 +26,8 @@ namespace solaris_host
         ~MidiInAlsa() override;
         bool open(const std::vector<std::string> &ports, std::function<void(const solaris::MidiEvent &)> sink, std::string &err) override;
         void close() override;
-        std::vector<std::string> listening() const override { return mListening; }
+        /** By place: "" where a device was and is not plugged in now. */
+        std::vector<std::string> listening() const override;
 
     private:
         void run();
@@ -34,6 +36,16 @@ namespace solaris_host
         std::thread mThread;
         std::atomic<bool> mRun{false};
         std::function<void(const solaris::MidiEvent &)> mSink;
+        struct Place
+        {
+            std::string name;
+            int client = -1, port = -1; // −1: not there now
+        };
+        void join(const std::string &name, int client, int port);
+        void leave(int client, int port); // port −1: every one of the client's
+        std::vector<std::string> mWanted;  // empty: every port
+        std::vector<Place> mPlaces;        // its thread's, once it runs
+        mutable std::mutex mNames;
         std::vector<std::string> mListening;
     };
 

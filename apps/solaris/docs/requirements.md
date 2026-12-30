@@ -5276,6 +5276,42 @@ The take is `Player::input`'s capture buffer, read before the engine runs the st
 `<song folder>/Recordings/<line> <n>.wav` (R-REC-1, unchanged). Tests: as DR-REC-3 (armed by the record, the clip's
 lane, `at ≥ 1` when begun at beat 1 while playing with the count-in set to 2 bars; the R key in the window).
 
+### DR-MIDI-4 Named MIDI ports (R-MIDI-4, 2026-12-30)
+`Settings::midiPorts` (`core/Settings.h`; `MidiRoute`, `core/MidiRouter.h:26`), saved as `midiport.<name>` lines. The
+commands: `SolarisService::midiPortCommand` (`core/service/ServiceLive.cpp:261`) — a circle, a taken or ill-spelt name and
+a range upside down refused, nothing kept. `compileMidi` (`core/MidiRouter.h:78`) flattens every chain into an immutable
+`MidiTable`; `publishMidi` hands it to the router by an atomic pointer, freed on the service's thread. On the audio
+thread `MidiRouter::handle` applies each step's channel, range, transpose and live shift, and remembers where each
+note-on went: a note-off ends exactly that. Each event says which device sent it (`MidiEvent::source`). Linux
+(`host/MidiInAlsa.cpp`): devices joined and left through ALSA's announce port, a gone one's notes ended. Windows
+(`host/MidiWinmm.cpp`): tagged, not watched for new devices. The app listens while any port is named
+(`controlMidi`). The page: `app/widgets/MidiPortsView.*` over the MIDI page's rows, its height eased. Tests:
+`test_the_midi_router`, `test_named_midi_ports`; UI `test_midi_ports_in_settings`. Measured with two virtual ALSA
+keyboards (unplug, replug); the user's own keyboard not tried.
+
+### DR-MIDI-5 An instrument fixed to a named port (R-MIDI-5, 2026-12-30)
+`Strip::midi` (`model/Project.h`), address `<ch>.midi`. The table sends a device's note to every fixed instrument whose
+port it reaches; the armed strip gets it only when none took it. `strips[].midiProblem` says why a port brings nothing
+here. Fixing one while playing swaps in an engine with that input; turning values does not. The menu:
+`app/widgets/MidiMenu.h`, opened from `Timeline` and `MixerDock`. Tests: `test_an_instrument_fixed_to_a_port` (0
+allocations on the audio thread); UI `test_an_instrument_is_fixed_to_a_port_from_its_menu`.
+
+### DR-MIDI-6 Several lines live at once (R-MIDI-6, 2026-12-30)
+`Player::addInput` (`core/Player.h`) — one capture a line, each on or off without a rebuild (`setHeard`). `liveInputs`
+(`ServiceLive.cpp:158`): the armed line and every audio line monitored `on`. Stopped, the window's service
+(`Host::liveLines`) keeps a monitor of them all running; `syncLive` (`:219`) sends a changed value to it as a message and
+rebuilds only when its shape changes. Test: `test_the_show` — piano and voice (through Aether) together, one CC raising
+the chorus and harmony and turning the drums on, and back: 0 engine swaps, the voice never dropping. Fake devices.
+
+### DR-CTRL-3 Macros (R-CTRL-3, 2026-12-30)
+`Macro` (`model/Project.h`, `#amacro`). `macroCommand` (`ServiceLive.cpp:433`), `macroMidi` (`:637`: capture, the learnt
+range, the presses — from the control queue `pump` drains, so a press acts within one tick of the window). `macro set`
+tries every `set` on the song and puts it back: a line that cannot run is refused then. A trigger's key is matched as
+pressed and left out of the table's notes unless `--through`. A CC fires as it rises past 64 (a button that only sends
+127, each time). A press runs its lines one by one; one that is refused is said and the rest still run. The window:
+`app/widgets/MacroPanel.*` (`WindowLayer::openMacros`). Tests: `test_macros`, `test_the_show`; UI
+`test_the_macros_window`. Seen red without the trial of values, and with a row that did not ease.
+
 ### DR-REC-6 The line added or chosen is armed (R-REC-6, 2026-12-21)
 `input add` (`core/service/ServiceInput.cpp`, `case K::InputAdd`): the new strip's `monitor = "on"`; at the command's
 end, where the host can capture, it becomes the armed line (`mArmed`, the model's `armed`, a `strip.armed` event) and

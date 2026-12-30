@@ -173,6 +173,20 @@ A line is `<verb…> <positional…> [--flag value]…`; chain lines with ` : ` 
 | `transport stop [--return]` | Stop; the transport stays where it was heard — or, with --return, goes back to the cue: where the time bar was last put (a seek, or a play's --from or --clip; `transport.cue`). A plain stop's place is temporary: the next play starts there but the cue stays. | R-TIME-7 |
 | `transport seek <beats\|mk>` | Move the transport (playing or not) — to a beat, or to a marker (R-ARR-1). | R-TIME-4 |
 | `midi devices` | This machine's MIDI inputs (ALSA sequencer ports), each marked when Solaris listens to it — the names `settings set midiInputs=` takes. | R-MIDI-2 |
+| `midi add <name> [--from <device\|port,…>] [--transpose <semitones>] [--low <pitch>] [--high <pitch>] [--channel <1-16\|any>]` | Name a MIDI port (R-MIDI-4): what a song and a macro call it, whatever hardware feeds it — `midi add midi1 --from "microKEY-49 MIDI 1"`, `midi add midi10 --from midi1`. Its filter: a channel, the keys from --low to --high as they arrive, then --transpose. The machine's setting, not an edit. | R-MIDI-4 |
+| `midi set <name> [--from <device\|port,…>] [--transpose <semitones>] [--low <pitch>] [--high <pitch>] [--channel <1-16\|any>] [--on <on\|off>] [--name <name>]` | Change a named MIDI port: what feeds it (--from none: nothing), its filter, --on off to pass nothing, --name to call it something else (the ports it feeds follow). | R-MIDI-4 |
+| `midi remove <name>` | Forget a named MIDI port; ports it fed lose that source. | R-MIDI-4 |
+| `midi ports` | Every named MIDI port: what feeds it, its keys, its transpose (and the live shift on top). | R-MIDI-4 |
+| `midi learn [<name>] [--cancel]` | Take a named port's range from the next two keys pressed on what feeds it — its lowest and its highest; --cancel stops waiting. | R-MIDI-4 |
+| `midi transpose <name> <+n\|-n\|n>` | Shift a named port LIVE, on top of its own transpose: +n and -n step, a plain number sets (0: none). The session's, never saved — what a macro uses. Keys held keep the note they began. | R-MIDI-4 |
+| `midi panic` | End every note the keyboards hold. | R-MIDI-4 |
+| `macro add [<name>] [--port <midi port\|any>] [--note <pitch>] [--cc <0-127>] [--do <lines>] [--again <lines>] [--through] [--learn]` | A macro (R-CTRL-3): when --note (the key as pressed on the device, before any filter) or --cc (as it rises past half) of the named MIDI port --port comes, run --do — command lines, `;` between them: set, midi, transport, launch, strip arm, meters clear. --again: what the next press runs instead, in turn. Its key makes no sound unless --through. --learn: the next key or control used becomes its trigger (`macro learn`). Prints its id. | R-CTRL-3 |
+| `macro set <mc> [--name <name>] [--port <midi port\|any>] [--note <pitch>] [--cc <0-127>] [--do <lines>] [--again <lines>] [--through <on\|off>] [--on <on\|off>]` | Change a macro: its trigger, its lines (--again none: no second press), whether its key sounds, --on off to rest it. | R-CTRL-3 |
+| `macro delete <mc>` | Delete a macro. | R-CTRL-3 |
+| `macro list` | Every macro: its trigger and its lines. | R-CTRL-3 |
+| `macro run <mc>` | Run a macro as its trigger would. A line that is refused is said; the others still run. | R-CTRL-3 |
+| `macro learn [<mc>] [--cancel]` | Capture: the next key or control used on a MIDI device becomes the macro's trigger (on its --port when it has one, else on the first named port that device feeds); --cancel stops waiting. | R-CTRL-3 |
+| `macro record [<mc>] [--stop] [--cancel]` | Record what a macro does by doing it: every value set until `macro record --stop` becomes its lines, and the values they had before become its second press. --cancel keeps nothing. | R-CTRL-3 |
 | `meters clear` | Clear the meters: every clip light and held peak, and the master's true peak and integrated loudness start again (the song is not edited; a click on a clip light). | R-METER-2 |
 | `transport record [--from <beats>] [--count-in <bars>] [--overdub] [--strip <ch>]` | --strip <ch> (R-REC-4): arm that line first (an instrument or an audio line with an input) — the track the user chose; with no --strip and nothing armed, the song's first input line is armed. Play and record the armed strip's keyboard (R-MIDI-2): at `transport stop` what was played becomes a new note clip on its track from the bar it began in — or, with --overdub, notes added to the strip's clip under the start — each note where it was HEARD, its start on the `recordQuantize` grid; one undo takes it back. --count-in (else `settings countIn`) bars of click first, the song waiting. With an AUDIO line armed (R-REC-1): its input from where recording begins to the stop, written beside the song (`Recordings/<strip> <n>.wav`) and put on the strip as a clip where it began — moved earlier by the output's and the input's latency, kept only inside `transport punch` — one undo. And what the session grid plays (R-LAUNCH-1) — with nothing armed, only that: each strip's span lands as clips on its lane, its own clips under it cut, so the song plays back what was heard. | R-MIDI-2 |
 | `clip comp <ac> --take <n> [--from <beats>] [--to <beats>]` | Choose which take plays where (R-REC-2): take <n> (1-based) from --from to --to (song beats; the whole clip without them) — ONE edit, the range overwriting what it covers. Where no range says, the last take plays; the seams are crossfaded 5 ms. A loop recording makes the takes. | R-REC-2 |
@@ -197,6 +211,7 @@ A line is `<verb…> <positional…> [--flag value]…`; chain lines with ` : ` 
 | `project.launchQuantize` · `<scene>.name` · `<slot>.name` · `.length` · `.gain` (R-LAUNCH-1) | bar / beat / none — where a launch lands · text · text · beats a loop lasts (0: the pattern's or the file's) · dB |
 | `<strip>.name` · `.gain` · `.pan` · `.mute` · `.solo` · `.colour` | text · dB (−120…12) · −1…1 · bool · bool · −1…15 |
 | `<strip>.phase` · `.width` · `.soloSafe` (R-MIX-20) | on/off (its polarity, after its rack) · % 0 … 200 (0 one channel, 200 the side doubled) · bool, a bus's only (a solo never silences it) |
+| `<strip>.midi` (R-MIDI-5) | the named MIDI port an instrument is fixed to (`midi ports`), or `none`: it plays that port whatever strip is armed; a name this machine lacks is kept, and said |
 | `<strip>.vca` (R-MIX-19) | the VCA it follows — a strip of kind vca, by id or name — or `none`; a VCA's own gain adds to its members', its mute and solo are theirs; a VCA has no `.pan` and follows no VCA |
 | `<clip>.name` · `.at` · `.length` · `.fadeIn` · `.fadeOut` · `.gain` · `.loop` · `.in` · `.out` · `.reverse` · `.warp` · `.bpm` · `.pitch` · `.offset` | text · beats · beats · beats · beats · dB · bool · s · s · bool (audio, R-EDIT-1) · bool · bpm 20 … 999 · semitones −24 … +24 (audio, R-WARP-1) · beats into its pattern (a note clip's, R-LAUNCH-1); an automation clip has `.name` · `.at` · `.length` only (R-AUTO-14) |
 | `<lane>.name` · `.colour` · `.strip` (`<ch>` an instrument: the lane is its track; `none`: plain — R-LANE-3) · `<mixer>.name` · `<send>.gain` · `.pre` · `.sidechain` (a key, R-MIX-15) · `<sampler>.sample` (its sound, a file; R-EDM-8) · `<pattern>.name` · `.length` · `<port>.name` · `.channels` | |
@@ -336,6 +351,10 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `plugin.offline` | device, why | R-VST-6: a song's plugin is not playing — it never started, crashed or overran its budget; an effect passes dry, an instrument is silent (`device reload <dv>`). Said once. |
 | `surface.changed` | protocol, connected, bank, why | R-CTRL-2: the control surface connected (1) or not (0, why), or moved to another bank of eight. |
 | `map.learned` | cc, address | R-CTRL-1: the MIDI control moved during a `map learn` is bound to the address (on its channel: `<ch>/<n>`). |
+| `midi.range` | port, low, high | R-MIDI-4: the two keys pressed during a `midi learn` are the port's range. |
+| `midi.shifted` | port, shift | R-MIDI-4: a named port's live transpose, in semitones. |
+| `macro.learned` | macro, port, trigger | R-CTRL-3: the key or control used during a `macro learn` is its trigger (`note 36`, `cc 20`). |
+| `macro.ran` | macro, press | R-CTRL-3: a macro ran — press 1 its lines, 2 its second press's. |
 | `plugin.editor` | device, open | R-VST-6: a plugin's own editor window opened (1) or closed (0) — by `device editor`, or its window's own close. |
 | `recents.changed` | count | Home's recent songs changed. |
 | `transport.changed` | playing, position, loop | Play, stop, seek or loop: playing 1/0, position in beats, loop `from-to` or `off`. |
@@ -392,6 +411,8 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `strips[].mute` | bool |  |
 | `strips[].solo` | bool |  |
 | `strips[].input` | string | R-REC-1: the input port it monitors and records; empty = none |
+| `strips[].midi` | string | R-MIDI-5: the named MIDI port it is fixed to; empty = the keyboard reaches it when armed |
+| `strips[].midiProblem` | string | … why that port brings nothing on this machine; empty = it does |
 | `strips[].monitor` | string | R-REC-1: auto (heard while armed and stopped or recording) \| on \| off |
 | `strips[].audible` | bool | false when muted or silenced by another strip's solo (R-MIX-7) |
 | `strips[].colour` | int | an index into the track colours: its own, else from its id — never −1 |
@@ -720,6 +741,23 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `settings.countIn` | int | bars of click before a recording, 0 … 4 (R-MIDI-2) |
 | `settings.midiInputs` | string | all \| none \| MIDI port names, comma-separated: the keyboards Solaris listens to (R-MIDI-2) |
 | `armed` | string | the strip the MIDI keyboard plays ('' none) — the session's, never saved (R-MIDI-2) |
+| `macros` | object[] | R-CTRL-3: the song's macros, in creation order |
+| `macros[].id` | string | mc_1 … |
+| `macros[].name` | string |  |
+| `macros[].port` | string | the named MIDI port it listens to; empty = any device |
+| `macros[].kind` | string | note \| cc; empty = no trigger yet |
+| `macros[].number` | number | the key as pressed on the device, or the controller |
+| `macros[].trigger` | string | the trigger in words: `midi10 · C2` |
+| `macros[].script` | string | its lines, `;` between them |
+| `macros[].again` | string | what the next press runs instead; empty = the same again |
+| `macros[].problem` | string | what would keep it from working here; empty = nothing |
+| `macros[].through` | bool | its key sounds too |
+| `macros[].on` | bool | off: it rests |
+| `macros[].engaged` | bool | its next press runs `again` |
+| `macros[].runs` | number | times it ran in this session |
+| `macroLearning` | string | the macro whose trigger a `macro learn` waits for |
+| `macroRecording` | string | the macro a `macro record` keeps the moves of |
+| `midiLearning` | string | the named port a `midi learn` waits for two keys on |
 | `mapLearning` | string | R-CTRL-1: the address a `map learn` waits to bind ('' none) — the session's |
 | `surface` | object | R-CTRL-2: the control surface as it is now — the session's |
 | `surface.protocol` | string | none \| mcu \| hui |
@@ -737,6 +775,16 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `settings.keys[].label` | string |  |
 | `settings.keys[].keys` | string[] | its combos on this machine, canonical (Ctrl+Alt+Shift+<key>); empty = no key |
 | `settings.keys[].defaults` | string[] | what `default` gives back |
+| `settings.midiPorts` | object[] | R-MIDI-4: the named MIDI ports (`midi add\|set\|remove`) |
+| `settings.midiPorts[].name` | string |  |
+| `settings.midiPorts[].from` | string[] | devices and other named ports |
+| `settings.midiPorts[].transpose` | number | semitones |
+| `settings.midiPorts[].shift` | number | the live transpose on top (`midi transpose`), the session's |
+| `settings.midiPorts[].low` | number | the lowest key that passes, as it arrives |
+| `settings.midiPorts[].high` | number | the highest |
+| `settings.midiPorts[].channel` | number | 1 … 16; 0 any |
+| `settings.midiPorts[].on` | bool | off: nothing passes |
+| `settings.midiPorts[].connected` | bool | a device that feeds it is listened to now |
 | `settings.mappings` | object[] | R-CTRL-1: the MIDI controls and what they move (`map add\|remove\|learn`) |
 | `settings.mappings[].cc` | string | `<n>` (any channel) or `<ch>/<n>` |
 | `settings.mappings[].address` | string | the number it moves |

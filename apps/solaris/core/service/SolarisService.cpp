@@ -24,6 +24,8 @@ namespace solaris
 {
     using K = Command::Kind;
 
+    SolarisService::SolarisService() : SolarisService(Host()) {}
+
     SolarisService::SolarisService(Host host) : mHost(std::move(host)), mAssist(mAssistModel, assistHooks())
     {
         loadMachine();
@@ -169,6 +171,8 @@ namespace solaris
             case K::SampleTag: case K::SampleUntag: case K::SampleFavourite:    // R-PRESET-3: … and its library
             case K::PluginsScan: case K::PluginsList: case K::DeviceReload: case K::DeviceEditor: // R-VST-6: … and its plugins
             case K::PluginsFolders: case K::PluginsFolderAdd: case K::PluginsFolderRemove:          // R-VST-12: … and where they are
+            case K::MidiAdd: case K::MidiSet: case K::MidiRemove: case K::MidiPorts: case K::MidiLearn: case K::MidiTranspose: case K::MidiPanic: // R-MIDI-4: the machine's
+            case K::MacroList: case K::MacroRun: case K::MacroLearn: case K::MacroRecord: // R-CTRL-3: its lines are the edits
             case K::MapAdd: case K::MapRemove: case K::MapList: case K::MapLearn:                 // R-CTRL-1: … and its MIDI mappings
             case K::VersionList: case K::VersionDiff: case K::ProjectFiles:                       // R-VER, R-COLLECT-1: reading back
             case K::Launch: case K::LaunchStop: case K::LaunchBack:                               // R-LAUNCH-1: live, as the keyboard is
@@ -204,6 +208,7 @@ namespace solaris
                 return false;
             }
         const Project before = editing ? mProject : Project();
+        std::vector<Move> moves; // R-CTRL-3: what this `set` moves, while a macro is recorded
         mPending.clear();
         std::set<std::string> idsBefore; // R-SVC-8: what an edit made is said, by the ids it added
         if (editing)
@@ -223,8 +228,10 @@ namespace solaris
             ok = true;
             for (const auto &f : c.fields)
             {
-                std::string stored;
+                std::string stored, was, e;
+                const bool kept = !mMacroRecording.empty() && !mInMacro && getAddress(f.first, was, e); // R-CTRL-3
                 if (!setAddress(f.first, f.second, stored, err)) { ok = false; break; }
+                if (kept) moves.push_back(Move{f.first, was, stored});
                 mPending.push_back(Event(Event::Kind::ParamsChanged).with("address", f.first).with("value", stored));
                 const auto dot = f.first.find('.');
                 if (mProject.device(f.first.substr(0, dot))) mLastChanged[f.first.substr(0, dot)] = f.first.substr(dot + 1);
@@ -335,6 +342,12 @@ namespace solaris
         case K::MapAdd: case K::MapRemove: case K::MapList: case K::MapLearn:
             ok = mapCommand(c, err);
             break;
+        case K::MidiAdd: case K::MidiSet: case K::MidiRemove: case K::MidiPorts: case K::MidiLearn: case K::MidiTranspose: case K::MidiPanic:
+            ok = midiPortCommand(c, err);
+            break;
+        case K::MacroAdd: case K::MacroSet: case K::MacroDelete: case K::MacroList: case K::MacroRun: case K::MacroLearn: case K::MacroRecord:
+            ok = macroCommand(c, err);
+            break;
         case K::VersionNew: case K::VersionList: case K::VersionOpen: case K::VersionDiff: case K::VersionFreeze:
         case K::VersionThaw: case K::VersionRebase: case K::VersionDelete: case K::Revert:
             ok = versionCommand(c, err);
@@ -439,6 +452,12 @@ namespace solaris
             refreshModel();
             return false;
         }
+        for (const auto &mv : moves) // R-CTRL-3: what it was before the first move, what it is after the last
+        {
+            const auto at = std::find_if(mMoves.begin(), mMoves.end(), [&](const Move &x) { return x.address == mv.address; });
+            if (at == mMoves.end()) mMoves.push_back(mv);
+            else at->now = mv.now;
+        }
         // R-VER-2: an edit that landed on an open version is recorded as what it changes from its base — for every
         // command at once, so none of them knows versions exist
         if (editing && !mProject.version.empty() && !versionOnly(c, mProject)) recordVersion(mProject);
@@ -450,7 +469,7 @@ namespace solaris
             static const std::vector<std::pair<std::string, std::string>> kinds = {
                 {"ch_", "strip"}, {"dv_", "device"}, {"pt_", "pattern"}, {"ln_", "lane"}, {"ac_", "clip"},
                 {"au_", "automation"}, {"sd_", "send"}, {"mx_", "mixer"}, {"prt_", "port"}, {"lg_", "group"}, {"mk_", "marker"}, {"cd_", "chord"},
-                {"vr_", "version"}, {"sc_", "scene"}, {"sl_", "slot"}, {"vd_", "video"}};
+                {"vr_", "version"}, {"sc_", "scene"}, {"sl_", "slot"}, {"vd_", "video"}, {"mc_", "macro"}};
             const std::string primary = mOutput.substr(0, mOutput.find('\n'));
             std::vector<std::string> fresh;
             for (const auto &id : mProject.allIds())
@@ -489,6 +508,11 @@ namespace solaris
             historyReset(c.kind == K::ProjectClose ? std::string() : c.kind == K::ProjectNew ? "New song" : c.kind == K::ProjectRecover ? "Recovered" : "Opened");
             mCoalesce.clear();
             mArmed.clear();     // R-MIDI-2: another song: nothing armed
+            mMacros.clear();    // R-CTRL-3
+            mMacroLearning.clear();
+            mMacroRecording.clear();
+            mMoves.clear();
+            for (auto &r : mSettings.midiPorts) r.shift = 0; // R-MIDI-4: a live shift is the last song's
             mModel.armed.clear();
             stopMonitor();
             mClipLatch.clear(); // R-METER-2: another song's meters start out
@@ -520,20 +544,15 @@ namespace solaris
         landed.swap(mPending);
         for (const auto &e : landed) emit(e);
         if (editing || history) liveUpdate(c); // heard while playing (DR-PLAY-1)
-        if ((editing || history) && !mArmed.empty())
+        if ((editing || history) && !mArmed.empty() && !mProject.strip(mArmed)) // R-MIDI-2: the armed strip gone — disarmed
         {
-            // R-MIDI-2: the armed strip gone — disarmed; else the monitor hears the song as it is now
-            if (!mProject.strip(mArmed))
-            {
-                mArmed.clear();
-                mModel.armed.clear();
-                if (mPlayer) mPlayer->setArmed(-1);
-                stopMonitor();
-                emit(Event(Event::Kind::StripArmed).with("strip", ""));
-            }
-            else if (mMonitor) startMonitor();
-            else if (mPlayer && mPlayer->running()) mPlayer->setArmed(armedIn(mLiveStrips)); // an engine swap renumbers
+            mArmed.clear();
+            mModel.armed.clear();
+            emit(Event(Event::Kind::StripArmed).with("strip", ""));
         }
+        // R-MIDI-6: the live lines, as the song now has them
+        if (editing || history) syncLive(&c);
+        else if (c.kind == K::ProjectNew || c.kind == K::ProjectOpen || c.kind == K::ProjectClose || c.kind == K::ProjectRecover || c.kind == K::SettingsSet) syncLive();
         pump();
         return true;
     }
@@ -1264,7 +1283,8 @@ namespace solaris
         bool boolean(const std::string &v, bool &out, std::string &err)
         {
             if (parseBool(v, out)) return true;
-            err = "`" + v + "` is not true/false";
+            if (v == "on" || v == "off") { out = v == "on"; return true; } // as every switch in a command is said
+            err = "`" + v + "` is not true/false (or on/off)";
             return false;
         }
         bool inRange(double v, double lo, double hi, const std::string &what, std::string &err)
@@ -1443,7 +1463,19 @@ namespace solaris
         }
         if (Strip *s = p.strip(id))
         {
-            static const std::vector<std::string> fields = {"name", "gain", "pan", "mute", "solo", "colour", "input", "monitor", "vca", "phase", "width", "soloSafe"};
+            static const std::vector<std::string> fields = {"name", "gain", "pan", "mute", "solo", "colour", "input", "monitor", "vca", "phase", "width", "soloSafe", "midi"};
+            if (f == "midi") // R-MIDI-5: a name — one this machine has not defined is kept, and said in the model
+            {
+                if (value == "none" || value.empty()) { s->midi.clear(); stored = "none"; return true; }
+                if (s->kind != "instrument") { err = id + " plays no notes — a MIDI port is an instrument strip's"; return false; }
+                if (value.size() > 24 || value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos)
+                {
+                    err = "`" + value + "` is no named MIDI port — name the device first: `midi add midi1 --from \"" + value + "\"`, then `set " + id + ".midi=midi1`";
+                    return false;
+                }
+                s->midi = stored = value;
+                return true;
+            }
             if (f == "name")
             {
                 // R-LANE-9: its tracks show the name — one given them before is let go, so the two never differ
@@ -1518,11 +1550,6 @@ namespace solaris
                 if (value != "auto" && value != "on" && value != "off") { err = id + ".monitor is auto, on or off, got `" + value + "`"; return false; }
                 s->monitor = value;
                 stored = value;
-                if (mArmed == id) // armed: heard (or not) at once — the song's player switches, the monitor starts or stops
-                {
-                    if (mPlayer && mPlayer->running()) mPlayer->setMonitor(armedIn(mLiveStrips), monitorHears(*s, true, mRecordingAudio));
-                    else { stopMonitor(); startMonitor(); }
-                }
                 return true;
             }
             if (f == "gain") { if (!number(value, x, err) || !inRange(x, -120, 12, "gain (dB)", err)) return false; s->gain = x; stored = canonicalNumber(x); return true; }
@@ -1826,6 +1853,7 @@ namespace solaris
             put("phase", s->phase ? "on" : "off");          // R-MIX-20
             put("width", canonicalNumber(s->width));
             put("soloSafe", boolText(s->soloSafe));
+            put("midi", s->midi.empty() ? "none" : s->midi); // R-MIDI-5
         }
         else if (const Clip *c = p.clip(id))
         {

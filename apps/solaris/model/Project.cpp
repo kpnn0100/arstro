@@ -84,6 +84,8 @@ namespace solaris
     const Chord *Project::chord(const std::string &id) const { return findId(chords, id); }
     Scene *Project::scene(const std::string &id) { return findId(scenes, id); }
     const Scene *Project::scene(const std::string &id) const { return findId(scenes, id); }
+    Macro *Project::macro(const std::string &id) { return findId(macros, id); }
+    const Macro *Project::macro(const std::string &id) const { return findId(macros, id); }
     Slot *Project::slot(const std::string &id) { return findId(slots, id); }
     const Slot *Project::slot(const std::string &id) const { return findId(slots, id); }
     std::vector<const Scene *> Project::scenesInOrder() const
@@ -183,6 +185,7 @@ namespace solaris
         for (const auto &x : chords) ids.push_back(x.id); // R-ASSIST-1
         for (const auto &x : scenes) ids.push_back(x.id); // R-LAUNCH-1
         for (const auto &x : slots) ids.push_back(x.id);
+        for (const auto &x : macros) ids.push_back(x.id); // R-CTRL-3
         for (const auto &x : videos) ids.push_back(x.id); // R-VIDEO-1
         for (const auto &x : tempos) ids.push_back(x.id);
         for (const auto &x : versions) ids.push_back(x.id); // R-VER
@@ -324,6 +327,7 @@ namespace solaris
             else if (k == "phase") n.phase = v == "invert" || v == "true" || v == "on"; // R-MIX-20
             else if (k == "width") n.width = r.num(k, v, 100.0);
             else if (k == "soloSafe") n.soloSafe = r.boolean(k, v, false);
+            else if (k == "midi") n.midi = v; // R-MIDI-5
             else n.unknown.emplace_back(k, v);
         }
         void apply(Reader &r, Send &n, const std::string &k, const std::string &v)
@@ -443,6 +447,18 @@ namespace solaris
             if (k == "id") n.id = v;
             else if (k == "name") n.name = v;
             else if (k == "order") n.order = (int)r.num(k, v, 0.0);
+            else n.unknown.emplace_back(k, v);
+        }
+        void apply(Reader &r, Macro &n, const std::string &k, const std::string &v) // R-CTRL-3
+        {
+            if (k == "id") n.id = v;
+            else if (k == "name") n.name = v;
+            else if (k == "port") n.port = v;
+            else if ((k == "note" || k == "cc")) { n.kind = k; n.number = r.integer(k, v, -1); }
+            else if (k == "do") n.script = v;
+            else if (k == "again") n.again = v;
+            else if (k == "through") n.through = r.boolean(k, v, false);
+            else if (k == "on") n.on = r.boolean(k, v, true);
             else n.unknown.emplace_back(k, v);
         }
         void apply(Reader &r, Slot &n, const std::string &k, const std::string &v)
@@ -640,7 +656,7 @@ namespace solaris
         Reader r{report ? report : &localReport, {}};
 
         // What a continuation line or a comment attaches to.
-        enum class Cur { None, Port, Mixer, Strip, Send, Rack, Device, Lane, Group, Pattern, Note, Expr, Clip, Auto, Point, Bind, Marker, Tempo, Raw, Version, Scene, Slot, Video, Chord };
+        enum class Cur { None, Port, Mixer, Strip, Send, Rack, Device, Lane, Group, Pattern, Note, Expr, Clip, Auto, Point, Bind, Marker, Tempo, Raw, Version, Scene, Slot, Video, Chord, Macro };
         Cur cur = Cur::None;
         bool seenNode = false, sawMagic = false, sawTracks = false, sawAutoClips = false;
         std::map<std::string, std::vector<Note>> inlineNotes; // note clips written the suite's inline way
@@ -666,6 +682,7 @@ namespace solaris
             case Cur::Chord: return &p.chords.back().remarks;
             case Cur::Scene: return &p.scenes.back().remarks;
             case Cur::Slot: return &p.slots.back().remarks;
+            case Cur::Macro: return &p.macros.back().remarks;
             case Cur::Video: return &p.videos.back().remarks;
             case Cur::Tempo: return &p.tempos.back().remarks;
             case Cur::Version: return &p.versions.back().remarks;
@@ -781,6 +798,7 @@ namespace solaris
                 else if (tok.type == "aversion") { p.versions.emplace_back(); fill(p.versions.back()); cur = Cur::Version; } // R-VER
                 else if (tok.type == "ascene") { p.scenes.emplace_back(); fill(p.scenes.back()); cur = Cur::Scene; } // R-LAUNCH-1
                 else if (tok.type == "aslot") { p.slots.emplace_back(); fill(p.slots.back()); cur = Cur::Slot; }
+                else if (tok.type == "amacro") { p.macros.emplace_back(); fill(p.macros.back()); cur = Cur::Macro; } // R-CTRL-3
                 else if (tok.type == "avideo") { p.videos.emplace_back(); fill(p.videos.back()); cur = Cur::Video; } // R-VIDEO-1
                 else { p.raw.push_back(RawNode{{line}}); cur = Cur::Raw; }
                 continue;
@@ -1046,6 +1064,7 @@ namespace solaris
             l.kvIf(n.phase, "phase", "invert");                                       // R-MIX-20: only when set
             if (n.width != 100.0) l.kv("width", canonicalNumber(n.width));
             l.kvIf(n.soloSafe, "soloSafe", "true");
+            l.strIf("midi", n.midi);                                                  // R-MIDI-5
             emit(out, "", l.unknown(n.unknown), n.remarks);
         }
         group(!p.sends.empty());
@@ -1180,6 +1199,12 @@ namespace solaris
                  Line("aslot").kv("id", n.id).strIf("name", n.name).kv("scene", n.scene).kv("strip", n.strip).strIf("pattern", n.pattern).strIf("src", n.src)
                      .kvIf(n.in != 0, "in", canonicalSeconds(n.in)).kvIf(n.out != 0, "out", canonicalSeconds(n.out))
                      .kvIf(n.length > 0, "length", canonicalBeats(n.length)).kvIf(n.gain != 0, "gain", canonicalNumber(n.gain)).unknown(n.unknown),
+                 n.remarks);
+        group(!p.macros.empty()); // R-CTRL-3
+        for (const auto &n : p.macros)
+            emit(out, "",
+                 Line("amacro").kv("id", n.id).str("name", n.name).strIf("port", n.port).kvIf(!n.kind.empty(), n.kind.empty() ? "note" : n.kind, std::to_string(n.number))
+                     .strIf("do", n.script).strIf("again", n.again).kvIf(n.through, "through", "true").kvIf(!n.on, "on", "false").unknown(n.unknown),
                  n.remarks);
         group(!p.videos.empty()); // R-VIDEO-1
         for (const auto &n : p.videos)
@@ -1392,6 +1417,10 @@ namespace solaris
             if (s.monitor != "auto" && s.monitor != "on" && s.monitor != "off")
                 e.push_back("strip " + s.id + "'s monitor is `" + s.monitor + "` (auto, on or off)");
         }
+        for (const auto &s : p.strips) // R-MIDI-5
+            if (!s.midi.empty() && s.kind != "instrument") e.push_back("strip " + s.id + " is fixed to the MIDI port `" + s.midi + "` but plays no notes");
+        for (const auto &m : p.macros) // R-CTRL-3
+            if (!m.kind.empty() && (m.number < 0 || m.number > 127)) e.push_back("macro " + m.id + "'s trigger is " + m.kind + " " + std::to_string(m.number) + " (0 … 127)");
         for (const auto &l : p.lanes) // R-ARR-3: a lane's group is one the song has
             if (!l.group.empty() && !p.group(l.group)) e.push_back("lane " + l.id + " is in group `" + l.group + "`, which the song does not have");
         for (size_t i = 0; i < p.tempos.size(); ++i) // R-TEMPO-1: after the start, each at its own beat, in order, a tempo

@@ -49,6 +49,8 @@ namespace solaris
             {"strips[].mute", "bool", ""},
             {"strips[].solo", "bool", ""},
             {"strips[].input", "string", "R-REC-1: the input port it monitors and records; empty = none"},
+            {"strips[].midi", "string", "R-MIDI-5: the named MIDI port it is fixed to; empty = the keyboard reaches it when armed"},
+            {"strips[].midiProblem", "string", "… why that port brings nothing on this machine; empty = it does"},
             {"strips[].monitor", "string", "R-REC-1: auto (heard while armed and stopped or recording) | on | off"},
             {"strips[].audible", "bool", "false when muted or silenced by another strip's solo (R-MIX-7)"},
             {"strips[].colour", "int", "an index into the track colours: its own, else from its id — never −1"},
@@ -378,6 +380,23 @@ namespace solaris
             {"settings.countIn", "int", "bars of click before a recording, 0 … 4 (R-MIDI-2)"},
             {"settings.midiInputs", "string", "all | none | MIDI port names, comma-separated: the keyboards Solaris listens to (R-MIDI-2)"},
             {"armed", "string", "the strip the MIDI keyboard plays ('' none) — the session's, never saved (R-MIDI-2)"},
+            {"macros", "object[]", "R-CTRL-3: the song's macros, in creation order"},
+            {"macros[].id", "string", "mc_1 …"},
+            {"macros[].name", "string", ""},
+            {"macros[].port", "string", "the named MIDI port it listens to; empty = any device"},
+            {"macros[].kind", "string", "note | cc; empty = no trigger yet"},
+            {"macros[].number", "number", "the key as pressed on the device, or the controller"},
+            {"macros[].trigger", "string", "the trigger in words: `midi10 · C2`"},
+            {"macros[].script", "string", "its lines, `;` between them"},
+            {"macros[].again", "string", "what the next press runs instead; empty = the same again"},
+            {"macros[].problem", "string", "what would keep it from working here; empty = nothing"},
+            {"macros[].through", "bool", "its key sounds too"},
+            {"macros[].on", "bool", "off: it rests"},
+            {"macros[].engaged", "bool", "its next press runs `again`"},
+            {"macros[].runs", "number", "times it ran in this session"},
+            {"macroLearning", "string", "the macro whose trigger a `macro learn` waits for"},
+            {"macroRecording", "string", "the macro a `macro record` keeps the moves of"},
+            {"midiLearning", "string", "the named port a `midi learn` waits for two keys on"},
             {"mapLearning", "string", "R-CTRL-1: the address a `map learn` waits to bind ('' none) — the session's"},
             {"surface", "object", "R-CTRL-2: the control surface as it is now — the session's"},
             {"surface.protocol", "string", "none | mcu | hui"},
@@ -395,6 +414,16 @@ namespace solaris
             {"settings.keys[].label", "string", ""},
             {"settings.keys[].keys", "string[]", "its combos on this machine, canonical (Ctrl+Alt+Shift+<key>); empty = no key"},
             {"settings.keys[].defaults", "string[]", "what `default` gives back"},
+            {"settings.midiPorts", "object[]", "R-MIDI-4: the named MIDI ports (`midi add|set|remove`)"},
+            {"settings.midiPorts[].name", "string", ""},
+            {"settings.midiPorts[].from", "string[]", "devices and other named ports"},
+            {"settings.midiPorts[].transpose", "number", "semitones"},
+            {"settings.midiPorts[].shift", "number", "the live transpose on top (`midi transpose`), the session's"},
+            {"settings.midiPorts[].low", "number", "the lowest key that passes, as it arrives"},
+            {"settings.midiPorts[].high", "number", "the highest"},
+            {"settings.midiPorts[].channel", "number", "1 … 16; 0 any"},
+            {"settings.midiPorts[].on", "bool", "off: nothing passes"},
+            {"settings.midiPorts[].connected", "bool", "a device that feeds it is listened to now"},
             {"settings.mappings", "object[]", "R-CTRL-1: the MIDI controls and what they move (`map add|remove|learn`)"},
             {"settings.mappings[].cc", "string", "`<n>` (any channel) or `<ch>/<n>`"},
             {"settings.mappings[].address", "string", "the number it moves"},
@@ -777,7 +806,7 @@ namespace solaris
             Json st = Json::object();
             st.set("id", s.id).set("name", s.name).set("kind", s.kind).set("mixer", s.mixer).set("order", s.order)
                             .set("out", s.out).set("gain", s.gain).set("pan", s.pan).set("gainFormula", s.gainFormula)
-                            .set("panFormula", s.panFormula).set("mute", s.mute).set("solo", s.solo).set("input", s.input).set("monitor", s.monitor)
+                            .set("panFormula", s.panFormula).set("mute", s.mute).set("solo", s.solo).set("input", s.input).set("monitor", s.monitor).set("midi", s.midi).set("midiProblem", s.midiProblem)
                             .set("audible", s.audible).set("colour", s.colour).set("sends", sends).set("devices", devices(s.devices, stable));
             if (!stable)
                 st.set("peak", Json::array().push(Json::number(s.peak[0])).push(Json::number(s.peak[1])))
@@ -909,6 +938,14 @@ namespace solaris
         Json keys = Json::array();
         for (const auto &k : m.settings.keys)
             keys.push(Json::object().set("id", k.id).set("area", k.area).set("label", k.label).set("keys", strings(k.keys)).set("defaults", strings(k.defaults)));
+        Json midiPorts = Json::array(); // R-MIDI-4
+        for (const auto &x : m.settings.midiPorts)
+        {
+            Json from = Json::array();
+            for (const auto &f : x.from) from.push(Json::string(f));
+            midiPorts.push(Json::object().set("name", x.name).set("from", from).set("transpose", x.transpose).set("shift", x.shift).set("low", x.low)
+                               .set("high", x.high).set("channel", x.channel).set("on", x.on).set("connected", x.connected));
+        }
         Json mappings = Json::array();
         for (const auto &x : m.settings.mappings) mappings.push(Json::object().set("cc", x.cc).set("address", x.address).set("inert", x.inert));
         j.set("settings", Json::object().set("sampleRate", m.settings.sampleRate).set("bufferSize", m.settings.bufferSize)
@@ -924,7 +961,7 @@ namespace solaris
                                   return ls;
                               }())
                               .set("showIds", m.settings.showIds).set("agent", m.settings.agent).set("autosave", m.settings.autosave).set("driver", m.settings.driver).set("midiInputs", m.settings.midiInputs).set("recordQuantize", m.settings.recordQuantize)
-                              .set("countIn", m.settings.countIn).set("keys", keys).set("mappings", mappings)
+                              .set("countIn", m.settings.countIn).set("keys", keys).set("mappings", mappings).set("midiPorts", midiPorts)
                               .set("surface", m.settings.surface).set("surfacePort", m.settings.surfacePort).set("threads", m.settings.threads).set("cpuPercent", m.settings.cpuPercent).set("engineThreads", m.settings.engineThreads));
         if (!stable) // R-AGENT-1: a conversation with a process is not a property of the song
         {
@@ -936,6 +973,12 @@ namespace solaris
         Json midi = Json::array();
         for (const auto &d : m.midiDevices) midi.push(Json::object().set("id", d.id).set("name", d.name).set("listening", d.listening));
         j.set("armed", m.armed).set("midiDevices", midi).set("mapLearning", m.mapLearning);
+        Json macros = Json::array(); // R-CTRL-3
+        for (const auto &x : m.macros)
+            macros.push(Json::object().set("id", x.id).set("name", x.name).set("port", x.port).set("kind", x.kind).set("number", x.number)
+                            .set("trigger", x.trigger).set("script", x.script).set("again", x.again).set("problem", x.problem).set("through", x.through)
+                            .set("on", x.on).set("engaged", x.engaged).set("runs", (double)x.runs));
+        j.set("macros", macros).set("macroLearning", m.macroLearning).set("macroRecording", m.macroRecording).set("midiLearning", m.midiLearning);
         j.set("surface", Json::object().set("protocol", m.surface.protocol).set("connected", m.surface.connected).set("why", m.surface.why).set("bank", (long long)m.surface.bank));
         if (!stable) j.set("midiMessages", (int)m.midiMessages);
         Json devs = Json::array();

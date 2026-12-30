@@ -40,6 +40,7 @@ namespace solaris_ui
     class PianoRoll;
     class AutomationPanel;
     class LoudnessPanel;
+    class MacroPanel;
     class VideoPanel;
     struct VideoImage;
 
@@ -133,6 +134,9 @@ namespace solaris_ui
         /** Open (or bring forward) the Loudness window (R-METER-1). */
         FloatWindow &openLoudness();
         LoudnessPanel *loudnessPanel() const;
+        /** Open (or bring forward) the Macros window (R-CTRL-3). */
+        FloatWindow &openMacros();
+        MacroPanel *macroPanel() const;
         /** Open (or bring forward) the Video window — the song's picture at the heard position (R-VIDEO-1). */
         FloatWindow &openVideo();
         VideoPanel *videoPanel() const;

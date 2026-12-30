@@ -1,4 +1,5 @@
 #include "MixerDock.h"
+#include "MidiMenu.h"
 #include "FaderLaw.h"
 #include "ParamMenu.h"
 #include "../../../interstellar/app/widgets/Glyphs.h"
@@ -1902,6 +1903,10 @@ namespace solaris_ui
                     else if (s.fromStrips.empty()) items.push_back({say("Freeze"), [this, id] { send("strip freeze " + id); }});
                     if (s.fromStrips.empty()) items.push_back({say("Bounce to a New Strip"), [this, id] { send("strip bounce " + id); }});
                 }
+                if (s.kind == "instrument") // R-MIDI-5: which named MIDI port plays it, whatever is chosen
+                    items.push_back({say("MIDI Input\xE2\x80\xA6"), [this, id, now = s.midi, world] {
+                                         if (onMenu) onMenu(midiInputItems(mModel.settings.midiPorts, id, now, [this](const std::string &l) { send(l); }), world);
+                                     }});
                 if (s.kind == "instrument") items.push_back({say("Duplicate Instrument"), [this, id] { send("strip duplicate " + id); }}); // R-LANE-7
                 if (s.kind == "instrument") // R-LANE-6: an instrument goes with its clips — ONE line, one undo
                     items.push_back({say("Delete Instrument"), [this, id] { send("strip delete " + id + " --with-clips"); }});

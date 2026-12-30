@@ -349,13 +349,7 @@ namespace solaris
                 // R-MIDI-2: the MIDI inputs too, for Settings — quietly: a machine with none still lists its audio
                 std::vector<MidiPort> ports;
                 std::string e;
-                if (mHost.listMidiInputs(ports, e))
-                {
-                    const std::vector<std::string> on = mMidiIn ? mMidiIn->listening() : std::vector<std::string>{};
-                    mMidiPorts.clear();
-                    for (const auto &pt : ports) mMidiPorts.push_back(MidiPortModel{pt.id, pt.name, std::find(on.begin(), on.end(), pt.id) != on.end()});
-                    mModel.midiDevices = mMidiPorts;
-                }
+                if (mHost.listMidiInputs(ports, e)) keepMidiDevices(ports);
             }
             emit(Event(Event::Kind::DevicesChanged).with("count", (long long)mDevices.size()));
             return true;

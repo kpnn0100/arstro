@@ -31,7 +31,7 @@
 #include "DriftIn.h"
 #include "Engine.h"
 #include "WorkerPool.h"
-#include "MidiIn.h"
+#include "MidiRouter.h"
 #include <bitset>
 #include "base/LockFreeQueue.h"
 #include "device/Device.h"
@@ -94,11 +94,9 @@ namespace solaris
         long long heard() const;
         long long rendered() const { return mRendered.load(); }
         double latency() const { return mLatency.load(); }
-        /** R-MIDI-2: the queue a keyboard fills (the service's — it outlives the player) and the strip its notes play
-         *  (−1: none — they are dropped). The queue is set before `start`; the armed strip may change while it runs,
-         *  and the notes still held on the strip it left are let go. */
-        void setMidi(LockFreeQueue<MidiEvent> *q) { mMidi = q; }
-        void setArmed(int strip) { mArmed.store(strip); }
+        /** R-MIDI-2/4/5: the queue a keyboard fills and the router its notes go through (both the service's — they outlive
+         *  the player); set before `start`. Which instruments play is the router's table, which may change while it runs. */
+        void setMidi(LockFreeQueue<MidiEvent> *q, MidiRouter *router) { mMidi = q; mRouter = router; }
         /** R-MIDI-2: while on, every note played is kept where it was HEARD — rendered minus every latency, as `heard`
          *  says — velocity 0 its end (the pedal's held ends where the pedal came up). */
         struct Played
@@ -114,12 +112,12 @@ namespace solaris
         void setCountIn(long long frames) { mCountIn.store(std::max(0LL, frames)); }
         bool countingIn() const { return mCountIn.load() > 0; }
         bool takePlayed(Played &p) { return mPlayed.pop(p); } // the service's thread
-        /** R-REC-1: the capture device (the service opens it; set before `start`, closed by `stop`). Each cycle a block is
-         *  read — never waiting — and the armed AUDIO strip hears it through its chain while monitoring is on. */
-        void setInput(std::unique_ptr<IAudioIn> in, int channels);
-        void setMonitor(int strip, bool on) { mMonStrip.store(strip); mMonOn.store(on); }
-        double inputLatency() const { return mInLatency.load(); }
-        bool hasInput() const { return (bool)mInput; }
+        /** R-REC-1, R-MIDI-6: a capture device and the audio strip it feeds (the service opens it; added before `start`,
+         *  closed by `stop`); several may run. Each cycle a block of each is read — never waiting — and its strip hears it
+         *  through its chain while `heard`. Returns its place, which `setHeard`, `startTake` and `inputLatency` take. */
+        int addInput(std::unique_ptr<IAudioIn> in, int channels, int strip, bool heard);
+        void setHeard(int input, int strip, bool on);
+        double inputLatency(int input) const { return input >= 0 && input < (int)mInputs.size() ? mInputs[(size_t)input]->latency.load() : 0.0; }
         long long graphLatency() const { return mGraphLatency.load(); } // R-MIX-17: what the engine's output lags by
         /** R-REC-1: keep what the input brings, from the next frame read (not during a count-in): the audio thread hands
          *  it to a ring a recorder thread of the player's drains into the take — so a long take needs no one to pump it.
@@ -134,7 +132,7 @@ namespace solaris
             // the first is (0, from)
             std::vector<std::pair<long long, long long>> marks;
         };
-        void startTake();
+        void startTake(int input);
         Take endTake();
         /** R-DEV-5: the device's underruns since `start` (−1: its driver cannot count them). */
         long long xruns() const { return mOut ? mOut->xruns() : -1; }
@@ -146,8 +144,14 @@ namespace solaris
         int clockDelay() const { return mClockDelay; }
         /** R-DEV-5: what each follower says (the service's thread, while it runs). */
         std::vector<Follower::State> followerStates() const;
-        /** R-DEV-1/2: the input, when it is on another device and held to the clock (else null). */
-        const DriftIn *driftInput() const { return dynamic_cast<const DriftIn *>(mInput.get()); }
+        /** R-DEV-1/2: the inputs on another device, each held to the clock. */
+        std::vector<const DriftIn *> driftInputs() const
+        {
+            std::vector<const DriftIn *> v;
+            for (const auto &i : mInputs)
+                if (const auto *d = dynamic_cast<const DriftIn *>(i->dev.get())) v.push_back(d);
+            return v;
+        }
         /** Destroy engines the thread handed back (call on the service's thread). */
         void collect();
         /** Peaks of the last block: strip i at [2i, 2i+1], the master at [2·kMaxStrips, +1]. */
@@ -208,6 +212,8 @@ namespace solaris
         void midi();                  // the audio thread: the keyboard's messages since the last block (R-MIDI-2)
         void ballistics(int k, float peak, double meanSquare, int n); // one meter's RMS and held peak
         void input(int n, long long pos, bool song); // the audio thread: a block of the input — monitored, kept (R-REC-1)
+        struct Input;
+        void keep(const Input &in, int n, long long pos); // … into the take's ring
         void recorder();                             // the recorder thread: the ring into the take
 
         std::thread mThread;
@@ -261,12 +267,9 @@ namespace solaris
         std::atomic<bool> mClearPending{false};
         // R-MIDI-2: the keyboard — the queue is the service's; the rest the audio thread's
         LockFreeQueue<MidiEvent> *mMidi = nullptr;
-        std::atomic<int> mArmed{-1};
+        MidiRouter *mRouter = nullptr;
         std::atomic<bool> mRecording{false};
         LockFreeQueue<Played> mPlayed{4096};
-        SustainPedal mPedal;
-        std::bitset<128> mSounding;             // pitches held down on the armed strip
-        int mArmedWas = -1;
         std::atomic<long long> mCountIn{0};     // R-MIDI-2: frames of count-in still to play
         bool mClearNow = false;                 // the audio thread's: a ClearMeters message taken, for `measure`
         std::unique_ptr<Device> mClick;
@@ -278,12 +281,18 @@ namespace solaris
         bool mClickWas = false;
         std::unique_ptr<LiveSlot[]> mSlots;     // sized at construction: the audio thread only stores
         // R-REC-1: the input — the device and its buffers sized in `start`; the ring the take goes through
-        std::unique_ptr<IAudioIn> mInput;
-        int mInChannels = 2;
-        std::vector<float> mInBuf, mInL, mInR;
-        std::atomic<int> mMonStrip{-1};
-        std::atomic<bool> mMonOn{false}, mTaking{false}, mRecRun{false};
-        std::atomic<double> mInLatency{0};
+        struct Input
+        {
+            std::unique_ptr<IAudioIn> dev;
+            int channels = 2;
+            std::vector<float> buf, l, r;
+            std::atomic<int> strip{-1};
+            std::atomic<bool> heard{false};
+            std::atomic<double> latency{0};
+        };
+        std::vector<std::unique_ptr<Input>> mInputs; // fixed from `start` to `stop`
+        std::atomic<int> mTakeOf{-1};                // the one a take keeps
+        std::atomic<bool> mTaking{false}, mRecRun{false};
         std::atomic<long long> mTakeDropped{0};
         struct InChunk
         {

@@ -24,13 +24,25 @@ namespace solaris
         collect();
     }
 
-    void Player::setInput(std::unique_ptr<IAudioIn> in, int channels)
+    int Player::addInput(std::unique_ptr<IAudioIn> in, int channels, int strip, bool heard)
     {
-        mInput = std::move(in);
-        mInChannels = std::clamp(channels, 1, 2);
+        auto i = std::make_unique<Input>();
+        i->dev = std::move(in);
+        i->channels = std::clamp(channels, 1, 2);
+        i->strip.store(strip);
+        i->heard.store(heard);
+        mInputs.push_back(std::move(i));
+        return (int)mInputs.size() - 1;
     }
 
-    void Player::startTake()
+    void Player::setHeard(int input, int strip, bool on)
+    {
+        if (input < 0 || input >= (int)mInputs.size()) return;
+        mInputs[(size_t)input]->strip.store(strip);
+        mInputs[(size_t)input]->heard.store(on);
+    }
+
+    void Player::startTake(int input)
     {
         if (mRecorder.joinable()) endTake();
         mTake = Take();
@@ -39,6 +51,7 @@ namespace solaris
         while (mRecQ.pop(c)) {}
         mRecRun.store(true);
         mRecorder = std::thread([this] { recorder(); });
+        mTakeOf.store(input);
         mTaking.store(true);
     }
 
@@ -74,24 +87,31 @@ namespace solaris
 
     void Player::input(int n, long long pos, bool song)
     {
-        if (!mInput || n <= 0) return;
-        mInput->read(mInBuf.data(), n);
-        mInLatency.store(mInput->latency(), std::memory_order_relaxed);
-        for (int i = 0; i < n; ++i)
+        for (size_t k = 0; n > 0 && k < mInputs.size(); ++k)
         {
-            mInL[(size_t)i] = mInBuf[(size_t)i * mInChannels];
-            mInR[(size_t)i] = mInChannels > 1 ? mInBuf[(size_t)i * mInChannels + 1] : mInL[(size_t)i];
+            Input &in = *mInputs[k];
+            in.dev->read(in.buf.data(), n);
+            in.latency.store(in.dev->latency(), std::memory_order_relaxed);
+            for (int i = 0; i < n; ++i)
+            {
+                in.l[(size_t)i] = in.buf[(size_t)i * in.channels];
+                in.r[(size_t)i] = in.channels > 1 ? in.buf[(size_t)i * in.channels + 1] : in.l[(size_t)i];
+            }
+            if (!song) continue; // a count-in: read so the capture never backs up, neither heard nor kept
+            if (in.heard.load(std::memory_order_relaxed)) mEng->liveInput(in.strip.load(std::memory_order_relaxed), in.l.data(), in.r.data(), n);
+            if (mTaking.load(std::memory_order_relaxed) && mTakeOf.load(std::memory_order_relaxed) == (int)k) keep(in, n, pos);
         }
-        if (!song) return; // a count-in: read so the capture never backs up, neither heard nor kept
-        if (mMonOn.load(std::memory_order_relaxed)) mEng->liveInput(mMonStrip.load(std::memory_order_relaxed), mInL.data(), mInR.data(), n);
-        if (!mTaking.load(std::memory_order_relaxed)) return;
+    }
+
+    void Player::keep(const Input &in, int n, long long pos)
+    {
         for (int off = 0; off < n; off += 512)
         {
             InChunk c;
             c.at = pos + off;
             c.n = std::min(512, n - off);
-            std::copy(mInL.begin() + off, mInL.begin() + off + c.n, c.l.begin());
-            std::copy(mInR.begin() + off, mInR.begin() + off + c.n, c.r.begin());
+            std::copy(in.l.begin() + off, in.l.begin() + off + c.n, c.l.begin());
+            std::copy(in.r.begin() + off, in.r.begin() + off + c.n, c.r.begin());
             if (!mRecQ.push(c)) mTakeDropped.fetch_add(c.n, std::memory_order_relaxed); // never waits: counted, said at the stop
         }
     }
@@ -99,10 +119,10 @@ namespace solaris
     bool Player::start(std::unique_ptr<IAudioOut> out, std::unique_ptr<engine::Engine> eng, std::vector<Route> routes,
                        int channels, int block, long long from, int generation)
     {
-        auto input = std::move(mInput); // R-REC-1: set before `start` — the stop below closes what it holds
+        auto inputs = std::move(mInputs); // R-REC-1: set before `start` — the stop below closes what it holds
         auto followers = std::move(mFollowers); // R-DEV-1: so are the followers
         stop();
-        mInput = std::move(input);
+        mInputs = std::move(inputs);
         mFollowers = std::move(followers);
         mGeneration = generation;
         mOutFrames = 0;
@@ -122,9 +142,12 @@ namespace solaris
         for (auto &fd : mFollowers) fd.buf.assign((size_t)mBlock * (size_t)fd.f->channels(), 0.0f); // R-DEV-1
         mDelay.assign((size_t)mClockDelay * (size_t)mChannels, 0.0f);                              // R-DEV-4
         mDelayAt = 0;
-        mInBuf.assign((size_t)mBlock * (size_t)mInChannels, 0.0f); // R-REC-1: the input's block, sized here
-        mInL.assign((size_t)mBlock, 0.0f);
-        mInR.assign((size_t)mBlock, 0.0f);
+        for (auto &in : mInputs) // R-REC-1: each input's block, sized here
+        {
+            in->buf.assign((size_t)mBlock * (size_t)in->channels, 0.0f);
+            in->l.assign((size_t)mBlock, 0.0f);
+            in->r.assign((size_t)mBlock, 0.0f);
+        }
         // the metronome's own drum, made here, not on the audio thread: Drum Factory's kick (rooted on A1) played four and
         // five octaves up, faded over its first 800 ms of sound — at 16× and 32× speed a 50 ms and a 25 ms tick
         mClick = DeviceRegistry::create("drumfactory");
@@ -226,7 +249,7 @@ namespace solaris
         mFollowers.clear();
         if (mOut) mOut->flush();
         mOut.reset();
-        mInput.reset(); // R-REC-1: the capture closes with the stream it was read beside
+        mInputs.clear(); // R-REC-1: each capture closes with the stream it was read beside
         // anything still queued (a swap the thread never took) is the service's to free
         Live m;
         while (mIn.pop(m))
@@ -465,55 +488,21 @@ namespace solaris
 
     void Player::midi()
     {
-        // R-MIDI-2: no allocation, no lock — the engine's live ring, the pedal's bits, the record queue
-        if (!mMidi) return;
-        const int strip = mArmed.load(std::memory_order_relaxed);
+        // R-MIDI-2/4/5: no allocation, no lock — the router's table, the engine's live ring, the record queue
+        if (!mMidi || !mRouter) return;
         const bool recording = mRecording.load(std::memory_order_relaxed);
-        auto play = [&](int s, int pitch, int velocity) {
+        auto kept = [&](int s) { return recording && mRouter->table() && s == mRouter->table()->recordStrip; };
+        auto note = [&](int s, int pitch, int velocity) {
             mEng->liveNote(s, pitch, velocity);
-            if (velocity > 0) mSounding.set((size_t)pitch);
-            else mSounding.reset((size_t)pitch);
-            if (recording && s == strip) mPlayed.push(Played{heard(), pitch, velocity});
+            if (kept(s)) mPlayed.push(Played{heard(), pitch, velocity});
         };
-        if (strip != mArmedWas)
-        {
-            // armed elsewhere: what was still held on the strip it left is let go there
-            for (int p = 0; p < 128; ++p)
-                if (mSounding.test((size_t)p) && mArmedWas >= 0) play(mArmedWas, p, 0);
-            mSounding.reset();
-            mPedal.reset();
-            mArmedWas = strip;
-        }
+        auto control = [&](int s, int kind, double v) { // R-MIDI-3: the wheels, kept while recording
+            mEng->liveControl(s, kind, v);
+            if (kept(s)) mPlayed.push(Played{heard(), 0, 0, kind == 0 ? 1 : 2, v});
+        };
+        mRouter->begin(note);
         MidiEvent e;
-        while (mMidi->pop(e))
-        {
-            if (strip < 0) continue;
-            const int pitch = e.d1 & 0x7F;
-            if (e.noteOn())
-            {
-                if (mPedal.on(pitch)) play(strip, pitch, 0); // struck again under the pedal: a fresh attack
-                play(strip, pitch, e.d2 & 0x7F);
-            }
-            else if (e.noteOff())
-            {
-                if (mPedal.off(pitch)) play(strip, pitch, 0);
-            }
-            else if (e.kind() == 0xE0 || (e.kind() == 0xB0 && e.d1 == 1))
-            {
-                // R-MIDI-3: the wheels — into the armed strip's instrument, kept while recording
-                const bool bend = e.kind() == 0xE0;
-                const double v = bend ? std::clamp(((int)((e.d2 & 0x7F) << 7 | (e.d1 & 0x7F)) - 8192) / 8192.0, -1.0, 1.0) : (e.d2 & 0x7F) / 127.0;
-                mEng->liveControl(strip, bend ? 0 : 1, v);
-                if (recording) mPlayed.push(Played{heard(), 0, 0, bend ? 1 : 2, v});
-            }
-            else if (e.kind() == 0xB0 && e.d1 == 64) mPedal.pedal(e.d2, [&](int p) { play(strip, p, 0); });
-            else if (e.kind() == 0xB0 && (e.d1 == 120 || e.d1 == 123)) // all sound / all notes off
-            {
-                mPedal.reset();
-                for (int p = 0; p < 128; ++p)
-                    if (mSounding.test((size_t)p)) play(strip, p, 0);
-            }
-        }
+        while (mMidi->pop(e)) mRouter->handle(e, note, control);
     }
 
     void Player::click(long long pos, int n)

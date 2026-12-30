@@ -104,6 +104,22 @@ namespace sltest
         return sounds;
     }
 
+    /** R-MIDI-4: where the open keyboard's events go. */
+    inline std::function<void(const arstro::solaris::MidiEvent &)> &rigMidi()
+    {
+        static std::function<void(const arstro::solaris::MidiEvent &)> fn;
+        return fn;
+    }
+    /** A message from the rig's keyboard ("Keystation 49"). */
+    inline void rigKey(int status, int d1, int d2)
+    {
+        arstro::solaris::MidiEvent e;
+        e.status = (uint8_t)status;
+        e.d1 = (uint8_t)d1;
+        e.d2 = (uint8_t)d2;
+        if (rigMidi()) rigMidi()(e);
+    }
+
     inline SolarisService::Host fakeHost(const std::string &dir, bool audio = true)
     {
         SolarisService::Host h;
@@ -169,15 +185,18 @@ namespace sltest
         };
         if (audio) h.audioOut = [] { return std::unique_ptr<arstro::solaris::IAudioOut>(new SilentOut()); };
         // R-MIDI-2: a keyboard that is there and plays nothing — `strip arm` works, the monitor runs silent
+        // … until a test presses one (`rigKey`)
         struct QuietMidi : arstro::solaris::IMidiIn
         {
+            ~QuietMidi() override { rigMidi() = nullptr; }
             std::vector<std::string> on;
-            bool open(const std::vector<std::string> &ports, std::function<void(const arstro::solaris::MidiEvent &)>, std::string &) override
+            bool open(const std::vector<std::string> &ports, std::function<void(const arstro::solaris::MidiEvent &)> fn, std::string &) override
             {
+                rigMidi() = std::move(fn);
                 on = ports.empty() ? std::vector<std::string>{"Keystation 49"} : ports;
                 return true;
             }
-            void close() override {}
+            void close() override { rigMidi() = nullptr; }
             std::vector<std::string> listening() const override { return on; }
         };
         h.listMidiInputs = [](std::vector<arstro::solaris::MidiPort> &out, std::string &) {

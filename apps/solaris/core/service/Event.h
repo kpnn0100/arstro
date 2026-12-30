@@ -46,6 +46,10 @@ namespace solaris
             PluginOffline,    // device, why — R-VST-6
             PluginEditor,     // device, open — R-VST-6
             MapLearned,       // cc, address — R-CTRL-1
+            MidiRangeLearned, // port, low, high — R-MIDI-4
+            MidiShifted,      // port, shift — R-MIDI-4
+            MacroLearned,     // macro, port, trigger — R-CTRL-3
+            MacroRan,         // macro, press — R-CTRL-3
             SurfaceChanged,   // protocol, connected, bank, why — R-CTRL-2
             RecentsChanged,   // count
             TransportChanged, // playing, position, loop
