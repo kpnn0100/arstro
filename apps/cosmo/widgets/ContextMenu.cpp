@@ -2,6 +2,7 @@
 #include "TextMetrics.h"
 #include "../Theme.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 namespace arstro
@@ -27,7 +28,9 @@ namespace cosmo_v2
         constexpr double kShortcutGap = 26.0;  // space::u(8)
         constexpr double kSepH = 9.75;         // space::u(3)
         constexpr int kKeyEnter = 13, kKeyEsc = 27, kKeyEnd = 35, kKeyHome = 36, kKeyLeft = 37, kKeyUp = 38,
-                      kKeyRight = 39, kKeyDown = 40, kKeyDelete = 46;
+                      kKeyRight = 39, kKeyDown = 40, kKeyDelete = 46,
+                      kKeyA = 65, kKeyC = 67, kKeyV = 86, kKeyX = 88;
+        constexpr double kDragScrollMs = 40.0;  // a letter at a time while a selection is dragged past the field's end
         constexpr double kCaretH = 16.0;    // the caret and the selection wash: a line of kFontPx text, centred on it
         /** The offset one whole letter before / after `at`: a code point, never a byte of one ("á" is two). */
         size_t prevLetter(const std::string &s, size_t at)
@@ -43,6 +46,20 @@ namespace cosmo_v2
             ++at;
             while (at < s.size() && ((unsigned char)s[at] & 0xC0) == 0x80) ++at;
             return at;
+        }
+        /** A letter of a word: a double click takes a run of these. Every letter outside ASCII is one. */
+        bool wordByte(char c) { return ((unsigned char)c & 0x80) || std::isalnum((unsigned char)c) || c == '_'; }
+        /** What a one-line field takes from the clipboard: line ends and tabs become one space, no control characters. */
+        std::string oneLine(const std::string &s)
+        {
+            std::string out;
+            for (const char c : s)
+            {
+                if (c == '\n' || c == '\r' || c == '\t') { if (!out.empty() && out.back() != ' ') out += ' '; }
+                else if ((unsigned char)c >= 0x20 && c != 0x7f) out += c;
+            }
+            if (!s.empty() && (s.back() == '\n' || s.back() == '\r') && !out.empty() && out.back() == ' ') out.pop_back();
+            return out;
         }
         double clamp01(double v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
     }
@@ -68,8 +85,9 @@ namespace cosmo_v2
         mOpen = true;
         mRenaming = true;
         mRenameText = currentName.empty() ? "Group" : currentName;
-        mSelectAll = true;
+        mDragging = mPressed = false;
         placeCaret(mRenameText.size());
+        mAnchor = 0;  // all of it selected: typing replaces it
         mFirst = 0;
         mRename.animateTo(1.0, 260.0, Easing::EaseInOutCubic, mNowMs);
         requestFocus();
@@ -85,8 +103,9 @@ namespace cosmo_v2
         mOpen = true;
         mRenaming = true;
         mRenameText = currentName.empty() ? "Group" : currentName;
-        mSelectAll = true;
+        mDragging = mPressed = false;
         placeCaret(mRenameText.size());
+        mAnchor = 0;  // all of it selected: typing replaces it
         mFirst = 0;
         mRename.set(0.0);
         mRename.animateTo(1.0, 260.0, Easing::EaseInOutCubic, mNowMs);
@@ -229,29 +248,61 @@ namespace cosmo_v2
         if (!mOpen) mHover.clear();  // nothing hovered once closed
         mAppear.update(nowMs);
         mRename.update(nowMs);
+        if (mDragging && mRenaming && nowMs - mDragStepMs >= kDragScrollMs) dragSelect();
         mHover.advance(nowMs);  // per-item hover cross-fade
     }
 
-    void ContextMenu::placeCaret(size_t at)
+    void ContextMenu::placeCaret(size_t at, bool extend)
     {
         mCaret = std::min(at, mRenameText.size());
+        if (!extend) mAnchor = mCaret;
         mBlinkT0 = mNowMs;  // showing at once where it went, not in the dark half of its blink
     }
 
-    void ContextMenu::placeCaretAt(double localX)
+    void ContextMenu::placeCaretAt(double localX, bool extend)
     {
         // The letters' edges as the last paint measured them: measuring is only valid during one.
         if (mStops.empty()) return;
         size_t best = 0;
         for (size_t i = 1; i < mStops.size(); ++i)
             if (std::fabs(mStops[i].second - localX) < std::fabs(mStops[best].second - localX)) best = i;
-        mSelectAll = false;
-        placeCaret(mStops[best].first);
+        placeCaret(mStops[best].first, extend);
+    }
+
+    void ContextMenu::dragSelect()
+    {
+        // Past an end of what is shown, the next hidden letter: the text scrolls under a held drag.
+        if (mStops.empty()) return;
+        const Rect f = fieldRect();
+        if (mDragX > f.x + f.w && mStops.back().first < mRenameText.size())
+            placeCaret(nextLetter(mRenameText, mStops.back().first), true);
+        else if (mDragX < f.x && mStops.front().first > 0)
+            placeCaret(prevLetter(mRenameText, mStops.front().first), true);
+        else
+            placeCaretAt(mDragX, true);
+        mDragStepMs = mNowMs;
+    }
+
+    void ContextMenu::selectWord()
+    {
+        const std::string &s = mRenameText;
+        size_t from = mCaret, to = mCaret;
+        // The word the caret stands in or at the end of; between two that are not words, the one letter after it.
+        while (from > 0 && wordByte(s[from - 1])) --from;
+        while (to < s.size() && wordByte(s[to])) ++to;
+        if (from == to) to = nextLetter(s, to);
+        mAnchor = from;
+        placeCaret(to, true);
+    }
+
+    std::string ContextMenu::renameSelection() const
+    {
+        return mRenameText.substr(std::min(mAnchor, mCaret), std::max(mAnchor, mCaret) - std::min(mAnchor, mCaret));
     }
 
     void ContextMenu::replaceText(size_t from, size_t to, const std::string &with)
     {
-        if (mSelectAll) { from = 0; to = mRenameText.size(); mSelectAll = false; }  // an edit replaces the selection
+        if (mAnchor != mCaret) { from = std::min(mAnchor, mCaret); to = std::max(mAnchor, mCaret); }  // an edit replaces the selection
         mRenameText.replace(from, to - from, with);
         mStops.clear();  // of the text as it was
         placeCaret(from + with.size());
@@ -279,12 +330,33 @@ namespace cosmo_v2
             }
             if (e.keyCode == kKeyLeft || e.keyCode == kKeyRight || e.keyCode == kKeyHome || e.keyCode == kKeyEnd)
             {
-                // Out of the selection to the end the key points at; else one letter, or all the way.
+                // Shift keeps the other end where it is; without it, out of the selection to the end the key points at.
                 const bool back = e.keyCode == kKeyLeft || e.keyCode == kKeyHome;
-                const bool far = mSelectAll || e.keyCode == kKeyHome || e.keyCode == kKeyEnd;
-                mSelectAll = false;
-                placeCaret(far ? (back ? 0 : mRenameText.size())
-                               : (back ? prevLetter(mRenameText, mCaret) : nextLetter(mRenameText, mCaret)));
+                const bool far = e.keyCode == kKeyHome || e.keyCode == kKeyEnd;
+                size_t to;
+                if (far) to = back ? 0 : mRenameText.size();
+                else if (mAnchor != mCaret && !e.shift) to = back ? std::min(mAnchor, mCaret) : std::max(mAnchor, mCaret);
+                else to = back ? prevLetter(mRenameText, mCaret) : nextLetter(mRenameText, mCaret);
+                placeCaret(to, e.shift);
+                return true;
+            }
+            if (e.ctrl && !e.alt && e.keyCode == kKeyA)
+            {
+                mAnchor = 0;
+                placeCaret(mRenameText.size(), true);
+                return true;
+            }
+            if (e.ctrl && !e.alt && (e.keyCode == kKeyC || e.keyCode == kKeyX))
+            {
+                if (mAnchor == mCaret) return true;  // nothing selected: the clipboard keeps what it has
+                Clipboard::write(renameSelection());
+                if (e.keyCode == kKeyX) replaceText(mCaret, mCaret, "");
+                return true;
+            }
+            if (e.ctrl && !e.alt && e.keyCode == kKeyV)
+            {
+                const std::string s = oneLine(Clipboard::read());
+                if (!s.empty()) replaceText(mCaret, mCaret, s);
                 return true;
             }
             if (e.keyCode == 13)  // Enter -> commit
@@ -307,9 +379,20 @@ namespace cosmo_v2
         {
             if (g.type == T::Down)  // the caret goes where the letters are pressed
             {
-                if (fieldRect().contains(local)) placeCaretAt(local.x);
+                mDragging = false;
+                mPressed = fieldRect().contains(local);
+                if (mPressed) placeCaretAt(local.x, g.shift);  // Shift: the selection reaches to here
                 return true;
             }
+            if ((g.type == T::DragStart || g.type == T::Drag) && mPressed)
+            {
+                mDragging = true;
+                mDragX = local.x;
+                if (mDragX >= fieldRect().x && mDragX <= fieldRect().x + fieldRect().w) dragSelect();  // past it: advance steps
+                return true;
+            }
+            if (g.type == T::Drop || g.type == T::Up) mDragging = mPressed = false;
+            if (g.type == T::DoubleClick && fieldRect().contains(local)) { selectWord(); return true; }
             if (g.type == T::Click || g.type == T::RightClick)
             {
                 if (menuRect().contains(local)) return true;
@@ -432,25 +515,27 @@ namespace cosmo_v2
                     mStops.push_back({last, tx + w});
                 }
                 const std::string shown = mRenameText.substr(mFirst, last - mFirst);
-                const double textW = mStops.back().second - tx;
                 const double caretX = tx + widthOf(mFirst, mCaret) + (mCaret == mRenameText.size() ? 1.0 : -0.5);
                 const double lineH = std::min(kCaretH, std::max(0.0, fr.h - 4.0));  // inside the field while it grows
                 const double lineY = fr.y + (fr.h - lineH) * 0.5;
                 const double ty = fr.y + fr.h * 0.5 + kFontPx * 0.35;
 
-                if (mSelectAll && !shown.empty())  // whole-field selection wash
+                const size_t selFrom = std::max(std::min(mAnchor, mCaret), mFirst), selTo = std::min(std::max(mAnchor, mCaret), last);
+                if (selFrom < selTo)  // the wash behind the selected letters, as far as they are shown
                 {
+                    const double x0 = tx + widthOf(mFirst, selFrom) - (selFrom == mFirst ? 2.0 : 0.0);
+                    const double x1 = tx + widthOf(mFirst, selTo) + (selTo == last ? 2.0 : 0.0);
                     Color sel = palette::primary(); sel.a = 0.26 * appear * grow;
-                    drawRoundedRect(t, Rect{tx - 2, lineY, textW + 4, lineH}, radius::hairline(), Paint::filled(sel));
+                    drawRoundedRect(t, Rect{x0, lineY, x1 - x0, lineH}, radius::hairline(), Paint::filled(sel));
                 }
                 Color txt = palette::inputLightText(); txt.a *= appear;
                 t.setFill(txt);
                 t.drawText(shown, tx, ty, kFontPx, font::sans());
 
-                // Accent caret (hidden while the field is fully selected), gentle blink.
+                // Accent caret (hidden while anything is selected), gentle blink.
                 const double blink = 0.55 + 0.45 * std::cos((mNowMs - mBlinkT0) * 0.006);
                 Color caret = palette::primary();
-                caret.a = grow * appear * (mSelectAll ? 0.0 : blink);
+                caret.a = grow * appear * (mAnchor != mCaret ? 0.0 : blink);
                 if (caret.a > 0.01)
                     drawRoundedRect(t, Rect{caretX, lineY, 1.6, lineH}, 0.0, Paint::filled(caret));
             }

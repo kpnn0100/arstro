@@ -584,6 +584,13 @@ int main(int argc, char **argv)
     w->app->onPickFile = [w](const std::string &title, std::function<void(const std::string &)> done) { w->ask("open", title, "", std::move(done)); };
     w->app->onPickDirectory = [w](const std::string &title, std::function<void(const std::string &)> done) { w->ask("folder", title, "", std::move(done)); };
     w->app->onPickFolder = [w](std::function<void(const std::string &)> done) { w->ask("folder", "Add a sample folder", "", std::move(done)); };
+    // R-UI-41: a field's copy reaches the browser's clipboard; its paste is the last thing copied HERE (the page is not
+    // asked for the browser's, which needs its permission)
+    static std::string copied;
+    artboard::Clipboard::install([] { return copied; }, [w](const std::string &text) {
+        copied = text;
+        w->sendText("{\"t\":\"copy\",\"text\":" + jsonString(text) + "}");
+    });
     w->app->onCopy = [w](const std::string &text) { w->sendText("{\"t\":\"copy\",\"text\":" + jsonString(text) + "}"); };
     w->app->onQuit = [] { gStop = 1; };
     if (const char *lang = std::getenv("LANG")) w->app->setOsLanguage(lang);

@@ -5075,6 +5075,18 @@ shown: it follows the caret by whole letters and comes back when the end leaves 
 move. A test reads `renameCaret()`, `renameFieldRect()`. Guard: `test_the_caret_is_moved_by_a_click_and_by_the_arrows`
 (the frame's pixels, a press on every column of "Điệp khúc").
 
+### DR-UI-41 A part of a typed text is selected, copied, cut and pasted (R-UI-41, 2026-12-30)
+
+The same field as DR-UI-40 (`../cosmo/widgets/ContextMenu.cpp`). `mAnchor` is the selection's other end (equal to
+`mCaret`: none; opened: 0, all of it); `placeCaret(at, extend)` is the one place either moves, `replaceText` replaces
+the selection first. The wash covers the selected letters that are shown, by measured widths. A press sets the caret
+(Shift: extends), `DragStart` / `Drag` extend to the letter edge nearest the pointer (`dragSelect`); held past an end,
+`advance` steps one hidden letter every 40 ms. `DoubleClick` → `selectWord` (letters, digits, `_`, every letter outside
+ASCII). Ctrl+A / C / X / V through `artboard::Clipboard`, which the hosts install: GTK's CLIPBOARD in `linux_main.cpp`;
+in `web_main.cpp` a write goes to the page (`copy`) and a read answers the last write. `oneLine` makes a paste one line.
+A test reads `renameSelection()`. Guard: `test_a_part_of_the_text_is_selected_copied_and_pasted` (mutant: copy takes
+the whole text — seen red). The GTK half is compiled and read, not driven live (as D-9).
+
 ### DR-UI-38 Grand's face (R-UI-38, 2026-12-17)
 
 `instrument/grand/face/GrandEditor.{h,cpp}` behind `GrandAccess` (value, set, reading, menu, note). One projection

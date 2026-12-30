@@ -77,6 +77,8 @@ namespace cosmo_v2
         artboard::Rect renameFieldRect() const { return fieldRect(); }
         /** Where the next letter goes: a byte offset into the text, never inside a letter. */
         int renameCaret() const { return (int)mCaret; }
+        /** The selected part of the text (empty: none). Ctrl+C / X / V go through artboard::Clipboard, the host's. */
+        std::string renameSelection() const;
         std::function<void(const std::string &)> onRename;
         std::string renameTitle = "Rename"; // the rename header (opt-in: Solaris draws it in its language, R-ACCESS-2)
 
@@ -116,10 +118,14 @@ namespace cosmo_v2
         double mBlinkT0 = 0.0;                      // the blink restarts, showing, at every move and edit
         mutable size_t mFirst = 0;                  // the first letter shown (a long text scrolls)
         mutable std::vector<std::pair<size_t, double>> mStops;  // each shown letter's edge, as last painted
-        void placeCaret(size_t at);
-        void placeCaretAt(double localX);
+        size_t mAnchor = 0;                         // the selection's other end; at the caret, nothing is selected
+        bool mPressed = false, mDragging = false;   // a press in the field, and a selection being dragged from it
+        double mDragX = 0.0, mDragStepMs = 0.0;
+        void placeCaret(size_t at, bool extend = false);
+        void placeCaretAt(double localX, bool extend);
+        void dragSelect();
+        void selectWord();
         void replaceText(size_t from, size_t to, const std::string &with);
-        bool mSelectAll = false;                    // whole field selected: first edit replaces it
         double mPreRenameItemsH = 0.0;              // items height captured when rename began (to shrink from)
         double mNowMs = 0.0;
         artboard::AnimatedProperty mRename{0.0};    // 0 = menu, 1 = collapsed header + expanded field

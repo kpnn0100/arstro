@@ -710,7 +710,9 @@ text selected** (first keystroke replaces it; Backspace clears the selection), a
 `inputLightText`), one accent caret + selection wash, both placed by the MEASURED width of the text (never the
 estimate; Solaris D-34) and one text line tall; Backspace takes a whole letter (a code point).
 The caret is placed by a press and moved by Left / Right / Home / End; typing, Backspace and Delete act there, and a
-long text scrolls with it (Solaris R-UI-40). **Enter** commits (`onRename` →
+long text scrolls with it (Solaris R-UI-40). A part of it is selected with Shift, a drag, Shift+click, a double click
+(a word) or Ctrl+A, and copied, cut and pasted (Ctrl+C / X / V) through the desktop's clipboard, which
+`linux_main.cpp` installs into `artboard::Clipboard` and whose keys it passes while a field is typed in (Solaris R-UI-41). **Enter** commits (`onRename` →
 `EditSession::renameGroup(node, name)`, then re-sync), **Escape** or click-away cancels. While a
 rename textbox is focused the app's single-key shortcuts are suppressed (`App::isTextEditing`).
 

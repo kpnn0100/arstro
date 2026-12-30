@@ -1136,6 +1136,15 @@ namespace
 
     void showMainWindow(Host *a)
     {
+        // The clipboard the text fields copy to and paste from (Artboard's seam; Solaris R-UI-41): the desktop's.
+        artboard::Clipboard::install(
+            [] {
+                gchar *t = gtk_clipboard_wait_for_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD));
+                const std::string s = t ? t : "";
+                g_free(t);
+                return s;
+            },
+            [](const std::string &s) { gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), s.c_str(), (gint)s.size()); });
         gtk_widget_show_all(a->window);
         gtk_widget_grab_focus(a->area);
         g_timeout_add(16, onTick, a);
@@ -1435,6 +1444,21 @@ namespace
             ke.keyCode = (e->keyval == GDK_KEY_Escape) ? 27 : 13;
             ke.shift = shift; ke.ctrl = ctrl; ke.alt = alt;
             if (a->app.key(ke)) { gtk_widget_queue_draw(a->area); return TRUE; }
+        }
+        // A field being typed in takes Delete and Ctrl+A / C / X / V: its letters, its selection, the clipboard.
+        if (a->app.isTextEditing())
+        {
+            const guint low = gdk_keyval_to_lower(e->keyval);
+            int code = 0;
+            if (e->keyval == GDK_KEY_Delete || e->keyval == GDK_KEY_KP_Delete) code = 46;
+            else if (ctrl && !alt && (low == GDK_KEY_a || low == GDK_KEY_c || low == GDK_KEY_x || low == GDK_KEY_v))
+                code = 'A' + (int)(low - GDK_KEY_a);
+            if (code)
+            {
+                artboard::KeyEvent ke; ke.type = artboard::KeyEvent::Type::Down; ke.keyCode = code;
+                ke.shift = shift; ke.ctrl = ctrl; ke.alt = alt;
+                a->app.key(ke);
+            }
         }
         // While an in-app text field is focused, suppress the editor's single-key
         // shortcuts (Delete, o, s, ...) so those keys edit the text instead.

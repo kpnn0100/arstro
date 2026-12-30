@@ -6611,6 +6611,8 @@ static void test_the_caret_is_moved_by_a_click_and_by_the_arrows()
     int seen = 0, at = 0;
     for (int x = end.inkL; x <= end.inkR + 2; ++x)
     {
+        r.now += 400.0; // each its own click, not the second half of a double one
+        r.frame();
         r.click(x, cy(f));
         const int c = menu.renameCaret();
         assert(c == 0 || c == 2 || c == 3 || c == 6 || c == 7 || c == 8 || c == 9 || c == 10 || c == 12 || c == 13);
@@ -6654,6 +6656,144 @@ static void test_the_caret_is_moved_by_a_click_and_by_the_arrows()
     assert(committed == lng.substr(0, (size_t)c) + "|" + lng.substr((size_t)c));
     r.settle();
     pass("the text field's caret goes where the letters are clicked and by the arrows, Home and End; typing, Backspace and Delete work there, a whole Vietnamese letter at a time; a text too long for the field scrolls with it (R-UI-40)");
+}
+
+static void test_a_part_of_the_text_is_selected_copied_and_pasted()
+{
+    // the user, 2026-12-30: "yes, add select part of text and copy paste"
+    artboard::Clipboard::reset(); // the in-process one: never the desktop's
+    sltest::Rig r("caret-select", 1440, 900);
+    r.cmd("project new " + r.song("caret-select"));
+    r.settle();
+    auto &menu = r.app->menu();
+    std::string committed;
+    menu.onRename = [&](const std::string &s) { committed = s; };
+    const int kLeft = 37, kRight = 39, kHome = 36, kEnd = 35, kA = 65, kC = 67, kV = 86, kX = 88;
+    auto open = [&](const std::string &s) { menu.openRename(s, 400, 300); r.settle(); };
+    auto type = [&](const std::string &s) {
+        artboard::KeyEvent e;
+        e.type = artboard::KeyEvent::Type::Text;
+        e.text = s;
+        r.app->key(e);
+    };
+    auto commit = [&]() { r.key(13); r.settle(); return committed; };
+
+    // opened: all of it. Shift+arrows: a part of it, washed, no caret; what is typed replaces only that
+    open("Lead Vocal Double");
+    const artboard::Rect f = world(menu, menu.renameFieldRect());
+    assert(menu.renameSelection() == "Lead Vocal Double");
+    const FieldPixels all = fieldPixels(r);
+    r.key(kHome);
+    assert(menu.renameSelection().empty());
+    for (int k = 0; k < 5; ++k) r.key(kRight);
+    r.frame();
+    const int vx = fieldPixels(r).caretL; // where "Vocal" starts
+    for (int k = 0; k < 5; ++k) r.key(kRight, false, true);
+    assert(menu.renameSelection() == "Vocal" && menu.renameCaret() == 10);
+    r.frame();
+    const FieldPixels part = fieldPixels(r);
+    r.write(r.dir + "/part.png");
+    assert(part.caretL < 0 && part.washR > vx + 15 && part.washR < all.washR - 20);
+    r.key(kLeft, false, true);
+    assert(menu.renameSelection() == "Voca"); // back over it: smaller
+    r.key(kRight, false, true);
+    r.key(kC, true); // copy leaves it as it was
+    assert(menu.renameSelection() == "Vocal" && artboard::Clipboard::read() == "Vocal");
+    type("Synth");
+    assert(menu.renameSelection().empty() && menu.renameCaret() == 10);
+    r.key(kEnd);
+    type(" ");
+    r.key(kV, true);
+    assert(commit() == "Lead Synth Double Vocal");
+
+    // the arrows without Shift leave a selection by its own end; Shift+Home / End reach the ends
+    open("abcdef");
+    r.key(kHome);
+    r.key(kRight);
+    r.key(kEnd, false, true);
+    assert(menu.renameSelection() == "bcdef");
+    r.key(kLeft);
+    assert(menu.renameCaret() == 1 && menu.renameSelection().empty());
+    r.key(kHome, false, true);
+    assert(menu.renameSelection() == "a");
+    r.key(kC, true);
+    r.key(kRight);
+    r.key(kC, true); // nothing selected: the clipboard keeps what it has
+    assert(menu.renameCaret() == 1 && artboard::Clipboard::read() == "a");
+    // cut, and select all
+    r.key(kEnd, false, true);
+    r.key(kX, true);
+    assert(artboard::Clipboard::read() == "bcdef");
+    r.key(kV, true);
+    r.key(kV, true);
+    assert(commit() == "abcdefbcdef");
+    open("gone");
+    r.key(kRight);
+    r.key(kA, true);
+    assert(menu.renameSelection() == "gone");
+    r.key(8);
+    type("new");
+    assert(commit() == "new");
+
+    // the mouse: a drag from "Vocal" to its end, a Shift+click, a double click for a word
+    open("Lead Vocal Double");
+    r.key(kHome);
+    for (int k = 0; k < 10; ++k) r.key(kRight);
+    r.frame();
+    const int ve = fieldPixels(r).caretL; // where "Vocal" ends
+    r.now += 400.0;
+    r.drag(vx + 1, cy(f), ve + 1, cy(f));
+    assert(menu.isRenaming() && menu.renameSelection() == "Vocal");
+    r.now += 400.0;
+    r.drag(ve + 1, cy(f), vx + 1, cy(f) + 60.0); // leftward, and off the field below: still that
+    assert(menu.isRenaming() && menu.renameSelection() == "Vocal" && menu.renameCaret() == 5);
+    r.now += 400.0;
+    r.click(f.x + 3, cy(f));
+    assert(menu.renameSelection().empty() && menu.renameCaret() == 0);
+    r.now += 400.0;
+    r.app->pointer(0, vx - 1, cy(f), 0, r.now, false, true);
+    r.app->pointer(2, vx - 1, cy(f), 0, r.now + 40.0, false, true);
+    assert(menu.renameSelection() == "Lead ");
+    r.now += 400.0;
+    r.click((vx + ve) / 2, cy(f));
+    r.now += 100.0;
+    r.click((vx + ve) / 2, cy(f));
+    assert(menu.renameSelection() == "Vocal");
+    r.key(kX, true);
+    assert(commit() == "Lead  Double");
+
+    // whole Vietnamese letters; lines pasted into one line
+    open("\xC4\x90i\xE1\xBB\x87p kh\xC3\xBA" "c");
+    r.key(kHome);
+    r.key(kRight, false, true);
+    r.key(kRight, false, true);
+    r.key(kRight, false, true);
+    assert(menu.renameSelection() == "\xC4\x90i\xE1\xBB\x87");
+    artboard::Clipboard::write("one\r\ntwo\tthree\n");
+    r.key(kV, true);
+    assert(commit() == "one two threep kh\xC3\xBA" "c");
+
+    // a text longer than the field: a drag held past its end scrolls and selects on, to the last letter
+    const std::string lng = "A name far too long for the field it is typed in, whose end must stay in sight";
+    open(lng);
+    r.key(kHome);
+    r.frame();
+    r.now += 400.0;
+    r.drag(f.x + 9, cy(f), f.right() + 30, cy(f), 8, false);
+    const size_t some = menu.renameSelection().size();
+    assert(some > 5 && some < lng.size());
+    r.pump(300.0);
+    assert(menu.renameSelection().size() > some && menu.renameSelection().size() < lng.size()); // on its way
+    r.pump(4000.0);
+    r.write(r.dir + "/dragged.png");
+    assert(menu.renameSelection() == lng);
+    r.app->pointer(2, f.right() + 30, cy(f), 0, r.now);
+    r.pump(100.0);
+    assert(menu.isRenaming() && menu.renameSelection() == lng); // letting go outside is not a click away
+    r.key(27);
+    r.settle();
+    assert(!menu.isOpen() && committed == "one two threep kh\xC3\xBA" "c");
+    pass("a part of the typed text is selected \xE2\x80\x94 Shift with the arrows, Home and End, a drag (scrolling past the field), Shift+click, a double click for a word, Ctrl+A \xE2\x80\x94 and copied, cut and pasted; typing replaces only what is selected (R-UI-41)");
 }
 
 static void test_markers_on_the_ruler()
@@ -11498,6 +11638,7 @@ int main(int argc, char **argv)
     RUN(test_markers_on_the_ruler);
     RUN(test_the_caret_stands_where_the_text_ends);
     RUN(test_the_caret_is_moved_by_a_click_and_by_the_arrows);
+    RUN(test_a_part_of_the_text_is_selected_copied_and_pasted);
     RUN(test_time_edits_from_the_ruler);
     RUN(test_lane_groups_on_the_timeline);
     RUN(test_an_input_line_from_the_browser_and_one_key_records);

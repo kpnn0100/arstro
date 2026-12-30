@@ -19,8 +19,9 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 **2026-12-30 (the text field's caret).** `[x]` D-34 — the caret and the selection stand where the letters end (they were
 placed by a guessed width), Backspace takes a whole Vietnamese letter.
-`[x]` R-UI-40 — a click, Left / Right, Home / End move the caret; typing, Backspace and Delete work there. Open, only if
-asked: selecting a part of the text, copy and paste.
+`[x]` R-UI-40 — a click, Left / Right, Home / End move the caret; typing, Backspace and Delete work there.
+`[x]` R-UI-41 — a part of the text selected (Shift+arrows, a drag, Shift+click, a double click, Ctrl+A), copied, cut and
+pasted through the desktop's clipboard. `[!]` the real window's clipboard is compiled and read, not driven live.
 
 **2026-12-30 (macro knobs).** `[x]` R-CTRL-4 — the song's knobs, turned by a CC of a named port, linked to any number by a
 formula, their destinations listed; heard live with the song stopped or playing, no engine rebuilt. `[!]` a real

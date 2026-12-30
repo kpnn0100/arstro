@@ -387,6 +387,15 @@ int main(int argc, char **argv)
         const std::string p = pick(a, GTK_FILE_CHOOSER_ACTION_SAVE, title.c_str(), "_Save", song, suggested);
         if (!p.empty()) done(p);
     };
+    // The clipboard the text fields copy to and paste from (Artboard's seam; R-UI-41): the desktop's.
+    artboard::Clipboard::install(
+        [] {
+            gchar *t = gtk_clipboard_wait_for_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD));
+            const std::string s = t ? t : "";
+            g_free(t);
+            return s;
+        },
+        [](const std::string &s) { gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), s.c_str(), (gint)s.size()); });
     a->app->onCopy = [](const std::string &text) {
         // R-UI-11: the clipboard is the host's (the core has none, R-SVC-4) — both selections, so a middle click pastes it too
         gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), text.c_str(), (gint)text.size());

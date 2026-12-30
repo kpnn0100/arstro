@@ -2538,8 +2538,15 @@ a process is the host's (law 12).
   move the cursor"*, after D-34). In the field every name, formula and number is typed in: a press puts the caret between
   the two letters it lands nearest; Left and Right step one letter, Home and End go to the ends; typing, Backspace and
   Delete act at the caret. While the whole text is selected, Left / Home go to its start and Right / End to its end. A
-  text longer than the field scrolls with the caret. Not asked for and not there: selecting a PART of the text, copy and
-  paste.
+  text longer than the field scrolls with the caret. (Selecting a part of the text, copy and paste: R-UI-41.)
+- **R-UI-41 A part of a typed text is selected, copied, cut and pasted** ✅ (DR-UI-41) (the user, 2026-12-30: *"yes, add
+  select part of text and copy paste"*). In the same field: Shift with Left / Right / Home / End, a drag across the
+  letters (held past an end of the field, the text scrolls and the selection goes on), Shift+click, a double click (a
+  word) and Ctrl+A select; the selection is washed and the caret hidden while there is one. Typing, Backspace, Delete
+  and a paste replace what is selected; Left / Right without Shift leave it by its own end. Ctrl+C copies and Ctrl+X
+  cuts to the DESKTOP's clipboard, Ctrl+V pastes from it — line ends and tabs as one space, since the field is one
+  line. With nothing selected, copy and cut do nothing. In a browser (`solaris-web`) a copy reaches the browser's
+  clipboard, and a paste is what was last copied in Solaris.
 - **R-UI-38 Grand's face** ✅ (DR-UI-38) (the user, 2026-12-13: *"nice piano, but it need a better UI, a UI that show
   visual of a real piano with show technical aspect to show that the simulate of physics, adjusting parameter will
   change the visual too, so that user understand what it will change"*; they chose K "Night" of the third round of
