@@ -189,6 +189,7 @@ namespace solaris
         for (const auto &x : slots) ids.push_back(x.id);
         for (const auto &x : macros) ids.push_back(x.id); // R-CTRL-3
         for (const auto &x : knobs) ids.push_back(x.id);  // R-CTRL-4
+        for (const auto &x : pins) ids.push_back(x.id);   // R-LIVE-5
         for (const auto &x : videos) ids.push_back(x.id); // R-VIDEO-1
         for (const auto &x : tempos) ids.push_back(x.id);
         for (const auto &x : versions) ids.push_back(x.id); // R-VER
@@ -473,6 +474,12 @@ namespace solaris
             else if (k == "cc") n.cc = r.integer(k, v, -1);
             else n.unknown.emplace_back(k, v);
         }
+        void apply(Reader &, Pin &n, const std::string &k, const std::string &v) // R-LIVE-5
+        {
+            if (k == "id") n.id = v;
+            else if (k == "address") n.address = v;
+            else n.unknown.emplace_back(k, v);
+        }
         void apply(Reader &r, Slot &n, const std::string &k, const std::string &v)
         {
             if (k == "id") n.id = v;
@@ -668,7 +675,7 @@ namespace solaris
         Reader r{report ? report : &localReport, {}};
 
         // What a continuation line or a comment attaches to.
-        enum class Cur { None, Port, Mixer, Strip, Send, Rack, Device, Lane, Group, Pattern, Note, Expr, Clip, Auto, Point, Bind, Marker, Tempo, Raw, Version, Scene, Slot, Video, Chord, Macro, Knob };
+        enum class Cur { None, Port, Mixer, Strip, Send, Rack, Device, Lane, Group, Pattern, Note, Expr, Clip, Auto, Point, Bind, Marker, Tempo, Raw, Version, Scene, Slot, Video, Chord, Macro, Knob, Pin };
         Cur cur = Cur::None;
         bool seenNode = false, sawMagic = false, sawTracks = false, sawAutoClips = false;
         std::map<std::string, std::vector<Note>> inlineNotes; // note clips written the suite's inline way
@@ -696,6 +703,7 @@ namespace solaris
             case Cur::Slot: return &p.slots.back().remarks;
             case Cur::Macro: return &p.macros.back().remarks;
             case Cur::Knob: return &p.knobs.back().remarks;
+            case Cur::Pin: return &p.pins.back().remarks;
             case Cur::Video: return &p.videos.back().remarks;
             case Cur::Tempo: return &p.tempos.back().remarks;
             case Cur::Version: return &p.versions.back().remarks;
@@ -813,6 +821,7 @@ namespace solaris
                 else if (tok.type == "aslot") { p.slots.emplace_back(); fill(p.slots.back()); cur = Cur::Slot; }
                 else if (tok.type == "amacro") { p.macros.emplace_back(); fill(p.macros.back()); cur = Cur::Macro; } // R-CTRL-3
                 else if (tok.type == "aknob") { p.knobs.emplace_back(); fill(p.knobs.back()); cur = Cur::Knob; } // R-CTRL-4
+                else if (tok.type == "apin") { p.pins.emplace_back(); fill(p.pins.back()); cur = Cur::Pin; } // R-LIVE-5
                 else if (tok.type == "avideo") { p.videos.emplace_back(); fill(p.videos.back()); cur = Cur::Video; } // R-VIDEO-1
                 else { p.raw.push_back(RawNode{{line}}); cur = Cur::Raw; }
                 continue;
@@ -1225,6 +1234,8 @@ namespace solaris
             emit(out, "",
                  Line("aknob").kv("id", n.id).str("name", n.name).kv("value", canonicalNumber(n.value)).strIf("port", n.port).kvIf(n.cc >= 0, "cc", std::to_string(n.cc)).unknown(n.unknown),
                  n.remarks);
+        group(!p.pins.empty()); // R-LIVE-5
+        for (const auto &n : p.pins) emit(out, "", Line("apin").kv("id", n.id).kv("address", n.address).unknown(n.unknown), n.remarks);
         group(!p.videos.empty()); // R-VIDEO-1
         for (const auto &n : p.videos)
             emit(out, "", Line("avideo").kv("id", n.id).str("src", n.src).kv("offset", canonicalNumber(n.offset)).unknown(n.unknown), n.remarks);

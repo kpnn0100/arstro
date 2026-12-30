@@ -11,16 +11,16 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
   · Why it is shaped like this: [`discussion.md`](discussion.md)
 - Legend: `[ ]` not started · `[~]` in progress · `[x]` done + verified · `[!]` done but UNVERIFIED
 
-*Last updated: 2026-12-30 — the text field's caret (D-34); macro knobs (R-CTRL-4); named MIDI ports, an instrument fixed to one, several lines live, macros with capture (R-MIDI-4/5/6, R-CTRL-3).*
+*Last updated: 2026-12-30 — Live acoustic (R-LIVE-4 … 7); the text field's caret (D-34); macro knobs (R-CTRL-4); named MIDI ports, an instrument fixed to one, several lines live, macros with capture (R-MIDI-4/5/6, R-CTRL-3).*
 
 ---
 
 ## NEXT
 
-**2026-12-30 (Live performance mode — proposed again).** `[~]` R-LIVE-3: one working page,
-`docs/performance/live-performance.html` (lines with pinned numbers, song map, macros, Agent and Monitor tabs; 5 inch,
-7 inch, laptop). Amended the same day: two modes — Live acoustic (no clock: lines, macros, knobs) first, Live beat (the
-song runs) after. Nothing built; NEXT is the user's answers to its questions.
+**2026-12-30 (Live acoustic).** `[x]` R-LIVE-4 … 7 — the accepted page built: `LiveView`, pinned numbers (`pin`, `#apin`),
+meters with the song stopped (D-35), windows down to 800 × 480, `solaris --live`. `[!]` a real small panel, a finger, a
+real MIDI controller and the sound by ear are untried; the show's recording (on the page's Monitor) is NOT built. NEXT:
+the user's rehearsal; then Live beat (the song runs), Live looping.
 
 **2026-12-30 (the text field's caret).** `[x]` D-34 — the caret and the selection stand where the letters end (they were
 placed by a guessed width), Backspace takes a whole Vietnamese letter.

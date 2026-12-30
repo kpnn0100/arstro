@@ -88,8 +88,11 @@ namespace solaris
         MidiEvent e;
         const auto sources = midiSources();
         const auto down = mKeysDown;
+        bool told = false;
         while (mCtlQ->pop(e))
         {
+            for (const auto &r : mSettings.midiPorts) // R-LIVE-6
+                if (e.source < sources.size() && midiFeeds(mSettings.midiPorts, r.name, sources[e.source])) { ++mPortMessages[r.name]; told = true; }
             if (e.noteOn()) mKeysDown.insert({(int)e.source, (e.status & 0x0F) + 1, e.d1 & 0x7F}); // R-MIDI-4: what each port's piano lights
             if (e.noteOff()) { mKeysDown.erase({(int)e.source, (e.status & 0x0F) + 1, e.d1 & 0x7F}); continue; }
             if (!e.mmc())
@@ -139,6 +142,8 @@ namespace solaris
             std::string text;
             if (!address.empty() && controlValue(address, e.d2 / 127.0, text)) moved[address] = text;
         }
+        if (told && mModel.settings.midiPorts.size() == mSettings.midiPorts.size())
+            for (auto &x : mModel.settings.midiPorts) x.messages = mPortMessages[x.name];
         if (down != mKeysDown && mModel.settings.midiPorts.size() == mSettings.midiPorts.size())
         {
             for (size_t i = 0; i < mSettings.midiPorts.size(); ++i) mModel.settings.midiPorts[i].held = heldAt(mSettings.midiPorts[i], sources);

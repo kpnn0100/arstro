@@ -1,6 +1,8 @@
 #include "MacroPanel.h"
+#include "ParamFormat.h"
 #include "../../../interstellar/app/widgets/Glyphs.h"
 #include <algorithm>
+#include <cstdlib>
 
 namespace arstro
 {
@@ -53,18 +55,16 @@ namespace solaris_ui
         return nullptr;
     }
 
-    std::string MacroPanel::stripName(const std::string &id) const
+    std::vector<std::string> macroItems(const std::vector<solaris::StripModel> &strips, const std::vector<solaris::SceneModel> &scenes, const std::string &script, bool brief)
     {
-        for (const auto &s : mModel.strips)
-            if (s.id == id) return s.name;
-        return id;
-    }
-
-    std::string MacroPanel::inWords(const std::string &script) const
-    {
+        const auto stripName = [&](const std::string &id) {
+            for (const auto &s : strips)
+                if (s.id == id) return s.name;
+            return id;
+        };
         // each line as a person would say it; one this does not know is shown as it is written
-        std::string out;
-        auto put = [&](const std::string &s) { out += (out.empty() ? "" : "  \xC2\xB7  ") + s; };
+        std::vector<std::string> out;
+        auto put = [&](const std::string &s) { out.push_back(s); };
         for (const auto &line : split(script, ';'))
         {
             const auto w = split(line, ' ');
@@ -76,16 +76,33 @@ namespace solaris_ui
                     if (eq == std::string::npos || dot == std::string::npos || dot > eq) { put(w[i]); continue; }
                     const std::string id = w[i].substr(0, dot), field = w[i].substr(dot + 1, eq - dot - 1), v = w[i].substr(eq + 1);
                     if (field == "mute") { put(v == "on" || v == "true" ? say("{1} off", stripName(id)) : say("{1} on", stripName(id))); continue; }
-                    std::string owner = stripName(id), label = field;
-                    for (const auto &s : mModel.strips)
+                    std::string owner = stripName(id), label = field, value = v;
+                    for (const auto &s : strips)
                         for (const auto &d : s.devices)
                             if (d.id == id)
                             {
-                                owner = s.name + " " + d.label;
+                                owner = brief ? std::string() : s.name + " " + d.label;
                                 for (const auto &p : d.params)
-                                    if (p.name == field) label = p.label;
+                                    if (p.name == field)
+                                    {
+                                        label = p.label;
+                                        if (!brief) continue;
+                                        char *end = nullptr;
+                                        const double x = std::strtod(v.c_str(), &end);
+                                        if (end && !*end && end != v.c_str()) value = paramfmt::formatValue(p, x);
+                                        const auto stop = field.rfind('.'); // "Harmony Send", where a module's every "Send" is called so
+                                        if (stop != std::string::npos && std::count_if(d.params.begin(), d.params.end(), [&](const solaris::ParamModel &o) { return o.label == p.label; }) > 1)
+                                            for (const auto &g : d.groups)
+                                                if (g.prefix == field.substr(0, stop) && label.rfind(g.label, 0) != 0)
+                                                {
+                                                    // a module's one main number is the module's: "Harmony 70 %"
+                                                    const std::string leaf = field.substr(stop + 1);
+                                                    label = leaf == "send" || leaf == "mix" || leaf == "amount" ? g.label : g.label + " " + label;
+                                                }
+                                    }
                             }
-                    put(owner + " " + label + " " + v);
+                    if (brief && field == "gain") { label = say("Volume"); value = v + " dB"; }
+                    put((owner.empty() ? "" : owner + " ") + label + " " + value);
                 }
             }
             else if (w.size() == 4 && w[0] == "midi" && w[1] == "transpose")
@@ -96,7 +113,7 @@ namespace solaris_ui
             else if (w.size() == 2 && w[0] == "launch")
             {
                 std::string name = w[1];
-                for (const auto &sc : mModel.scenes)
+                for (const auto &sc : scenes)
                     if (sc.id == w[1]) name = sc.name;
                 put(say("Launch {1}", name));
             }
@@ -105,6 +122,15 @@ namespace solaris_ui
         }
         return out;
     }
+
+    std::string macroWords(const std::vector<solaris::StripModel> &strips, const std::vector<solaris::SceneModel> &scenes, const std::string &script)
+    {
+        std::string out;
+        for (const auto &x : macroItems(strips, scenes, script)) out += (out.empty() ? "" : "  \xC2\xB7  ") + x;
+        return out;
+    }
+
+    std::string MacroPanel::inWords(const std::string &script) const { return macroWords(mModel.strips, mModel.scenes, script); }
 
     void MacroPanel::bind(const solaris::AppModel &m)
     {

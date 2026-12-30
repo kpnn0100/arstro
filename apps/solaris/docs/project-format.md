@@ -93,6 +93,9 @@ that turns it (`port` absent: any device; `cc` absent: none). What it moves is w
 `#abind address=ch_3.gain formula="=fade(-120.0, -6.0, kn_1.value)"` — `lerp`, `glide` or `fade` of its bottom, its top
 and the knob; any formula may read `kn_1.value`.
 
+**Pinned numbers (R-LIVE-5).** `#apin id=pn_1 address=dv_2.harmony.send` — a number the Live screen shows on its line, in
+file order. It changes no sound; a line with none is given some by the app.
+
 **Frozen (R-PERF-3).** A strip may be FROZEN: `#atrack id=ch_2 name=Lead kind=instrument … frozen="Frozen/Lead
 ch_2.wav"` — the file (relative to the song) it plays from the start instead of its own work; its clips, notes and
 devices are kept, idle. Written only when set; `strip freeze <ch>` writes the file and the key, `strip unfreeze <ch>`

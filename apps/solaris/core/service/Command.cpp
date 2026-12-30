@@ -621,6 +621,12 @@ namespace solaris
             {K::KnobLearn, "knob learn", "[<kn>]", 0, 1, {"cancel"},
              "Capture: the next MIDI control moved turns this macro knob from then on, on the first named port that device feeds; --cancel "
              "stops waiting.", "R-CTRL-4"},
+            {K::PinAdd, "pin add", "<address>\xE2\x80\xA6", 1, 32, {},
+             "Show numbers on their line of the Live screen (R-LIVE-5), after those pinned already: a device's parameter, a strip's gain "
+             "or pan, a send's gain. The song keeps them; the sound is not touched. A line with none pinned shows what its macros and "
+             "knobs move. Prints their ids.", "R-LIVE-5"},
+            {K::PinDelete, "pin delete", "<pn|address>", 1, 1, {}, "The number is no longer pinned.", "R-LIVE-5"},
+            {K::PinList, "pin list", "", 0, 0, {}, "Every live line and the numbers it shows, pinned or chosen for it.", "R-LIVE-5"},
             {K::MetersClear, "meters clear", "", 0, 0, {},
              "Clear the meters: every clip light and held peak, and the master's true peak and integrated loudness "
              "start again (the song is not edited; a click on a clip light).", "R-METER-2"},

@@ -1863,6 +1863,30 @@
       "requirement": "R-CTRL-4"
     },
     {
+      "verb": "pin add",
+      "usage": "pin add <address>…",
+      "args": "<address>…",
+      "flags": [],
+      "summary": "Show numbers on their line of the Live screen (R-LIVE-5), after those pinned already: a device's parameter, a strip's gain or pan, a send's gain. The song keeps them; the sound is not touched. A line with none pinned shows what its macros and knobs move. Prints their ids.",
+      "requirement": "R-LIVE-5"
+    },
+    {
+      "verb": "pin delete",
+      "usage": "pin delete <pn|address>",
+      "args": "<pn|address>",
+      "flags": [],
+      "summary": "The number is no longer pinned.",
+      "requirement": "R-LIVE-5"
+    },
+    {
+      "verb": "pin list",
+      "usage": "pin list",
+      "args": "",
+      "flags": [],
+      "summary": "Every live line and the numbers it shows, pinned or chosen for it.",
+      "requirement": "R-LIVE-5"
+    },
+    {
       "verb": "meters clear",
       "usage": "meters clear",
       "args": "",
@@ -4617,6 +4641,12 @@
       "stable": true
     },
     {
+      "path": "macros[].current",
+      "type": "bool",
+      "summary": "R-LIVE-4: the scene in force: the last run of the macros with no second press that set something",
+      "stable": true
+    },
+    {
       "path": "knobs",
       "type": "object[]",
       "summary": "R-CTRL-4: the song's macro knobs, in creation order",
@@ -4722,6 +4752,84 @@
       "path": "knobs[].destinations[].to",
       "type": "number",
       "summary": "… at the top",
+      "stable": true
+    },
+    {
+      "path": "liveLines",
+      "type": "string[]",
+      "summary": "R-LIVE-4: the strips the Live screen shows, in the song's order: instruments, input lines, and any with a pinned number",
+      "stable": true
+    },
+    {
+      "path": "pins",
+      "type": "object[]",
+      "summary": "R-LIVE-5: the numbers those lines show, line by line: the pinned ones, or while a line has none, what its macros and knobs move, its devices' first numbers and its volume",
+      "stable": true
+    },
+    {
+      "path": "pins[].id",
+      "type": "string",
+      "summary": "pn_1 …; empty = automatic",
+      "stable": true
+    },
+    {
+      "path": "pins[].address",
+      "type": "string",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "pins[].strip",
+      "type": "string",
+      "summary": "the line it is on",
+      "stable": true
+    },
+    {
+      "path": "pins[].label",
+      "type": "string",
+      "summary": "an effect's with its name: `Reverb Mix`",
+      "stable": true
+    },
+    {
+      "path": "pins[].unit",
+      "type": "string",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "pins[].value",
+      "type": "number",
+      "summary": "its own value (driven by a formula: `bindings[].live` says where it is)",
+      "stable": true
+    },
+    {
+      "path": "pins[].min",
+      "type": "number",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "pins[].max",
+      "type": "number",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "pins[].integer",
+      "type": "bool",
+      "summary": "",
+      "stable": true
+    },
+    {
+      "path": "pins[].logScale",
+      "type": "bool",
+      "summary": "it moves in ratios",
+      "stable": true
+    },
+    {
+      "path": "pins[].automatic",
+      "type": "bool",
+      "summary": "chosen for a line that has none pinned",
       "stable": true
     },
     {
@@ -4911,6 +5019,12 @@
       "stable": false
     },
     {
+      "path": "settings.midiPorts[].messages",
+      "type": "number",
+      "summary": "R-LIVE-6: what it got since the app started",
+      "stable": false
+    },
+    {
       "path": "settings.midiPorts[].connected",
       "type": "bool",
       "summary": "a device that feeds it is listened to now",
@@ -5091,6 +5205,12 @@
       "stable": true
     },
     {
+      "path": "transport.monitoring",
+      "type": "bool",
+      "summary": "R-LIVE-6: the song is stopped and its live lines sound: the levels, cpu, xruns and latencyMs are theirs",
+      "stable": false
+    },
+    {
       "path": "transport.masterPeak",
       "type": "number[]",
       "summary": "L/R peaks of the last played block",
@@ -5256,6 +5376,12 @@
       "path": "loudness.correlation",
       "type": "number",
       "summary": "stereo correlation over 300 ms, −1 … +1 (0: nothing to compare)",
+      "stable": false
+    },
+    {
+      "path": "loudness.live",
+      "type": "number",
+      "summary": "R-LIVE-6: LUFS over 3 s of the live lines while the song is stopped; −144 = nothing",
       "stable": false
     },
     {

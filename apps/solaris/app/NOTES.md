@@ -125,6 +125,14 @@ helpers it borrows.
 | Settings › MIDI › a port's piano: dragged across · an end dragged · double-clicked · a key played on the keyboard | `midi set <name> --low <k> --high <k>` on release · the same · `--low 0 --high 127` · nothing sent, the key lights with its name (R-MIDI-4) |
 | Settings › MIDI, while looked at | `midi devices` every two seconds: a keyboard plugged in shows (R-MIDI-4) |
 | An instrument's track header or strip, right-click › MIDI Input… | `set <ch>.midi=<port>\|none` (R-MIDI-5; `MidiMenu.h`); its header then names the port before the instrument |
+| Song bar › View › Live Acoustic | the view's — the player's screen (R-LIVE-4, `LiveView`); `solaris --live <song>` opens in it |
+| Live › a pad, or keys 1 … 6 | `macro run <mc>` as the finger lands (on release where the pads scroll) |
+| Live › a dial dragged · Mute · Panic | `set <kn>.value=<v>` (at most one every 33 ms, the last on release) · `set <ch>.mute=` · `midi panic` |
+| Live › a line's name | the view's — the line opened to all its numbers |
+| Live › a number right-clicked or held | the shared menu; Unpin from Live |
+| Live › Agent · Monitor (again: folded) · the mode chip › Edit | the view's |
+| Live › Agent › a suggested sentence | `assist send` |
+| Any number's menu › Pin to Live / Unpin from Live | `pin add <address>` · `pin delete <address>` (R-LIVE-5) |
 | Song bar › View › Show Macro Knobs / Hide Macro Knobs | the view's — the Macro Knobs window (R-CTRL-4, `KnobPanel`) |
 | Macro Knobs window › "+ Knob" · a knob's MIDI chip · its name · × | `knob add --learn` · `knob learn <kn>`, again `knob learn --cancel` · `knob set <kn> --name` · `knob delete <kn> --unbind` (what it moved stays where it is) |
 | Macro Knobs window › a dial dragged · right-clicked | `set <kn>.value=<v>` (at most one every 33 ms, the last where it was let go) · the shared menu, and `knob set <kn> --cc none` |

@@ -8380,6 +8380,90 @@ static void test_a_knob_turned_live()
     pass("a macro knob turned live (R-CTRL-4): a held note follows it with the song stopped and with it playing, by the level it should; no engine built, no stream restarted, nothing allocated on the audio thread");
 }
 
+static void test_live_pins()
+{
+    // R-LIVE-4/5: which lines the Live screen shows, and which numbers — the song's pins, or those chosen for a line
+    Run r;
+    r.ok("project new " + freshSong("pins") + " --bpm 120");
+    r.ok("strip add --kind instrument --instrument pulsar");       // ch_2, dv_1
+    r.ok("strip add --kind instrument --instrument pulsar --name Pad"); // ch_3, dv_2
+    r.ok("strip add --kind audio --name Voice");                   // ch_4: no input yet
+    r.ok("device add ch_2 --type entangle");                         // dv_3
+    const auto &m = r.svc.model();
+    const auto row = [&](const std::string &ch) { std::vector<const PinModel *> v; for (const auto &x : m.pins) if (x.strip == ch) v.push_back(&x); return v; };
+    assert((m.liveLines == std::vector<std::string>{"ch_2", "ch_3"}));
+    r.ok("port add Mic --dir in");                                 // prt_2
+    r.ok("set ch_4.input=prt_2");
+    assert(m.liveLines.size() == 3 && m.liveLines[2] == "ch_4");
+    // nothing pinned, nothing moved: the devices' first numbers, the volume last — an effect's said with its name
+    assert(row("ch_2").size() == 3 && row("ch_2")[0]->address.rfind("dv_1.", 0) == 0 && row("ch_2")[1]->address.rfind("dv_3.", 0) == 0);
+    assert(row("ch_2")[1]->label.rfind("Entangle", 0) == 0 && row("ch_2")[2]->label == "Volume" && row("ch_2")[0]->automatic && row("ch_2")[0]->id.empty());
+    // what its macros and its knobs move comes first
+    r.ok("macro add Chorus --do \"set dv_1.filter.cutoff=2000; set dv_3.decay=2 ch_3.mute=off\"");
+    r.ok("knob add --link dv_1.filter.res");
+    assert(row("ch_2").size() == 4 && row("ch_2")[0]->address == "dv_1.filter.cutoff" && row("ch_2")[0]->logScale && row("ch_2")[0]->unit == "Hz");
+    assert(row("ch_2")[1]->address == "dv_3.decay" && row("ch_2")[2]->address == "dv_1.filter.res" && row("ch_2")[3]->address == "ch_2.gain");
+    // pinned: those alone, in that order; the sound's own text is what it was but for the pins; one undo step
+    assert(r.ok("pin add dv_3.decay ch_2.pan dv_1.filter.cutoff") == "pn_1\npn_2\npn_3\n");
+    assert(row("ch_2").size() == 3 && row("ch_2")[0]->id == "pn_1" && row("ch_2")[1]->address == "ch_2.pan" && !row("ch_2")[0]->automatic);
+    assert(contains(r.text(), "#apin id=pn_1 address=dv_3.decay"));
+    Project again;
+    std::string err;
+    assert(parseProject(r.text(), again, err) && again.pins.size() == 3 && serializeProject(again) == r.text());
+    const std::string kept = r.text();
+    assert(contains(r.no("pin add dv_3.decay"), "pinned already") && contains(r.no("pin add ch_2.gain project.masterGain"), "on no line") && contains(r.no("pin add kn_1.value"), "on no line"));
+    assert(contains(r.no("pin add dv_1.filter.nope"), "no parameter") && contains(r.no("pin delete ch_2.gain"), "not pinned"));
+    assert(r.text() == kept);
+    assert(contains(r.ok("pin list"), "pn_2\tch_2.pan\tPan") && contains(r.ok("pin list"), "auto\tch_3.gain"));
+    r.ok("undo");
+    assert(row("ch_2").size() == 4 && row("ch_2")[0]->automatic);
+    r.ok("redo");
+    r.ok("pin delete ch_2.pan");
+    r.ok("device remove dv_3");                                    // its pin goes with it
+    assert(row("ch_2").size() == 1 && row("ch_2")[0]->address == "dv_1.filter.cutoff");
+    // the scene in force: the last macro with no second press that set something
+    r.ok("macro add Verse --do \"set dv_1.filter.cutoff=500\"");
+    r.ok("macro add Pad --do \"set ch_3.mute=on\" --again \"set ch_3.mute=off\"");
+    r.ok("macro run mc_2"); r.ok("macro run mc_3");
+    assert(!m.macros[0].current && m.macros[1].current && !m.macros[2].current && m.macros[2].engaged);
+    pass("live lines and their pinned numbers (R-LIVE-4/5): instruments and input lines; with none pinned, what macros and knobs move, first numbers, volume; pinned in order, kept in the song, undone as one, gone with the device; refusals change nothing; the scene in force");
+}
+
+static void test_stopped_lines_are_metered()
+{
+    // R-LIVE-6: the song never plays in an acoustic show — the levels, the load, the delay, the loudness are the live lines'
+    Run r;
+    auto host = r.fake.host();
+    host.liveLines = true;
+    SolarisService svc(host);
+    std::string err;
+    auto ok = [&](const std::string &l) { if (!svc.dispatchText(l, err)) std::printf("    `%s`: %s\n", l.c_str(), err.c_str()); assert(err.empty()); };
+    const auto &cap = *r.fake.capture;
+    auto wait = [&](long long n) { for (int i = 0; i < 6000 && cap.frames.load() < n; ++i) ok("wait 0.005"); assert(cap.frames.load() >= n); };
+    r.fake.capture->sink.reserve(2 * 12000000);
+    ok("project new " + freshSong("livemeters") + " --bpm 120");
+    ok("strip add --kind instrument --instrument pulsar");          // ch_2
+    ok("midi add midi1 --from Keys");
+    ok("set ch_2.midi=midi1");
+    const auto &m = svc.model();
+    const auto strip = [&]() -> const StripModel & { for (const auto &s : m.strips) if (s.id == "ch_2") return s; std::abort(); };
+    wait(cap.frames.load() + 4800);
+    assert(!m.transport.playing && m.transport.monitoring && strip().peak[0] < 1e-6f && m.transport.latencyMs >= 0.0);
+    const long long got = m.settings.midiPorts[0].messages;
+    r.fake.key(0x90, 57, 110);
+    wait(cap.frames.load() + 60000);
+    svc.pump();
+    std::printf("    a held note, the song stopped: strip %.3f, master %.3f, %.1f LUFS, cpu %.3f\n", strip().rms[0], m.transport.masterRms[0], m.loudness.live, m.transport.cpu);
+    assert(strip().rms[0] > 0.005f && strip().peak[0] > 0.0f && m.transport.masterRms[0] > 0.005f && m.loudness.live > -60.0 && m.transport.cpu > 0.0f);
+    assert(m.loudness.integrated == -144.0);                         // the song's own: never played
+    assert(m.settings.midiPorts[0].messages == got + 1 && m.settings.midiPorts[0].held.size() == 1);
+    // nothing live any more: the levels go out
+    ok("set ch_2.midi=");
+    svc.pump();
+    assert(!m.transport.monitoring && strip().rms[0] == 0.0f && m.transport.masterPeak[0] == 0.0f && m.loudness.live == -144.0);
+    pass("the lines heard with the song stopped are measured (R-LIVE-6): strip and master levels, load, loudness; the song's own loudness untouched; out when nothing is live; a port counts its messages");
+}
+
 static void test_macros()
 {
     Run r;
@@ -8660,6 +8744,8 @@ int main(int argc, char **argv)
     run("test_macros", test_macros);
     run("test_macro_knobs", test_macro_knobs);
     run("test_a_knob_turned_live", test_a_knob_turned_live);
+    run("test_live_pins", test_live_pins);
+    run("test_stopped_lines_are_metered", test_stopped_lines_are_metered);
     run("test_the_show", test_the_show);
     std::printf("\n%d passed, 0 failed\n", passed);
     return 0;

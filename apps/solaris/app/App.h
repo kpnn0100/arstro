@@ -24,6 +24,7 @@
 #include "A11y.h"
 #include "Theme.h"
 #include "widgets/HomeScreen.h"
+#include "widgets/LiveView.h"
 #include "widgets/ProjectScreen.h"
 #include "widgets/SettingsSheet.h"
 #include "widgets/ExportSheet.h"
@@ -185,8 +186,16 @@ namespace solaris_ui
         artboard::Rect toastRect() const;                                  // as last DRAWN (logical units, the window's): under the song bar
         static constexpr double kToastBarW = cosmo_v2::Toast::kBarW;       // a warning's and an error's bar, at its left
         static constexpr double kToastTop = SongBar::kHeight + 4.0;        // where it rests: under the song bar, in the ruler's band
-        static double minWidth() { return 960.0; }
-        static double minHeight() { return 600.0; }
+        /** R-LIVE-7: the window may be this small; under kFullW × kFullH the full window is drawn smaller to fit. */
+        static double minWidth() { return LiveView::kMinW; }
+        static double minHeight() { return LiveView::kMinH; }
+        static constexpr double kFullW = 960.0, kFullH = 600.0;
+
+        /** R-LIVE-4: Live acoustic — the window's, never the song's: it covers the song view while it is on. */
+        void setLive(bool on);
+        bool liveOn() const { return mLiveOn; }
+        double liveAmount() const { return mLive->opacity.value(); } // LIVE
+        LiveView &live() { return *mLive; }
 
         HomeScreen &home() { return *mHome; }
         ProjectScreen &project() { return *mProject; }
@@ -239,6 +248,12 @@ namespace solaris_ui
         artboard::Point mPointer{-1.0, -1.0};            // where the pointer last was (R-UI-14)
         std::shared_ptr<HomeScreen> mHome;
         std::shared_ptr<ProjectScreen> mProject;
+        std::shared_ptr<LiveView> mLive; // R-LIVE-4
+        bool mLiveOn = false, mLiveWas = false;
+        bool mScaleLive = false;
+        double mScaleTo = -1.0;          // the scale it is on its way to: the setting's, less what a small window takes
+        void wireAgent(cosmo_v2::AgentPanel &ag, std::function<bool()> shown);
+        bool liveCovers() const { return mLiveWas && mLive->opacity.value() >= 1.0; }
         std::shared_ptr<SettingsSheet> mSettings;
         std::shared_ptr<ExportSheet> mExport;
         std::shared_ptr<RelinkSheet> mRelink;

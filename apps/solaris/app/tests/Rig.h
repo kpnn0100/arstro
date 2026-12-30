@@ -38,6 +38,12 @@ namespace sltest
         const artboard::Point o = s.worldTransform().apply(artboard::Point{0, 0});
         return artboard::Rect{r.x + o.x, r.y + o.y, r.w, r.h};
     }
+    /** … where the tree is drawn scaled: both corners mapped (to window pixels while the App's scale is 1). */
+    inline artboard::Rect worldScaled(const artboard::Segment &s, const artboard::Rect &r)
+    {
+        const artboard::Point a = s.worldTransform().apply(artboard::Point{r.x, r.y}), b = s.worldTransform().apply(artboard::Point{r.x + r.w, r.y + r.h});
+        return artboard::Rect{a.x, a.y, b.x - a.x, b.y - a.y};
+    }
     inline double cx(const artboard::Rect &r) { return r.x + r.w * 0.5; }
     inline double cy(const artboard::Rect &r) { return r.y + r.h * 0.5; }
 
@@ -487,4 +493,34 @@ namespace sltest
         cairo_surface_t *mSurf = nullptr;
         cairo_t *mCr = nullptr;
     };
+    /** R-LIVE-4: a player's song: a piano and a pad on one keyboard, a voice through its effect, six macros, four knobs. */
+    inline void acousticSong(Rig &r)
+    {
+        r.cmd("project new \"" + r.song("Evening") + "\" --bpm 90");
+        r.cmd("midi add midi1 --from \"Keystation 49\"");
+        r.cmd("strip add --kind instrument --instrument grand --name Piano");        // ch_2, dv_1
+        r.cmd("port add \"Mic 1\" --dir in --channels 1");                          // prt_2
+        r.cmd("strip add --kind audio --name Voice");                                // ch_3
+        r.cmd("device add ch_3 --type aether");                                      // dv_2
+        r.cmd("set ch_3.input=prt_2");
+        r.cmd("strip add --kind instrument --instrument pulsar --name Strings");     // ch_4, dv_3
+        r.cmd("set ch_2.midi=midi1");
+        r.cmd("set ch_4.midi=midi1 ch_4.mute=true ch_4.gain=-9");
+        r.cmd("pin add dv_1.dynamics dv_1.hammer.hardness ch_2.gain dv_1.tune");
+        r.cmd("pin add dv_2.harmony.send dv_2.chorus.send dv_2.reverb.send dv_2.delay.send ch_3.gain dv_2.gate.amount");
+        r.cmd("macro add Verse --port midi1 --note C1 --do \"set dv_2.harmony.send=0.1 dv_2.chorus.send=0.15 ch_4.mute=true\"");
+        r.cmd("macro add Chorus --port midi1 --note D1 --do \"set dv_2.harmony.send=0.7 dv_2.chorus.send=0.5 ch_4.mute=false\"");
+        r.cmd("macro add Bridge --port midi1 --note E1 --do \"set dv_2.delay.send=0.45 dv_1.hammer.hardness=0.3\"");
+        r.cmd("macro add Ending --port midi1 --note F1 --do \"set dv_2.harmony.send=0.8 ch_4.gain=-5\"");
+        r.cmd("macro add Strings --port midi1 --note G1 --do \"set ch_4.mute=false\" --again \"set ch_4.mute=true\"");
+        r.cmd("macro add \"Key +1\" --port midi1 --note A1 --do \"midi transpose midi1 +1\" --again \"midi transpose midi1 0\"");
+        r.cmd("knob add Harmony --port midi1 --cc 21");
+        r.cmd("knob add Space --port midi1 --cc 22");
+        r.cmd("knob link kn_2 dv_2.reverb.send --from 0.1 --to 0.8");
+        r.cmd("knob add \"Piano tone\" --port midi1 --cc 23");
+        r.cmd("knob link kn_3 dv_1.dynamics");
+        r.cmd("knob add Strings --port midi1 --cc 24");
+        r.cmd("knob link kn_4 ch_4.pan --from -1 --to 1");
+        r.cmd("set kn_2.value=0.3 kn_3.value=0.5 kn_4.value=0.5");
+    }
 }

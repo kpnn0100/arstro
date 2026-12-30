@@ -10,7 +10,9 @@
  *  The service is pumped on every frame tick (the transport and the meters come back from the
  *  player through it); the window repaints only while the app says something is moving.
  *
- *      solaris [--control <socket>] [song.slp]
+ *      solaris [--control <socket>] [--live] [song.slp]
+ *
+ *  `--live` opens the song in Live acoustic (R-LIVE-4): what a small screen on a stand is started with.
  *
  *  `--control` opens the window to an agent (R-SVC-5): `solaris-cc attach <socket>` sends it command
  *  lines and reads its events (host/ControlServer.h) — the user watches the song being made.
@@ -24,6 +26,7 @@
 #include "AudioFiles.h"
 #include "VideoFiles.h"
 #include "ControlServer.h"
+#include <algorithm>
 #include <unistd.h>
 #include "AgentRunner.h" // R-AGENT-3
 #include "EmbeddedFonts.h"
@@ -460,7 +463,12 @@ int main(int argc, char **argv)
 
     a->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(a->window), "Solaris");
-    gtk_window_set_default_size(GTK_WINDOW(a->window), kW, kH);
+    // R-LIVE-7: never larger than the screen it opens on
+    GdkRectangle screen{0, 0, kW, kH};
+    if (GdkDisplay *d = gdk_display_get_default())
+        if (GdkMonitor *m = gdk_display_get_primary_monitor(d) ? gdk_display_get_primary_monitor(d) : gdk_display_get_monitor(d, 0)) gdk_monitor_get_workarea(m, &screen);
+    gtk_window_set_default_size(GTK_WINDOW(a->window), std::min<int>(kW, screen.width), std::min<int>(kH, screen.height));
+    if (screen.width < kW || screen.height < kH) gtk_window_maximize(GTK_WINDOW(a->window));
     g_signal_connect(a->window, "destroy", G_CALLBACK(gtk_main_quit), nullptr);
     // R-FAM-2: the close button asks the App — it quits at once with nothing unsaved, else raises the unsaved dialog and
     // quits only on Save (after saving) or Don't save. TRUE: GTK does not destroy the window itself.
@@ -507,18 +515,26 @@ int main(int argc, char **argv)
                      }), a);
     gtk_container_add(GTK_CONTAINER(a->window), a->area);
 
-    std::string song, controlPath; // solaris [--control <socket>] [song.slp]
+    std::string song, controlPath; // solaris [--control <socket>] [--live] [song.slp]
+    bool live = false;
     for (int i = 1; i < argc; ++i)
     {
         const std::string arg = argv[i];
         if (arg == "--control" && i + 1 < argc) controlPath = argv[++i];
         else if (arg.rfind("--control=", 0) == 0) controlPath = arg.substr(10);
+        else if (arg == "--live") live = true;
         else if (song.empty()) song = arg;
     }
     if (!song.empty())
     {
         std::string err;
         if (!a->svc.dispatchText("project open \"" + song + "\"", err)) g_printerr("solaris: %s\n", err.c_str());
+        else if (live)
+        {
+            a->app->setLive(true);
+            // a small screen on a stand: a title bar would take a tenth of it (Edit, then File, still leaves)
+            if (screen.height <= 600) gtk_window_fullscreen(GTK_WINDOW(a->window));
+        }
     }
 #ifdef SOLARIS_HAVE_AGENT
     // R-AGENT-3: the user's own agent. Its tools reach THIS song over the control socket, so a window

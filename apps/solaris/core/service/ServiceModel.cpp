@@ -539,6 +539,7 @@ namespace solaris
         }
         midiModel(); // R-MIDI-4/5, R-CTRL-3: the strips' ports, the macros
         knobModel(); // R-CTRL-4
+        pinModel();  // R-LIVE-5: after the macros and the knobs, whose numbers it chooses from
         auto formulaOf = [&](const std::string &address) {
             const Binding *b = p.binding(address);
             return b ? b->formula : std::string();

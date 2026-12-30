@@ -304,6 +304,7 @@ namespace solaris
         bool on = true;
         bool connected = false;  // a device that feeds it, however deep, is listened to now
         std::vector<int> held;   // the keys held now, as they arrive at it — before its own range and transpose
+        long long messages = 0;  // R-LIVE-6: what it got since the app started — a face blinks when it moves
     };
 
     /** R-CTRL-3: a macro. */
@@ -316,6 +317,7 @@ namespace solaris
         bool through = false, on = true;
         bool engaged = false;    // its next press runs `again`
         long long runs = 0;      // times it ran (the session's) — a face flashes when it moves
+        bool current = false;    // R-LIVE-4: the scene in force: the last run of those with no second press that set something
     };
 
     /** R-CTRL-4: a number a macro knob moves. */
@@ -337,6 +339,16 @@ namespace solaris
         int cc = -1;
         std::string control, problem;            // "midi10 · CC 20", "" none; what keeps it from being heard here
         std::vector<KnobLinkModel> destinations; // every number that reads it
+    };
+
+    /** R-LIVE-5: a number a live line shows — the line's pinned ones, or those chosen for it while it has none. */
+    struct PinModel
+    {
+        std::string id;                          // pn_1; "" automatic
+        std::string address, strip;              // the line it is on
+        std::string label, unit;                 // "Cutoff"; an effect's with its name: "Reverb Mix"
+        double value = 0, min = 0, max = 1;      // its own (driven: bindings[].live)
+        bool integer = false, logScale = false, automatic = false;
     };
 
     /** R-CTRL-2: the control surface, as it is now (the session's). */
@@ -577,6 +589,7 @@ namespace solaris
         long long xruns = -1;                    // R-DEV-5: underruns since play; −1 = this driver cannot count them
         float cpu = 0, cpuPeak = 0;              // R-PERF-1: the audio thread's load (a block's work over its duration),
                                                  //   smoothed; its worst block in the last second (over 1: a missed deadline)
+        bool monitoring = false;                 // R-LIVE-6: the song stopped, its live lines sound — the levels, cpu, xruns, latencyMs are theirs
         bool recording = false;                  // R-MIDI-2: `transport record` — the armed strip's keyboard kept
         bool countingIn = false;                 // … its count-in still clicking
         int recorded = 0;                        // notes struck that will land (a count-in's are not)
@@ -590,6 +603,7 @@ namespace solaris
         double momentary = -144, shortTerm = -144, integrated = -144; // LUFS: 400 ms, 3 s, gated since play / clear
         double truePeak = -144;                  // dBTP: the most since play / `meters clear`
         double correlation = 0;                  // −1 … +1, over 300 ms
+        double live = -144;                      // R-LIVE-6: LUFS over 3 s of the live lines, the song stopped
         std::vector<double> spectrum;            // dB re a full-scale sine, 61 bands: band b at 1000·2^((b−34)/6) Hz
     };
 
@@ -647,6 +661,8 @@ namespace solaris
         std::string armed;                       // R-MIDI-2: the strip the keyboard plays ("" none) — the session's
         std::vector<MacroModel> macros;          // R-CTRL-3: the song's
         std::vector<KnobModel> knobs;            // R-CTRL-4: the song's
+        std::vector<std::string> liveLines;      // R-LIVE-4: the strips the Live screen shows, in the song's order
+        std::vector<PinModel> pins;              // R-LIVE-5: their numbers, line by line
         std::string knobLearning;                // R-CTRL-4: the knob whose control a `knob learn` waits for ('' none)
         std::string macroLearning, macroRecording; // R-CTRL-3: the macro that waits for a key; the one whose moves are kept ('' none)
         std::string midiLearning;                // R-MIDI-4: the named port waiting for its two keys ('' none)

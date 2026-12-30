@@ -1,4 +1,5 @@
 #include "KnobPanel.h"
+#include "Dial.h"
 #include "ParamFormat.h"
 #include "../../../interstellar/app/widgets/Glyphs.h"
 #include <algorithm>
@@ -10,13 +11,13 @@ namespace solaris_ui
 {
     using namespace artboard;
     using namespace paramfmt;
+    using namespace dial;
     namespace textfit = interstellar_v1::textfit;
     namespace glyph = interstellar_v1::glyph;
 
     namespace
     {
-        constexpr double kChipH = 22.0, kR = 21.0, kPi = 3.14159265358979323846;
-        constexpr double kArc0 = 0.75 * kPi, kArcSpan = 1.5 * kPi; // from seven o'clock round to five
+        constexpr double kChipH = 22.0, kR = 21.0;
         constexpr double kDialTravel = 170.0;                       // pixels a hand moves for the whole turn
         constexpr double kSendMs = 33.0;
 
@@ -29,20 +30,6 @@ namespace solaris_ui
                 out += c;
             }
             return out + "\"";
-        }
-        void arc(IRenderTarget &t, double cx, double cy, double r, double from, double to, const Color &c, double w)
-        {
-            if (std::fabs(to - from) < 1e-4) return;
-            const int n = std::max(2, (int)std::ceil(std::fabs(to - from) / (kPi / 48.0)));
-            t.setStroke(c, w);
-            t.beginPath();
-            for (int k = 0; k <= n; ++k)
-            {
-                const double a = from + (to - from) * k / n;
-                if (k == 0) t.moveTo(cx + r * std::cos(a), cy + r * std::sin(a));
-                else t.lineTo(cx + r * std::cos(a), cy + r * std::sin(a));
-            }
-            t.strokePath();
         }
     }
 

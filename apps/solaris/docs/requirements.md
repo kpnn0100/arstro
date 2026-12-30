@@ -5087,6 +5087,45 @@ in `web_main.cpp` a write goes to the page (`copy`) and a read answers the last 
 A test reads `renameSelection()`. Guard: `test_a_part_of_the_text_is_selected_copied_and_pasted` (mutant: copy takes
 the whole text — seen red). The GTK half is compiled and read, not driven live (as D-9).
 
+### DR-LIVE-4 Live acoustic, the screen (R-LIVE-4, 2026-12-30)
+
+`app/widgets/LiveView.{h,cpp}`, one segment over the song view, shown by `App::setLive` (`mLive->opacity`, 0 … 1; the
+screen's name stays `project`, and the song view is neither bound nor painted while it is covered whole). Entered by View ›
+Live Acoustic or `solaris --live <song>`; left by the mode chip › Edit, or by the song closing. `bind(model)` keys rows by
+strip, numbers by address, pads and dials by id; `live(model, now)` takes what sounds each frame. Rows are
+`AppModel::liveLines`, their numbers `pins`; a number whose value moved since the last frame is lit for `kHotMs` (2000) and
+then eased out. A pad lit is `macros[].current` (the last run with no second press that has a `set` — so it is the scene in
+force) or `engaged`. A pad sends `macro run <mc>` on Down; where the pads scroll (more than fit) on Up, so a scroll runs
+nothing. A dial follows the pointer (170 px its whole turn) and sends `set <kn>.value=` at most every 33 ms, the last on
+release. What a pad does is `macroItems(…, brief)` (`MacroPanel.cpp`): a module's main number by the module's name, values
+with their units. The side panel is cosmo's `AgentPanel` at 1.25 (the second one; `App::wireAgent` wires both alike) or the
+monitor; under 960 px it slides over the rows, which then take no finger. Paint fills one hit list (`rectOf`). Guard:
+`test_live_acoustic` (mutant: a pad on Up — seen red); shots `live-acoustic`, `live-agent`, `live-monitor`.
+
+### DR-LIVE-5 Pinned numbers (R-LIVE-5, 2026-12-30)
+
+`#apin` in the `.slp` (`Project::pins`), `core/service/ServicePins.cpp`: `pinCommand` (`pin add|delete|list`) and
+`pinModel`, which fills `liveLines` and `pins` after each command. A strip with no pin gets automatic ones: what macros set
+and knobs move there (five at most), then each device's first number until there are two, then its gain as "Volume". The
+label is told apart by its module ("Harmony Send") or its effect's name; a name the player gave stands alone. A pin of a
+deleted node goes with it (`dropBindingsOf`); pins never rebuild the engine. `ParamTarget::pin` puts Pin to Live / Unpin
+from Live on every number's menu. Guard: `test_live_pins` (mutant: every strip a live line — seen red).
+
+### DR-LIVE-6 What is heard with the song stopped is measured (R-LIVE-6, 2026-12-30)
+
+`SolarisService::monitorMeters` (`ServiceTransport.cpp`) reads the live lines' own `Player` (`mMonitor`) whenever the song
+is stopped: strips' and master's levels, CPU, latency, dropouts, `loudness.live`; `transport.monitoring` says it runs.
+`settings.midiPorts[].messages` counts in `ServiceControl.cpp`. Measured: a held Pulsar note, stopped — strip and master
+0.083 RMS, −19.3 LUFS (all were zero). Guard: `test_stopped_lines_are_metered` (mutant — seen red). Defect D-35.
+
+### DR-LIVE-7 A small screen (R-LIVE-7, 2026-12-30)
+
+`App::minWidth/minHeight` 800 × 480. The drawn scale is the user's × min(1, W/960, H/600) for the full window and × min(1,
+W/800, H/480) in the live mode; a resize is followed at once, a change of mode eased. `linux_main.cpp` opens the window no
+larger than the screen's work area (maximized where that is under the default size), and `--live` on a screen 600 px tall
+or less without a title bar. Guard: `test_live_acoustic_on_a_small_screen`; the real window run on an 800 × 480 virtual
+display.
+
 ### DR-UI-38 Grand's face (R-UI-38, 2026-12-17)
 
 `instrument/grand/face/GrandEditor.{h,cpp}` behind `GrandAccess` (value, set, reading, menu, note). One projection

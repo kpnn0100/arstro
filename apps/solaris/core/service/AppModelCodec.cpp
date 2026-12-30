@@ -394,6 +394,7 @@ namespace solaris
             {"macros[].on", "bool", "off: it rests"},
             {"macros[].engaged", "bool", "its next press runs `again`"},
             {"macros[].runs", "number", "times it ran in this session"},
+            {"macros[].current", "bool", "R-LIVE-4: the scene in force: the last run of the macros with no second press that set something"},
             {"knobs", "object[]", "R-CTRL-4: the song's macro knobs, in creation order"},
             {"knobs[].id", "string", "kn_1 …"},
             {"knobs[].name", "string", ""},
@@ -412,6 +413,19 @@ namespace solaris
             {"knobs[].destinations[].curve", "string", "lerp | glide | fade; empty = a formula written by hand (from, to say nothing)"},
             {"knobs[].destinations[].from", "number", "its value with the knob at the bottom"},
             {"knobs[].destinations[].to", "number", "… at the top"},
+            {"liveLines", "string[]", "R-LIVE-4: the strips the Live screen shows, in the song's order: instruments, input lines, and any with a pinned number"},
+            {"pins", "object[]", "R-LIVE-5: the numbers those lines show, line by line: the pinned ones, or while a line has none, what its macros and knobs move, its devices' first numbers and its volume"},
+            {"pins[].id", "string", "pn_1 …; empty = automatic"},
+            {"pins[].address", "string", ""},
+            {"pins[].strip", "string", "the line it is on"},
+            {"pins[].label", "string", "an effect's with its name: `Reverb Mix`"},
+            {"pins[].unit", "string", ""},
+            {"pins[].value", "number", "its own value (driven by a formula: `bindings[].live` says where it is)"},
+            {"pins[].min", "number", ""},
+            {"pins[].max", "number", ""},
+            {"pins[].integer", "bool", ""},
+            {"pins[].logScale", "bool", "it moves in ratios"},
+            {"pins[].automatic", "bool", "chosen for a line that has none pinned"},
             {"knobLearning", "string", "the macro knob whose control a `knob learn` waits for"},
             {"macroLearning", "string", "the macro whose trigger a `macro learn` waits for"},
             {"macroRecording", "string", "the macro a `macro record` keeps the moves of"},
@@ -443,6 +457,7 @@ namespace solaris
             {"settings.midiPorts[].channel", "number", "1 … 16; 0 any"},
             {"settings.midiPorts[].on", "bool", "off: nothing passes"},
             {"settings.midiPorts[].held", "number[]", "the keys held now, as they arrive at it (before its own range and transpose)", false},
+            {"settings.midiPorts[].messages", "number", "R-LIVE-6: what it got since the app started", false},
             {"settings.midiPorts[].connected", "bool", "a device that feeds it is listened to now"},
             {"settings.mappings", "object[]", "R-CTRL-1: the MIDI controls and what they move (`map add|remove|learn`)"},
             {"settings.mappings[].cc", "string", "`<n>` (any channel) or `<ch>/<n>`"},
@@ -473,6 +488,7 @@ namespace solaris
             {"transport.playClip", "string", "the clip the play began at (`transport play --clip`, the piano roll's play — looped or not); '' = the song's play"},
             {"transport.latencyMs", "number", "the clock device's", false},
             {"transport.device", "string", "the clock device ('' = the system default)"},
+            {"transport.monitoring", "bool", "R-LIVE-6: the song is stopped and its live lines sound: the levels, cpu, xruns and latencyMs are theirs", false},
             {"transport.masterPeak", "number[]", "L/R peaks of the last played block", false},
             {"transport.masterRms", "number[]", "the master's RMS over 300 ms, L/R (R-METER-2)", false},
             {"transport.masterHold", "number[]", "the master's held peak, L/R", false},
@@ -501,6 +517,7 @@ namespace solaris
             {"loudness.integrated", "number", "LUFS, gated (−70 absolute, −10 LU relative), since play or `meters clear`", false},
             {"loudness.truePeak", "number", "dBTP (4× oversampled), the most since play or `meters clear`", false},
             {"loudness.correlation", "number", "stereo correlation over 300 ms, −1 … +1 (0: nothing to compare)", false},
+            {"loudness.live", "number", "R-LIVE-6: LUFS over 3 s of the live lines while the song is stopped; −144 = nothing", false},
             {"loudness.spectrum", "number[]", "61 bands of 1/6 octave, dB re a full-scale sine: band b's centre is 1000·2^((b−34)/6) Hz", false},
             {"audition", "object", "a sample heard from the browser, outside the song (R-EDM-9)"},
             {"audition.file", "string", "the file previewed ('' = none)"},
@@ -968,7 +985,7 @@ namespace solaris
             Json port = Json::object();
             port.set("name", x.name).set("from", from).set("transpose", x.transpose).set("shift", x.shift).set("low", x.low)
                                .set("high", x.high).set("channel", x.channel).set("on", x.on).set("connected", x.connected);
-            if (!stable) port.set("held", held); // where the hands are now, not what the song is
+            if (!stable) port.set("held", held).set("messages", (double)x.messages); // where the hands are now, not what the song is
             midiPorts.push(port);
         }
         Json mappings = Json::array();
@@ -1002,7 +1019,7 @@ namespace solaris
         for (const auto &x : m.macros)
             macros.push(Json::object().set("id", x.id).set("name", x.name).set("port", x.port).set("kind", x.kind).set("number", x.number)
                             .set("trigger", x.trigger).set("script", x.script).set("again", x.again).set("problem", x.problem).set("through", x.through)
-                            .set("on", x.on).set("engaged", x.engaged).set("runs", (double)x.runs));
+                            .set("on", x.on).set("engaged", x.engaged).set("runs", (double)x.runs).set("current", x.current));
         Json knobs = Json::array(); // R-CTRL-4
         for (const auto &x : m.knobs)
         {
@@ -1013,6 +1030,12 @@ namespace solaris
             knobs.push(Json::object().set("id", x.id).set("name", x.name).set("value", x.value).set("formula", x.formula).set("port", x.port).set("cc", x.cc)
                            .set("control", x.control).set("problem", x.problem).set("destinations", to));
         }
+        Json lines = Json::array(), pins = Json::array(); // R-LIVE-4/5
+        for (const auto &x : m.liveLines) lines.push(Json::string(x));
+        for (const auto &x : m.pins)
+            pins.push(Json::object().set("id", x.id).set("address", x.address).set("strip", x.strip).set("label", x.label).set("unit", x.unit).set("value", x.value)
+                          .set("min", x.min).set("max", x.max).set("integer", x.integer).set("logScale", x.logScale).set("automatic", x.automatic));
+        j.set("liveLines", lines).set("pins", pins);
         j.set("knobs", knobs).set("knobLearning", m.knobLearning);
         j.set("macros", macros).set("macroLearning", m.macroLearning).set("macroRecording", m.macroRecording).set("midiLearning", m.midiLearning);
         j.set("surface", Json::object().set("protocol", m.surface.protocol).set("connected", m.surface.connected).set("why", m.surface.why).set("bank", (long long)m.surface.bank));
@@ -1039,7 +1062,7 @@ namespace solaris
                 .set("masterHold", Json::array().push(Json::number(m.transport.masterHold[0])).push(Json::number(m.transport.masterHold[1])))
                 .set("masterClip", m.transport.masterClip).set("driver", m.transport.driver).set("xruns", (int)m.transport.xruns)
                 .set("countingIn", m.transport.countingIn).set("recorded", m.transport.recorded)
-                .set("cpu", m.transport.cpu).set("cpuPeak", m.transport.cpuPeak).set("swaps", m.transport.swaps);
+                .set("monitoring", m.transport.monitoring).set("cpu", m.transport.cpu).set("cpuPeak", m.transport.cpuPeak).set("swaps", m.transport.swaps);
         if (!stable)
         {
             Json devs = Json::array(); // R-DEV-5
@@ -1056,7 +1079,7 @@ namespace solaris
             for (double b : m.loudness.spectrum) bands.push(Json::number(b));
             j.set("loudness", Json::object().set("momentary", m.loudness.momentary).set("shortTerm", m.loudness.shortTerm)
                                   .set("integrated", m.loudness.integrated).set("truePeak", m.loudness.truePeak)
-                                  .set("correlation", m.loudness.correlation).set("spectrum", bands));
+                                  .set("correlation", m.loudness.correlation).set("live", m.loudness.live).set("spectrum", bands));
         }
         Json au = Json::object();
         au.set("file", m.audition.file).set("playing", m.audition.playing);

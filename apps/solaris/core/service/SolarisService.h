@@ -215,6 +215,8 @@ namespace solaris
         std::string knobControl(const Knob &k) const;
         bool knobMidi(const MidiEvent &e, const std::vector<std::string> &sources, std::map<std::string, std::string> &moved); // true: a capture ended
         void knobModel();
+        bool pinCommand(const Command &c, std::string &err); // R-LIVE-5
+        void pinModel();
         std::string knobShape() const;                            // the formulas the monitor plays, as text
         bool macroMidi(const MidiEvent &e, const std::vector<std::string> &sources); // true: a capture ended
         void midiModel();
@@ -507,6 +509,10 @@ namespace solaris
         std::vector<std::string> mMonitorBinds; // R-CTRL-4: the monitor's engine's binds
         std::string mMonitorKnobs;              // … the formulas it was built with (`knobShape`)
         std::vector<int> mMidiLearnt;
+        std::string mMacroCurrent;              // R-LIVE-4: the scene in force — the last macro with no second press that set something
+        std::map<std::string, long long> mPortMessages; // R-LIVE-6: what each named port got
+        bool mMonitorMetered = false;           // … the levels in the model are the monitor's
+        void monitorMeters();
         struct MacroRunState { bool engaged = false; long long runs = 0; };
         std::map<std::string, MacroRunState> mMacros; // the session's
         struct Move { std::string address, was, now; };

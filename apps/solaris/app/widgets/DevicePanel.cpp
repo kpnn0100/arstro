@@ -960,6 +960,7 @@ namespace solaris_ui
         p.bindable = spec.choices.empty();
         p.controls = controlsFor(mModel, p.address); // R-CTRL-1
         p.knobs = knobsOf(mModel);                   // R-CTRL-4
+        p.pin = pinFor(mModel, p.address);           // R-LIVE-5
         if (p.bindable)
         {
             double v = spec.value;

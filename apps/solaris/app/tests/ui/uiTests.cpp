@@ -9121,6 +9121,191 @@ static void test_an_instrument_is_fixed_to_a_port_from_its_menu()
     pass("an instrument is fixed to a named MIDI port from its track's and its strip's menu, ONE line; its header names the port (R-MIDI-5)");
 }
 
+static void test_live_acoustic()
+{
+    // R-LIVE-4 … 7: the accepted screen, over the real service
+    using LV = arstro::solaris_ui::LiveView;
+    sltest::Rig r("live", 1024, 600);
+    sltest::acousticSong(r);
+    r.settle();
+    LV &v = r.app->live();
+    auto world = [&](LV::Part p, const std::string &id = std::string()) { return sltest::worldScaled(v, v.rectOf(p, id)); };
+    const auto own = [&](const std::string &a) { std::string e; assert(r.svc->dispatchText("get " + a, e)); return std::stod(r.svc->output()); };
+    // in: from the View menu, a cross-fade; the song is not touched and not one line is sent
+    const int edits = r.svc->model().undoDepth;
+    r.sent.clear();
+    auto &ms = r.app->project().bar().menus();
+    r.click(sltest::world(ms, ms.titleRect(3)));
+    r.settle();
+    for (int i = 0; i < (int)ms.menu(3).items.size(); ++i)
+        if (ms.menu(3).items[(size_t)i].label == "Live Acoustic") { r.click(sltest::world(ms, ms.itemRect(3, i))); break; }
+    assert(r.app->liveOn());
+    r.pump(130.0);
+    assert(r.app->liveAmount() > 0.05 && r.app->liveAmount() < 0.95);
+    r.settle();
+    r.write(r.dir + "/rest-1024x600.png");
+    assert(r.app->liveAmount() == 1.0);
+    for (const auto &l : r.sent) assert(l == "assist agents");       // the agent tab asks who is there; nothing else
+    assert(r.svc->model().undoDepth == edits);
+    // three lines, every target a finger's: 44 px at least
+    for (const auto &n : r.app->accessibles())
+        if (n.bounds.w < 43.9 || n.bounds.h < 43.9) { std::printf("    %s is %.0f x %.0f\n", n.key.c_str(), n.bounds.w, n.bounds.h); assert(false); }
+    assert(world(LV::kLine, "ch_2").w > 0 && world(LV::kLine, "ch_3").w > 0 && world(LV::kLine, "ch_4").w > 0 && world(LV::kLine, "ch_1").w == 0);
+    // a pad runs its macro as the finger LANDS; it lights as the scene in force, flashes, and what it moved lights
+    r.sent.clear();
+    const auto pad = world(LV::kPad, "mc_2");
+    r.app->pointer(0, sltest::cx(pad), sltest::cy(pad), 0, r.now);
+    assert(r.sent == std::vector<std::string>{"macro run mc_2"});
+    r.app->pointer(2, sltest::cx(pad), sltest::cy(pad), 0, r.now + 40.0);
+    assert(r.sent.size() == 1);
+    r.pump(64.0);
+    assert(v.padFlash("mc_2") > 0.3 && v.padFlash("mc_2") < 1.0 && v.padLit("mc_2") > 0.05 && v.padLit("mc_2") < 0.98);
+    r.pump(300.0);
+    assert(v.hot("dv_2.harmony.send") == 1.0 && v.hot("dv_2.chorus.send") == 1.0 && v.hot("dv_2.delay.send") == 0.0 && own("dv_2.harmony.send") == 0.7);
+    assert(v.padLit("mc_2") == 1.0 && v.padLit("mc_1") == 0.0);
+    r.write(r.dir + "/chorus-1024x600.png");
+    // what a pad says it does: short, each number in its own unit
+    std::vector<std::string> says;
+    for (const auto &x : arstro::solaris_ui::macroItems(r.svc->model().strips, r.svc->model().scenes, "set dv_2.harmony.send=0.7 dv_1.hammer.hardness=0.3 ch_4.gain=-5; set ch_4.mute=false", true))
+        says.push_back(arstro::solaris_ui::shown(x));
+    assert((says == std::vector<std::string>{"Harmony 70 %", "Hardness 0.30", "Strings Volume -5 dB", "Strings on"}));
+    r.pump(1300.0);
+    assert(v.hot("dv_2.harmony.send") == 1.0);                       // two seconds …
+    r.pump(700.0);
+    assert(v.hot("dv_2.harmony.send") > 0.0 && v.hot("dv_2.harmony.send") < 1.0);
+    r.pump(700.0);
+    assert(v.hot("dv_2.harmony.send") == 0.0 && !r.app->needsRedraw(r.now)); // … then out, and the window rests
+    // the keys 1 … 6; Space plays nothing here
+    r.sent.clear();
+    r.key('1');
+    r.key(32);
+    r.key('5');
+    assert((r.sent == std::vector<std::string>{"macro run mc_1", "macro run mc_5"}));
+    r.settle();
+    assert(v.padLit("mc_1") == 1.0 && v.padLit("mc_5") == 1.0 && v.padLit("mc_2") == 0.0);
+    // the foot's own key does the same: the pad lights without the window being touched
+    sltest::rigKey(0x90, 26, 100);
+    r.settle();
+    assert(v.padLit("mc_2") == 1.0 && r.sent.size() == 2);
+    // a dial follows the hand exactly, and sends its last place
+    r.sent.clear();
+    const auto dial = world(LV::kKnob, "kn_2");
+    r.drag(sltest::cx(dial), sltest::cy(dial), sltest::cx(dial), sltest::cy(dial) - 34.0, 6, false);
+    assert(std::fabs(v.turned("kn_2") - 0.5) < 1e-6);
+    r.app->pointer(2, sltest::cx(dial), sltest::cy(dial) - 34.0, 0, r.now);
+    assert(!r.sent.empty() && r.sent.back() == "set kn_2.value=0.5");
+    r.pump(200.0);
+    assert(v.hot("dv_2.reverb.send") == 1.0);
+    // Mute; a line opened to all its numbers, the others make room
+    r.sent.clear();
+    r.click(world(LV::kMute, "ch_2"));
+    assert(r.sent == std::vector<std::string>{"set ch_2.mute=true"});
+    r.click(world(LV::kMute, "ch_2"));
+    r.settle();
+    const double was = v.openAmount("ch_3"), sibling = v.openAmount("ch_2");
+    assert(v.numberShown("dv_2.gate.amount") == 1.0 || v.numberShown("dv_2.gate.amount") == 0.0);
+    r.click(world(LV::kLine, "ch_3"));
+    r.pump(100.0);
+    const double mid = v.openAmount("ch_3");
+    r.settle();
+    assert(mid > was && mid < v.openAmount("ch_3") && v.openAmount("ch_2") < sibling && v.openAmount("ch_2") >= 56.0 && v.numberShown("dv_2.gate.amount") == 1.0);
+    r.write(r.dir + "/open-1024x600.png");
+    // a held finger (or a right press) on a number: its menu — unpinned, it goes
+    r.sent.clear();
+    r.click(world(LV::kNumber, "dv_2.gate.amount"), 2);
+    r.pump(300.0);
+    bool offered = false;
+    for (int i = 0; i < r.app->menu().itemCount(); ++i)
+        if (r.app->menu().item(i).label == "Unpin from Live") { offered = true; r.click(r.app->menu().itemRect(i)); break; }
+    assert(offered && r.sent == std::vector<std::string>{"pin delete dv_2.gate.amount"});
+    r.settle();
+    assert(world(LV::kNumber, "dv_2.gate.amount").w == 0.0);
+    // the monitor: cross-faded over the agent; a tap on the tab shown folds the panel, and the lines take its place
+    r.click(world(LV::kMonitorTab));
+    r.pump(80.0);
+    assert(v.tabAmount() > 0.05 && v.tabAmount() < 0.95);
+    r.settle();
+    r.write(r.dir + "/monitor-1024x600.png");
+    r.click(world(LV::kMonitorTab));
+    r.pump(100.0);
+    assert(v.sideAmount() > 0.05 && v.sideAmount() < 0.95);
+    r.settle();
+    assert(v.sideAmount() == 0.0);
+    // Panic is one line, and says it did it
+    r.sent.clear();
+    r.click(world(LV::kPanic));
+    r.pump(200.0);
+    assert(r.sent == std::vector<std::string>{"midi panic"} && r.app->toastText() == "All notes off");
+    // the mode chip: what is later cannot be chosen; Edit goes back, and the song view is as the song is now
+    r.click(world(LV::kMode));
+    r.settle();
+    r.write(r.dir + "/modes-1024x600.png");
+    r.click(world(LV::kMenuRow, "1"));
+    r.settle();
+    assert(r.app->liveOn() && world(LV::kMenuRow, "3").h >= 44.0);
+    r.click(world(LV::kMenuRow, "3"));
+    r.pump(100.0);
+    assert(!r.app->liveOn() && r.app->liveAmount() > 0.0 && r.app->liveAmount() < 1.0);
+    r.settle();
+    assert(r.app->liveAmount() == 0.0 && r.app->screen() == "project");
+    r.write(r.dir + "/back-1024x600.png");
+    pass("Live acoustic (R-LIVE-4/5): the View menu cross-fades it in and edits nothing; every target 44 px; a pad runs as the finger lands, lights as the scene and flashes; what moved lights for two seconds and the window then rests; 1 … 6, a MIDI key; a dial under the hand; Mute; a line opened; unpin from its menu; the monitor; Panic; the modes; Edit goes back");
+}
+
+static void test_live_acoustic_on_a_small_screen()
+{
+    // R-LIVE-7: 800 × 480 — the live screen at its own size, the full window drawn smaller, whole
+    using LV = arstro::solaris_ui::LiveView;
+    sltest::Rig r("live-small", 800, 480);
+    sltest::acousticSong(r);
+    r.settle();
+    assert(std::fabs(r.app->drawnUiScale() - 0.8) < 1e-9 && r.app->logicalHeight() == 600.0);
+    r.write(r.dir + "/full-800x480.png");
+    LV &v = r.app->live();
+    auto world = [&](LV::Part p, const std::string &id = std::string()) { return sltest::worldScaled(v, v.rectOf(p, id)); };
+    r.app->setLive(true);
+    r.settle();
+    r.settle();
+    assert(r.app->drawnUiScale() == 1.0 && r.app->logicalWidth() == 800.0 && v.sideAmount() == 0.0);
+    r.write(r.dir + "/rest-800x480.png");
+    for (const auto &n : r.app->accessibles())
+        if (n.bounds.w < 43.9 || n.bounds.h < 43.9) { std::printf("    %s is %.0f x %.0f\n", n.key.c_str(), n.bounds.w, n.bounds.h); assert(false); }
+    // the panel slides over the lines and away; what it covers takes no finger
+    const double mute = world(LV::kMute, "ch_2").x;
+    r.click(world(LV::kAgentTab));
+    r.pump(100.0);
+    assert(v.sideAmount() > 0.05 && v.sideAmount() < 0.95);
+    r.settle();
+    assert(v.sideAmount() == 1.0 && world(LV::kMute, "ch_2").w == 0.0 && v.agent().worldTransform().apply(artboard::Point{0, 0}).x == 500.0 && mute > 700.0);
+    r.write(r.dir + "/agent-800x480.png");
+    r.click(world(LV::kMonitorTab));
+    r.settle();
+    r.write(r.dir + "/monitor-800x480.png");
+    r.click(world(LV::kMonitorTab));
+    r.settle();
+    assert(v.sideAmount() == 0.0 && world(LV::kMute, "ch_2").w > 0.0);
+    // more macros than a row holds: a second row, reached by a finger — a drag scrolls and runs nothing, a tap still runs
+    for (int i = 0; i < 4; ++i) r.cmd("macro add \"More " + std::to_string(i) + "\" --do \"midi panic\"");
+    r.settle();
+    r.sent.clear();
+    const auto pad = world(LV::kPad, "mc_1");
+    r.drag(sltest::cx(pad), pad.y + 40.0, sltest::cx(pad), pad.y - 60.0);
+    assert(r.sent.empty());
+    r.settle();
+    r.write(r.dir + "/ten-pads-800x480.png");
+    r.click(world(LV::kPad, "mc_7"));
+    assert(r.sent == std::vector<std::string>{"macro run mc_7"});
+    // a song with nothing prepared still says what to do; closing the song leaves the mode
+    r.cmd("project new \"" + r.song("Empty") + "\" --bpm 90");
+    r.settle();
+    assert(r.app->liveOn());
+    r.write(r.dir + "/empty-800x480.png");
+    r.cmd("project close");
+    r.settle();
+    assert(!r.app->liveOn() && r.app->liveAmount() == 0.0 && r.app->screen() == "home");
+    pass("Live acoustic at 800 × 480 (R-LIVE-7): drawn at its own size, the full window scaled to fit; 44 px targets; the panel slides over the lines and covers them; ten pads in two rows scrolled by a finger; an empty song; Home leaves the mode");
+}
+
 static void test_the_macro_knobs_window()
 {
     // R-CTRL-4: "+ Knob" waits for its control at once; "+ Destination…" links a number through menus; the dial turned by
@@ -11690,6 +11875,8 @@ int main(int argc, char **argv)
     RUN(test_an_instrument_is_fixed_to_a_port_from_its_menu);
     RUN(test_the_macros_window);
     RUN(test_the_macro_knobs_window);
+    RUN(test_live_acoustic);
+    RUN(test_live_acoustic_on_a_small_screen);
     RUN(test_a_surface_chosen_in_settings);
     RUN(test_the_cpu_in_the_song_bar);
     RUN(test_settings_puts_a_port_on_a_device);

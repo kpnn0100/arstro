@@ -36,6 +36,25 @@
 
 namespace
 {
+    /** An agent that answers with one tool call and one text. */
+    struct Shown : arstro::cosmo::IAssistant
+    {
+        std::string tool, text;
+        Shown(std::string t, std::string x) : tool(std::move(t)), text(std::move(x)) {}
+        std::vector<arstro::cosmo::AssistOutput> q;
+        bool start(const arstro::cosmo::AssistLaunch &, std::string &) override { q.push_back({arstro::cosmo::AssistOutput::Kind::Ready, "Claude Code"}); return true; }
+        bool send(const std::string &, std::string &) override
+        {
+            q.push_back({arstro::cosmo::AssistOutput::Kind::Tool, tool});
+            q.push_back({arstro::cosmo::AssistOutput::Kind::Text, text});
+            q.push_back({arstro::cosmo::AssistOutput::Kind::Done, ""});
+            return true;
+        }
+        void stop() override {}
+        void poll(std::vector<arstro::cosmo::AssistOutput> &out) override { out.insert(out.end(), q.begin(), q.end()); q.clear(); }
+        std::string name() const override { return "Claude Code"; }
+    };
+
     struct Shot
     {
         std::string name;
@@ -1787,25 +1806,41 @@ namespace
              [](sltest::Rig &r) {
                  mixedSong(r, "Night Drive");
                  r.settle();
-                 struct Shown : arstro::cosmo::IAssistant
-                 {
-                     std::vector<arstro::cosmo::AssistOutput> q;
-                     bool start(const arstro::cosmo::AssistLaunch &, std::string &) override { q.push_back({arstro::cosmo::AssistOutput::Kind::Ready, "Claude Code"}); return true; }
-                     bool send(const std::string &, std::string &) override
-                     {
-                         q.push_back({arstro::cosmo::AssistOutput::Kind::Tool, "solaris_run: clip add --instrument drumfactory --at 0 --length 8"});
-                         q.push_back({arstro::cosmo::AssistOutput::Kind::Text, "I added a **four-on-the-floor** drum clip in bars 1 to 2 and turned the bass down 3 dB so the kick reads.\n\n- Loudness is now -14.2 LUFS\n- Peak is -1.1 dB"});
-                         q.push_back({arstro::cosmo::AssistOutput::Kind::Done, ""});
-                         return true;
-                     }
-                     void stop() override {}
-                     void poll(std::vector<arstro::cosmo::AssistOutput> &out) override { out.insert(out.end(), q.begin(), q.end()); q.clear(); }
-                     std::string name() const override { return "Claude Code"; }
-                 };
-                 r.svc->setAssistantFactory([] { return std::unique_ptr<arstro::cosmo::IAssistant>(new Shown()); });
+                 r.svc->setAssistantFactory([] { return std::unique_ptr<arstro::cosmo::IAssistant>(new Shown("solaris_run: clip add --instrument drumfactory --at 0 --length 8",
+                     "I added a **four-on-the-floor** drum clip in bars 1 to 2 and turned the bass down 3 dB so the kick reads.\n\n- Loudness is now -14.2 LUFS\n- Peak is -1.1 dB")); });
                  r.app->project().setAgentOpen(true);
                  r.settle();
                  r.app->project().agent().onSend("add a simple drum beat and make room for the kick");
+                 r.settle();
+             }},
+            {"live-acoustic", // R-LIVE-4: the player's screen, the chorus just pressed
+             [](sltest::Rig &r) {
+                 sltest::acousticSong(r);
+                 r.app->setLive(true);
+                 r.settle();
+                 r.key('2');
+                 r.pump(600.0);
+             }},
+            {"live-agent", // … its agent asked for what the screen has no room for
+             [](sltest::Rig &r) {
+                 sltest::acousticSong(r);
+                 r.svc->setAssistantFactory([] { return std::unique_ptr<arstro::cosmo::IAssistant>(new Shown("solaris_run: set dv_2.reverb.send=0.45",
+                     "The voice has more room now: **Reverb Send 45 %**. Undo takes it back.")); });
+                 r.app->setLive(true);
+                 r.settle();
+                 using LV = arstro::solaris_ui::LiveView;
+                 if (r.app->live().sideAmount() < 0.5) r.click(sltest::worldScaled(r.app->live(), r.app->live().rectOf(LV::kAgentTab)));
+                 r.settle();
+                 r.app->live().agent().onSend("more reverb on my voice");
+                 r.settle();
+             }},
+            {"live-monitor", // … and what can be watched
+             [](sltest::Rig &r) {
+                 sltest::acousticSong(r);
+                 r.app->setLive(true);
+                 r.settle();
+                 using LV = arstro::solaris_ui::LiveView;
+                 r.click(sltest::worldScaled(r.app->live(), r.app->live().rectOf(LV::kMonitorTab)));
                  r.settle();
              }},
             {"dock-folded",

@@ -42,6 +42,20 @@ namespace solaris_ui
         return tail.substr(0, dot);
     }
 
+    std::string pinFor(const solaris::AppModel &m, const std::string &address)
+    {
+        for (const auto &p : m.pins)
+            if (p.address == address) return p.automatic ? "add" : "delete";
+        const std::string id = address.substr(0, address.find('.'));
+        for (const auto &s : m.strips)
+        {
+            if (s.id == id) return "add";
+            for (const auto &d : s.devices) if (d.id == id) return "add";
+            for (const auto &sd : s.sends) if (sd.id == id) return "add";
+        }
+        return std::string();
+    }
+
     std::vector<std::pair<std::string, std::string>> knobsOf(const solaris::AppModel &m)
     {
         std::vector<std::pair<std::string, std::string>> out;
@@ -114,6 +128,11 @@ namespace solaris_ui
                                      if (k.first == by) list.push_back({say("Unlink From {1}", k.second), [cmd, address, by] { if (cmd) cmd("knob unlink " + by + " " + address); }});
                                  menu(std::move(list), world);
                              }});
+        }
+        if (p.bindable && !p.pin.empty())
+        {
+            const std::string line = "pin " + p.pin + " " + address;
+            items.push_back({p.pin == "add" ? say("Pin to Live") : say("Unpin from Live"), [cmd, line] { if (cmd) cmd(line); }});
         }
         if (!p.reset.empty())
         {

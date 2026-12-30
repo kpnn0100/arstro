@@ -194,6 +194,9 @@ A line is `<verb…> <positional…> [--flag value]…`; chain lines with ` : ` 
 | `knob link <kn> <address> [--from <value>] [--to <value>]` | Make a number follow a macro knob: --from at its bottom, --to at its top (--from above --to: the other way round), else the number's whole range — a gain, from silence to where it stands. It becomes a formula: `lerp`, `glide` for a logarithmic number, `fade` for a gain. A knob's FIRST link moves the knob to where the number is. Again on a linked number: its range changed, or another knob takes it. | R-CTRL-4 |
 | `knob unlink <kn> <address>` | The number no longer follows the knob; it stays at the value it has. | R-CTRL-4 |
 | `knob learn [<kn>] [--cancel]` | Capture: the next MIDI control moved turns this macro knob from then on, on the first named port that device feeds; --cancel stops waiting. | R-CTRL-4 |
+| `pin add <address>…` | Show numbers on their line of the Live screen (R-LIVE-5), after those pinned already: a device's parameter, a strip's gain or pan, a send's gain. The song keeps them; the sound is not touched. A line with none pinned shows what its macros and knobs move. Prints their ids. | R-LIVE-5 |
+| `pin delete <pn\|address>` | The number is no longer pinned. | R-LIVE-5 |
+| `pin list` | Every live line and the numbers it shows, pinned or chosen for it. | R-LIVE-5 |
 | `meters clear` | Clear the meters: every clip light and held peak, and the master's true peak and integrated loudness start again (the song is not edited; a click on a clip light). | R-METER-2 |
 | `transport record [--from <beats>] [--count-in <bars>] [--overdub] [--strip <ch>]` | --strip <ch> (R-REC-4): arm that line first (an instrument or an audio line with an input) — the track the user chose; with no --strip and nothing armed, the song's first input line is armed. Play and record the armed strip's keyboard (R-MIDI-2): at `transport stop` what was played becomes a new note clip on its track from the bar it began in — or, with --overdub, notes added to the strip's clip under the start — each note where it was HEARD, its start on the `recordQuantize` grid; one undo takes it back. --count-in (else `settings countIn`) bars of click first, the song waiting. With an AUDIO line armed (R-REC-1): its input from where recording begins to the stop, written beside the song (`Recordings/<strip> <n>.wav`) and put on the strip as a clip where it began — moved earlier by the output's and the input's latency, kept only inside `transport punch` — one undo. And what the session grid plays (R-LAUNCH-1) — with nothing armed, only that: each strip's span lands as clips on its lane, its own clips under it cut, so the song plays back what was heard. | R-MIDI-2 |
 | `clip comp <ac> --take <n> [--from <beats>] [--to <beats>]` | Choose which take plays where (R-REC-2): take <n> (1-based) from --from to --to (song beats; the whole clip without them) — ONE edit, the range overwriting what it covers. Where no range says, the last take plays; the seams are crossfaded 5 ms. A loop recording makes the takes. | R-REC-2 |
@@ -764,6 +767,7 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `macros[].on` | bool | off: it rests |
 | `macros[].engaged` | bool | its next press runs `again` |
 | `macros[].runs` | number | times it ran in this session |
+| `macros[].current` | bool | R-LIVE-4: the scene in force: the last run of the macros with no second press that set something |
 | `knobs` | object[] | R-CTRL-4: the song's macro knobs, in creation order |
 | `knobs[].id` | string | kn_1 … |
 | `knobs[].name` | string |  |
@@ -782,6 +786,19 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `knobs[].destinations[].curve` | string | lerp \| glide \| fade; empty = a formula written by hand (from, to say nothing) |
 | `knobs[].destinations[].from` | number | its value with the knob at the bottom |
 | `knobs[].destinations[].to` | number | … at the top |
+| `liveLines` | string[] | R-LIVE-4: the strips the Live screen shows, in the song's order: instruments, input lines, and any with a pinned number |
+| `pins` | object[] | R-LIVE-5: the numbers those lines show, line by line: the pinned ones, or while a line has none, what its macros and knobs move, its devices' first numbers and its volume |
+| `pins[].id` | string | pn_1 …; empty = automatic |
+| `pins[].address` | string |  |
+| `pins[].strip` | string | the line it is on |
+| `pins[].label` | string | an effect's with its name: `Reverb Mix` |
+| `pins[].unit` | string |  |
+| `pins[].value` | number | its own value (driven by a formula: `bindings[].live` says where it is) |
+| `pins[].min` | number |  |
+| `pins[].max` | number |  |
+| `pins[].integer` | bool |  |
+| `pins[].logScale` | bool | it moves in ratios |
+| `pins[].automatic` | bool | chosen for a line that has none pinned |
 | `knobLearning` | string | the macro knob whose control a `knob learn` waits for |
 | `macroLearning` | string | the macro whose trigger a `macro learn` waits for |
 | `macroRecording` | string | the macro a `macro record` keeps the moves of |
@@ -813,6 +830,7 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `settings.midiPorts[].channel` | number | 1 … 16; 0 any |
 | `settings.midiPorts[].on` | bool | off: nothing passes |
 | `settings.midiPorts[].held` | number[] | the keys held now, as they arrive at it (before its own range and transpose) *(not in `--stable`)* |
+| `settings.midiPorts[].messages` | number | R-LIVE-6: what it got since the app started *(not in `--stable`)* |
 | `settings.midiPorts[].connected` | bool | a device that feeds it is listened to now |
 | `settings.mappings` | object[] | R-CTRL-1: the MIDI controls and what they move (`map add\|remove\|learn`) |
 | `settings.mappings[].cc` | string | `<n>` (any channel) or `<ch>/<n>` |
@@ -843,6 +861,7 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `transport.playClip` | string | the clip the play began at (`transport play --clip`, the piano roll's play — looped or not); '' = the song's play |
 | `transport.latencyMs` | number | the clock device's *(not in `--stable`)* |
 | `transport.device` | string | the clock device ('' = the system default) |
+| `transport.monitoring` | bool | R-LIVE-6: the song is stopped and its live lines sound: the levels, cpu, xruns and latencyMs are theirs *(not in `--stable`)* |
 | `transport.masterPeak` | number[] | L/R peaks of the last played block *(not in `--stable`)* |
 | `transport.masterRms` | number[] | the master's RMS over 300 ms, L/R (R-METER-2) *(not in `--stable`)* |
 | `transport.masterHold` | number[] | the master's held peak, L/R *(not in `--stable`)* |
@@ -871,6 +890,7 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `loudness.integrated` | number | LUFS, gated (−70 absolute, −10 LU relative), since play or `meters clear` *(not in `--stable`)* |
 | `loudness.truePeak` | number | dBTP (4× oversampled), the most since play or `meters clear` *(not in `--stable`)* |
 | `loudness.correlation` | number | stereo correlation over 300 ms, −1 … +1 (0: nothing to compare) *(not in `--stable`)* |
+| `loudness.live` | number | R-LIVE-6: LUFS over 3 s of the live lines while the song is stopped; −144 = nothing *(not in `--stable`)* |
 | `loudness.spectrum` | number[] | 61 bands of 1/6 octave, dB re a full-scale sine: band b's centre is 1000·2^((b−34)/6) Hz *(not in `--stable`)* |
 | `audition` | object | a sample heard from the browser, outside the song (R-EDM-9) |
 | `audition.file` | string | the file previewed ('' = none) |

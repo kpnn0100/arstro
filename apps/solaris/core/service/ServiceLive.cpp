@@ -211,6 +211,7 @@ namespace solaris
         p.slots.clear();
         p.macros.clear();
         p.knobs.clear(); // R-CTRL-4: what follows them is `knobShape`'s
+        p.pins.clear();  // R-LIVE-5
         p.videos.clear();
         p.versions.clear();
         p.mainText.clear();
@@ -527,6 +528,9 @@ namespace solaris
             if (lines.empty()) { err = id + " (" + m->name + ") does nothing yet — `macro set " + id + " --do \"…\"` or `macro record " + id + "`"; return false; }
             st.engaged = !m->again.empty() && !second;
             ++st.runs;
+            if (m->again.empty())
+                for (const auto &l : lines)
+                    if (l.rfind("set ", 0) == 0) mMacroCurrent = id; // R-LIVE-4
             std::string failed;
             int bad = 0;
             const bool was = mInMacro;
@@ -552,6 +556,7 @@ namespace solaris
             if (mMacroLearning == id) mMacroLearning.clear();
             if (mMacroRecording == id) { mMacroRecording.clear(); mMoves.clear(); }
             mMacros.erase(id);
+            if (mMacroCurrent == id) mMacroCurrent.clear();
             changed("macro.deleted", id);
             return true;
         }
@@ -708,7 +713,7 @@ namespace solaris
         };
         mModel.settings.midiPorts.clear();
         for (const auto &r : mSettings.midiPorts)
-            mModel.settings.midiPorts.push_back(MidiRouteModel{r.name, r.from, r.transpose, r.shift, r.low, r.high, r.channel, r.on, connected(r.name), heldAt(r, sources)});
+            mModel.settings.midiPorts.push_back(MidiRouteModel{r.name, r.from, r.transpose, r.shift, r.low, r.high, r.channel, r.on, connected(r.name), heldAt(r, sources), mPortMessages[r.name]});
         mModel.midiLearning = mMidiLearning;
         mModel.macroLearning = mMacroLearning;
         mModel.macroRecording = mMacroRecording;
@@ -735,6 +740,7 @@ namespace solaris
                 x.engaged = st->second.engaged;
                 x.runs = st->second.runs;
             }
+            x.current = m.again.empty() && mMacroCurrent == m.id;
             mModel.macros.push_back(std::move(x));
         }
         for (auto &s : mModel.strips)

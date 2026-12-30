@@ -19,6 +19,11 @@ namespace arstro
 {
 namespace solaris_ui
 {
+    /** A macro's lines as a person would say them: "Voice Chorus Mix 0.6  ·  Strings on". */
+    /** The same, a thing it does each. `brief` (a pad): a device's number without its line and device, its value with its unit. */
+    std::vector<std::string> macroItems(const std::vector<solaris::StripModel> &strips, const std::vector<solaris::SceneModel> &scenes, const std::string &script, bool brief = false);
+    std::string macroWords(const std::vector<solaris::StripModel> &strips, const std::vector<solaris::SceneModel> &scenes, const std::string &script);
+
     class MacroPanel : public artboard::Segment
     {
     public:
@@ -66,7 +71,6 @@ namespace solaris_ui
         void add(const std::string &macro, const std::string &line, const std::string &back) const;
         void openDo(const std::string &macro, const artboard::Point &world) const;
         const solaris::MacroModel *macro(const std::string &id) const;
-        std::string stripName(const std::string &id) const;
         int hoverOf(Part part, const std::string &owner) const;
 
         solaris::AppModel mModel;

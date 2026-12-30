@@ -1821,7 +1821,7 @@ a process is the host's (law 12).
   the model's field is `songChords[]` — `chords[]` was already the vocabulary of `--chord` (R-ROLL-11), and a model
   field is never renamed.)
 
-## R-LIVE — a performance mode (user request, 2026-12-22: *"now propose me solaris performance mode design and feature that will use for performance 3 option"*) — 📋 PROPOSED, nothing built, the user to choose
+## R-LIVE — a performance mode (user request, 2026-12-22: *"now propose me solaris performance mode design and feature that will use for performance 3 option"*) — Live acoustic ACCEPTED and built 2026-12-30 (R-LIVE-4 … 7); Live beat and Live looping 📋 later
 
 - **R-LIVE-1 Three options, one page:** `docs/performance/design-options.html` (served on the local network, silent, its
   controls working). **A Stage** — finished songs in a set list, the section's name and countdown big, Next / Back /
@@ -1850,6 +1850,30 @@ a process is the host's (law 12).
   (shown first, proposed to be built first): no clock, tempo, position, song map or Follow song — the lines (Piano,
   Voice, a layer), the macro pads and the macro knobs, these the largest thing on the screen, with the same Agent and
   Monitor tabs and Panic. **Live beat**: what was proposed above, the song running.)
+  (**AMENDED (the user, 2026-12-30:** *"i accept live acoustic, implement it"***):** Live acoustic is R-LIVE-4 … 7. The
+  open questions were not answered; what is built takes: every size from 800 × 480 up; a finger, a mouse, keys and MIDI
+  all work; the agent changes a number at once, each line one step of Undo. The recording of a show is not built — it
+  was on the page's Monitor.)
+- **R-LIVE-4 Live acoustic, the screen** (2026-12-30): View › Live Acoustic (and `solaris --live <song>`) turns the
+  window into the accepted page: no clock, tempo, position or song map. A bar (the mode's chip, CPU, Panic, Agent,
+  Monitor); a row for each LIVE LINE — an instrument, an input line, any other line with a pinned number — with its
+  colour, name, where its notes or its sound come from, its level, its numbers and Mute; the song's macros as pads and
+  its macro knobs as dials along the bottom, the largest thing there. A number that ANYTHING moves lights for two
+  seconds. A tap on a line's name opens it to all its numbers. The mode chip lists Live acoustic, Live beat and Live
+  looping (later: they cannot be chosen), and Edit, which goes back. Keys 1 … 6 run the pads. Every target 44 px or
+  more, every word 11 px or more, at 800 × 480, 1024 × 600 and 1280 × 720. The mode is the window's, never the song's:
+  entering and leaving edits nothing. A pad and a knob do what they do in their windows — they set the song's numbers.
+- **R-LIVE-5 Pinned numbers** (2026-12-30): `pin add <address>…`, `pin delete <pn|address>`, `pin list` — the numbers a
+  live line shows, the SONG's, in the order they were pinned; any number a formula can drive that belongs to a line. A
+  line with none pinned shows what its macros and knobs move, then its instrument's and effects' first numbers, then
+  its volume (`pins[].automatic`), so a song nobody prepared still says something. Every number's menu: Pin to Live /
+  Unpin from Live. A pin goes with its device. Pinning never touches the sound.
+- **R-LIVE-6 What is heard with the song stopped is measured** (2026-12-30): in an acoustic show the song never plays,
+  and the meters read only its player: every level, the CPU, the delay and the dropouts now come from the lines being
+  heard (R-MIDI-6) whenever the song is stopped, and `loudness.live` is their loudness (`loudness.*` stays the song's,
+  R-METER-1). `transport.monitoring` says they are sounding. `settings.midiPorts[].messages` counts what each port got.
+- **R-LIVE-7 A small screen** (2026-12-30): the window may be as small as 800 × 480. Under 960 × 600 the full window is
+  drawn smaller to fit, never cropped; Live acoustic is drawn at its own size.
 
 ## Reserved areas — 📋 SPECIFIED, not scheduled
 

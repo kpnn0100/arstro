@@ -353,6 +353,14 @@ namespace solaris
         Remarks remarks;
     };
 
+    /** R-LIVE-5: a number its line shows on the Live screen. */
+    struct Pin
+    {
+        std::string id, address;
+        Fields unknown;
+        Remarks remarks;
+    };
+
     /** R-CTRL-4: a macro knob — a position a MIDI control turns and formulas read (`kn_1.value`). */
     struct Knob
     {
@@ -426,6 +434,7 @@ namespace solaris
         std::vector<Slot> slots;        // R-LAUNCH-1: its cells
         std::vector<Macro> macros;      // R-CTRL-3: in creation order
         std::vector<Knob> knobs;        // R-CTRL-4: in creation order
+        std::vector<Pin> pins;          // R-LIVE-5: in the order they were pinned
         std::vector<Video> videos;      // R-VIDEO-1: its picture — one at most
         std::vector<Version> versions;  // R-VER: in creation order, each based on main or an earlier one
         /** R-VER: the version open — its resolution is what the nodes above hold ("" = main, the song itself). Never

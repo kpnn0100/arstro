@@ -113,6 +113,8 @@ namespace solaris
 
     void SolarisService::dropBindingsOf(const std::set<std::string> &nodes)
     {
+        auto &pins = mProject.pins; // R-LIVE-5: a pinned number goes with what it is of
+        pins.erase(std::remove_if(pins.begin(), pins.end(), [&](const Pin &x) { return nodes.count(x.address.substr(0, x.address.find('.'))) > 0; }), pins.end());
         auto &bs = mProject.bindings;
         const auto gone = std::remove_if(bs.begin(), bs.end(), [&](const Binding &b) {
             return nodes.count(b.address.substr(0, b.address.find('.'))) > 0;

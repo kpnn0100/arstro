@@ -173,6 +173,7 @@ namespace solaris
             case K::PluginsFolders: case K::PluginsFolderAdd: case K::PluginsFolderRemove:          // R-VST-12: … and where they are
             case K::MidiAdd: case K::MidiSet: case K::MidiRemove: case K::MidiPorts: case K::MidiLearn: case K::MidiTranspose: case K::MidiPanic: // R-MIDI-4: the machine's
             case K::KnobList: case K::KnobLearn: // R-CTRL-4
+            case K::PinList: // R-LIVE-5
             case K::MacroList: case K::MacroRun: case K::MacroLearn: case K::MacroRecord: // R-CTRL-3: its lines are the edits
             case K::MapAdd: case K::MapRemove: case K::MapList: case K::MapLearn:                 // R-CTRL-1: … and its MIDI mappings
             case K::VersionList: case K::VersionDiff: case K::ProjectFiles:                       // R-VER, R-COLLECT-1: reading back
@@ -352,6 +353,9 @@ namespace solaris
         case K::KnobAdd: case K::KnobSet: case K::KnobDelete: case K::KnobList: case K::KnobLink: case K::KnobUnlink: case K::KnobLearn:
             ok = knobCommand(c, err);
             break;
+        case K::PinAdd: case K::PinDelete: case K::PinList:
+            ok = pinCommand(c, err);
+            break;
         case K::VersionNew: case K::VersionList: case K::VersionOpen: case K::VersionDiff: case K::VersionFreeze:
         case K::VersionThaw: case K::VersionRebase: case K::VersionDelete: case K::Revert:
             ok = versionCommand(c, err);
@@ -513,6 +517,7 @@ namespace solaris
             mCoalesce.clear();
             mArmed.clear();     // R-MIDI-2: another song: nothing armed
             mMacros.clear();    // R-CTRL-3
+            mMacroCurrent.clear();
             mMacroLearning.clear();
             mKnobLearning.clear();
             mMacroRecording.clear();

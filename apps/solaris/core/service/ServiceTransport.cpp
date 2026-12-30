@@ -94,6 +94,7 @@ namespace solaris
     std::string SolarisService::liveShape(Project p)
     {
         p.macros.clear();                         // R-CTRL-3
+        p.pins.clear();                           // R-LIVE-5
         for (auto &st : p.strips) st.midi.clear(); // R-MIDI-5: the router's
         for (auto &pt : p.patterns)
         {
@@ -216,7 +217,7 @@ namespace solaris
                 down = true;
             }
         if (down) refreshModel();
-        if (!mPlayer) return;
+        if (!mPlayer) { monitorMeters(); return; }
         mPlayer->collect();
         TransportModel &t = mModel.transport;
         t.playing = mPlayer->running();
@@ -355,6 +356,40 @@ namespace solaris
                 for (size_t i = 0; i < mLiveBinds.size() && i < mLiveValues.size(); ++i)
                     if (mLiveBinds[i] == bm.address) { bm.live = mLiveValues[i]; break; }
         refreshNow(); // the automations' values follow what is heard (R-AUTO-11)
+        if (!t.playing) monitorMeters();
+    }
+
+    void SolarisService::monitorMeters()
+    {
+        // R-LIVE-6: the song stopped, its live lines sound through the monitor (R-MIDI-6) — the levels, the load, the delay
+        // and the dropouts are ITS then. The song's own loudness stays as its play left it (R-METER-1).
+        TransportModel &t = mModel.transport;
+        const bool on = mMonitor && mMonitor->running();
+        t.monitoring = on;
+        if (!on && !mMonitorMetered) return;
+        mMonitorMetered = on;
+        const auto read = [&](int k, float *peak, float *rms, float *hold) {
+            for (int c = 0; c < 2; ++c)
+            {
+                peak[c] = on ? mMonitor->peak(2 * k + c) : 0.0f;
+                rms[c] = on ? mMonitor->rms(2 * k + c) : 0.0f;
+                hold[c] = on ? mMonitor->hold(2 * k + c) : 0.0f;
+            }
+        };
+        read(Player::kMaxStrips, t.masterPeak, t.masterRms, t.masterHold);
+        t.cpu = on ? mMonitor->cpu() : 0.0f;
+        t.xruns = on ? mMonitor->xruns() : -1;
+        t.latencyMs = on ? std::round(mMonitor->latency() * 10000.0) / 10.0 : 0.0;
+        for (auto &s : mModel.strips)
+        {
+            const auto at = std::find(mMonitorStrips.begin(), mMonitorStrips.end(), s.id);
+            const int i = (int)(at - mMonitorStrips.begin());
+            if (at != mMonitorStrips.end() && i < Player::kMaxStrips) { read(i, s.peak, s.rms, s.hold); s.cpu = on ? mMonitor->stripCpu(i) : 0.0f; }
+            else for (int c = 0; c < 2; ++c) s.peak[c] = s.rms[c] = s.hold[c] = 0.0f;
+        }
+        Player::Loudness l;
+        if (on) mMonitor->loudness(l);
+        mModel.loudness.live = on ? l.shortTerm : -144.0;
     }
 
     bool SolarisService::auditionCommand(const Command &c, std::string &err)
@@ -1019,7 +1054,7 @@ namespace solaris
         mPlayer->setTempo(60.0 / mProject.header.bpm * mProject.header.sampleRate, std::max(1, std::atoi(mProject.header.sig.c_str())));
         std::vector<Player::Live> msgs;
         bool structural = c.kind != K::Set || bindingsTouched; // a formula or a curve changed: compile it
-        if (c.kind == K::MacroAdd || c.kind == K::MacroSet || c.kind == K::MacroDelete || c.kind == K::KnobSet || (c.kind == K::KnobAdd && !c.has("link"))) return; // R-CTRL-3: nothing an engine plays
+        if (c.kind == K::MacroAdd || c.kind == K::MacroSet || c.kind == K::MacroDelete || c.kind == K::KnobSet || (c.kind == K::KnobAdd && !c.has("link")) || c.kind == K::PinAdd || c.kind == K::PinDelete) return; // R-CTRL-3: nothing an engine plays
         if (!structural) structural = liveMessages(c, mLiveStrips, mLiveDevices, mLiveLatency, mLiveBinds, msgs);
         if (!structural)
         {

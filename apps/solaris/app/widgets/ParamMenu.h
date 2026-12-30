@@ -43,15 +43,19 @@ namespace solaris_ui
         bool bindable = true;  // a number; a choice or a switch is neither bound nor read by a formula (R-AUTO-1)
         bool learn = true;     // Learn MIDI CC is offered (not on a macro knob: its control is the song's)
         std::vector<std::pair<std::string, std::string>> knobs; // R-CTRL-4: the song's macro knobs, id and name
+        std::string pin;       // R-LIVE-5: "add" Pin to Live, "delete" Unpin from Live, "" neither (it is on no line)
         std::vector<std::string> controls; // R-CTRL-1: the MIDI controls that move it (`settings.mappings[]`)
     };
 
     /** R-CTRL-1: the MIDI controls the machine maps to `address`. */
     std::vector<std::string> controlsFor(const solaris::AppModel &m, const std::string &address);
 
+    /** R-LIVE-5: what the menu offers for `address`: "add", "delete", or "" on the master and off the lines. */
+    std::string pinFor(const solaris::AppModel &m, const std::string &address);
+
     std::vector<std::pair<std::string, std::string>> knobsOf(const solaris::AppModel &m);
 
-    /** Create Automation, Formula…, Clear Binding, Reset to Default, Learn MIDI CC / Forget CC <n> (R-CTRL-1), Copy
+    /** Create Automation, Formula…, Clear Binding, Macro Knob…, Pin to Live / Unpin from Live, Reset to Default, Learn MIDI CC / Forget CC <n> (R-CTRL-1), Copy
      *  Address, Copy Value, Copy as Formula. */
     std::vector<cosmo_v2::ContextMenu::Item> paramMenuItems(const ParamTarget &p, const PropertyHooks &h, artboard::Point world);
 

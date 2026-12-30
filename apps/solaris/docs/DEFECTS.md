@@ -162,6 +162,14 @@ skill, which never fixes; fixed by `arstro.solaris.implement`). Reproductions li
 
 ## Closed
 
+### D-35 Every meter was dead while instruments were played with the song stopped — closed 2026-12-30
+- **Found:** 2026-12-30, building Live acoustic (R-LIVE-4): a show where the song never plays.
+- **Reproduction:** an instrument on a MIDI port, the song stopped, a key held: it sounds; its strip, the master, CPU and
+  delay all read zero.
+- **Cause:** a stopped song's live lines sound through `mMonitor`; the meters read only `mPlayer`.
+- **Fix:** `SolarisService::monitorMeters` reads the player that is heard (DR-LIVE-6).
+- **Guard:** `test_stopped_lines_are_metered` — seen red without it.
+
 ### D-34 The text field's caret stood away from its text — closed 2026-12-30
 - **Found:** 2026-12-30, by the user: *"the textbox of solaris is a little bit werid, the cursor and the the text don't
   line up"*.

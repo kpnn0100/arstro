@@ -44,20 +44,22 @@ namespace solaris_ui
         {
             auto &ag = mProject->agent();
             ag.setIntro(say("Ask your agent to write, arrange or mix this song. It works on the song you have open, and every change is one step of Undo."));
-            ag.onSend = [this](const std::string &text) {
-                std::string t = text; // one grammar line: no newline, and its quotes are the line's
-                for (char &ch : t) { if (ch == '\n' || ch == '\r') ch = ' '; else if (ch == '"') ch = '\''; }
-                dispatch("assist send \"" + t + "\"");
-            };
-            ag.onStart = [this] { dispatch("assist start"); };
-            ag.onStop = [this] { dispatch("assist stop"); };
-            ag.onDetect = [this] { if (mProject->agentOpen()) dispatch("assist agents"); }; // a closed panel asks the machine nothing
-            ag.onConnect = [this](const std::string &agent) { // the setting, then the start: as a script would
-                std::string v = agent;
-                for (char &ch : v) if (ch == '"') ch = '\'';
-                if (dispatch("settings set \"agent=" + v + "\"")) dispatch("assist start");
-            };
+            wireAgent(ag, [this] { return mProject->agentOpen(); });
         }
+        // R-LIVE-4: Live acoustic, over the song view
+        mLive = std::make_shared<LiveView>();
+        mLive->opacity.set(0.0);
+        wireAgent(mLive->agent(), [this] { return mLiveOn && mLive->agentShown(); });
+        mLive->onAsk = [this](const std::string &text) { mLive->agent().onSend(text); };
+        mLive->onCommand = [this](const std::string &line) { return dispatch(line); };
+        mLive->onNotice = [this](const std::string &s) { showToast(s, ToastKind::Info); };
+        mLive->onEdit = [this] { setLive(false); };
+        mLive->onCopy = [this](const std::string &text) { copy(text); };
+        mLive->onMenu = [this](std::vector<cosmo_v2::ContextMenu::Item> items, Point world) { openMenu(std::move(items), world); };
+        mLive->onRename = [this](const std::string &cur, Point world, std::function<void(const std::string &)> done) {
+            mMenu->onRename = std::move(done);
+            mMenu->openRename(cur, world.x, world.y);
+        };
         mSettings = std::make_shared<SettingsSheet>();
         mExport = std::make_shared<ExportSheet>();
         mRelink = std::make_shared<RelinkSheet>();
@@ -196,7 +198,7 @@ namespace solaris_ui
                 else mHistory->onGesture(g);
                 return;
             }
-            if (g.type == Gesture::Type::RightClick && mScreen == "project" && !mConfirm->isOpen() && !mSettings->isOpen() && !mExport->isOpen() && !mRelink->isOpen() &&
+            if (g.type == Gesture::Type::RightClick && mScreen == "project" && !mLiveOn && !mConfirm->isOpen() && !mSettings->isOpen() && !mExport->isOpen() && !mRelink->isOpen() &&
                 !mConflicts->isOpen() && mProject->contextClick(g.pos))
                 return; // a window's parameter row: its menu (a slider would swallow the click)
             if (mConfirm->isOpen()) { mConfirm->onGesture(g); return; }
@@ -205,6 +207,7 @@ namespace solaris_ui
             if (mRelink->isOpen()) { mRelink->onGesture(g); return; }
             if (mConflicts->isOpen()) { mConflicts->onGesture(g); return; }
             if (mScreen == "home") mHome->onGesture(g);
+            else if (mLiveOn) { mLive->onGesture(g); return; }
             else mProject->onGesture(g);
             // R-ROLL-8: the keyboard follows the pointer — a press in a roll's window, its title bar too, gives it the keys;
             // judged once the press is routed, so a roll it brought to the front counts (D-25)
@@ -213,6 +216,33 @@ namespace solaris_ui
         mRecognizer.setSink(sink);
         mKeyClicks.setSink(sink); // R-ACCESS-1: a node's activation is the click it stands for — through the same routes
         layoutAll();
+    }
+
+    void App::wireAgent(cosmo_v2::AgentPanel &ag, std::function<bool()> shown)
+    {
+        ag.onSend = [this](const std::string &text) {
+            std::string t = text; // one grammar line: no newline, and its quotes are the line's
+            for (char &ch : t) { if (ch == '\n' || ch == '\r') ch = ' '; else if (ch == '"') ch = '\''; }
+            dispatch("assist send \"" + t + "\"");
+        };
+        ag.onStart = [this] { dispatch("assist start"); };
+        ag.onStop = [this] { dispatch("assist stop"); };
+        ag.onDetect = [this, shown] { if (shown()) dispatch("assist agents"); }; // a closed panel asks the machine nothing
+        ag.onConnect = [this](const std::string &agent) { // the setting, then the start: as a script would
+            std::string v = agent;
+            for (char &ch : v) if (ch == '"') ch = '\'';
+            if (dispatch("settings set \"agent=" + v + "\"")) dispatch("assist start");
+        };
+    }
+
+    void App::setLive(bool on)
+    {
+        if (on == mLiveOn) return;
+        mLiveOn = on;
+        mBoundRevision = -1; // the screen coming in is shown the song as it is now
+        mMenuKey.clear();
+        mFocusOn = false;
+        touch();
     }
 
     // ── the song bar's menus (R-UI-3 amended): every item a command line or a host picker ────────
@@ -346,6 +376,7 @@ namespace solaris_ui
         setMenuWords(3, say("View"), {
             row(mProject->dockOpen() ? say("Hide Mixer") : say("Show Mixer"), [this, again] { mProject->setDockOpen(!mProject->dockOpen()); again(); }),
             row(mProject->browserOpen() ? say("Hide Browser") : say("Show Browser"), [this, again] { mProject->setBrowserOpen(!mProject->browserOpen()); again(); }),
+            row(say("Live Acoustic"), [this] { setLive(true); }), // R-LIVE-4
             row(mProject->sessionOpen() ? say("Show Arrangement") : say("Show Session"), [this, again] { mProject->setSessionOpen(!mProject->sessionOpen()); again(); }), // R-LAUNCH-1
             row(mProject->windows().isOpen("video") ? say("Hide Video") : say("Show Video"), [this, again] { // R-VIDEO-1: the song's picture, in a window
                     if (mProject->windows().isOpen("video")) mProject->windows().close("video");
@@ -380,7 +411,7 @@ namespace solaris_ui
 
     void App::layoutAll()
     {
-        for (Segment *s : {(Segment *)mHome.get(), (Segment *)mProject.get(), (Segment *)mSettings.get(), (Segment *)mExport.get(), (Segment *)mRelink.get(), (Segment *)mConflicts.get(), (Segment *)mModalRoot.get(), (Segment *)mConfirm.get(),
+        for (Segment *s : {(Segment *)mHome.get(), (Segment *)mProject.get(), (Segment *)mLive.get(), (Segment *)mSettings.get(), (Segment *)mExport.get(), (Segment *)mRelink.get(), (Segment *)mConflicts.get(), (Segment *)mModalRoot.get(), (Segment *)mConfirm.get(),
                            (Segment *)mMenu.get(), (Segment *)mHistory.get()})
         {
             s->x.set(0);
@@ -407,7 +438,7 @@ namespace solaris_ui
         layoutAll();
     }
 
-    Segment *App::activeRoot() { return mScreen == "home" ? (Segment *)mHome.get() : (Segment *)mProject.get(); }
+    Segment *App::activeRoot() { return mScreen == "home" ? (Segment *)mHome.get() : mLiveOn ? (Segment *)mLive.get() : (Segment *)mProject.get(); }
 
     double App::screenOpacity(const std::string &screen) const
     {
@@ -855,7 +886,8 @@ namespace solaris_ui
         }
         mHome->bind(m);
         setKnobNames(m); // R-CTRL-4: what a linked number says moves it
-        mProject->bind(m);
+        if (mLiveOn || mLive->opacity.value() > 0.0) mLive->bind(m);
+        if (!liveCovers() || !mLiveOn) mProject->bind(m); // covered whole, it is bound when it comes back (`setLive`)
         mSettings->bind(m);
         mRelink->bind(m); // R-COLLECT-1: what is missing now
         mConflicts->bind(m); // R-COLLAB-1: what is asked now
@@ -887,6 +919,7 @@ namespace solaris_ui
         const auto &m = mHooks.model ? mHooks.model() : emptyModel();
         if (m.revision != mBoundRevision || m.transport.playing || m.audition.playing || m.audition.playing != mBoundAudition) return true;
         if (mHome->opacity.isAnimating() || mProject->opacity.isAnimating() || mToast->isShowing()) return true;
+        if (mLive->opacity.isAnimating() || mLiveOn != mLiveWas || (mLiveOn && mScreen == "project" && mLive->wantsFrames(m, nowMs))) return true; // R-LIVE-4
         if (mScale.isAnimating() || mContrast.isAnimating() || mFocusOn || mRingA.value() > 0.0) return true; // R-ACCESS-1: a zoom, a fade, the ring
         if (m.assist.state == "starting" || m.assist.state == "busy") return true; // R-AGENT-4: the working line pulses while the agent works
         if (!mRenderLine.empty() || mRenderCloseWanted || mRenderAmt.isAnimating() || mRenderAmt.value() > 0.0) return true; // R-RENDER-4
@@ -894,7 +927,7 @@ namespace solaris_ui
         if (mLangFade.isAnimating() || solaris_strings::resolve(m.settings.language, mOsLanguage) != mLangTo) return true; // R-ACCESS-2: a dissolve
         if (mSettings->appearAmount() > 0.0 || mExport->appearAmount() > 0.0 || mRelink->appearAmount() > 0.0 || mConflicts->appearAmount() > 0.0 || mMenu->isOpen() || mHistory->appearAmount() > 0.0) return true;
         if (mActivityPending) return true; // an input since the last frame: that frame stamps it (render)
-        if (mProject->wantsFrames()) return true; // R-UI-33/R-TIME-9/R-UI-34/R-LANE-8: an animation longer than the window
+        if (!liveCovers() && mProject->wantsFrames()) return true; // R-UI-33/R-TIME-9/R-UI-34/R-LANE-8: an animation longer than the window
         return nowMs - mLastActivityMs < kActiveWindowMs;
     }
 
@@ -967,6 +1000,7 @@ namespace solaris_ui
         if (mConflicts->isOpen()) { mConflicts->accessibles(out); return out; }
         if (mHistory->isOpen()) return out; // the history's tree: Not yet
         if (mScreen == "home") { mHome->accessibles(out); return out; }
+        if (mLiveOn) { mLive->accessibles(out); return out; }
         if (ms.openIndex() >= 0) // a menu of the song bar's, open: its items
         {
             const int open = ms.openIndex();
@@ -1106,7 +1140,7 @@ namespace solaris_ui
     Cursor App::cursor() const
     {
         // a modal takes the pointer: the arrow over it (and over what it covers)
-        if (mMenu->isOpen() || mConfirm->isOpen() || mSettings->isOpen() || mExport->isOpen() || mRelink->isOpen() || mConflicts->isOpen() || mHistory->isOpen() || mScreen != "project") return Cursor::Default;
+        if (mMenu->isOpen() || mConfirm->isOpen() || mSettings->isOpen() || mExport->isOpen() || mRelink->isOpen() || mConflicts->isOpen() || mHistory->isOpen() || mScreen != "project" || mLiveOn) return Cursor::Default;
         return mProject->cursorAt(mPointer);
     }
 
@@ -1121,6 +1155,18 @@ namespace solaris_ui
         if (mExport->isOpen()) return mExport->handleKey(e);
         if (mRelink->isOpen()) return mRelink->handleKey(e);
         if (mConflicts->isOpen()) return mConflicts->handleKey(e);
+        if (mScreen == "project" && mLiveOn && !mHistory->isOpen())
+        {
+            // R-LIVE-4: the agent's field, the pads, an open menu — and of the song's keys only those a show can want:
+            // Space must not start a song nobody sees
+            if (mLive->agentShown() && mLive->agent().isTyping()) { mLive->dispatchKey(e); return true; }
+            if (e.type != KeyEvent::Type::Down) return false;
+            if (!e.ctrl && !e.alt && !e.shift && mLive->pressKey(e.keyCode)) return true;
+            if (e.keyCode == 27) return mLive->dismiss();
+            const auto &lm = mHooks.model ? mHooks.model() : emptyModel();
+            const std::string id = keyActionFor(lm, solaris::comboText(e.keyCode, e.ctrl, e.alt, e.shift), "song");
+            return (id == "song.undo" || id == "song.redo" || id == "song.save" || id == "song.saveAs") && songAction(lm, id);
+        }
         // R-AGENT-4: typing to the agent — the Space in "make a beat" is not Play. The focused field takes the key.
         if (mScreen == "project" && mProject->agentOpen() && mProject->agent().isTyping()) { mProject->dispatchKey(e); return true; }
         if (e.type != KeyEvent::Type::Down) return false;
@@ -1343,19 +1389,33 @@ namespace solaris_ui
             mProject->opacity.animateTo(want == "project" ? 1.0 : 0.0, motion::kScreenFadeMs, Easing::EaseInOutCubic, nowMs);
             mScreen = want;
         }
+        if (want == "home") mLiveOn = false; // a song closed: the next one opens in the full window
+        if (mLiveOn != mLiveWas)
+        {
+            mLive->opacity.animateTo(mLiveOn ? 1.0 : 0.0, motion::kScreenFadeMs, Easing::EaseInOutCubic, nowMs);
+            mLiveWas = mLiveOn;
+        }
+        mLive->opacity.update(nowMs);
         // the toast: fades in, HOLDS, fades out slowly — the family's widget, in the band under the song bar (R-FAM-4)
         mToast->x.set(0.0);
-        mToast->y.set(kToastTop);
+        mToast->y.set(mLiveOn ? LiveView::kBarH + 4.0 : kToastTop);
         mToast->width.set(mW);
         mToast->height.set(cosmo_v2::Toast::kHeight);
         mToast->advance(nowMs);
         mRecognizer.advance(nowMs);
         // R-ACCESS-1: the scale and the contrast are the model's settings, eased here (a setting has no clock)
         {
+            // R-LIVE-7: a window under a screen's least size draws that screen smaller, whole — a resize is followed, a
+            // change of the setting or of the mode is travelled to
             const int sc = m.settings.uiScale > 0 ? m.settings.uiScale : 100;
-            if (mScaleWant < 0) mScale.set(sc / 100.0); // the first frame: placed, nowhere to zoom from
-            else if (sc != mScaleWant) mScale.animateTo(sc / 100.0, kScaleAnimMs, Easing::EaseOutCubic, nowMs);
+            const double least = std::min({1.0, mPhysW / (mLiveOn ? LiveView::kMinW : kFullW), mPhysH / (mLiveOn ? LiveView::kMinH : kFullH)});
+            const double to = sc / 100.0 * least;
+            const bool chosen = sc != mScaleWant || mLiveOn != mScaleLive;
+            if (mScaleWant < 0 || (to != mScaleTo && !chosen)) mScale.set(to); // the first frame: placed, nowhere to zoom from
+            else if (to != mScaleTo) mScale.animateTo(to, kScaleAnimMs, Easing::EaseOutCubic, nowMs);
             mScaleWant = sc;
+            mScaleTo = to;
+            mScaleLive = mLiveOn;
             mScale.update(nowMs);
             if (std::fabs(mW - std::max(1.0, mPhysW / mScale.value())) > 1e-9 || std::fabs(mH - std::max(1.0, mPhysH / mScale.value())) > 1e-9)
                 applyLogicalSize(); // each frame of a zoom: the layout follows the drawn scale
@@ -1374,9 +1434,15 @@ namespace solaris_ui
         {
             const bool wanted = (s == mHome.get()) == (mScreen == "home");
             if (!wanted && s->opacity.value() <= 0.0 && !s->opacity.isAnimating()) continue;
+            if (s == mProject.get() && liveCovers() && mLiveOn) continue; // R-LIVE-4: under it, nothing moves
             if (s == mHome.get()) mHome->layout();
             else mProject->layout();
             s->advance(nowMs);
+        }
+        if (mLiveOn || mLive->opacity.value() > 0.0)
+        {
+            mLive->live(m, nowMs);
+            mLive->advance(nowMs);
         }
         // the modals float over whichever screen opened them; advanced always, so a close can finish
         mSettings->advance(nowMs);
@@ -1407,9 +1473,14 @@ namespace solaris_ui
         target.restore();
         for (Segment *s : {(Segment *)mHome.get(), (Segment *)mProject.get()})
         {
-            if (s->opacity.value() <= Segment::kOpacityEpsilon) continue;
+            if (s->opacity.value() <= Segment::kOpacityEpsilon || (s == mProject.get() && liveCovers())) continue;
             s->render(target, root);
             s->renderOverlay(target, root);
+        }
+        if (mLive->opacity.value() > Segment::kOpacityEpsilon) // R-LIVE-4: over the song view
+        {
+            mLive->render(target, root);
+            mLive->renderOverlay(target, root);
         }
         mSettings->render(target, root);        // its card, its pages and their controls (R-SET-5/6) …
         mSettings->renderOverlay(target, root); // … and an open combo's list, over everything
