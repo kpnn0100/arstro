@@ -26,8 +26,8 @@ endif()
 # R-DEV-8: the PulseAudio API (PipeWire serves it too) — the device list and the clock device's stream
 pkg_check_modules(SOLARIS_PULSE IMPORTED_TARGET libpulse libpulse-simple)
 if(SOLARIS_PULSE_FOUND)
-  target_sources(solaris_host PRIVATE AudioOutPulse.cpp AudioInPulse.cpp) # R-REC-1: and its capture
-  target_link_libraries(solaris_host PRIVATE PkgConfig::SOLARIS_PULSE)
+  target_sources(solaris_host PRIVATE PulseStream.cpp AudioOutPulse.cpp AudioInPulse.cpp) # R-REC-1: and its capture
+  target_link_libraries(solaris_host PUBLIC PkgConfig::SOLARIS_PULSE)
   target_compile_definitions(solaris_host PUBLIC SOLARIS_HAVE_PULSE=1)
 endif()
 
@@ -53,7 +53,7 @@ endif()
 # R-MIDI-2: a MIDI keyboard through the ALSA sequencer
 pkg_check_modules(SOLARIS_ALSA IMPORTED_TARGET alsa)
 if(SOLARIS_ALSA_FOUND)
-  target_sources(solaris_host PRIVATE MidiInAlsa.cpp)
+  target_sources(solaris_host PRIVATE MidiInAlsa.cpp AudioAlsa.cpp) # R-DEV-11: and a sound card itself
   target_link_libraries(solaris_host PRIVATE PkgConfig::SOLARIS_ALSA)
   target_compile_definitions(solaris_host PUBLIC SOLARIS_HAVE_ALSA=1)
 endif()

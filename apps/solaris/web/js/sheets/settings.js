@@ -203,6 +203,7 @@ export function mount(host, vm, ctx) {
       case "newBpm": return [100, 120, 124, 126, 128, 140, 150, 174].map((b) => ({ label: `${b} bpm`, value: String(b) }));
       case "newSig": return ["4/4", "3/4", "6/8", "7/8"].map((m) => ({ label: m, value: m }));
       case "driver": return [{ label: "PulseAudio", value: "pulse" }, { label: "PipeWire — " + say("low latency"), value: "pipewire" },
+        { label: "ALSA — " + say("low latency"), value: "alsa" },   // R-DEV-11
         { label: say("This browser"), value: "web" }];   // WEB-ONLY (R-SVC-7): the engine plays into the pages that listen
       case "midiInputs": return [{ label: say("Every MIDI input"), value: "all" }, { label: say("None"), value: "none" },
         ...d.midiDevices.map((x) => ({ label: x.name, value: x.id }))];

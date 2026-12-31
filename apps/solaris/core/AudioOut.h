@@ -27,6 +27,8 @@ namespace solaris
         /** R-DEV-5, R-DEV-9: the underruns since `open` — the device asked and nothing was there; −1 when this
          *  driver cannot count them (PulseAudio's simple API does not say). Safe from any thread. */
         virtual long long xruns() const { return -1; }
+        /** R-DEV-12: the device takes no sound. `write` keeps the time without it. Safe from any thread. */
+        virtual bool stalled() const { return false; }
     };
 }
 }

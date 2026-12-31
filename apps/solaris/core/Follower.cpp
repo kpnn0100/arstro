@@ -1,4 +1,5 @@
 #include "Follower.h"
+#include "AudioThread.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -47,7 +48,7 @@ namespace solaris
     void Follower::start()
     {
         if (mRun.exchange(true)) return;
-        mThread = std::thread([this] { run(); });
+        mThread = std::thread([this] { beAudioThread("follower"); run(); });
     }
 
     void Follower::stop()

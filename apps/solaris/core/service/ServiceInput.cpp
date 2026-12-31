@@ -141,8 +141,9 @@ namespace solaris
             if (auto d = mDriftOf.find(device); d != mDriftOf.end()) start = d->second; // locked from the start
             return std::make_unique<DriftIn>(std::move(in), device, mProject.header.sampleRate, channels, block, Follower::minTarget(block, block), start);
         };
-        if (mHost.audioInFor && mSettings.driver != "pulse") // R-DEV-9: the setting's driver first, PulseAudio the fallback
-            if (auto in = mHost.audioInFor(mSettings.driver))
+        const std::string driver = mDirect ? "alsa" : mSettings.driver == "alsa" ? "pulse" : mSettings.driver; // R-DEV-11: as the clock is
+        if (mHost.audioInFor && driver != "pulse") // R-DEV-9: the setting's driver first, PulseAudio the fallback
+            if (auto in = mHost.audioInFor(driver))
             {
                 std::string why;
                 if (in->open(device, mProject.header.sampleRate, channels, mSettings.bufferSize, why)) return held(std::move(in));

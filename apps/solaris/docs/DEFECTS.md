@@ -162,6 +162,45 @@ skill, which never fixes; fixed by `arstro.solaris.implement`). Reproductions li
 
 ## Closed
 
+### D-37 An output whose device has stopped hangs Solaris: no sound, no word, and it does not end — closed 2027-01-01
+- **Area:** host / live · **Status:** Fixed · **Severity:** S2 · **Found:** 2027-01-01, installing D-36's fix, on the RK3588;
+  the same in 1.2.0 and 1.2.1 (40 of 40 runs each).
+- **Reproduce:** `settings set output=<a PulseAudio sink that takes nothing>`, `input add --mono`, end. Here the DisplayPort sink:
+  ALSA `state: RUNNING`, `hw_ptr: 0` for good; `pacat` of 2 s of silence to it does not end either (HDMI-1: 2.0 s).
+- **Expected:** a device that does not play is said (R-DEV-3: a missing one makes a port offline), and a stop ends.
+- **Cause:** `AudioOutPulse::write` (`host/AudioOutPulse.cpp:43`) is `pa_simple_write`, which waits without a limit;
+  `Player::stop` joins the thread that is in it. **Regression?** No.
+- **Recommended fix:** the PulseAudio output on the asynchronous API with a time limit; past it `write` fails, the player stops
+  and an `error` names the device. Guard: a fake output whose `write` never takes a frame — `transport stop` and the service's
+  end return within a second, and the event is there.
+- **Fixed:** R-DEV-12. On the frozen DisplayPort sink the reproduction ends in 1.1 s (was: never, 40 of 40). Guarded by
+  `test_an_output_that_takes_no_sound_is_said`. The window froze because a tap that touches the live lines runs `Player::stop`.
+
+### D-36 An instrument added without a clip is in the mixer only — the lanes have no row for it — closed 2027-01-01
+- **Area:** service · **Status:** Fixed · **Severity:** S3 (nothing is lost, it plays; the row can be made by hand) · **Found:**
+  2027-01-01, reported by the user (*"when i back to edit mode there is no grand piano in channel list, only in mixer"*), on
+  a1cdd4d3 with uncommitted work (DSP ef586f6)
+- **Reproduce:** `tests/repro/D-36.txt` — `solaris-cc --watch --discard --script D-36.txt` in a sandbox. No media.
+- **Expected:** a line made to be played has its track, as an input line has: R-REC-3 *"an input line's lane is its track, so its
+  takes land on it and its header arms it"*. For an instrument R-LANE-3 says only that a lane MADE for one is its track, not when.
+- **Actual:** `strip add --kind instrument --name Piano` says `strip.added`, `device.added` and no `lane.added`; `input add --name
+  Vocal` says `lane.added`. `ls`: one lane, "Vocal", two sources. The user's `tonghua-live.slp` is the same: ch_3 Piano (grand)
+  without an `#alane`, ln_1 is ch_4's.
+- **Judgement:** requirement gap. Live acoustic (R-LIVE-4) lists every instrument strip, lane or not, so the piano is seen there
+  and gone in Edit. The dock's "+ Line › <instrument>" (`app/widgets/MixerDock.cpp:1443`) sends the same command and has it too.
+- **Cause:** `core/service/ServiceEdit.cpp:191` (`StripAdd`) makes the strip and its rack only; a track is made by `newLane` in
+  `clipCommand`, at the first clip. `input add` makes its own (`ServiceInput.cpp`, `K::InputAdd`). The lanes draw `lanes` and
+  clips without one (`app/widgets/Timeline.cpp`), so a strip with neither has no row. **Regression?** No: never made one.
+- **Recommended fix:** the DISPATCHED `strip add --kind instrument` also makes the strip's track (`made: lane=…`, one undo step),
+  and R-LANE-3 says so. Not inside the shared path: `clip add --instrument|--plugin` calls `StripAdd` itself and places its own
+  lane, and with `--lane <ln>` would leave an empty second one. Rejected: the lanes drawing a row for each strip without one (a
+  row that is no lane takes no clip, and R-LANE-1 keeps the two apart); telling the agent to add it (the dock has it too).
+  Songs already saved are not changed: a lane may have been deleted on purpose.
+- **Guard:** `serviceTests` `test_an_instrument_line_has_its_track`: after `strip add --kind instrument` one lane whose `track` is
+  the strip (fails today: none); one undo removes both; `clip add --instrument grand [--lane new]` still makes exactly one
+  lane; a bus, a VCA and a plain audio line make none.
+- **Fixed:** as recommended, in `SolarisService::dispatch`. Guarded by `test_an_instrument_line_has_its_track`, seen red first.
+
 ### D-35 Every meter was dead while instruments were played with the song stopped — closed 2026-12-30
 - **Found:** 2026-12-30, building Live acoustic (R-LIVE-4): a show where the song never plays.
 - **Reproduction:** an instrument on a MIDI port, the song stopped, a key held: it sounds; its strip, the master, CPU and

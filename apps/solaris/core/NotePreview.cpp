@@ -1,4 +1,5 @@
 #include "NotePreview.h"
+#include "AudioThread.h"
 #include <algorithm>
 #include <cmath>
 
@@ -21,7 +22,7 @@ namespace solaris
         mBlock = std::max(32, block);
         mMix.assign((size_t)mBlock * 2, 0.0f); // sized HERE: the thread never allocates
         mRun.store(true);
-        mThread = std::thread([this] { run(); });
+        mThread = std::thread([this] { beAudioThread("preview"); run(); });
     }
 
     void NotePreview::hear(std::unique_ptr<Voice> v)

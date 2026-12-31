@@ -891,6 +891,12 @@ namespace solaris_ui
         mSettings->bind(m);
         mRelink->bind(m); // R-COLLECT-1: what is missing now
         mConflicts->bind(m); // R-COLLAB-1: what is asked now
+        if (m.transport.silent != mSilentSeen) // R-DEV-12: the sound goes nowhere — said, wherever the user is
+        {
+            mSilentSeen = m.transport.silent;
+            showToast(mSilentSeen.empty() ? say("The sound output plays again") : say("The sound output has stopped. Choose another one in Settings."),
+                      mSilentSeen.empty() ? ToastKind::Info : ToastKind::Warning);
+        }
         if (m.sync.count != mSyncSeen) // the song followed its file: said — and what it asks, shown
         {
             if (m.sync.count > mSyncSeen && !m.sync.said.empty()) showToast(m.sync.said, ToastKind::Info);
@@ -1135,6 +1141,34 @@ namespace solaris_ui
             mRingTarget = want;
         }
         for (auto *p : {&mRingX, &mRingY, &mRingW, &mRingH, &mRingA}) p->update(nowMs);
+    }
+
+    bool App::typing() const
+    {
+        if (mMenu->isOpen()) return mMenu->isRenaming();
+        if (mConfirm->isOpen() || mSettings->isOpen() || mExport->isOpen() || mRelink->isOpen() || mConflicts->isOpen() || mHistory->isOpen() || mScreen != "project") return false;
+        if (mLiveOn) return mLive->agentShown() && mLive->agent().isTyping();
+        return mProject->agentOpen() && mProject->agent().isTyping();
+    }
+
+    Rect App::typingRect() const
+    {
+        if (!typing()) return Rect{0.0, 0.0, 0.0, 0.0};
+        Rect r = mMenu->isOpen() ? mMenu->renameFieldRect() : (mLiveOn ? mLive->agent() : mProject->agent()).sendRect(); // the field ends where Send does
+        const Transform w = mMenu->isOpen() ? mMenu->worldTransform() : (mLiveOn ? mLive->agent() : mProject->agent()).worldTransform();
+        const double s = mScale.value();
+        return Rect{mOx + (w.e + r.x) * s, mOy + (w.f + r.y) * s, r.w * s, r.h * s};
+    }
+
+    bool App::fingerScrolls(double x, double y) const
+    {
+        if (mMenu->isOpen() || mConfirm->isOpen() || mExport->isOpen() || mConflicts->isOpen() || mHistory->isOpen()) return false;
+        if (mRelink->isOpen() || mSettings->isOpen() || mScreen != "project") return true;
+        if (mLiveOn) return false; // its own hands know
+        const Point p{(x - mOx) / mScale.value(), (y - mOy) / mScale.value()};
+        Browser &b = mProject->browser();
+        const Transform w = b.worldTransform();
+        return b.visible && Rect{w.e, w.f, b.width.value(), b.height.value()}.contains(p);
     }
 
     Cursor App::cursor() const

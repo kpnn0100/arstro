@@ -1876,7 +1876,9 @@ lane half).
 **The service.** A lane made for an instrument is its track with no name of its own (`newLane`,
 `core/service/ServiceEdit.cpp:604`); an instrument's clip with no `--lane` goes on its track (`laneFor`,
 `:619`; `trackOf`, `:608` — the track its newest clip is on, else its newest, else a new one), and only
-an instrument with no track and clips on plain lanes keeps R-SVC-8's rule. `clip add --lane <a track>`
+an instrument with no track and clips on plain lanes keeps R-SVC-8's rule. A dispatched `strip add --kind instrument` makes
+the track with the strip (D-36: `SolarisService::dispatch`, the `StripAdd` group — not `mixCommand`, which `clip add
+--instrument` calls and then places its own lane). `clip add --lane <a track>`
 (`:644`) implies the strip and places `--pattern` there; audio, `--instrument` and a different `--strip`
 are refused there by name. `clip move` (`:845`): onto a track a note clip is re-routed in the same
 edit (one undo step) and the output says `<ac> plays through <ch> (<name>)`; `--strip <other>` on a
@@ -5437,3 +5439,43 @@ instrument's device, or the first device of an instrument strip whatever its typ
 <ch> --with-clips`). The service removes a device whose type this build lacks (`known: false`) as any other — seen
 from a shell on a song whose `#aeffect type=oldverb`. Test: `solaris_app_ui` "an input line from the browser…" (an
 effect's chip, right-clicked, Remove Effect — the rack empty). Not tested in a window: an offline plugin's chip.
+
+## DR-SYNOS — Solaris on synos (apps/solaris/synos, target `solaris-synos`)
+
+- **DR-SYNOS-1** (R-SYNOS-1) `main.cpp` is a host beside linux_main and web_main. `Canvas::render` gives the App a Cairo
+  context on synos' buffer whose device scale is the density; the App is given `ctx.width × (height − insets)`, more
+  units than dp only where that is under `App::minWidth/minHeight`. The accent is set again each frame, since the SDK
+  gives every app the shell's. Built when both `synos_app` and `solaris_app` are; the bundle carries presets and templates.
+- **DR-SYNOS-2** (R-SYNOS-2) `Hands`: the press is held back until it is a tap, a drag (8 dp), a rest (500 ms), a scroll
+  (`App::fingerScrolls`) or two fingers. Two decide between scroll and zoom after 10 dp; a zoom step per 1.18 of the gap;
+  the kit's `Momentum` runs on. A finger taken by the system releases where it was, never far outside.
+- **DR-SYNOS-3** (R-SYNOS-3) `App::typing()` covers cosmo's rename field (every typed value) and the agent's; `KeyField`,
+  a kit TextField drawn by nobody, holds the focus meanwhile and passes keys on. `App::typingRect()` sets the lift. Back
+  closes an open menu itself: it has no key for that.
+- **DR-SYNOS-4** (R-SYNOS-4, R-SYNOS-5) `FilePicker`; `SolarisService::autosaveNow` in `paused()` and after `run()`,
+  not after a quit the user confirmed.
+- **DR-SYNOS-5** (R-SYNOS-6) `main()` appends `~/.local/bin` to PATH when it is missing; the bundle has `bin/solaris-cc`.
+- **DR-SYNOS-6** (R-SYNOS-7) `Host::preferInterface`, set by `synos/main.cpp`; `openOutput` then tries `alsa` before `web`.
+- Tests: `solaris_synos_hands` (samples in, calls out), `solaris_synos_live` (the real app in the real headless shell).
+
+## DR-DEV-12 — a device that has stopped (R-DEV-12; host/PulseStream.*, AudioOutPulse, AudioInPulse)
+`PulseStream` is one stream on libpulse's asynchronous API: opening waits 4 s at most, closing never waits for the device.
+`AudioOutPulse::write` waits for room for 1 s (`kStall`); then it is `stalled()`, and a write lasts as long as its sound and
+drops what found no room, until the device takes some again. `AudioInPulse` gets its sound in the server's callback.
+`SolarisService::pump` compares `Player::stalled()` (the song's, else the live lines'): `transport.silent` names the output,
+one `info` event each way, a toast in the window and the web page. Followers and previews keep time without a word.
+
+## DR-DEV-11 — a sound card itself (R-DEV-11; host/AudioAlsa.*)
+
+- One `AlsaCard` per card owns `hw:<n>`; output and input are linked and started together. Its thread `audio:solaris` (FIFO
+  80 when allowed) takes a period from each output's `AudioRing`, mixed, and pushes the capture to each input's. A writer
+  waits on a semaphore posted each period, and asks for FIFO 79 for itself and, by `WorkerPool::callerPriority`, its workers.
+- Depth: the card holds 2 periods and the ring 1 block with real-time priority, else 3 and 2. A dropout is counted and both
+  directions start again from silence. No period for a second, or ENODEV: the card is dead, and `write` passes the time.
+- A device is "" (the first card with `usbid` and a playback), `hw:<card>`, or a PulseAudio name (its `alsa.card`).
+  PulseAudio's streams on the card are suspended while it is held; busy is tried again for a second.
+- `watchInterface` (each second, from `pump`): in use when seen twice, gone at once. Inputs go the way the clock went.
+- Tests: `solaris_alsa` (formats; with arguments a real card is measured), `test_a_usb_interface_is_played_directly`.
+
+- **DR-PERF-5** (R-PERF-5) `core/AudioThread.h` `beAudioThread`: the player, its workers (`WorkerPool(n, true)`), followers,
+  previews and the ALSA card's thread. `WorkerPool::threadsFor(…, playing)` reads `cpu_capacity`; a render still uses every core.

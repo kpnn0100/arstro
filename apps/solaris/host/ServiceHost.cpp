@@ -20,6 +20,7 @@
 #include "AudioOutPipewire.h"
 #endif
 #ifdef SOLARIS_HAVE_ALSA
+#include "AudioAlsa.h"
 #include "MidiInAlsa.h"
 #endif
 #endif
@@ -50,6 +51,18 @@ solaris::SolarisService::Host desktopServiceHost()
 #ifdef SOLARIS_HAVE_PIPEWIRE
     h.audioOutFor = [](const std::string &d) { return d == "pipewire" ? std::unique_ptr<solaris::IAudioOut>(new solaris_host::AudioOutPipewire()) : nullptr; }; // R-DEV-9
     h.audioInFor = [](const std::string &d) { return d == "pipewire" ? std::unique_ptr<solaris::IAudioIn>(new solaris_host::AudioInPipewire()) : nullptr; }; // R-REC-1
+#endif
+#ifdef SOLARIS_HAVE_ALSA
+    // R-DEV-11: the sound card itself, beside whatever named driver there is
+    h.audioOutFor = [other = h.audioOutFor](const std::string &d) -> std::unique_ptr<solaris::IAudioOut> {
+        if (d == "alsa") return std::make_unique<solaris_host::AudioOutAlsa>();
+        return other ? other(d) : nullptr;
+    };
+    h.audioInFor = [other = h.audioInFor](const std::string &d) -> std::unique_ptr<solaris::IAudioIn> {
+        if (d == "alsa") return std::make_unique<solaris_host::AudioInAlsa>();
+        return other ? other(d) : nullptr;
+    };
+    h.usbInterface = solaris_host::usbInterface;
 #endif
     h.liveLines = true; // R-MIDI-6: a window — its live lines sound while the song is stopped
 #ifdef SOLARIS_HAVE_ALSA

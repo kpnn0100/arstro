@@ -1,25 +1,37 @@
 #include "AudioInPulse.h"
-#include <pulse/error.h>
-#include <pulse/simple.h>
 #include <algorithm>
 
 namespace arstro
 {
 namespace solaris_host
 {
-    AudioInPulse::~AudioInPulse() { close(); }
+    AudioInPulse::~AudioInPulse() { mPa.close(); }
 
-    void AudioInPulse::close()
+    void AudioInPulse::onSound(pa_stream *s, size_t, void *self)
     {
-        mRun.store(false);
-        if (mThread.joinable()) mThread.join(); // a read returns within a fragment
-        if (mPa) pa_simple_free(mPa);
-        mPa = nullptr;
+        auto *me = (AudioInPulse *)self;
+        const size_t frame = (size_t)me->mChannels * sizeof(float);
+        while (pa_stream_readable_size(s) > 0)
+        {
+            const void *data = nullptr;
+            size_t bytes = 0;
+            if (pa_stream_peek(s, &data, &bytes) < 0 || bytes == 0) break;
+            for (size_t left = bytes / frame, at = 0; left > 0;)
+            {
+                const size_t n = data ? left : std::min(left, me->mSilence.size() / (size_t)me->mChannels);
+                me->mRing.push(data ? (const float *)data + at * (size_t)me->mChannels : me->mSilence.data(), (int)n);
+                at += n;
+                left -= n;
+            }
+            pa_stream_drop(s);
+            me->mStamp.mark((int)(bytes / frame)); // R-DEV-2: when it landed
+        }
+        me->mServerLatency.store(me->mPa.latency());
     }
 
     bool AudioInPulse::open(const std::string &device, int rate, int channels, int bufferFrames, std::string &err)
     {
-        close();
+        mPa.close();
         mChannels = std::clamp(channels, 1, 2);
         mRate = rate;
         mBuffer = std::max(32, bufferFrames);
@@ -33,29 +45,10 @@ namespace solaris_host
         attr.prebuf = (uint32_t)-1;
         attr.minreq = (uint32_t)-1;
         attr.fragsize = (uint32_t)mBuffer * (uint32_t)mChannels * sizeof(float); // a fragment a buffer: what a read waits for
-        int e = 0;
-        mPa = pa_simple_new(nullptr, "Solaris", PA_STREAM_RECORD, device.empty() ? nullptr : device.c_str(), "record", &ss, nullptr, &attr, &e);
-        if (!mPa)
-        {
-            err = std::string("cannot open ") + (device.empty() ? "the default input" : device) + ": " + pa_strerror(e);
-            return false;
-        }
+        mSilence.assign((size_t)mBuffer * (size_t)mChannels, 0.0f);
         mRing.reset(mChannels, std::max(8 * mBuffer, rate / 2)); // half a second between the server and the player
         mMissed.store(0);
-        mRun.store(true);
-        mThread = std::thread([this] {
-            std::vector<float> buf((size_t)mBuffer * (size_t)mChannels);
-            while (mRun.load())
-            {
-                int e2 = 0;
-                if (pa_simple_read(mPa, buf.data(), buf.size() * sizeof(float), &e2) < 0) break;
-                mRing.push(buf.data(), mBuffer);
-                mStamp.mark(mBuffer); // R-DEV-2: when it landed
-                const pa_usec_t us = pa_simple_get_latency(mPa, &e2);
-                if (us != (pa_usec_t)-1) mServerLatency.store((double)us / 1e6);
-            }
-        });
-        return true;
+        return mPa.open(true, device, "record", ss, attr, onSound, this, err);
     }
 
     int AudioInPulse::read(float *interleaved, int frames)

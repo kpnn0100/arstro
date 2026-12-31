@@ -254,6 +254,17 @@ namespace solaris
         case K::StripMove: case K::StripRelink: case K::Route: case K::SendAdd: case K::SendDelete: case K::DeviceAdd:
         case K::DeviceRemove: case K::DeviceMove: case K::LaneAdd: case K::LaneDelete: case K::LaneMove:
             ok = mixCommand(c, err);
+            // R-LANE-3 (D-36): an instrument added by itself has its track at once, as an input line has. Here, not in
+            // mixCommand: `clip add --instrument` makes its strip there too, and its clip brings (or names) the lane
+            if (ok && c.kind == K::StripAdd && c.flag("kind", "audio") == "instrument")
+            {
+                Lane l;
+                l.id = mProject.nextId("ln");
+                l.track = mOutput.substr(0, mOutput.find('\n'));
+                for (const auto &o : mProject.lanes) l.order = std::max(l.order, o.order + 1);
+                mProject.lanes.push_back(l);
+                changed("lane.added", l.id);
+            }
             break;
         case K::AutoAdd: case K::AutoCreate: case K::AutoDelete: case K::AutoPointAdd: case K::AutoPointMove:
         case K::AutoPointDelete: case K::AutoPointShape: case K::BindClear:

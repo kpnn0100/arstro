@@ -12,6 +12,7 @@
 #include "../Merge.h"
 #include <algorithm>
 #include <cassert>
+#include <functional>
 #include <cstdio>
 #include <string>
 #include <vector>

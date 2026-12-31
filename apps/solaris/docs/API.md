@@ -24,7 +24,7 @@ A line is `<verb…> <positional…> [--flag value]…`; chain lines with ` : ` 
 | `mixer add [name]` | Add a mixer page after the last one. | R-MIX-3 |
 | `mixer delete <mx>` | Delete an empty mixer. Refused while strips live on it. | R-MIX-3 |
 | `mixer move <mx> [--to <index>]` | Move a mixer to position <index> (0 = first). Refused if it would make any route point backward. | R-MIX-4 |
-| `strip add [--kind <audio\|instrument\|bus\|vca>] [--name <text>] [--mixer <mx>] [--instrument <type>] [--plugin <id\|name>] [--sample <file>] [--out <target>]` | Add a strip. Default mixer: the first for audio/instrument, the second for a bus; default output: "Main" — the bus that leaves the nearest later mixer with buses, else the one leaving its own mixer (the new strip is then placed BEFORE it, so the route goes forward), else master. An instrument strip gets its instrument (default pulsar) as its first device; --sample <file> gives a drum its sound (R-EDM-8); --plugin <id\|name> makes it another maker's instrument plugin, from `plugins list` (R-VST-6). --kind vca: a VCA — a fader, a mute and a solo for the strips that follow it (`set <ch>.vca=<vca>`), their gain its dB added; no sound of its own: no output, rack, clips or sends (R-MIX-19). | R-MIX-1 |
+| `strip add [--kind <audio\|instrument\|bus\|vca>] [--name <text>] [--mixer <mx>] [--instrument <type>] [--plugin <id\|name>] [--sample <file>] [--out <target>]` | Add a strip. Default mixer: the first for audio/instrument, the second for a bus; default output: "Main" — the bus that leaves the nearest later mixer with buses, else the one leaving its own mixer (the new strip is then placed BEFORE it, so the route goes forward), else master. An instrument strip gets its instrument (default pulsar) as its first device, and its track in the lanes (R-LANE-3); --sample <file> gives a drum its sound (R-EDM-8); --plugin <id\|name> makes it another maker's instrument plugin, from `plugins list` (R-VST-6). --kind vca: a VCA — a fader, a mute and a solo for the strips that follow it (`set <ch>.vca=<vca>`), their gain its dB added; no sound of its own: no output, rack, clips or sends (R-MIX-19). | R-MIX-1 |
 | `strip delete <ch> [--with-clips]` | Delete a strip and its rack. Refused while clips (or slots of the session grid) play through it or strips route to it, unless --with-clips (its clips and slots go too). | R-MIX-1 |
 | `strip duplicate <ch> [--name <text>] [--with-clips]` | A second instrument like this one: the strip (its level, pan, output, colour), its whole rack with every value, and its sends — on the same mixer; a track of its own under the first one's when that has a track. --with-clips copies its clips onto it too (a note clip's copy plays the same pattern — linked, R-CLIP-3). Formulas and automation are not copied. Prints the new strip's id. | R-LANE-7 |
 | `strip move <ch> [--mixer <mx>] [--order <n>]` | Move a strip to another mixer (at its end) and/or to position --order <n> on it (0 = first); its mixer's strips renumber in their new order, as `mixer move` renumbers mixers. Refused if a route would point backward. | R-MIX-3 |
@@ -748,7 +748,7 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `assist.choices[].installed` | bool |  |
 | `assist.choices[].note` | string | installed, or how to get it |
 | `settings.autosave` | int | seconds between autosaves of an unsaved song; 0 = off (R-SAFE-1) |
-| `settings.driver` | string | pulse \| pipewire \| web: how the clock device is reached (R-DEV-9; web = the pages that listen, R-SVC-7) |
+| `settings.driver` | string | pulse \| pipewire \| alsa \| web: how the clock device is reached (R-DEV-9; alsa = the sound card itself, R-DEV-11; web = the pages that listen, R-SVC-7) |
 | `settings.recordQuantize` | string | off \| 1/4 \| 1/8 \| 1/16 \| 1/32: where a recorded note's start lands (R-MIDI-2) |
 | `settings.countIn` | int | bars of click before a recording, 0 … 4 (R-MIDI-2) |
 | `settings.midiInputs` | string | all \| none \| MIDI port names, comma-separated: the keyboards Solaris listens to (R-MIDI-2) |
@@ -866,10 +866,11 @@ Each is one line: `[evt] <name> key=value …` — the log line, the `--watch` s
 | `transport.masterRms` | number[] | the master's RMS over 300 ms, L/R (R-METER-2) *(not in `--stable`)* |
 | `transport.masterHold` | number[] | the master's held peak, L/R *(not in `--stable`)* |
 | `transport.masterClip` | bool | the master reached full scale since `meters clear` *(not in `--stable`)* |
-| `transport.driver` | string | what the clock device plays through now: pulse \| pipewire \| web ('' stopped) — R-DEV-9, R-SVC-7 *(not in `--stable`)* |
+| `transport.driver` | string | what the clock device plays through now: pulse \| pipewire \| alsa \| web ('' stopped) — R-DEV-9, R-SVC-7 *(not in `--stable`)* |
 | `transport.recording` | bool | `transport record` is keeping the armed strip's keyboard (R-MIDI-2) |
 | `transport.countingIn` | bool | … and its count-in still clicks *(not in `--stable`)* |
 | `transport.recorded` | int | notes struck that will land (a count-in's are not) *(not in `--stable`)* |
+| `transport.silent` | string | the output that takes no sound now, while something plays into it; empty = it plays — R-DEV-12 |
 | `transport.xruns` | int | underruns since play (−1: this driver cannot count them) — R-DEV-5 *(not in `--stable`)* |
 | `transport.cpu` | number | R-PERF-1: the audio thread's load — a block's work over its duration, smoothed (0 stopped) *(not in `--stable`)* |
 | `transport.mono` | bool | R-MIX-20: the mono check — what the speakers get folded to mono (`transport mono on\|off`); never a render |

@@ -28,6 +28,10 @@ if(SOLARIS_TEST_ALSA_FOUND AND TARGET solaris_host)
   target_link_libraries(solaris_midi_tests PRIVATE solaris_host PkgConfig::SOLARIS_TEST_ALSA)
   add_test(NAME solaris_midi COMMAND solaris_midi_tests)
   set_tests_properties(solaris_midi PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+  # R-DEV-11: a sound card itself — its samples; with arguments, a real card measured
+  add_executable(solaris_alsa_tests faces/alsaTests.cpp)
+  target_link_libraries(solaris_alsa_tests PRIVATE solaris_host PkgConfig::SOLARIS_TEST_ALSA)
+  add_test(NAME solaris_alsa COMMAND solaris_alsa_tests)
 endif()
 
 # R-MIDI-2 on Windows: the bytes its MIDI host reads and sends, with no platform in them — tested everywhere

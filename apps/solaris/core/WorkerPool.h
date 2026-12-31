@@ -23,14 +23,18 @@ namespace solaris
     {
     public:
         /** `threads` in all, the caller one of them (1: no worker — everything on the caller). */
-        explicit WorkerPool(int threads);
+        explicit WorkerPool(int threads, bool playing = false); // playing: its workers are audio threads (R-PERF-5)
         ~WorkerPool() override;
         void run(int count, void (*fn)(void *ctx, int i), void *ctx) override;
         int threads() const { return (int)mWorkers.size() + 1; }
         /** `auto` (the cores but one, at most 8) or a number 1 … 16 → how many threads. */
         /** R-PERF-2, R-PERF-4: "auto" is `cpuPercent` of the machine's cores (at least one, never all: one is the UI's), at
          *  most 16; a number is that many, whatever the share. */
-        static int threadsFor(const std::string &setting, int cpuPercent = 75);
+        /** R-DEV-11: the realtime priority the calling thread was given (0: none) — set by an output that asks for it; the
+         *  workers of a job take their caller's, so no thread of lower rank holds up the audio thread. */
+        static int &callerPriority();
+        /** `playing`: "auto" is no more than the FAST cores but one — a block waits for its slowest piece. */
+        static int threadsFor(const std::string &setting, int cpuPercent = 75, bool playing = false);
 
     private:
         struct Job
@@ -39,6 +43,7 @@ namespace solaris
             void *ctx = nullptr;
             int count = 0;
             unsigned csr = 0;
+            int priority = 0;
             std::atomic<int> next{0}, done{0};
         };
         void work(Job &j);

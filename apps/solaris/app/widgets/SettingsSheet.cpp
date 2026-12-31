@@ -269,6 +269,9 @@ namespace solaris_ui
         for (int b : {100, 120, 124, 126, 128, 140, 150, 174}) mChips[kNewBpm].push_back(Chip{std::to_string(b) + " bpm", std::to_string(b)});
         for (const char *m : {"4/4", "3/4", "6/8", "7/8"}) mChips[kNewSig].push_back(Chip{m, m});
         mChips[kDriver] = {Chip{"PulseAudio", "pulse"}, Chip{"PipeWire \xE2\x80\x94 " + say("low latency"), "pipewire"}}; // R-DEV-9
+#ifdef __linux__
+        mChips[kDriver].push_back(Chip{"ALSA \xE2\x80\x94 " + say("low latency"), "alsa"}); // R-DEV-11
+#endif
         mChips[kMidiIn] = {Chip{say("Every MIDI input"), "all"}, Chip{say("None"), "none"}};                         // R-MIDI-2
         mChips[kSurface] = {Chip{say("None"), "none"}, Chip{"Mackie Control", "mcu"}, Chip{"HUI", "hui"}};       // R-CTRL-2
         mChips[kSurfacePort] = {Chip{say("None"), ""}};

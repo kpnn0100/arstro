@@ -98,6 +98,12 @@ namespace solaris
             /** R-MIDI-6: this host stays open and pumps (a window): fixed instruments and monitored inputs sound while the
              *  song is stopped, with nothing armed. A one-shot shell leaves it off. */
             bool liveLines = false;
+            /** R-DEV-11: the USB audio interface that is plugged in and can be played directly ("" none); asked every second.
+             *  Empty = this build has no such driver. */
+            std::function<std::string()> usbInterface;
+            /** … and it is used when it is there though the setting's driver is one this host has not ("web") — a machine
+             *  that is played on (synos); a desktop leaves its sound server the interface until asked. */
+            bool preferInterface = false;
             std::string settingsPath; // the machine's settings file ("" = not persisted)
             std::string recentsPath;  // the recent songs, one path per line ("" = not persisted)
             std::string presetsPath;        // R-PRESET-1: the user's presets folder ("" = none can be saved)
@@ -398,6 +404,11 @@ namespace solaris
         static double steadySeconds();
         static std::string autosavePath(const std::string &song);
         static bool recoveryOf(const std::string &song, double &ageSeconds);
+    public:
+        /** R-SAFE-1, R-SYNOS-5: a host about to lose the screen writes the unsaved song now, not at the next beat. */
+        bool autosaveNow() { return autosave(); }
+
+    private:
         bool autosave();                          // the unsaved song, written beside it now (atomically)
         void dropAutosave(const std::string &song);
         double mLastAutosave = 0.0;               // steady seconds of the last write (or of opening)
@@ -478,6 +489,12 @@ namespace solaris
         std::set<std::string> mClipLatch;  // R-METER-2: strips that reached full scale since `meters clear`
         bool mMasterClip = false;          // … and the master
         bool mWebDown = false;             // R-SVC-7: no page-audio output in this host (the window, the CLI) — PulseAudio until set again
+        bool mOutputDead = false; // R-DEV-12
+        std::string mAlsaSaid;             // R-DEV-11: why the direct driver did not open, as last said
+        bool mDirect = false;              // … the clock device is played directly now: an input is then too
+        std::string mInterface, mInterfaceNext; // … the interface in use's name; one seen once
+        double mInterfaceAt = 0.0;
+        void watchInterface();             // … plugged in or pulled out
         bool mPipewireDown = false;        // R-DEV-9: PipeWire would not open this session — PulseAudio until the driver is set again
         std::map<std::string, double> mDriftOf;           // R-DEV-2: each follower's drift as last measured (a play starts locked)
         std::map<std::string, std::string> mFollowerDown; // R-DEV-1: followers this play could not open, and why

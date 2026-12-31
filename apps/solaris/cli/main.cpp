@@ -33,6 +33,7 @@
 #include "AudioOutPipewire.h"
 #endif
 #ifdef SOLARIS_HAVE_ALSA
+#include "AudioAlsa.h"
 #include "MidiInAlsa.h"
 #endif
 #endif
@@ -154,6 +155,15 @@ int main(int argc, char **argv)
     host.audioInFor = [](const std::string &d) { return d == "pipewire" ? std::unique_ptr<IAudioIn>(new solaris_host::AudioInPipewire()) : nullptr; }; // R-REC-1
 #endif
 #ifdef SOLARIS_HAVE_ALSA
+    host.audioOutFor = [other = host.audioOutFor](const std::string &d) -> std::unique_ptr<IAudioOut> { // R-DEV-11
+        if (d == "alsa") return std::make_unique<solaris_host::AudioOutAlsa>();
+        return other ? other(d) : nullptr;
+    };
+    host.audioInFor = [other = host.audioInFor](const std::string &d) -> std::unique_ptr<IAudioIn> {
+        if (d == "alsa") return std::make_unique<solaris_host::AudioInAlsa>();
+        return other ? other(d) : nullptr;
+    };
+    host.usbInterface = solaris_host::usbInterface;
     host.listMidiInputs = solaris_host::listMidiInputs; // R-MIDI-2
     host.midiIn = [] { return std::unique_ptr<IMidiIn>(new solaris_host::MidiInAlsa()); };
     host.midiOut = [] { return std::unique_ptr<IMidiOut>(new solaris_host::MidiOutAlsa()); }; // R-CTRL-2: a surface's port

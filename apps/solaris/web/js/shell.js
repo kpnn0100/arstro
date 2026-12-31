@@ -301,11 +301,17 @@ export function mount(app, vm) {
   });
 
   // ------------------------------------------------------------------ App::bindIfStale's reactions to the model
+  let silentSeen = "";
   let syncSeen = null, missingSaidFor = null, recoveryAsked = "";
   effect(() => {
     const m = vm.model.value;
     if (!m) return;
     untracked(() => {
+      const silent = (m.transport || {}).silent || "";
+      if (silent !== silentSeen) { // R-DEV-12: the sound goes nowhere — said
+        silentSeen = silent;
+        showToast(silent ? say("The sound output has stopped. Choose another one in Settings.") : say("The sound output plays again"), !!silent);
+      }
       const sync = m.sync || { count: 0 };
       if (syncSeen === null) syncSeen = sync.count || 0;
       if ((sync.count || 0) !== syncSeen) { // the song followed its file: said — and what it asks, shown

@@ -141,6 +141,11 @@ if(ARSTRO_BUILD_SHELL)
   endif()
 endif()
 
+# Solaris as an app of synos (R-SYNOS): both sides must exist by now.
+if(TARGET synos_app AND TARGET solaris_app AND TARGET solaris_host)
+  add_subdirectory(apps/solaris/synos)
+endif()
+
 # arstro-android-shell: the Android-theme touch shell (launcher, status bar, quick
 # settings, notifications, gesture nav) for GNOME/Plasma. Depends only on artboard_core
 # + GTK3/Cairo. See apps/launcher/docs/android-theme-plan.md and android-theme-progress.md.

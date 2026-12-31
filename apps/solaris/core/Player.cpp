@@ -1,4 +1,5 @@
 #include "Player.h"
+#include "AudioThread.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -130,7 +131,7 @@ namespace solaris
         mOut = std::move(out);
         mEng = eng.release();
         mEng->measureTime(true); // R-PERF-1: its strips' time, for the CPU meter
-        if (!mPool || mPool->threads() != mThreads) mPool = std::make_unique<WorkerPool>(mThreads); // R-PERF-2
+        if (!mPool || mPool->threads() != mThreads) mPool = std::make_unique<WorkerPool>(mThreads, true); // R-PERF-2
         mEng->setParallel(mPool.get());
         mRoutes = std::move(routes);
         mChannels = std::max(1, channels);
@@ -182,7 +183,7 @@ namespace solaris
         mLatency.store(mOut->latency() + (double)mClockDelay / mRate);
         mRun.store(true);
         for (auto &fd : mFollowers) fd.f->start(); // R-DEV-1: each primes itself on what the audio thread pushes
-        mThread = std::thread([this] { run(); });
+        mThread = std::thread([this] { beAudioThread("player"); run(); });
         return true;
     }
 

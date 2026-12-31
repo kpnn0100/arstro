@@ -81,7 +81,7 @@ namespace solaris
              "Add a strip. Default mixer: the first for audio/instrument, the second for a bus; default output: "
              "\"Main\" — the bus that leaves the nearest later mixer with buses, else the one leaving its own mixer "
              "(the new strip is then placed BEFORE it, so the route goes forward), else master. An instrument strip "
-             "gets its instrument (default pulsar) as its first device; --sample <file> gives a drum its sound (R-EDM-8); "
+             "gets its instrument (default pulsar) as its first device, and its track in the lanes (R-LANE-3); --sample <file> gives a drum its sound (R-EDM-8); "
              "--plugin <id|name> makes it another maker's instrument plugin, from `plugins list` (R-VST-6). --kind vca: a "
              "VCA — a fader, a mute and a solo for the strips that follow it (`set <ch>.vca=<vca>`), their gain its dB "
              "added; no sound of its own: no output, rack, clips or sends (R-MIX-19).", "R-MIX-1"},

@@ -17,6 +17,17 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2027-01-01 (D-37).** `[x]` R-DEV-12 — a stopped output no longer stops Solaris; it is said.
+
+**2027-01-01 (D-36).** `[x]` An instrument added by itself has its track at once (R-LANE-3 amended).
+
+**2026-12-31 (a sound card itself).** `[x]` R-DEV-11, R-SYNOS-7 — the ALSA driver, measured on the ES8388 of an RK3588 at
+64, 128 and 256 frames. `[!]` an EVO 4 has not been tried, nor the plugging of a real one, nor real-time priority.
+
+**2026-12-30 (Solaris on synos).** `[x]` R-SYNOS-1 … 5 — `solaris-synos`, an app of the touch stack: fingers, the
+on-screen keyboard, a file page, autosave on leaving. `[!]` a real finger on a real panel, two of them above all, and
+the sound by ear are untried. Open: real keys outside a field, a clipboard shared with synos.
+
 **2026-12-30 (Live acoustic).** `[x]` R-LIVE-4 … 7 — the accepted page built: `LiveView`, pinned numbers (`pin`, `#apin`),
 meters with the song stopped (D-35), windows down to 800 × 480, `solaris --live`. `[!]` a real small panel, a finger, a
 real MIDI controller and the sound by ear are untried; the show's recording (on the page's Monitor) is NOT built. NEXT:

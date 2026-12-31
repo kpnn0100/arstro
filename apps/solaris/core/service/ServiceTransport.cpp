@@ -136,6 +136,23 @@ namespace solaris
         // R-DEV-9: the setting's driver — PipeWire not there, or linking nowhere, plays through PulseAudio (the fallback),
         // said ONCE so the user knows why the buffer is not what they asked; `settings set driver=pipewire` tries again
         driver.clear();
+        mDirect = false;
+        // R-DEV-11: the card itself, no sound server between — asked for, or (a host that prefers it) a USB interface
+        // that is plugged in. Not there: the sound server, said once for each reason; looked for again at every opening
+        const bool usb = mSettings.output.empty() || mSettings.output.find(".usb-") != std::string::npos;
+        const bool prefer = mHost.preferInterface && mSettings.driver == "web" && usb && mHost.usbInterface && !mHost.usbInterface().empty();
+        if (mSettings.driver == "alsa" || prefer)
+        {
+            std::string why = "this build has no ALSA driver";
+            if (mHost.audioOutFor)
+                if (auto out = mHost.audioOutFor("alsa"))
+                {
+                    why.clear();
+                    if (out->open(mSettings.output, rate, 2, block, why)) { driver = "alsa"; mDirect = true; mAlsaSaid.clear(); return out; }
+                }
+            if (why != mAlsaSaid) emit(Event(Event::Kind::Info).with("text", why + " — playing through PulseAudio"));
+            mAlsaSaid = why;
+        }
         // R-SVC-7: "web" plays into the pages of an Arstro Remote session that listen — only `solaris-cc ntwb serve`'s
         // host has that output; the window and the CLI have no browser, so they say so once and play through PulseAudio
         if (mSettings.driver == "web" && !mWebDown)
@@ -172,11 +189,50 @@ namespace solaris
         return out;
     }
 
+    void SolarisService::watchInterface()
+    {
+        // R-DEV-11: looked for once a second. Plugged in (seen twice: the system looks at it first), the live lines move
+        // to it; pulled out, a song that played through it stops where it is and the live lines go back to the sound server
+        if (!mHost.usbInterface || (mSettings.driver != "alsa" && !(mHost.preferInterface && mSettings.driver == "web"))) return;
+        const double now = steadySeconds();
+        if (now - mInterfaceAt < 1.0) return;
+        const bool first = mInterfaceAt == 0.0;
+        mInterfaceAt = now;
+        const std::string is = mHost.usbInterface();
+        if (first) { mInterface = mInterfaceNext = is; return; }
+        const bool twice = is == mInterfaceNext;
+        mInterfaceNext = is;
+        if (is == mInterface || (!is.empty() && !twice)) return;
+        const std::string was = mInterface;
+        mInterface = is;
+        emit(Event(Event::Kind::Info).with("text", is.empty() ? "the audio interface " + was + " was unplugged" : "the audio interface " + is + " is plugged in"));
+        if (mPlayer && mPlayer->running())
+        {
+            if (is.empty() && mModel.transport.driver == "alsa")
+            {
+                std::string err;
+                dispatchText("transport stop", err);
+            }
+        }
+        else if (mMonitor) startMonitor();
+    }
+
     void SolarisService::pump()
     {
         // R-SAFE-1: an unsaved song is written beside itself on the clock, whatever else is happening
         if (mOpen && mModel.dirty && mSettings.autosave > 0 && steadySeconds() - mLastAutosave >= mSettings.autosave) autosave();
         mAssist.pump(); // R-AGENT-1: what the agent said since the last pump, never blocking
+        watchInterface(); // R-DEV-11
+        // R-DEV-12: an output that takes no sound is said, once; and that it plays again
+        const bool dead = mPlayer && mPlayer->running() ? mPlayer->stalled() : mMonitor && mMonitor->stalled();
+        if (dead != mOutputDead && (dead || (mPlayer && mPlayer->running()) || mMonitor))
+        {
+            mOutputDead = dead;
+            const std::string name = mSettings.output.empty() ? "the default output" : "the output " + mSettings.output;
+            mModel.transport.silent = dead ? (mSettings.output.empty() ? "default" : mSettings.output) : std::string();
+            refreshModel();
+            emit(Event(Event::Kind::Info).with("text", dead ? name + " takes no sound — choose another one in Settings" : name + " plays again"));
+        }
         watchFile(); // R-COLLAB-1: the song's file, looked at once a second — changed by someone else, synced
         if (mPreview) mPreview->collect(); // R-ROLL-7: what its thread is done with, freed here
         mModel.midiMessages = mMidiCount->load(std::memory_order_relaxed); // R-MIDI-2: the keyboard's activity
@@ -717,7 +773,7 @@ namespace solaris
                 mPlayer->addFollower(std::make_unique<Follower>(std::move(o.out), fc), followRoutes[o.dev]);
             }
             mPlayer->setClockDelay(clockDelay);
-            mPlayer->setThreads(WorkerPool::threadsFor(mSettings.threads, mSettings.cpuPercent)); // R-PERF-2
+            mPlayer->setThreads(WorkerPool::threadsFor(mSettings.threads, mSettings.cpuPercent, true)); // R-PERF-2
             if (mMidiQ) mPlayer->setMidi(mMidiQ.get(), mRouter.get()); // its table: `syncLive`, below
             attachInputs(*mPlayer, mLiveStrips, true); // R-REC-1, R-MIDI-6: every live audio line's input, beside the output
             mPlayer->setCountIn(mCountInFrames); // R-MIDI-2: a recording's count-in, else none

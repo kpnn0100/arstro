@@ -362,7 +362,9 @@ the 1st; the 2nd goes to master by default; a matrix view shows the whole send p
   that instrument's track (its newest, else a new one) in the same command. An audio clip is refused
   on an instrument's track, naming it — a track is exactly what its instrument plays. A lane made for
   an instrument (`clip add --instrument`, an instrument's first clip, `lane add --strip <ch>`) is its
-  track; one instrument may have several. A track's header names its instrument and, while the lane
+  track; one instrument may have several. (**AMENDED (D-36, the user, 2027-01-01:** *"when i back to edit mode there is no
+  grand piano in channel list, only in mixer"*): an instrument added by itself (`strip add --kind instrument`, the dock's
+  "+ Line") has its track at once, in the same step, as an input line has. Songs already saved are not changed.) A track's header names its instrument and, while the lane
   has no name of its own, shows the strip's name — renaming the instrument renames it (D-2's lane
   half). (**AMENDED (R-AUTO-14, 2026-10-19):** a lane may instead be an AUTOMATION's track — `#alane auto=au_n` —
   holding that automation's clips; never both.) `set <ln>.strip=<ch>` makes a lane a track (refused while it holds a clip of another strip,
@@ -1206,6 +1208,15 @@ a process is the host's (law 12).
   every xrun counted and published (R-DEV-5). (Built 2026-10-16, the OUTPUT — DR-DEV-9; the input lands with the
   recording task N16; a failed PipeWire is said once and not retried until the driver is set again. Owed: a live
   check on a PipeWire server.)
+- **R-DEV-12 A device that has stopped stops nothing else** (D-37; the user, 2027-01-01: *"why i click solaris, the app freeze"*):
+  an output that takes no sound for a second is said, once; the song, the meters, a stop and the program's end go on
+  without it, and it plays again when it takes sound again. No device is waited for without a limit.
+- **R-DEV-11 A sound card itself** (user, 2026-12-31: *"driver for asio … work immediately with my evo4 when plug in and
+  can perform music in real time"*). On Linux the kernel's ALSA driver is what ASIO is on Windows: `settings set
+  driver=alsa` plays and records the card with no sound server between, both directions on its one clock. "System
+  default" is then the USB interface that is plugged in; none: the sound server, said once. Plugged in while the song is
+  stopped, the live lines move to it; pulled out, the song stops where it is. PulseAudio is asked to let go of the card
+  and gets it back. The audio threads ask for real-time priority and work without it, with a deeper buffer.
 - **R-DEV-10 An output, added and pointed at a device from the mixer** ✅ (DR-DEV-10) (user request, 2026-12-21: *"need to have
   output device so that user can send sound to, default is master out to default audio out device"*). The default is
   as it was and is now SEEN: the master feeds the port "Main", which plays on the machine's output (the default device
@@ -1632,6 +1643,9 @@ a process is the host's (law 12).
   service's answer, not the widget's), "Unfreeze" when it is frozen — each one line. A frozen strip's rack recedes (its
   devices idle) under a "FROZEN" pill in the accent; both ease in and out, never snap. A freeze renders before it
   answers, as an export does.)
+- **R-PERF-5 The threads that make sound say so** (user, 2026-12-31: *"when performing, all go to audio processing"*):
+  each is named `audio:<who>`, by which synos keeps the fast cores for them (its R-GUARD-20). On a machine with fast and small
+  cores, `auto` threads while playing are no more than the fast cores but one: a block waits for its slowest piece.
 - **R-PERF-4 A CPU limit, and silence that costs nothing** ✅ (DR-PERF-4) (user request, 2026-12-03: *"setting should have
   cpu cap and UI size like cosmo too … some peak point is really lag, try optimize it by using multi core"*). Settings ›
   Audio has **CPU limit** — 25 / 50 / 75 / 100 % (Cosmo's row, R-CPU-3), default 75 — and **Engine threads** beside it
@@ -2798,3 +2812,26 @@ older one carries an `AMENDED (R-FAM-n)` note and this one is in force.
   Ctrl+Shift+S by default — actions in the keymap (R-SET-4), so re-keyable and shown in the File
   menu. The window's title is `*<song> — Solaris` with unsaved changes, `<song> — Solaris` saved,
   `Solaris` on Home.
+
+## R-SYNOS — Solaris on synos, the touch stack (user request, 2026-12-30: *"pull latest, install solaris to synos"*)
+
+- **R-SYNOS-1 The same app.** Solaris is an app of synos (`arstro.solaris`, installed with `synos-pm`): the window's own
+  App, service, sound, MIDI, files and agent, on Home with its icon. Nothing of it is drawn a second way. It fills the
+  screen between the status bar and the home bar; its smallest size is the window's (R-LIVE-7).
+- **R-SYNOS-2 Fingers.** One finger is the mouse: a tap clicks where it landed, a movement drags. A finger that rests
+  half a second is the right button. Over a page (Home, Settings, the browser's list) one finger moving up or down
+  scrolls it. Two fingers scroll, up-down or sideways, and apart or together zoom about their middle. What is scrolled
+  runs on when let go. Live's own hands (R-LIVE-4) get every touch at once.
+- **R-SYNOS-3 Typing.** Whenever a value, a name or a message to the agent is being typed, synos' keyboard is up, the
+  field stands clear of it, and it goes when the typing ends.
+- **R-SYNOS-4 Files** are chosen on a page made for a finger, starting in `~/Music/Solaris`; a file that is there is
+  asked about before it is replaced.
+- **R-SYNOS-5 Nothing is lost by leaving.** When the app leaves the screen, an unsaved song is written to its autosave at
+  once (R-SAFE-1), so one swiped away is offered again (R-SAFE-2).
+- **R-SYNOS-6 The agent works as in the window** (user, 2026-12-31: *"why i open solaris agent, it say not found in
+  path"*): an agent installed for the user (`~/.local/bin`) is found though synos started at boot, and `solaris-cc`,
+  its way to the song, comes with the app.
+- **R-SYNOS-7 A USB interface is played directly** (R-DEV-11) when it is plugged in, though the machine's driver is
+  "web", which this host has not. PulseAudio chosen in Settings is PulseAudio.
+- *(Open)* A real keyboard's keys outside a field do not reach an app of synos, so Space does not play; copy and paste
+  stay inside Solaris; a render shows no moving bar, since synos takes no frame from inside it.

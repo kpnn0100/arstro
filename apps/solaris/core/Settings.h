@@ -42,7 +42,7 @@ namespace solaris
         std::string agentArgs, agentSkills;     // … appended to it; extra skill folders, `:`-separated
         bool agentAllowAll = false;             // … approve every permission an ACP agent asks for
         int autosave = 60;                      // R-SAFE-1: seconds between autosaves of an unsaved song; 0 = off
-        std::string driver = "pulse";            // R-DEV-9: pulse | pipewire | web — how the clock device is reached (web: R-SVC-7, the page that listens)
+        std::string driver = "pulse";            // R-DEV-9: pulse | pipewire | alsa (R-DEV-11: the card itself) | web — how the clock device is reached (web: R-SVC-7, the page that listens)
         std::string midiInputs = "all";         // R-MIDI-2: all | none | port names, comma-separated
         std::string surface = "none";           // R-CTRL-2: none | mcu (Mackie Control) | hui
         std::string surfacePort;                // … the port it is on, in and out — never the keyboard's

@@ -95,6 +95,13 @@ namespace solaris_ui
          *  a touchpad) arrives as Shift (D-5). */
         void wheel(double x, double y, double notches, bool ctrl = false, bool shift = false, bool alt = false);
         bool key(const artboard::KeyEvent &e);
+        /** R-SYNOS-3: a value, a name or a message is being typed — a host with an on-screen keyboard shows it; and
+         *  where (the window's pixels, as `pointer` takes them), so that it can keep the field in sight. */
+        bool typing() const;
+        artboard::Rect typingRect() const;
+        /** R-SYNOS-2: a finger moving up or down at (x, y) scrolls a page rather than turning or moving something:
+         *  Home, Settings, the browser's list. */
+        bool fingerScrolls(double x, double y) const;
         /** R-UI-14: what the pointer should look like where it is now — the host shows it after every pointer event. */
         Cursor cursor() const;
 
@@ -279,6 +286,7 @@ namespace solaris_ui
             return artboard::Transform::translation(mOx, mOy).mul(artboard::Transform::scaling(mScale.value(), mScale.value()));
         }
         double mOx = 0.0, mOy = 0.0; // R-HOST-2: the frame's top-left, device pixels
+        std::string mSilentSeen;                    // R-DEV-12: the dead output a toast has said
         int mSyncSeen = 0;                          // the syncs a toast has said
         std::shared_ptr<cosmo_v2::ConfirmDialog> mConfirm;
         std::shared_ptr<cosmo_v2::ContextMenu> mMenu;  // cosmo's: a route, an effect, rename — modal while open

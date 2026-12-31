@@ -90,6 +90,7 @@ namespace
     struct Paced
     {
         double ppm = 0, latency = 0;
+        std::shared_ptr<std::atomic<bool>> dead; // R-DEV-12: true: it takes no sound (its driver keeps the time)
         std::string fails;             // non-empty: it will not open, saying this
         int ch = 0, rate = 0, block = 0;
         bool opened = false, started = false;
@@ -125,11 +126,13 @@ namespace
             }
             return true;
         }
+        bool stalled() const override { return paced && paced->dead && *paced->dead; }
         bool write(const float *x, int n) override
         {
             if (paced)
             {
                 Paced &p = *paced;
+                if (p.dead && *p.dead) { std::this_thread::sleep_for(std::chrono::duration<double>((double)n / p.rate)); return false; }
                 const double trueRate = p.rate * (1 + p.ppm * 1e-6), hold = 2.0 * p.block / trueRate;
                 const double now = steadyNow();
                 if (p.next < now) { if (p.started) { ++p.xruns; runDry.fetch_add(1); } p.next = now; } // it ran dry: an underrun
@@ -1484,7 +1487,7 @@ static void test_set_and_get_through_the_registry()
 {
     Run r;
     r.ok("project new " + freshSong("params"));
-    assert(r.ok("strip add --kind instrument --instrument pulsar --name Lead") == "ch_2\nmade: device=dv_1\n");
+    assert(r.ok("strip add --kind instrument --instrument pulsar --name Lead") == "ch_2\nmade: device=dv_1 lane=ln_1\n");
     const StripModel *lead = r.strip("ch_2");
     assert(lead->devices.size() == 1 && lead->devices[0].type == "pulsar" && lead->devices[0].instrument);
     r.events.clear();
@@ -1520,7 +1523,7 @@ static void test_patterns_are_shared_by_their_clips()
     Run r;
     r.ok("project new " + freshSong("patterns"));
     r.ok("strip add --kind instrument --instrument drumfactory --name Drums");
-    assert(r.ok("clip add --strip ch_2 --at 0 --length 16") == "ac_1\nmade: pattern=pt_1 lane=ln_1\n");
+    assert(r.ok("clip add --strip ch_2 --at 0 --length 16") == "ac_1\nmade: pattern=pt_1\n");
     assert(r.clip("ac_1")->pattern == "pt_1" && r.clip("ac_1")->length == 16.0);
     r.ok("clip duplicate ac_1");
     assert(r.clip("ac_2")->at == 16.0 && r.clip("ac_2")->pattern == "pt_1" && r.clip("ac_2")->linked == 2);
@@ -2541,6 +2544,72 @@ static void test_render_measure()
     pass("render --measure prints the mixdown's integrated loudness, its most momentary and short-term, its true peak and its lowest correlation (R-METER-1)");
 }
 
+static void test_a_usb_interface_is_played_directly()
+{
+    // R-DEV-11: `driver=alsa` plays the card itself; a host that prefers an interface uses the one that is plugged in
+    // though its driver is one it has not ("web"); not there: the sound server, said once; plugged and pulled is followed
+    std::string card, opened;
+    auto sinks = std::make_shared<Capture>();
+    auto make = [&](bool prefer) {
+        SolarisService::Host h;
+        const auto pulse = [sinks] { auto o = std::make_unique<FakeOut>(); o->cap = sinks; return o; };
+        h.audioOut = [pulse] { return std::unique_ptr<IAudioOut>(pulse()); };
+        struct Direct : FakeOut
+        {
+            std::string *card, *opened;
+            bool open(const std::string &dev, int r, int ch, int b, std::string &err) override
+            {
+                if (card->empty()) { err = "no USB audio interface is plugged in"; return false; }
+                *opened = dev + "@" + std::to_string(b);
+                return FakeOut::open(dev, r, ch, b, err);
+            }
+        };
+        h.audioOutFor = [&, sinks](const std::string &d) -> std::unique_ptr<IAudioOut> {
+            if (d != "alsa") return nullptr;
+            auto o = std::make_unique<Direct>();
+            o->cap = sinks;
+            o->card = &card;
+            o->opened = &opened;
+            return o;
+        };
+        h.usbInterface = [&] { return card; };
+        h.preferInterface = prefer;
+        return h;
+    };
+    for (const bool prefer : {true, false})
+    {
+        card = opened = "";
+        SolarisService svc(make(prefer));
+        std::vector<std::string> infos;
+        svc.subscribe([&](const Event &e) { if (e.kind == Event::Kind::Info) infos.push_back(formatEvent(e)); });
+        std::string err;
+        auto ok = [&](const std::string &l) { const bool did = svc.dispatchText(l, err); if (!did) std::printf("    %s: %s\n", l.c_str(), err.c_str()); assert(did); };
+        auto told = [&](const std::string &part) { return std::count_if(infos.begin(), infos.end(), [&](const std::string &s) { return contains(s, part); }); };
+        ok(prefer ? "settings set driver=web" : "settings set driver=alsa");
+        ok("project new " + freshSong(prefer ? "usb-web" : "usb-alsa"));
+        for (int i = 0; i < 2; ++i) { ok("transport play"); assert(svc.model().transport.driver == "pulse"); ok("transport stop"); }
+        assert(told("no USB audio interface is plugged in") == (prefer ? 0 : 1)); // asked for: said, once
+        svc.pump();
+        card = "EVO4";
+        const auto until = [&](const std::function<bool()> &f) { for (int i = 0; i < 500 && !f(); ++i) { svc.pump(); std::this_thread::sleep_for(std::chrono::milliseconds(10)); } return f(); };
+        assert(until([&] { return told("EVO4 is plugged in") == 1; }));
+        ok("transport play");
+        assert(svc.model().transport.driver == "alsa" && opened == "@256");
+        card = ""; // pulled out while it plays
+        assert(until([&] { return told("EVO4 was unplugged") == 1; }));
+        assert(svc.model().transport.driver.empty() && !svc.model().transport.playing);
+        ok("transport play");
+        assert(svc.model().transport.driver == "pulse");
+        ok("transport stop");
+        card = "EVO4";
+        ok("settings set driver=pulse"); // asked for the sound server: it is the sound server
+        ok("transport play");
+        assert(svc.model().transport.driver == "pulse");
+        ok("transport stop");
+    }
+    pass("a sound card itself (R-DEV-11): driver=alsa, or a host that prefers a plugged-in USB interface; not there, the sound server, said once; plugged in it is used, pulled out the song stops");
+}
+
 static void test_the_driver_and_its_fallback()
 {
     // R-DEV-9: `settings set driver=pipewire|pulse`, saved; PipeWire when asked and it opens — its xruns published
@@ -2553,7 +2622,7 @@ static void test_the_driver_and_its_fallback()
     assert(r.svc.model().settings.driver == "pulse");
     r.ok("settings set driver=pipewire");
     assert(r.svc.model().settings.driver == "pipewire");
-    assert(contains(r.no("settings set driver=alsa"), "pulse, pipewire or web"));
+    assert(contains(r.no("settings set driver=asio"), "pulse, pipewire, alsa or web"));
     {
         Run again(settings, "");
         assert(again.svc.model().settings.driver == "pipewire"); // a second process reads it back
@@ -7159,8 +7228,8 @@ static void test_everything_made_is_said()
             assert(said);
         }
     };
-    check("strip add --kind instrument --instrument pulsar --name Bass", "ch_2\nmade: device=dv_1\n");
-    check("clip add --strip ch_2 --at 0 --length 8", "ac_1\nmade: pattern=pt_1 lane=ln_1\n");
+    check("strip add --kind instrument --instrument pulsar --name Bass", "ch_2\nmade: device=dv_1 lane=ln_1\n");
+    check("clip add --strip ch_2 --at 0 --length 8", "ac_1\nmade: pattern=pt_1\n");
     check("clip add --instrument drumfactory --at 0", "ac_2\nmade: strip=ch_3 device=dv_2 pattern=pt_2 lane=ln_2\n");
     check("clip add --src kick.wav --at 0", "ac_3\nmade: strip=ch_4 lane=ln_3\n");
     check("clip add --src kick.wav --at 4", "ac_4\n");                       // the same file: its strip, its lane — nothing else made
@@ -7526,6 +7595,66 @@ static void test_midi_files()
     assert(contains(r.no("pattern import " + dir + "/nowhere.mid"), "cannot read"));
     assert(contains(r.no("pattern export pt_99 " + song), "no pattern `pt_99`"));
     pass("MIDI files (R-MIDI-1): a pattern exported and imported back is the same notes to the tick; a file made elsewhere — running status, velocity-0 offs, 96 ticks a beat, named tracks, SMPTE time through its tempo — reads as its beats; a .mid dropped on a track is one line (merged, a clip), on space a new instrument; the song exports as it plays");
+}
+
+static void test_an_output_that_takes_no_sound_is_said()
+{
+    // D-37, R-DEV-12: the song goes on without it, it is said once, a stop stops, and it plays when it is back
+    Run r;
+    Paced p;
+    p.dead = std::make_shared<std::atomic<bool>>(false);
+    const auto dead = p.dead;
+    (*r.fake.devices)[""] = p;
+    r.ok("project new " + freshSong("silent-output"));
+    r.ok("clip add --instrument pulsar --at 0 --length 16");
+    r.ok("transport play");
+    r.ok("wait 0.2");
+    assert(r.svc.model().transport.silent.empty());
+    r.events.clear();
+    *dead = true;
+    r.ok("wait 0.3");
+    const double at = r.svc.model().transport.position;
+    r.ok("wait 0.3");
+    assert(r.svc.model().transport.silent == "default" && r.svc.model().transport.position > at);
+    int said = 0;
+    for (const auto &e : r.events) said += contains(e, "takes no sound");
+    assert(said == 1);
+    *dead = false;
+    r.ok("wait 0.2");
+    assert(r.svc.model().transport.silent.empty());
+    *dead = true;
+    r.ok("wait 0.2");
+    const double t0 = steadyNow();
+    r.ok("transport stop");
+    assert(steadyNow() - t0 < 0.5 && !r.svc.model().transport.playing);
+    pass("an output that takes no sound is said once, the song goes on, a stop stops (D-37, R-DEV-12)");
+}
+
+static void test_an_instrument_line_has_its_track()
+{
+    // D-36, R-LANE-3: an instrument added with no clip has a row in the lanes at once, as an input line has
+    Run r;
+    r.ok("project new " + freshSong("instrument-track"));
+    const auto lanes = [&] { return r.svc.model().lanes.size(); };
+    const int depth = r.svc.model().undoDepth;
+    assert(r.ok("strip add --kind instrument --instrument grand --name Piano") == "ch_2\nmade: device=dv_1 lane=ln_1\n");
+    assert(lanes() == 1 && r.svc.model().lanes[0].strip == "ch_2" && r.svc.model().lanes[0].name == "Piano" && !r.svc.model().lanes[0].ownName);
+    assert(r.svc.model().undoDepth == depth + 1);                          // one gesture, one step
+    r.ok("undo");
+    assert(lanes() == 0 && r.svc.model().strips.size() == 1);
+    r.ok("redo");
+    r.ok("clip add --strip ch_2 --at 0 --length 4");                       // its first clip lands on it
+    assert(lanes() == 1 && r.clip("ac_1")->lane == "ln_1");
+    r.ok("clip add --instrument grand --at 0 --length 4");                 // a drop still makes ONE lane, wherever it is told to go
+    assert(lanes() == 2);
+    r.ok("clip add --instrument grand --at 0 --length 4 --lane new");
+    assert(lanes() == 3);
+    r.ok("strip add --kind bus");
+    r.ok("strip add --kind vca");
+    r.ok("strip add --kind audio");
+    r.no("strip add --kind instrument --instrument nosuch");
+    assert(lanes() == 3);
+    pass("an instrument line has its track, made with it (D-36, R-LANE-3)");
 }
 
 static void test_instrument_tracks()
@@ -8652,6 +8781,7 @@ int main(int argc, char **argv)
     run("test_edits_while_playing_are_heard", test_edits_while_playing_are_heard);
     run("test_meters_measure_what_plays", test_meters_measure_what_plays);
     run("test_the_driver_and_its_fallback", test_the_driver_and_its_fallback);
+    run("test_a_usb_interface_is_played_directly", test_a_usb_interface_is_played_directly);
     run("test_a_keyboard_plays_the_armed_strip", test_a_keyboard_plays_the_armed_strip);
     run("test_record_the_keyboard_into_a_clip", test_record_the_keyboard_into_a_clip);
     run("test_expression_lanes_play_the_wheels", test_expression_lanes_play_the_wheels);
@@ -8731,6 +8861,8 @@ int main(int argc, char **argv)
     run("test_a_selection_of_clips_is_copied_and_deleted_in_one_edit", test_a_selection_of_clips_is_copied_and_deleted_in_one_edit);
     run("test_midi_files", test_midi_files);
     run("test_instrument_tracks", test_instrument_tracks);
+    run("test_an_output_that_takes_no_sound_is_said", test_an_output_that_takes_no_sound_is_said);
+    run("test_an_instrument_line_has_its_track", test_an_instrument_line_has_its_track);
     run("test_a_song_from_before_tracks_adopts_them", test_a_song_from_before_tracks_adopts_them);
     run("test_latency_is_compensated_and_a_render_starts_on_the_beat", test_latency_is_compensated_and_a_render_starts_on_the_beat);
     run("test_delivery_formats", test_delivery_formats);

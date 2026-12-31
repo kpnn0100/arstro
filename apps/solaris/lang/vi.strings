@@ -108,6 +108,8 @@
 "Collected and saved — {1} file is still missing (File › Relink…)" "Collected and saved — {1} files are still missing (File › Relink…)" = "Đã gom và lưu — còn thiếu {1} tệp (Tệp › Liên kết lại…)";
 "{1} file is missing — File › Relink…" "{1} files are missing — File › Relink…" = "Thiếu {1} tệp — Tệp › Liên kết lại…";
 "This window has no clipboard" = "Cửa sổ này không có bảng nhớ tạm";
+"The sound output has stopped. Choose another one in Settings." = "Đầu ra âm thanh đã ngừng. Hãy chọn đầu ra khác trong Cài đặt.";
+"The sound output plays again" = "Đầu ra âm thanh đã phát lại";
 "Copied {1}" = "Đã sao chép {1}";
 "refused: {1}" = "bị từ chối: {1}";
 "No templates yet — File › Save as Template… keeps a song as one" = "Chưa có mẫu nào — Tệp › Lưu làm mẫu… giữ một bài hát làm mẫu";

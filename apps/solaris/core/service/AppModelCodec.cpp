@@ -375,7 +375,7 @@ namespace solaris
             {"assist.choices[].installed", "bool", ""},
             {"assist.choices[].note", "string", "installed, or how to get it"},
             {"settings.autosave", "int", "seconds between autosaves of an unsaved song; 0 = off (R-SAFE-1)"},
-            {"settings.driver", "string", "pulse | pipewire | web: how the clock device is reached (R-DEV-9; web = the pages that listen, R-SVC-7)"},
+            {"settings.driver", "string", "pulse | pipewire | alsa | web: how the clock device is reached (R-DEV-9; alsa = the sound card itself, R-DEV-11; web = the pages that listen, R-SVC-7)"},
             {"settings.recordQuantize", "string", "off | 1/4 | 1/8 | 1/16 | 1/32: where a recorded note's start lands (R-MIDI-2)"},
             {"settings.countIn", "int", "bars of click before a recording, 0 … 4 (R-MIDI-2)"},
             {"settings.midiInputs", "string", "all | none | MIDI port names, comma-separated: the keyboards Solaris listens to (R-MIDI-2)"},
@@ -493,10 +493,11 @@ namespace solaris
             {"transport.masterRms", "number[]", "the master's RMS over 300 ms, L/R (R-METER-2)", false},
             {"transport.masterHold", "number[]", "the master's held peak, L/R", false},
             {"transport.masterClip", "bool", "the master reached full scale since `meters clear`", false},
-            {"transport.driver", "string", "what the clock device plays through now: pulse | pipewire | web ('' stopped) — R-DEV-9, R-SVC-7", false},
+            {"transport.driver", "string", "what the clock device plays through now: pulse | pipewire | alsa | web ('' stopped) — R-DEV-9, R-SVC-7", false},
             {"transport.recording", "bool", "`transport record` is keeping the armed strip's keyboard (R-MIDI-2)"},
             {"transport.countingIn", "bool", "… and its count-in still clicks", false},
             {"transport.recorded", "int", "notes struck that will land (a count-in's are not)", false},
+            {"transport.silent", "string", "the output that takes no sound now, while something plays into it; empty = it plays — R-DEV-12"},
             {"transport.xruns", "int", "underruns since play (−1: this driver cannot count them) — R-DEV-5", false},
             {"transport.cpu", "number", "R-PERF-1: the audio thread's load — a block's work over its duration, smoothed (0 stopped)", false},
             {"transport.mono", "bool", "R-MIX-20: the mono check — what the speakers get folded to mono (`transport mono on|off`); never a render"},
@@ -1060,7 +1061,7 @@ namespace solaris
             tr.set("masterPeak", Json::array().push(Json::number(m.transport.masterPeak[0])).push(Json::number(m.transport.masterPeak[1])))
                 .set("masterRms", Json::array().push(Json::number(m.transport.masterRms[0])).push(Json::number(m.transport.masterRms[1])))
                 .set("masterHold", Json::array().push(Json::number(m.transport.masterHold[0])).push(Json::number(m.transport.masterHold[1])))
-                .set("masterClip", m.transport.masterClip).set("driver", m.transport.driver).set("xruns", (int)m.transport.xruns)
+                .set("masterClip", m.transport.masterClip).set("driver", m.transport.driver).set("silent", m.transport.silent).set("xruns", (int)m.transport.xruns)
                 .set("countingIn", m.transport.countingIn).set("recorded", m.transport.recorded)
                 .set("monitoring", m.transport.monitoring).set("cpu", m.transport.cpu).set("cpuPeak", m.transport.cpuPeak).set("swaps", m.transport.swaps);
         if (!stable)

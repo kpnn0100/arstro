@@ -378,7 +378,7 @@ namespace solaris
         bool showIds = false;                    // R-UI-11: every object's id beside its name
         std::string agent = "claude";            // R-AGENT-2: the user's agent (the command)
         int autosave = 60;                       // R-SAFE-1: seconds; 0 = off
-        std::string driver = "pulse";             // R-DEV-9: pulse | pipewire
+        std::string driver = "pulse";             // R-DEV-9: pulse | pipewire | alsa
         std::string midiInputs = "all";          // R-MIDI-2: all | none | port names
         std::string recordQuantize = "off";      // R-MIDI-2
         int countIn = 0;
@@ -586,6 +586,7 @@ namespace solaris
         bool mono = false;                       // R-MIX-20: the mono check — the speakers get mono (the listener's, never a render)
         std::vector<LaunchModel> launched;       // R-LAUNCH-1: the strips in the session (or about to be), by strip id
         int swaps = 0;                           // engines built and swapped in since play — an edit the live path could not carry
+        std::string silent;                      // R-DEV-12: the output that takes no sound; "" = it does
         long long xruns = -1;                    // R-DEV-5: underruns since play; −1 = this driver cannot count them
         float cpu = 0, cpuPeak = 0;              // R-PERF-1: the audio thread's load (a block's work over its duration),
                                                  //   smoothed; its worst block in the last second (over 1: a missed deadline)

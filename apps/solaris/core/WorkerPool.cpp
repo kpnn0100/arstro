@@ -1,8 +1,14 @@
 #include "WorkerPool.h"
+#include "AudioThread.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <string>
+#ifdef __linux__
+#include <pthread.h>
+#include <sched.h>
+#endif
 #if defined(__SSE__) || defined(__x86_64__)
 #include <xmmintrin.h>
 #define SOLARIS_CSR 1
@@ -32,20 +38,43 @@ namespace solaris
         }
     }
 
-    int WorkerPool::threadsFor(const std::string &setting, int cpuPercent)
+    /** Of a machine with fast and small cores, the fast ones; of any other, all. */
+    static int fastCores(int cores)
+    {
+        std::vector<int> each;
+        for (int i = 0; i < cores; ++i)
+        {
+            int v = 0;
+            std::ifstream f("/sys/devices/system/cpu/cpu" + std::to_string(i) + "/cpu_capacity");
+            if (f >> v) each.push_back(v);
+        }
+        if ((int)each.size() != cores) return cores;
+        const int top = *std::max_element(each.begin(), each.end());
+        const int fast = (int)std::count_if(each.begin(), each.end(), [&](int v) { return v * 4 >= top * 3; });
+        return fast >= 2 ? fast : cores;
+    }
+
+    int &WorkerPool::callerPriority()
+    {
+        static thread_local int p = 0;
+        return p;
+    }
+
+    int WorkerPool::threadsFor(const std::string &setting, int cpuPercent, bool playing)
     {
         if (setting == "auto" || setting.empty())
         {
             const int cores = std::max(1, (int)std::thread::hardware_concurrency());
             const int share = (int)std::lround(cores * std::clamp(cpuPercent, 1, 100) / 100.0);
-            return std::clamp(std::min(share, cores - 1), 1, 16);
+            const int fast = playing ? fastCores(cores) : cores;
+            return std::clamp(std::min({share, cores - 1, fast < cores ? fast - 1 : cores}), 1, 16);
         }
         return std::clamp(std::atoi(setting.c_str()), 1, 16);
     }
 
-    WorkerPool::WorkerPool(int threads)
+    WorkerPool::WorkerPool(int threads, bool playing)
     {
-        for (int i = 1; i < std::max(1, threads); ++i) mWorkers.emplace_back([this] { loop(); });
+        for (int i = 1; i < std::max(1, threads); ++i) mWorkers.emplace_back([this, playing] { if (playing) beAudioThread("worker"); loop(); });
     }
 
     WorkerPool::~WorkerPool()
@@ -83,6 +112,15 @@ namespace solaris
             if (Job *j = mJob.load(std::memory_order_acquire))
             {
                 writeCsr(j->csr);
+#ifdef __linux__
+                if (j->priority > callerPriority())
+                {
+                    sched_param p{};
+                    p.sched_priority = j->priority;
+                    ::pthread_setschedparam(::pthread_self(), SCHED_FIFO, &p); // refused: it works on as it was
+                    callerPriority() = j->priority;
+                }
+#endif
                 work(*j);
             }
             mInside.fetch_sub(1, std::memory_order_release);
@@ -104,6 +142,7 @@ namespace solaris
         j.ctx = ctx;
         j.count = count;
         j.csr = readCsr();
+        j.priority = callerPriority();
         j.next.store(0, std::memory_order_relaxed);
         j.done.store(0, std::memory_order_relaxed);
         mJob.store(&j, std::memory_order_release);

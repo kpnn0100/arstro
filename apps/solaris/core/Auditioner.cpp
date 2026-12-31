@@ -1,4 +1,5 @@
 #include "Auditioner.h"
+#include "AudioThread.h"
 #include <algorithm>
 
 namespace arstro
@@ -19,7 +20,7 @@ namespace solaris
         mBuf.assign((size_t)mBlock * 2, 0.0f); // sized HERE: the thread never allocates
         mPos.store(0);
         mRun.store(true);
-        mThread = std::thread([this] { run(); });
+        mThread = std::thread([this] { beAudioThread("preview"); run(); });
         return true;
     }
 

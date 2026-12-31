@@ -173,8 +173,9 @@ namespace solaris
                 else if (k == "driver")
                 {
                     // R-DEV-9: how the clock device is reached — the next play opens it
-                    if (v != "pulse" && v != "pipewire" && v != "web") { err = "driver is pulse, pipewire or web"; return false; }
+                    if (v != "pulse" && v != "pipewire" && v != "alsa" && v != "web") { err = "driver is pulse, pipewire, alsa or web"; return false; }
                     next.driver = v;
+                    mAlsaSaid.clear();
                     mPipewireDown = false; // set again: PipeWire is tried again
                     mWebDown = false;      // … and so is the browser (R-SVC-7)
                 }

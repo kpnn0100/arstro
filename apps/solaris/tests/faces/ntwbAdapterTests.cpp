@@ -477,7 +477,7 @@ namespace
         assert(api["methods"].has("audio.listen") && api["streams"].has("audio"));
         // the service takes the driver, and the CLI-like host (no web output) falls back to PulseAudio with a word
         assert(svc.dispatchText("settings set driver=web", err));
-        assert(!svc.dispatchText("settings set driver=bluetooth", err) && err.find("pulse, pipewire or web") != std::string::npos);
+        assert(!svc.dispatchText("settings set driver=bluetooth", err) && err.find("pulse, pipewire, alsa or web") != std::string::npos);
         pass("audio.listen: what the engine plays reaches the pages that listen alone, as L16; a stop moves the generation; a page that leaves stops");
     }
 

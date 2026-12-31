@@ -1,0 +1,5 @@
+# D-36: an instrument strip made without a clip has no track; an input line has one. Expected: the first `ls` shows a lane for Piano too.
+project new d36.slp
+strip add --kind instrument --instrument grand --name Piano
+input add --name Vocal --mono
+ls

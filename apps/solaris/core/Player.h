@@ -136,6 +136,7 @@ namespace solaris
         Take endTake();
         /** R-DEV-5: the device's underruns since `start` (−1: its driver cannot count them). */
         long long xruns() const { return mOut ? mOut->xruns() : -1; }
+        bool stalled() const { return mOut && mOut->stalled(); } // R-DEV-12
         /** R-DEV-1/2: a FOLLOWER device and the ports it carries (each at its first channel) — set before `start`,
          *  stopped by `stop`. The audio thread pushes their sound to it each block; it keeps itself on the clock. */
         void addFollower(std::unique_ptr<Follower> f, std::vector<Route> routes);
