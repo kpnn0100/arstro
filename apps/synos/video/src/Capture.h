@@ -146,6 +146,8 @@ namespace video
         void stop();
         void set(const PreviewPlan &p);
         void frame(const FramePtr &f) override;
+        /** This one, however short ago the last one was. */
+        void show(const FramePtr &f);
         void soundPeak(const float peak[2]);
         /** The picture on show, or null. `fresh`: null also when it was made before the last change of the plan. */
         std::shared_ptr<const Picture> latest(bool fresh = false);

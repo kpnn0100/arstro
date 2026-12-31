@@ -11,6 +11,7 @@
  */
 #include "view/Glass.h"
 #include "view/LivePicture.h"
+#include "view/PlayBar.h"
 #include <fstream>
 #include <sstream>
 
@@ -200,6 +201,28 @@ public:
         stand(Part::Take, mTake);
         stand(Part::Record, mShutter);
 
+        // the player's (R-CAM-29)
+        const auto button = [&](Part p, const icons::IconPath &icon, std::function<void()> tap) {
+            auto b = std::make_shared<GlassButton>(icon);
+            b->onTap = std::move(tap);
+            stand(p, b);
+            return b;
+        };
+        button(Part::Back, icons::kCamBack, [this] { on([](CameraModel &m) { m.playStop(); }); });
+        mPlayButton = button(Part::Play, icons::kCamPause, [this] { on([](CameraModel &m) { m.playOrPause(); }); });
+        button(Part::StepBack, icons::kCamStepBack, [this] { on([](CameraModel &m) { m.step(-1); }); });
+        button(Part::StepOn, icons::kCamStepOn, [this] { on([](CameraModel &m) { m.step(1); }); });
+        mBar = std::make_shared<PlayBar>();
+        mBar->onScrub = [this](CameraModel::Scrub phase, double s) { on([&](CameraModel &m) { m.scrub(phase, s); }); };
+        stand(Part::Bar, mBar);
+        mTitle = std::make_shared<GlassPill>();
+        stand(Part::Title, mTitle);
+        mPlayNote = std::make_shared<GlassPill>();
+        stand(Part::Note, mPlayNote);
+        mVersion = std::make_shared<GlassWord>("");
+        mVersion->onTap = [this] { on([&](CameraModel &m) { m.askVersion(mBar->seconds()); }); };
+        stand(Part::Version, mVersion);
+
         static const char *const names[kSheets] = {"Look", "Monitor", "Settings", "Gallery"};
         for (int i = 0; i < kSheets; ++i)
         {
@@ -242,6 +265,7 @@ public:
         mScreen.h = h;
         mScreen.top = ctx.insetTop;
         mScreen.bottom = ctx.insetBottom;
+        const bool played = mPlay.on;
         const double pad = measure::sheetPad(mScreen), inner = measure::sheet(mScreen) - 2 * pad;
 
         const unsigned revision = mFeed->model().revision(), ticks = mFeed->model().ticks();
@@ -257,6 +281,7 @@ public:
             on([&](CameraModel &m) { if (gallery) m.front(front()); m.refresh(); });
         }
         if (turned || ticks != mTicks) read(ctx, now, inner);
+        if (played != mPlay.on) mScreen.clean = false;  // the player begins and ends with its controls
         mKeyboard = ctx.keyboard;
         mTouched = mRoot->touched;
         mSize = size;
@@ -268,7 +293,8 @@ public:
         put(*mTally, 0, 0, w, h);
         put(*mAbsent, 0, ctx.insetTop, w, h - ctx.insetTop - ctx.insetBottom);
         mFit.mode(mLive.mode);
-        mPicture->setFit(mFit.now());
+        mPicture->setFit(mPlay.on ? Fit::Whole : mFit.now());
+        mPicture->setPlaying(mPlay.on, mPlay.state == "loading");
         mFitButton->setIcon(mFit.now() == Fit::Fill ? icons::kCamWhole : icons::kCamFill);  // what a touch would give
         placeAll(now);
         mTally->amount = mPicture->tallyAmount();
@@ -281,7 +307,7 @@ public:
         for (int i = 0; i < kSheets; ++i)
         {
             SheetView &s = *mSheets[i];
-            const bool mine = (int)mSheet == i + 1;
+            const bool mine = !mPlay.on && (int)mSheet == i + 1;  // under the player it waits
             bool clear = true;  // two sheets never shine through each other
             for (int k = 0; k < kSheets; ++k) clear = clear && (k == i || mSheets[k]->isFadedOut());
             if (!mine || clear) s.setOpen(mine, now);
@@ -321,7 +347,7 @@ public:
         if (looking) pump(ctx);
         if (looking != mLooking) ctx.wakeEvery((mLooking = looking) ? kLookMs : Feed::kBeatMs);
         mPanels[2]->levels(mPicture->scopes().audioPeak);
-        bool moving = mSheet == Sheet::Gallery && mList->busy();
+        bool moving = !mPlay.on && mSheet == Sheet::Gallery && mList->busy();
         for (auto &s : mSheets) moving = moving || (s->open() && s->scroller().moving());
         if (moving) mRoot->wake(now);
         if (moving != mMoving) ctx.setContinuous(mMoving = moving);
@@ -343,7 +369,7 @@ public:
         if (!mFeed) return;
         mLooking = false;
         mCtx->wakeEvery(Feed::kBeatMs);
-        on([](CameraModel &m) { m.front(CameraModel::Front::Nothing); });
+        on([](CameraModel &m) { m.hush(); m.front(CameraModel::Front::Nothing); });
     }
     void resumed() override
     {
@@ -352,6 +378,7 @@ public:
     }
     bool back() override
     {
+        if (mPlay.on) { on([](CameraModel &m) { m.playStop(); }); return true; }
         if (mSheet == Sheet::None) return false;
         mSheet = Sheet::None;
         return true;
@@ -380,7 +407,7 @@ private:
     void open(Sheet s) { mSheet = s; mScreen.clean = false; }
     void touched(double x, double y)
     {
-        mScreen.sheet = mSheet;
+        mScreen.sheet = mPlay.on ? Sheet::None : mSheet;
         switch (tapOnPicture(mScreen, mPlan, x, y))
         {
         case Tap::CloseSheet: mSheet = Sheet::None; break;
@@ -414,7 +441,23 @@ private:
         const GlassPill::Words looks{"", l.look, false, false};
         mScreen.recording = l.recording;
         mScreen.finishing = l.finishing;
-        mScreen.sheet = mSheet;
+        mScreen.sheet = mPlay.on ? Sheet::None : mSheet;
+        mScreen.player = mPlay.on;
+        if (mPlay.on)  // else the words stay as they are while they fade
+        {
+            const bool loading = mPlay.state == "loading";
+            const GlassPill::Words title{mPlay.take, "", false, false}, note{"", mPlay.note, false, true};
+            mTitle->show(title);
+            if (!mPlay.note.empty()) mPlayNote->show(note);
+            if (!mPlay.version.empty()) mVersion->setLabel(mPlay.version);
+            mScreen.photo = mPlay.photo;
+            mScreen.title = GlassPill::measure(title);
+            mScreen.note = mPlay.note.empty() ? 0.0 : GlassPill::measure(note);
+            mScreen.version = mPlay.choice && !mPlay.version.empty() ? mVersion->wide() : 0.0;
+            if (!loading) mPlayButton->setIcon(mPlay.runs() ? icons::kCamPause : icons::kCamPlay);
+            const int64_t last = std::max<int64_t>(0, mPlay.frames - 1), seen = mPicture->seen();
+            mBar->show(loading || seen > last ? 0.0 : mPlay.seconds(seen), mPlay.seconds(last), mPlay.seconds(1), now);
+        }
         mScreen.histogram = l.histogram;
         mScreen.waveform = l.waveform;
         mScreen.sound = l.sound;
@@ -479,6 +522,7 @@ private:
             mTicks = m.ticks();
             service = m.service();
             mLive = m.live();
+            mPlay = m.playing();
             for (int i = 0; i < 3; ++i) { rows[i] = m.panel(tabs[i]); about[i] = m.about(tabs[i]); }
             if (gallery) takes = m.gallery();
             toasts = m.toasts();
@@ -547,7 +591,12 @@ private:
             o << "screen sheet=" << sheets[(int)mSheet] << " clean=" << (mScreen.clean ? "true" : "false") << " fit=" << (mFit.now() == Fit::Fill ? "fill" : "whole")
               << " mode=" << (mLive.mode == Mode::Photo ? "photo" : mLive.mode == Mode::Raw ? "raw" : "video") << "\n";
             static const char *const names[kParts] = {"source", "take", "room", "look", "monitor", "settings", "fit", "photo", "video", "raw", "record", "gallery", "marker",
-                                                      "histogram", "waveform", "sound", "lookwords", "legend", "sheet"};
+                                                      "histogram", "waveform", "sound", "lookwords", "legend", "sheet",
+                                                      "back", "title", "version", "play", "stepback", "stepon", "bar", "note"};
+            o << "player on=" << (mPlay.on ? "true" : "false") << " state=" << (mPlay.on ? mPlay.state : "off") << " take=" << svc::quoteValue(mPlay.take) << " version=" << svc::quoteValue(mPlay.version)
+              << " frame=" << mPicture->seen() << " frames=" << mPlay.frames << "\n";
+            const artboard::Rect track = mBar->track();
+            o << "track x=" << std::lround(mPlan[Part::Bar].r.x + track.x) << " w=" << std::lround(track.w) << "\n";
             for (int i = 0; i < kParts; ++i)
             {
                 const Place &at = mPlan.at[i];
@@ -555,12 +604,12 @@ private:
                 const bool cell = i == (int)Part::Photo || i == (int)Part::Video || i == (int)Part::Raw;
                 if (!f.view && !cell && i != (int)Part::Sheet) continue;
                 const double alpha = cell ? mModes->opacity.value() : f.view ? f.view->opacity.value() : 1.0;
-                const std::string value = i == (int)Part::Record ? mLive.button : i == (int)Part::Take ? mTake->words().strong + " " + mTake->words().quiet : i == (int)Part::Source ? mSource->words().strong + " " + mSource->words().quiet
+                const std::string value = i == (int)Part::Record ? mLive.button : i == (int)Part::Take ? mTake->words().strong + " " + mTake->words().quiet : i == (int)Part::Source ? mSource->words().strong + " " + mSource->words().quiet : i == (int)Part::Title ? mTitle->words().strong : i == (int)Part::Note ? mPlayNote->words().quiet
                                           : i == (int)Part::Room ? mRoom->words().strong + " " + mRoom->words().quiet : i == (int)Part::LookWords ? mLive.look : "";
                 o << "seen id=" << names[i] << " alpha=" << alpha << "\n";
                 line(names[i], at.r, at.press && alpha > 0.5 && (i != (int)Part::Record || mLive.buttonEnabled), value);
             }
-            if (mSheet != Sheet::None && mSheets[(int)mSheet - 1]->open())
+            if (!mPlay.on && mSheet != Sheet::None && mSheets[(int)mSheet - 1]->open())
             {
                 SheetView &s = *mSheets[(int)mSheet - 1];
                 line("scroll", seen(s.scroller()), s.opacity.value() > 0.5, std::to_string(std::lround(s.scroller().offset())));
@@ -598,7 +647,11 @@ private:
     std::shared_ptr<ModeColumn> mModes;
     std::shared_ptr<Shutter> mShutter;
     std::shared_ptr<GalleryButton> mThumb;
-    std::shared_ptr<GlassWord> mMarker;
+    std::shared_ptr<GlassWord> mMarker, mVersion;
+    std::shared_ptr<GlassButton> mPlayButton;
+    std::shared_ptr<PlayBar> mBar;
+    std::shared_ptr<GlassPill> mTitle, mPlayNote;
+    Playing mPlay;
     Float mFloat[kParts];
     std::shared_ptr<SheetView> mSheets[kSheets];
     std::shared_ptr<PanelView> mPanels[3];  // Look, Monitor, Settings, as in Sheet

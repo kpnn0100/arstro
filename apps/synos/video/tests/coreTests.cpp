@@ -244,6 +244,7 @@ static void driver()
     cam->signal = true;
     const av::SourceInfo g = av::probeV4l2(*cam, "video0", "/dev/video0");
     CHECK(g.reason.empty() && g.modes.size() == 1 && g.modes[0].rates[0].first == 50);
+    CHECK(g.modes[0].pix == av::Pix::YUY2);  // what is sent, not the cheapest of the list
 }
 
 static void commands()

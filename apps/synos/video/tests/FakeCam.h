@@ -10,7 +10,7 @@
 
 struct FakeCam : arstro::video::V4l2Sys
 {
-    std::atomic<bool> unplugged{false}, hdmi{false}, signal{true};
+    std::atomic<bool> unplugged{false}, hdmi{false}, signal{true}, powered{false}, taken{false}, stuck{false};  // stuck: as the Rockchip HDMI input, no frame after an interruption until it is started again; taken: another program streams from it
     std::atomic<int> opens{0}, streaming{0}, badFrames{0};  // badFrames: this many with the driver's error flag
     static constexpr size_t kStride = 704, kSize = kStride * 180;
     std::vector<uint8_t> memory = std::vector<uint8_t>(kSize * 6);
@@ -28,7 +28,8 @@ struct FakeCam : arstro::video::V4l2Sys
     int poll(pollfd *p, int ms) override
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(std::min(ms, 10)));
-        if (!signal) return 0;
+        if (!signal && hdmi) stuck = true;
+        if (!signal || stuck) return 0;
         p->revents = unplugged ? POLLERR : POLLIN;
         return 1;
     }
@@ -54,11 +55,19 @@ struct FakeCam : arstro::video::V4l2Sys
             t.bt.width = 320; t.bt.height = 180; t.bt.pixelclock = 320 * 180 * 50;
             return 0;
         }
+        case VIDIOC_G_CTRL:
+        {
+            auto &c = *(v4l2_control *)arg;
+            if (!hdmi || c.id != V4L2_CID_DV_RX_POWER_PRESENT) return no(EINVAL);
+            c.value = powered;
+            return 0;
+        }
         case VIDIOC_ENUM_FMT:
         {
             auto &f = *(v4l2_fmtdesc *)arg;
             if (f.index > 1) return no(EINVAL);
-            f.pixelformat = f.index ? V4L2_PIX_FMT_MJPEG : V4L2_PIX_FMT_YUYV;
+            f.pixelformat = f.index ? V4L2_PIX_FMT_YUYV : V4L2_PIX_FMT_NV12;  // hdmi: listed, but only what is sent is taken
+            if (!hdmi) f.pixelformat = f.index ? V4L2_PIX_FMT_MJPEG : V4L2_PIX_FMT_YUYV;
             return 0;
         }
         case VIDIOC_ENUM_FRAMESIZES:
@@ -75,9 +84,15 @@ struct FakeCam : arstro::video::V4l2Sys
             r.type = V4L2_FRMIVAL_TYPE_DISCRETE; r.discrete = {1, r.index ? 60u : 30u};
             return 0;
         }
+        case VIDIOC_G_FMT:
+            if (!hdmi) return no(ENOTTY);
+            ((v4l2_format *)arg)->fmt.pix.pixelformat = V4L2_PIX_FMT_YUYV;
+            return 0;
         case VIDIOC_S_FMT:
         {
+            if (taken) return no(EBUSY);
             auto &f = *(v4l2_format *)arg;
+            if (hdmi && f.fmt.pix.pixelformat != V4L2_PIX_FMT_YUYV) return no(EINVAL);
             f.fmt.pix.bytesperline = kStride; f.fmt.pix.sizeimage = kSize; f.fmt.pix.colorspace = V4L2_COLORSPACE_SRGB;
             return 0;
         }
@@ -98,7 +113,7 @@ struct FakeCam : arstro::video::V4l2Sys
             if (badFrames > 0) { --badFrames; b.flags |= V4L2_BUF_FLAG_ERROR; }
             return 0;
         }
-        case VIDIOC_STREAMON: ++streaming; return 0;
+        case VIDIOC_STREAMON: ++streaming; stuck = false; return 0;
         }
         return no(ENOTTY);
     }

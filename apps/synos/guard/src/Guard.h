@@ -38,7 +38,17 @@ namespace guard
         void tick();
         void arm();
         void emitStats();
-        void readCores(const std::string &choice) { mCores = rt::readCores(mMachine.root(), choice); }
+        void readCores(const std::string &choice);
+        /** The machine is held ready: a show, or a focus. */
+        bool held() const { return mLive || mSound || mCamera; }
+        bool focused() const { return mSound || mCamera; }
+        std::string doing() const { return mSound && mCamera ? "audio+video" : mSound ? "audio" : mCamera ? "video" : "nothing"; }
+        void look(const std::vector<Thread> &list, const std::string &setting);
+        void focus(bool sound, bool camera, const std::string &why);
+        Outcome holdThreads();
+        Outcome releaseThreads();
+        std::string holdIdle(bool on);
+        void sayBackground();
         std::string mediaDir() const;
         std::string wantGovernor(const FreqPolicy &p, bool live, const std::string &speed) const;
         Outcome applyGovernors(bool live, const std::string &speed);
@@ -57,7 +67,10 @@ namespace guard
         bool mFake;
         std::unique_ptr<Setter> mSetter;
         Keeper mKeeper;
-        rt::Cores mCores;
+        rt::Cores mBase, mCores;   // the machine's; and as they are shared out now
+        bool mSound = false, mCamera = false;
+        std::string mWhy;
+        double mSoundAt = -1e18, mCameraAt = -1e18;   // when the work was last seen, in ms
         rt::Grant mRealtime;
         Numbers mNow;
         bool mStarted = false, mLive = false;

@@ -44,6 +44,12 @@ A client sends one line. The service answers zero or more payload lines, then `o
 | `take convert` | `<name> to=magicyuv\|ffv1\|h264\|h265 [height=<n>] [bitrate=<n>]` | Make another version of a take, as a job. magicyuv and ffv1 need the raw and are compared with it. |
 | `take export` | `<name> <dir> [variant=<text>]` | Copy a take's files to another folder, as jobs. |
 | `takes csv` | `<path>` | Write the list of takes for an editor: one row for each file. |
+| `play start` | `<name> [variant=<text>] [from=<n>] [--paused]` | Play a take into the shared preview, with its sound. A photo is shown. The source is closed meanwhile. It stops 5 s after the last viewer went; `preview start` keeps it. |
+| `play pause` |  | Hold the picture. |
+| `play resume` |  | Go on; from the start when it had ended. |
+| `play seek` | `<seconds>` | Show the picture at this time and go on as before, playing or paused. Of many in a row only the last one counts. |
+| `play step` | `<frames>` | Pause and go this many pictures on, or back. |
+| `play stop` |  | Show the source again. |
 | `job cancel` | `<id>` |  |
 | `job retry` | `<id>` | Run a failed or cancelled job again. |
 | `jobs clear` |  | Forget the finished ones. |
@@ -99,6 +105,12 @@ A client sends one line. The service answers zero or more payload lines, then `o
 | `take export` | `<dir>` | text |  |  |  | An existing folder, absolute. |
 | `take export` | `[variant=<text>]` | text |  |  |  | Default: every file of the take. |
 | `takes csv` | `<path>` | text |  |  |  | Absolute. |
+| `play start` | `<name>` | text |  |  |  | A take's name. |
+| `play start` | `[variant=<text>]` | text |  |  |  | Default: the raw, else the lossless copy, else the coded file. |
+| `play start` | `[from=<n>]` | number | s | 0 to 864000 | `0` |  |
+| `play start` | `[--paused]` | bool |  |  |  | Show the picture there and wait. |
+| `play seek` | `<seconds>` | number | s | 0 to 864000 |  |  |
+| `play step` | `<frames>` | int |  | -1000 to 1000 |  |  |
 | `job cancel` | `<id>` | int |  | 1 or more |  |  |
 | `job retry` | `<id>` | int |  | 1 or more |  |  |
 | `jobs hold` | `true\|false` | bool |  |  |  |  |
@@ -113,7 +125,7 @@ A client sends one line. The service answers zero or more payload lines, then `o
 | `setting.changed` | `key=<text> value=<text>` | A settable key has a new value. |
 | `setting.ignored` | `key=<text> reason=<text>` | A line of the settings file was not used. |
 | `client.dropped` | `client=<n> reason=stalled\|line-too-long` | The service closed a connection. |
-| `sources.changed` | `count=<n>` | A device came or went, or `sources scan` ran. |
+| `sources.changed` | `count=<n>` | A device came or went, the signal on an HDMI input did, or `sources scan` ran. |
 | `capture.started` | `source=<text> width=<n> height=<n> fps=<n> format=<text>` | The source was opened. |
 | `capture.stopped` | `reason=<text>` | The source was closed; reason is empty when nobody needed it. |
 | `signal` | `present=true\|false` | Frames began to come, or stopped coming. |
@@ -127,6 +139,8 @@ A client sends one line. The service answers zero or more payload lines, then `o
 | `take.repaired` | `take=<text> frames=<n>` | A take that was cut off is whole again. |
 | `variant.removed` | `take=<text> variant=<text> why=<text>` | One file of a take is gone; why: checked (the raw after its copy passed) or user. |
 | `marker.added` | `take=<text> timecode=<text> label=<text>` |  |
+| `play.changed` | `take=<text> variant=<text> state=loading\|playing\|paused\|ended note=<text>` | A take began to play, was paused, went on or came to its end. |
+| `play.stopped` | `take=<text> reason=<text>` | The preview shows the source again. reason: user, record, photo, removed, renamed, unwatched, or what went wrong. |
 | `job.started` | `job=<n> take=<text> op=<text> target=<text> attempt=<n>` |  |
 | `job.progress` | `job=<n> take=<text> phase=copy\|check progress=<n> fps=<n>` | At most once a second for each job. |
 | `job.copied` | `job=<n> take=<text> target=<text> mb=<n>` | The file is written; a lossless copy is compared next. |
@@ -186,6 +200,12 @@ A client sends one line. The service answers zero or more payload lines, then `o
 | `marker.added` | `take` | text |  |  |  |
 | `marker.added` | `timecode` | text |  |  |  |
 | `marker.added` | `label` | text |  |  |  |
+| `play.changed` | `take` | text |  |  |  |
+| `play.changed` | `variant` | text |  |  |  |
+| `play.changed` | `state` | choice |  | `loading`, `playing`, `paused`, `ended` |  |
+| `play.changed` | `note` | text |  |  |  |
+| `play.stopped` | `take` | text |  |  |  |
+| `play.stopped` | `reason` | text |  |  |  |
 | `job.started` | `job` | int |  |  |  |
 | `job.started` | `take` | text |  |  |  |
 | `job.started` | `op` | text |  |  |  |
@@ -266,6 +286,14 @@ A client sends one line. The service answers zero or more payload lines, then `o
 | `timecode` | text |  |  | only `--full` |  |
 | `audio_left` | number | dBFS |  | only `--full` |  |
 | `audio_right` | number | dBFS |  | only `--full` |  |
+| `play_state` | choice |  | `off`, `loading`, `playing`, `paused`, `ended` | stable | off: the preview shows the source. Else it shows a take. |
+| `play_take` | text |  |  | stable |  |
+| `play_variant` | text |  |  | stable | Which file of the take. |
+| `play_frames` | int |  |  | stable | Pictures in it; the last one has the number play_frames - 1. |
+| `play_fps` | number |  |  | stable |  |
+| `play_note` | text |  |  | stable | When it does not play as it was recorded: every n-th picture only, slower, no sound; and why. |
+| `play_frame` | int |  |  | only `--full` | The picture on show, from 0. |
+| `play_position_s` | number | s |  | only `--full` |  |
 
 ### List `sources`
 
@@ -385,6 +413,7 @@ Changed with `set`, printed by `state` as `setting key=value`, kept between runs
 | `storage` | text |  |  | `""` | Folder of the takes; empty means ~/Videos/synos. |
 | `preview_width` | int | px | 160 to 1920 | `960` | Width of the shared preview; never more than the source's. |
 | `preview_fps` | number |  | 1 to 60 | `30` | At most this many preview frames a second. |
+| `play_sound` | bool |  |  | `true` | Play the sound of a take with its picture, on the sound server's default output. |
 | `overlay` | choice |  | `off`, `false_color`, `zebra`, `peaking` | `off` | Drawn into the shared preview only. |
 | `zebra_level` | number | % | 1 to 100 | `95` |  |
 | `lut` | text |  |  | `none` | none, slog3, vlog, hlg (approximations) or cube:<name>; see the list `luts`. |

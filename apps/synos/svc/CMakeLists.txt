@@ -16,7 +16,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/SynosService.cmake)
 find_package(Threads REQUIRED)
 
 add_library(synos_svc STATIC
-  src/Spec.cpp src/Codec.cpp src/ApiDoc.cpp src/Paths.cpp src/Settings.cpp
+  src/Spec.cpp src/Codec.cpp src/ApiDoc.cpp src/Paths.cpp src/Settings.cpp src/Log.cpp
   src/Service.cpp src/Client.cpp src/Main.cpp)
 target_include_directories(synos_svc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(synos_svc PUBLIC cxx_std_17)
@@ -28,7 +28,7 @@ synos_add_service(echo SOURCES tests/echo/main.cpp NO_INSTALL)
 synos_add_api_doc_test(synos-echo ${CMAKE_CURRENT_SOURCE_DIR}/tests/echo/docs NAME synos_svc_echo_api_doc)
 
 # ── tests ────────────────────────────────────────────────────────────────────────────────────
-foreach(suite codec service socket client settings)
+foreach(suite codec service socket client settings log)
   add_executable(synos_svc_${suite}_tests tests/${suite}Tests.cpp)
   target_link_libraries(synos_svc_${suite}_tests PRIVATE synos_svc)
   target_compile_options(synos_svc_${suite}_tests PRIVATE -Wall -Wextra)

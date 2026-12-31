@@ -10,6 +10,7 @@
 #include "HardwareKeys.h"
 #include "ShellHost.h"
 #include "../core/Paths.h"
+#include "svc/Log.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -135,8 +136,9 @@ static void usage()
         "  --config FILE   settings file (default: ~/.config/synos/shell.conf; headless: none)\n"
         "  --control PATH  listen for control lines on this socket (see synos-cc api; default:\n"
         "                  $SYNOS_RUNTIME_DIR or $XDG_RUNTIME_DIR/synos, shell.sock; headless: none)\n"
-        "  --services DIR  where synos-audio, -video, -clock and -guard are (default: the directory of\n"
+        "  --services DIR  where synos-audio, -video, -clock, -guard and -net are (default: the directory of\n"
         "                  the control socket; headless: none, so a test never meets a real service)\n"
+        "  --machine ROOT  read battery and devices under ROOT (default: /; headless: not read)\n"
         "  --script FILE   run control lines from a file; `wait <ms>` lets time pass\n"
         "  --headless      no window: draw into memory on a virtual clock (needs --script)\n"
         "\n"
@@ -175,6 +177,7 @@ int main(int argc, char **argv)
         else if (a == "--config") { opt.configPath = next(); configGiven = true; }
         else if (a == "--control") { opt.controlPath = next(); controlGiven = true; }
         else if (a == "--services") { opt.servicesDir = next(); servicesGiven = true; }
+        else if (a == "--machine") { opt.machine = true; opt.machineRoot = next(); }
         else if (a == "--socket") opt.socketPath = next();
         else if (a == "--script") script = next();
         else if (a == "--apps")
@@ -196,6 +199,7 @@ int main(int argc, char **argv)
     }
 
     if (!servicesGiven && !headless) opt.servicesDir = runtimeDir();
+    if (!headless) opt.machine = true;
 
     std::vector<std::string> lines;
     if (!script.empty())
@@ -206,9 +210,19 @@ int main(int argc, char **argv)
             if (!l.empty() && l[0] != '#') lines.push_back(l);
     }
 
+    if (!headless)
+    {
+        // Everything synos says is kept in one log that cannot fill the disk (R-LOG). Before SDL has threads.
+        arstro::svc::captureOutput("shell", true);
+        arstro::svc::openLog("shell");
+        arstro::svc::note(std::string("started version=") + kShellVersion + " pid=" + std::to_string(::getpid()));
+    }
+
     // Headless needs no SDL at all: frames are composited with Cairo.
     SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");  // the shell has its own
     if (!headless && !SDL_Init(SDL_INIT_VIDEO)) { std::fprintf(stderr, "synos-shell: SDL: %s\n", SDL_GetError()); return 1; }
+
+    if (!headless && fullscreen) SDL_HideCursor();  // a touch screen has no pointer (R-HOST-11)
 
     SDL_Window *window = nullptr;
     int winW = w, winH = h;  // the size asked for a window, before a whole display replaces it
@@ -281,6 +295,8 @@ int main(int argc, char **argv)
         double waitUntil = 0.0; // script: time must pass before the next line
         double virtualNow = 1000.0;
         bool running = true, pressed = false;
+        int fingers = 0;               // on the glass now
+        SDL_FingerID secondFinger = 0;  // the one told to the app beside the first; 0 = none
         const double pxPerPoint = window ? SDL_GetWindowPixelDensity(window) : 1.0;
 
         while (running && !host.quitRequested())
@@ -317,29 +333,60 @@ int main(int argc, char **argv)
                         host.resize(pw, ph);
                         break;
                     // A mouse stands in for one finger. SDL also turns a real touch into these
-                    // events, so one path serves both.
+                    // events, so one path serves both. The time is the event's own: several are read
+                    // in one frame, and the speed of a flick is made from them.
                     case SDL_EVENT_MOUSE_BUTTON_DOWN:
                         if (e.button.button == SDL_BUTTON_LEFT)
                         {
                             pressed = true;
-                            host.touch(TouchSample::Kind::Down, e.button.x * pxPerPoint, e.button.y * pxPerPoint, now);
+                            host.touch(TouchSample::Kind::Down, e.button.x * pxPerPoint, e.button.y * pxPerPoint, (double)e.button.timestamp / 1e6);
                         }
                         break;
                     case SDL_EVENT_MOUSE_MOTION:
-                        if (pressed) host.touch(TouchSample::Kind::Move, e.motion.x * pxPerPoint, e.motion.y * pxPerPoint, now);
+                        if (pressed) host.touch(TouchSample::Kind::Move, e.motion.x * pxPerPoint, e.motion.y * pxPerPoint, (double)e.motion.timestamp / 1e6);
                         break;
                     case SDL_EVENT_MOUSE_BUTTON_UP:
                         if (e.button.button == SDL_BUTTON_LEFT && pressed)
                         {
                             pressed = false;
-                            host.touch(TouchSample::Kind::Up, e.button.x * pxPerPoint, e.button.y * pxPerPoint, now);
+                            host.touch(TouchSample::Kind::Up, e.button.x * pxPerPoint, e.button.y * pxPerPoint, (double)e.button.timestamp / 1e6);
+                        }
+                        break;
+                    // The first finger comes as a mouse, above. Of the others one is told to the app.
+                    case SDL_EVENT_FINGER_DOWN:
+                        if (e.tfinger.touchID == SDL_MOUSE_TOUCHID) break;
+                        if (fingers++ > 0 && !secondFinger)
+                        {
+                            secondFinger = e.tfinger.fingerID;
+                            host.secondTouch(TouchSample::Kind::Down, e.tfinger.x * pw, e.tfinger.y * ph, (double)e.tfinger.timestamp / 1e6);
+                        }
+                        break;
+                    case SDL_EVENT_FINGER_MOTION:
+                        if (secondFinger && e.tfinger.fingerID == secondFinger)
+                            host.secondTouch(TouchSample::Kind::Move, e.tfinger.x * pw, e.tfinger.y * ph, (double)e.tfinger.timestamp / 1e6);
+                        break;
+                    case SDL_EVENT_FINGER_UP:
+                    case SDL_EVENT_FINGER_CANCELED:
+                        if (e.tfinger.touchID == SDL_MOUSE_TOUCHID) break;
+                        fingers = std::max(0, fingers - 1);
+                        if (secondFinger && e.tfinger.fingerID == secondFinger)
+                        {
+                            secondFinger = 0;
+                            host.secondTouch(TouchSample::Kind::Up, e.tfinger.x * pw, e.tfinger.y * ph, (double)e.tfinger.timestamp / 1e6);
                         }
                         break;
                     case SDL_EVENT_TEXT_INPUT:
-                        if (host.writing()) host.hardware(CommandKind::HardwareType, e.text.text);
+                    {
+                        // Alt with a letter is a key for a terminal; its text would be typed a second time.
+                        const SDL_Keymod mod = SDL_GetModState();
+                        const bool key = host.terminal() && (mod & (SDL_KMOD_LALT | SDL_KMOD_CTRL)) && !(mod & (SDL_KMOD_RALT | SDL_KMOD_MODE));
+                        if (host.writing() && !key) host.hardware(CommandKind::HardwareType, e.text.text);
                         break;
+                    }
                     case SDL_EVENT_KEY_DOWN:
-                        if (host.writing() && !hardwareKey(e.key.key, e.key.mod).empty())
+                        if (host.terminal() && !terminalKey(e.key.key, e.key.mod).empty())
+                            host.hardware(CommandKind::HardwareKey, terminalKey(e.key.key, e.key.mod));
+                        else if (host.writing() && !hardwareKey(e.key.key, e.key.mod).empty())
                             host.hardware(CommandKind::HardwareKey, hardwareKey(e.key.key, e.key.mod));
                         else if (e.key.key == SDLK_ESCAPE) host.runLine("nav back");
                         else if (e.key.key == SDLK_HOME || e.key.key == SDLK_F1) host.runLine("nav home");
@@ -395,5 +442,6 @@ int main(int argc, char **argv)
     if (renderer) SDL_DestroyRenderer(renderer);
     if (window) SDL_DestroyWindow(window);
     if (!headless) SDL_Quit();
+    arstro::svc::note("stopped code=" + std::to_string(exitCode));
     return exitCode;
 }

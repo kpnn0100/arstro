@@ -171,6 +171,33 @@ A connection, by the names of its ports. One line `routes from=<text> to=<text> 
 | `mine` | bool |  |  | stable | Made here. false: by another program, and never changed. |
 | `reason` (may be absent) | text |  |  | stable | Why it is not active. |
 
+### List `playing`
+
+A key that is down, on a port that is watched (monitor on). Lowest first. One line `playing port=<text> channel=<n> note=<n> name=<text> velocity=<n>` for each.
+
+| Field | Type | Unit | Legal | In `state` | Meaning |
+|---|---|---|---|---|---|
+| `port` | text |  |  | stable |  |
+| `channel` | int |  |  | stable |  |
+| `note` | int |  |  | stable |  |
+| `name` | text |  |  | stable | C4 is note 60. |
+| `velocity` | int |  |  | stable |  |
+
+### List `controls`
+
+The last value of everything that was moved on a port that is watched, since `monitor on`. One line `controls port=<text> channel=<n> type=cc|program|pressure|bend number=<n> name=<text> value=<n> min=<n> max=<n>` for each.
+
+| Field | Type | Unit | Legal | In `state` | Meaning |
+|---|---|---|---|---|---|
+| `port` | text |  |  | stable |  |
+| `channel` | int |  |  | stable |  |
+| `type` | choice |  | `cc`, `program`, `pressure`, `bend` | stable |  |
+| `number` | int |  |  | stable | The controller; 0 for the others. |
+| `name` | text |  |  | stable |  |
+| `value` | int |  |  | only `--full` |  |
+| `min` | int |  |  | stable |  |
+| `max` | int |  |  | stable |  |
+
 ## Settings
 
 None.

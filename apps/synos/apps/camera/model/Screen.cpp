@@ -6,9 +6,42 @@ namespace arstro
 {
 namespace camera
 {
+    Layout placePlayer(const Screen &s)
+    {
+        using namespace measure;
+        Screen live = s;
+        live.player = false;
+        live.sheet = Sheet::None;
+        Layout l = place(live);  // what leaves, leaves from where it stands
+        for (Place &p : l.at) p.shown = p.press = false;
+        const auto put = [&](Part p, double x, double y, double w, double h, bool shown, bool press = false) {
+            shown = shown && !s.clean;
+            l.at[(int)p] = {{x, y, w, h}, shown, shown && press};
+        };
+        const double low = s.h - s.bottom - 8.0, right = s.w - kEdge, y = s.top + 4.0, beside = kEdge + kPress + kGap;
+        put(Part::Back, kEdge, y, kPress, kPress, true, true);
+        const double version = std::max(kPress, s.version);
+        put(Part::Version, right - version, y, version, kPress, s.version > 0, true);
+        put(Part::Title, beside, y + (kPress - kPill) * 0.5, std::min(s.title, right - beside - (s.version > 0 ? version + kGap : 0.0)), kPill, s.title > 0);
+        // the bar beside the buttons, or over them where that would leave a finger too little of it
+        const double buttons = 3 * kPress + 2 * kGap;
+        const bool two = s.w - 2 * kEdge - buttons - kGap < 360.0;
+        const double row = low - kPress, bar = two ? row - kGap - kPress : row, from = two ? kEdge : kEdge + buttons + kGap, first = two ? (s.w - buttons) * 0.5 : kEdge;
+        put(Part::StepBack, first, row, kPress, kPress, !s.photo, true);
+        put(Part::Play, first + kPress + kGap, row, kPress, kPress, !s.photo, true);
+        put(Part::StepOn, first + 2 * (kPress + kGap), row, kPress, kPress, !s.photo, true);
+        put(Part::Bar, from, bar, right - from, kPress, !s.photo, true);
+        put(Part::Note, kEdge, (s.photo ? low : bar - kGap) - kPill, std::min(s.note, right - kEdge), kPill, s.note > 0);
+        l.left = kEdge;
+        l.right = right;
+        l.under = y + kPress + 8.0;
+        return l;
+    }
+
     Layout place(const Screen &s)
     {
         using namespace measure;
+        if (s.player) return placePlayer(s);
         Layout l;
         const bool open = s.sheet != Sheet::None, take = s.recording || s.finishing, tight = small(s);
         const auto put = [&](Part p, double x, double y, double w, double h, bool shown, bool press = false) {

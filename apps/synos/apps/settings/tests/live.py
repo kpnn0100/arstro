@@ -23,7 +23,7 @@ try:
     s.shell()
     s.open("audio")
     assert list(s.screen()[1]) == ["absent.audio"], s.screen()
-    for name in ("audio", "clock", "control", "guard", "video"):
+    for name in ("audio", "clock", "control", "guard", "net", "video"):
         s.service(name)
     s.until("the page fills by itself", lambda: s.row("rate"))
     s.settle()
@@ -70,8 +70,23 @@ try:
     s.tap("transport")
     asked("clock", "playing", "true")
 
+    # 3b. One MIDI device: what is played and moved is on the page at once.
+    s.open("devices")
+    s.until("the first keyboard is watched", lambda: s.setting("control", "monitor_port") == "Launchkey 49")
+    s.say("control", 'fake play "Launchkey 49" note_on number=60 value=100')
+    s.until("the key is down", lambda: s.row("keys")["title"] == "C4", seconds=1)
+    s.say("control", 'fake play "Launchkey 49" note_off number=60')
+    s.until("and up", lambda: s.row("keys")["title"] == "No key is down", seconds=1)
+    for v in range(0, 128):
+        s.say("control", f'fake play "Launchkey 49" cc number=1 value={v}')
+    s.until("the wheel stands where it was left", lambda: s.row("ctl.1.cc.1") and s.row("ctl.1.cc.1")["shows"] == "127", seconds=2)
+    s.settle()
+    s.tap("dev.Pad Box")
+    s.until("another one is watched", lambda: s.setting("control", "monitor_port") == "Pad Box")
+
     # 4. Live mode: the shell's switch, the guard's work.
     s.open("live")
+    s.until("nothing is watched any more", lambda: s.setting("control", "monitor_port") == "")
     s.tap("speed", "full")
     asked("guard", "speed", "full")
     s.tap("live")
@@ -94,10 +109,55 @@ try:
     s.tap("motion")
     s.until("the shell has it", lambda: "reduced-motion=true" in s.say("shell", "get reduced-motion"))
     s.open("network")
-    before = s.say("shell", "state")
-    s.tap("wifi")  # disabled: a finger on it changes nothing
+    dialog_open = lambda: next((l.split()[1][3:] for l in s.say("shell", "state").split("\n") if l.startswith("dialog id=")), None)
+
+    def answer(text, how="ok"):
+        d = s.until("the shell asks", dialog_open)
+        if text:
+            s.say("shell", "keyboard type " + text)
+        s.say("shell", f"dialog answer {d} {how}")
+        s.until("the question is gone", lambda: dialog_open() != d)
+
+    s.until("a search begins by itself", lambda: s.setting("net", "wifi_scanning") == "true")
+    s.until("and ends", lambda: s.setting("net", "wifi_scanning") == "false")
     s.settle()
-    assert "wifi=true" in s.say("shell", "get wifi"), "a disabled switch did something"
+    s.tap("net.Rehearsal Room")
+    answer("wrong horse")
+    s.until("a wrong password is told", lambda: "password is wrong" in s.row("net.Rehearsal Room")["error"])
+    s.settle()
+    s.tap("net.Rehearsal Room")
+    answer("correct horse")
+    asked("net", "wifi_network", "Rehearsal Room")
+    s.until("the page has it", lambda: s.row("net.Rehearsal Room")["shows"] == "Disconnect")
+    assert "horse" not in open(s.trace).read() + open(s.work + "/shell.out").read(), "a password was written down"
+    s.settle()
+    s.tap("net.Studio", "more")
+    answer("", "cancel")
+    assert "network name=Studio" in s.say("net", "state") and s.row("net.Studio")["sub"].startswith("Known")
+    s.tap("net.Studio", "more")
+    answer("")
+    s.until("it is forgotten", lambda: s.row("net.Studio")["sub"].startswith("Wants a password"))
+    s.settle()
+    s.tap("bluetooth")
+    asked("net", "bluetooth", "true")
+    s.until("the shell's own switch follows", lambda: "bluetooth=true" in s.say("shell", "get bluetooth"))
+    s.say("shell", "set bluetooth=false")
+    asked("net", "bluetooth", "false")   # and the other way
+    s.say("shell", "set bluetooth=true")
+    asked("net", "bluetooth", "true")
+    s.until("devices can be looked for", lambda: s.row("bt.scan"))
+    s.settle()
+    s.tap("bt.scan")
+    keys = "bt.00:11:22:33:44:03"
+    s.until("one is found", lambda: s.row(keys))
+    s.settle()
+    s.tap(keys)
+    s.until("it asks", lambda: s.row("pair.yes") and s.row("pair.code")["shows"] == "482913")
+    s.settle()
+    s.tap("pair.yes")
+    s.until("it is paired", lambda: s.row(keys)["shows"] == "Disconnect" and not s.row("pair.yes"))
+    s.until("the shell tells that it is there", lambda: 'title="Keys Air connected"' in s.say("shell", "state") or "Keys Air connected" in s.say("shell", "state"))
+    s.settle()
     s.tap("devicename")
     s.until("the shell asks for a text", lambda: "dialog id=" in s.say("shell", "state"))
     s.say("shell", "keyboard type  two")
@@ -125,7 +185,7 @@ try:
     assert s.row("buffer")["pending"] == "false" and s.setting("audio", "quantum") == old != "64"
 
     # 8. The rail, by finger.
-    s.say("shell", "tap 100 624")
+    s.say("shell", "tap 100 680")
     s.until("the rail opens System", lambda: s.screen()[0] == "system")
     s.open("nonsense", shows="system")
     print("live: ok")

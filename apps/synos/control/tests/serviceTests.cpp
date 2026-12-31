@@ -235,10 +235,26 @@ static void watching(const TempDir &dir)
     CHECK(b.saw("monitor port=keys type=program channel=1 number=5") == 1);
     CHECK(b.saw("monitor port=keys type=start") == 1);
     CHECK(b.saw("monitor ") == 5);
+    // What is held and where everything stands, also of the messages that no event told.
+    const std::string rows = b.run("get controls");
+    CHECK(rows.find("controls port=keys channel=1 type=cc number=7 name=Volume value=100 min=0 max=127") != std::string::npos);
+    CHECK(rows.find("type=program number=0 name=Program value=5") != std::string::npos && rows.find("type=bend number=0 name=\"Pitch bend\" value=-8192 min=-8192 max=8191") != std::string::npos);
+    CHECK(b.run("get playing").find("playing port=keys channel=2 note=60 name=C4 velocity=90") != std::string::npos);
+    b.run("fake play keys note_on number=61 value=1 channel=2");
+    b.run("fake play keys note_on number=60 value=0 channel=2");
+    CHECK(b.run("get playing").find("note=60") == std::string::npos && b.run("get playing").find("name=C#4") != std::string::npos);
+    b.run("fake play keys cc number=123 value=0 channel=1");
+    CHECK(b.run("get playing").find("C#4") != std::string::npos);  // another channel
+    b.run("fake play keys cc number=123 value=0 channel=2");
+    CHECK(b.run("get playing").find("playing ") == std::string::npos);
     CHECK_EQ(b.run("monitor on"), "");
+    CHECK(b.run("get controls").find("controls ") == std::string::npos);
+    b.events.clear();
+    b.run("fake play keys start");
     CHECK_EQ(b.get("monitor_port"), "monitor_port=all\n");
     for (int i = 0; i < 500; ++i) b.run("fake play looper cc number=1 value=" + std::to_string(i % 128));
     const int shown = b.saw("monitor port=looper");
+    CHECK(b.run("get controls").find("port=looper channel=1 type=cc number=1 name=Modulation value=" + std::to_string(499 % 128)) != std::string::npos);
     CHECK(shown <= 40);  // 20 in 200 ms, and no tick ran in between
     for (const double end = nowMs() + 250; nowMs() < end;) b.svc.step(10);
     int skipped = 0;

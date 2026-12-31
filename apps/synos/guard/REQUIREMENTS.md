@@ -59,6 +59,20 @@ real time* in Settings, and Monitor.
 - **R-GUARD-14** Settings' *Speed* (balanced, full) is a setting here. Left at its default the guard
   leaves the governor alone.
 
+### What the machine is for (user, 2026-12-31: *"when performing, all go to audio processing, when capturing video, all go to capturing, reserve cpu for the UI"*)
+
+- **R-GUARD-20** The guard knows by itself what the machine is doing, without Live mode: **playing**, while an app has a thread
+  named `audio:<who>`; **filming**, while synos-video's camera is on. While playing the fast cores are the sound's, while
+  filming the camera's and its coders', in both they are shared out, the sound first. **One fast core is always the
+  screen's**: the shell's, and the app screens'; an app's other threads may not have it. A setting turns it off or holds it on one.
+- **R-GUARD-21** Meanwhile everything else of synos keeps off those cores: threads the guard does not know, what an app
+  started (its agent, a command in the terminal), conversions of finished takes. This is only WHERE they run; their
+  priority stays (R-GUARD-7). A program that is not of synos, nor started by one of its apps, is never touched.
+- **R-GUARD-22** Choosing cores needs no right, so this works for every user. With the rights the threads get their
+  priority too, the processor its full speed, and deep idle states are held off, as in Live mode.
+- **R-GUARD-23** It begins at once and ends a few seconds after the work, and everything is as before (R-GUARD-10 … 12),
+  also threads that were born meanwhile on the cores of their parent.
+
 ### Rights
 
 - **R-GUARD-15** No root at run time. The files in `share/` are what the package installs so that members

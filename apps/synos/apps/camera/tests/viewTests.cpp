@@ -4,6 +4,7 @@
  */
 #include "../view/Glass.h"
 #include "../view/LivePicture.h"
+#include "../view/PlayBar.h"
 #include "adapter/native/CairoTarget.h"
 #include "Fonts.h"
 #include <cstdio>
@@ -364,7 +365,7 @@ static void nothingIsSmall()  // R-CAM-27, inside the sheets
         r.height.set(r.target);
         std::vector<artboard::Rect> all;
         for (const auto &c : r.children()) all.push_back({c->x.value(), c->y.value(), c->width.value(), c->height.value()});
-        CHECK(all.size() == 9);
+        CHECK(all.size() == 10);
         for (size_t i = 0; i < all.size(); ++i)
         {
             const artboard::Rect &a = all[i];
@@ -386,6 +387,41 @@ static void nothingIsSmall()  // R-CAM-27, inside the sheets
     CHECK(back == want);
 }
 
+/** The bar goes with the pictures, and a finger outranks them until its own picture has come (R-CAM-30). */
+static void barFollowsFinger()
+{
+    using T = artboard::Gesture::Type;
+    std::vector<std::pair<CameraModel::Scrub, double>> told;
+    PlayBar b;
+    b.onScrub = [&](CameraModel::Scrub p, double s) { told.push_back({p, s}); };
+    b.width.set(600);
+    b.height.set(56);
+    b.show(2.0, 10.0, 0.04, 1000);
+    CHECK(b.seconds() == 2.0);
+    const artboard::Rect r = b.track();
+    CHECK(r.w > 300 && r.x > 50);
+    const auto touch = [&](T t, double part) { artboard::Gesture g{}; g.type = t; g.pos = g.start = {r.x + r.w * part, 28.0}; b.onGesture(g); };
+    touch(T::Down, 0.5); touch(T::DragStart, 0.5);
+    b.show(2.0, 10.0, 0.04, 1100);
+    NEAR(b.seconds(), 5.0, 0.01);
+    touch(T::Drag, 0.7); touch(T::Drag, 9.0);
+    NEAR(b.seconds(), 10.0, 0.01);
+    touch(T::Drag, 0.25); touch(T::Up, 0.25);
+    CHECK(told.size() == 5 && told.front().first == CameraModel::Scrub::Begin && told.back().first == CameraModel::Scrub::End);
+    NEAR(told.back().second, 2.5, 0.01);
+    b.show(9.9, 10.0, 0.04, 1200);
+    NEAR(b.seconds(), 2.5, 0.01);  // an older picture does not throw it back
+    b.show(2.52, 10.0, 0.04, 1300);
+    b.show(2.56, 10.0, 0.04, 1340);
+    NEAR(b.seconds(), 2.56, 0.001);
+    told.clear();
+    touch(T::Down, 0.8); touch(T::Click, 0.8);
+    CHECK(told.size() == 2 && told[1].first == CameraModel::Scrub::End);
+    b.show(3.0, 10.0, 0.04, 4000);  // it never came
+    NEAR(b.seconds(), 3.0, 0.001);
+    CHECK(placeText(7.42) == "0:07.4" && placeText(59.96) == "1:00.0" && placeText(3723) == "1:02:03.0");
+}
+
 int main()
 {
     kit::registerFonts();
@@ -396,6 +432,7 @@ int main()
     sheetTravels();
     readableOverWhite();
     nothingIsSmall();
+    barFollowsFinger();
     std::printf("%d checks, %d failed\n", gChecks, gFailed);
     return gFailed ? 1 : 0;
 }

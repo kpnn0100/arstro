@@ -17,12 +17,13 @@ namespace arstro
 {
 namespace text
 {
-    enum class Kind { Plain, Password, Number, Email, Url };
+    /** Terminal: a program reads the keys. Every key of a keyboard is its own, by name, and the field holds no text. */
+    enum class Kind { Plain, Password, Number, Email, Url, Terminal };
     enum class Enter { Done, Next, Search, Go };
 
     inline const char *kindName(Kind k)
     {
-        static const char *n[] = {"plain", "password", "number", "email", "url"};
+        static const char *n[] = {"plain", "password", "number", "email", "url", "terminal"};
         return n[(int)k];
     }
     inline const char *enterName(Enter e)
@@ -32,7 +33,7 @@ namespace text
     }
     inline bool kindFrom(const std::string &s, Kind &out)
     {
-        for (int i = 0; i < 5; ++i)
+        for (int i = 0; i < 6; ++i)
             if (s == kindName((Kind)i)) { out = (Kind)i; return true; }
         return false;
     }
@@ -41,6 +42,29 @@ namespace text
         for (int i = 0; i < 4; ++i)
             if (s == enterName((Enter)i)) { out = (Enter)i; return true; }
         return false;
+    }
+
+    /** A key that a terminal takes: any of ctrl-, alt-, shift- before a named key or, after ctrl- or alt-,
+     *  before one letter: "ctrl-c", "alt-left", "shift-tab", "f5". */
+    inline bool isTerminalKey(std::string name)
+    {
+        bool held = false;
+        for (bool more = true; more;)
+        {
+            more = false;
+            for (const char *m : {"ctrl-", "alt-", "shift-"})
+            {
+                const std::string s = m;
+                if (name.size() <= s.size() || name.compare(0, s.size(), s) != 0) continue;
+                held = held || s != "shift-";
+                name.erase(0, s.size());
+                more = true;
+            }
+        }
+        for (const char *k : {"enter", "tab", "backspace", "delete", "insert", "escape", "left", "right", "up", "down", "home", "end", "page-up", "page-down", "space",
+                              "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"})
+            if (name == k) return true;
+        return held && name.size() == 1 && name[0] > ' ' && name[0] < 0x7F;
     }
 
     /** The code point at `i` and its length in bytes; length 0 = not UTF-8 there. */

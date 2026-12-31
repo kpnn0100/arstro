@@ -107,6 +107,7 @@ namespace camera
     {
     public:
         explicit GlassWord(std::string label) : mLabel(std::move(label)) {}
+        void setLabel(const std::string &s) { mLabel = s; }
         double wide() const { return std::ceil(ruler().measureText(mLabel, type::body(), font::sansMedium())) + 32.0; }
 
     protected:

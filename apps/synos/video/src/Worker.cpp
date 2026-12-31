@@ -187,13 +187,15 @@ namespace video
             return code == 0 ? "" : "decoding the copy failed: " + tail.finish();
         }
     }; }
-    static Argv keepFrames()
+    Argv keepFrames()
     {
+        static const Argv found = [] {
         // FFmpeg 5.1 renamed the option; 4.4 has only the old one and 7 only the new one
         std::string help;
         capture({tool("ffmpeg"), "-hide_banner", "-h", "long"}, 10000, help);
-        if (help.find("-fps_mode") != std::string::npos) return {"-fps_mode", "passthrough"};
-        return {"-vsync", "passthrough"};
+        return help.find("-fps_mode") != std::string::npos ? Argv{"-fps_mode", "passthrough"} : Argv{"-vsync", "passthrough"};
+        }();
+        return found;
     }
     Check checkCopy(const std::string &raw, const std::string &copy, const Report &report)
     {

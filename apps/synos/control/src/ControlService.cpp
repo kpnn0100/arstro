@@ -18,6 +18,24 @@ namespace control
 
     static const char *const kClockNode = "synos-clock";     // stands for the machine's clock in a loop
     static const char *const kTakenAway = "another program disconnected it";
+    static std::string noteName(int n)
+    {
+        static const char *names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+        return names[n % 12] + std::to_string(n / 12 - 1);
+    }
+    /** The names every keyboard's manual uses; the others go by their number. */
+    static std::string controlName(Kind k, int n)
+    {
+        if (k == Kind::Program) return "Program";
+        if (k == Kind::Pressure) return "Pressure";
+        if (k == Kind::Bend) return "Pitch bend";
+        static const std::map<int, const char *> names{{0, "Bank"}, {1, "Modulation"}, {2, "Breath"}, {4, "Foot pedal"}, {5, "Glide time"}, {6, "Data entry"}, {7, "Volume"}, {8, "Balance"}, {10, "Pan"}, {11, "Expression"},
+            {32, "Bank, fine"}, {64, "Sustain pedal"}, {65, "Glide"}, {66, "Sostenuto pedal"}, {67, "Soft pedal"}, {71, "Resonance"}, {72, "Release"}, {73, "Attack"}, {74, "Cutoff"}, {75, "Decay"}, {91, "Reverb"}, {93, "Chorus"},
+            {120, "All sound off"}, {121, "Reset controllers"}, {123, "All notes off"}};
+        const auto i = names.find(n);
+        return i == names.end() ? "Controller " + std::to_string(n) : i->second;
+    }
+
     static constexpr int kMonitorBurst = 20, kMonitorMs = 200;  // 100 messages a second
 
     ControlService::ControlService(Service &s, const Options &o, const Choice &c) : svc(s), mOptions(o), mChoice(c)
@@ -45,6 +63,23 @@ namespace control
                });
         s.list("routes", {svc::text("from"), svc::text("to"), boolean("active").help("Connected now."), boolean("mine").help("Made here. false: by another program, and never changed."), svc::text("reason").optional().help("Why it is not active.")},
                "A connection, by the names of its ports.", [this] { return routeRows(); });
+
+        s.list("playing", {svc::text("port"), integer("channel"), integer("note"), svc::text("name").help("C4 is note 60."), integer("velocity")}, "A key that is down, on a port that is watched (monitor on). Lowest first.", [this] {
+            std::vector<Pairs> rows;
+            for (const auto &h : mHeld) rows.push_back({{"port", h.first.port}, {"channel", h.first.channel}, {"note", h.first.number}, {"name", noteName(h.first.number)}, {"velocity", h.second}});
+            return rows;
+        });
+        s.list("controls", {svc::text("port"), integer("channel"), choice("type", {"cc", "program", "pressure", "bend"}), integer("number").help("The controller; 0 for the others."), svc::text("name"), integer("value").transient(), integer("min"), integer("max")},
+               "The last value of everything that was moved on a port that is watched, since `monitor on`.", [this] {
+                   std::vector<Pairs> rows;
+                   for (const auto &v : mValues)
+                   {
+                       const Kind k = (Kind)v.first.kind;
+                       rows.push_back({{"port", v.first.port}, {"channel", v.first.channel}, {"type", nameOf(k)}, {"number", v.first.number}, {"name", controlName(k, v.first.number)}, {"value", v.second},
+                                       {"min", k == Kind::Bend ? -8192 : 0}, {"max", k == Kind::Bend ? 8191 : 127}});
+                   }
+                   return rows;
+               });
 
         s.event("port.added", {svc::text("id"), svc::text("name"), choice("direction", {"in", "out", "both"})}, "A port appeared.");
         s.event("port.removed", {svc::text("id"), svc::text("name")}, "A port went away.");
@@ -129,11 +164,13 @@ namespace control
                 if (!p) return;
                 name = p->name;
             }
+            mHeld.clear();
+            mValues.clear();
             mMonitor = true;
             mMonitorPort = name;
             syncListen();
         });
-        s.command("monitor off", {}, "Stop that.", [this](const Args &, Reply &) { mMonitor = false; mMonitorPort.clear(); syncListen(); });
+        s.command("monitor off", {}, "Stop that.", [this](const Args &, Reply &) { mMonitor = false; mMonitorPort.clear(); mHeld.clear(); mValues.clear(); syncListen(); });
 
         const Field channel = integer("channel").key().range(1, 16).def(1);
         s.command("send note", {port, integer("note").range(0, 127), integer("velocity").key().range(1, 127).def(100), channel,
@@ -288,7 +325,7 @@ namespace control
                 return x.id == p.id && x.gives == p.gives && x.takes == p.takes && (p.name == x.name || p.name.compare(0, x.name.size() + 2, x.name + " #") == 0);
             });
             if (same != now.end() && std::find(gone.begin(), gone.end(), p.id) == gone.end()) next.push_back(p);
-            else svc.emit("port.removed", {{"id", p.id}, {"name", p.name}});
+            else { forgetPort(p.name); svc.emit("port.removed", {{"id", p.id}, {"name", p.name}}); }
         }
         mPorts = next;
         for (const Port &x : now)
@@ -561,7 +598,7 @@ namespace control
         const NamedPort *p = byId(from);
         if (!p) return;
         if (p->name == mClockIn) toClock(m, ns);
-        if (mMonitor && m.kind != Kind::Clock && (mMonitorPort.empty() || mMonitorPort == p->name)) monitor(p->name, m);
+        if (mMonitor && m.kind != Kind::Clock && (mMonitorPort.empty() || mMonitorPort == p->name)) { remember(p->name, m); monitor(p->name, m); }
     }
     void ControlService::toClock(const Message &m, int64_t ns)
     {
@@ -582,6 +619,33 @@ namespace control
     }
 
     // ── looking and testing ──────────────────────────────────────────────────────────────────
+    /** Every message counts here, also those that `monitor` skips. */
+    void ControlService::remember(const std::string &port, const Message &m)
+    {
+        const Place key{port, m.channel, 0, m.number};
+        switch (m.kind)
+        {
+        case Kind::NoteOn:
+            if (m.value > 0) { mHeld[key] = m.value; break; }
+            [[fallthrough]];  // velocity 0 is the end of a note
+        case Kind::NoteOff: mHeld.erase(key); break;
+        case Kind::Cc:
+            mValues[{port, m.channel, (int)m.kind, m.number}] = m.value;
+            if (m.number == 120 || m.number == 123)  // all sound off, all notes off
+                for (auto i = mHeld.begin(); i != mHeld.end();) i = i->first.port == port && i->first.channel == m.channel ? mHeld.erase(i) : std::next(i);
+            break;
+        case Kind::Program: mValues[{port, m.channel, (int)m.kind, 0}] = m.number; break;
+        case Kind::Pressure:
+        case Kind::Bend: mValues[{port, m.channel, (int)m.kind, 0}] = m.value; break;
+        default: break;
+        }
+    }
+    void ControlService::forgetPort(const std::string &port)
+    {
+        for (auto *all : {&mHeld, &mValues})
+            for (auto i = all->begin(); i != all->end();) i = i->first.port == port ? all->erase(i) : std::next(i);
+    }
+
     void ControlService::monitor(const std::string &port, const Message &m)
     {
         if (mShown >= kMonitorBurst) { ++mSkipped; return; }

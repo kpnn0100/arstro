@@ -235,3 +235,8 @@ Build and test this library alone:
 cmake -S apps/synos/svc -B /dev/shm/synos-svc -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS_DEBUG="-O2 -g"
 cmake --build /dev/shm/synos-svc && DISPLAY= ctest --test-dir /dev/shm/synos-svc --output-on-failure
 ```
+
+## Log
+
+Every service writes its events to the one log of synos by itself (`svc/Log.h`, R-SYNOS-14): at most 512 MB together, oldest first out.
+Read it with `synos-cc log`. An argument named `password` is written as `***`.

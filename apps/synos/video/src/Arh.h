@@ -109,6 +109,11 @@ namespace video
         uint64_t mRepeat = 0;
     };
 
+    /** Where each frame's chunk begins, and its time; false when a finished file has no good index. */
+    bool readArhIndex(const std::string &path, const ArhInfo &info, std::vector<std::pair<uint64_t, uint64_t>> &out);
+    /** The frame or sound chunk that begins at `pos`. False at the end, and where the file is damaged. */
+    bool readArhChunk(int fd, const ArhInfo &info, uint64_t pos, ArhChunk &c);
+
     /** True when a living process is writing the file. */
     bool arhBeingWritten(const std::string &path);
     /** Finalize a file that was cut off. `note` is {"frames","dropped_bytes","damaged","at"}, or null when

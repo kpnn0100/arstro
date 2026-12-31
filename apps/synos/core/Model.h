@@ -134,6 +134,22 @@ namespace shell
         std::string signature = "4/4";
     };
 
+    struct NetState : ServiceState
+    {
+        std::string wifi;        // the network it is connected to; "" = none
+        std::string bluetooth;   // the connected devices, ", " between them
+    };
+    /** The device's own battery (R-BAR-6), as the kernel tells it. */
+    struct BatteryState
+    {
+        bool present = false;
+        int percent = 0;
+        std::string state = "unknown";  // charging | discharging | full | idle | unknown
+        bool charging() const { return state == "charging"; }
+        /** Little is left and nothing fills it. */
+        bool low() const { return present && state == "discharging" && percent <= 15; }
+    };
+
     struct Model
     {
         double screenW = 1280.0, screenH = 800.0;  // dp
@@ -160,6 +176,8 @@ namespace shell
         VideoState video;
         ClockState clock;
         ServiceState guard;
+        NetState net;
+        BatteryState battery;
         std::string lastError;                         // the last rejected command, "" when none
         unsigned revision = 0;                         // bumped on every change; excluded from the dump
 

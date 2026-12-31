@@ -60,6 +60,10 @@ are a file and a symbol, so they survive an edit above them.
   `needsTick()`.
 - **DR-GEST-7** (R-LOCK-2, R-DIALOG-2) Locked: every press is `Unlock`, committed by a tap, by
   `kUnlockCommit` 0.3 of the height or by a fling. With a dialog open there is no candidate at all.
+- **DR-GEST-8** (R-GEST-7) SDL gives the first finger as a mouse; `host/main.cpp` follows one more by its finger id
+  and calls `ShellHost::secondTouch`, which sends it (`TouchEvent.id` 1) to the app that has the first finger, to the
+  end of that finger even if the first one left. The SDK offers every sample to `App::finger` in dp; when that says
+  false the first finger goes on to the gesture recogniser and the second is dropped. The verb `fingers` scripts two.
 
 ## Live mode, toasts, dialogs, agents, services
 
@@ -172,7 +176,7 @@ are a file and a symbol, so they survive an edit above them.
   by default `~/.config/synos/shell.conf`
   (`--config`), written to a `.tmp` and renamed. Headless persists nothing unless `--config` is
   given. A line that no longer parses is skipped.
-- **DR-HOST-5** (R-HOST-5, R-HOST-6) `tap`, `hold` and `swipe` queue samples that `frame()` feeds to
+- **DR-HOST-5** (R-HOST-5, R-HOST-6) `tap`, `hold`, `swipe` and `fingers` queue samples that `frame()` feeds to
   `ShellHost::touch`. `scene` prints zoom, home, shade, scroll, lock, hold, toast, dialog, scale and
   every card pose.
 - **DR-HOST-6** (R-HOST-8) Left mouse button = one finger (SDL also synthesises these from a real
@@ -204,6 +208,7 @@ are a file and a symbol, so they survive an edit above them.
   the entry is written beside and renamed, or removed. `Exec` is `synos-session` next to the shell
   when it is there, else `synos-shell --fullscreen`. A headless shell touches the folder only when
   `SYNOS_AUTOSTART_DIR` names it. Test: `synos_shell_autostart` (`tests/autostart.sh`).
+- **DR-HOST-13** (R-HOST-11) `host/main.cpp` calls `SDL_HideCursor` after `SDL_Init` when it runs full screen.
 
 ## Apps
 
@@ -273,6 +278,28 @@ are a file and a symbol, so they survive an edit above them.
   connects to the path: if something answers it logs that and runs with no control socket. The app
   socket is `shell-apps-<pid>.sock` in the same directory. `synos_shell_relocate` (ctest) covers
   DR-SYNOS-2 and this entry from a copied tree with an empty environment.
+
+## Added 2026-12-29
+
+- **DR-LOG-1** (R-SYNOS-14, R-LOG-1..6) `svc/src/Log.cpp`: a directory of numbered files (`$SYNOS_LOG_DIR`, else
+  `$XDG_STATE_HOME/synos/log`, else `~/.local/state/synos/log`), 32 parts of 512 MB together. Each program appends whole lines
+  to the newest; a lock orders the moment a file is added and the oldest removed. A private runtime directory has no log unless it names one.
+  `synos-cc log [-f] [-n <lines>] [<source>]`, `log path`. Suite `synos_svc_log`.
+- **DR-BAR-3** (R-BAR-3) `ShellHost::pumpMachine` reads the batteries every 3 s and sends the command the bar's model is made from;
+  `BatteryItem` in `host/Views.*` draws it. `--machine ROOT` reads under another root; headless reads nothing without it. Suite `synos_shell_machine`.
+- **DR-PLUG-1** (R-PLUG-1..4) the same pump compares the kernel's sound cards, sequencer clients and V4L2 devices every 500 ms with the last ones.
+  HDMI and Bluetooth come from the events of synos-video and synos-net (`host/Services.cpp`). `notify … show=1` makes the notification a short message too.
+- **DR-NET-LINK-1** (R-SVCLINK-1) the shell's `wifi` and `bluetooth` settings follow synos-net's radios and set them; for 4 s after a change
+  here an older report does not turn it back.
+- **DR-NAV-3** (R-NAV-7) `Scene` keeps the strip's order from recents; a launch from home starts at the icon's place and is never given a sideways one.
+- **DR-NAV-4** (R-NAV-8) `ShellHost::watchApps`: a `Ping` every 2 s to the running task, `Pong` from the SDK's loop. 5 s without one, and a main
+  thread that worked less than a fifth of it (`/proc`), is `nav home` and a warning toast; 1.5 s when it was left before. An app that never
+  answered once (an older SDK, one still starting) is not judged. Real time, by the monotonic clock.
+- **DR-SDK-5** (R-SDK-7) `kit/Touch.h`: `TouchInput` (8 dp to begin, 40 dp/s to run on) and `Momentum` (friction 2.6 a second, stops under
+  6 dp/s). `TouchInput` hands on **Fling before Up and Drop**: a `Segment` lets go of its captured child at Up, so in Artboard's own order a
+  fling stayed at the root and no nested scroller ran on. `Momentum::keepDrawing` keeps an app drawing until all stand. Suite `synos_shell_keyboard`.
+- **DR-TEXT-5** (R-TEXT-10) `Kind::Terminal` (`core/TextEdit.h`), `isTerminalKey`; `host/HardwareKeys.h` `terminalKey` names a key with its
+  modifiers. `kit::TextField::type` and `key` are virtual; `apps/terminal/view/TerminalView.h` answers them.
 
 ## Not built (the intent exists, the code does not)
 

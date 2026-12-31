@@ -16,6 +16,7 @@ namespace video
         Pix pix = Pix::NV12;
         int width = 0, height = 0;
         std::vector<std::pair<int, int>> rates;  // n/d frames per second, fastest first
+        bool operator==(const Mode &o) const { return pix == o.pix && width == o.width && height == o.height && rates == o.rates; }
     };
     struct SourceInfo
     {

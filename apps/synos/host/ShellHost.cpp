@@ -1,5 +1,6 @@
 #include "ShellHost.h"
 #include "../core/Paths.h"
+#include "svc/Log.h"
 #include "../kit/Fonts.h"
 #include <algorithm>
 #include <cerrno>
@@ -129,11 +130,6 @@ namespace shell
             if (what == "blur") c->channel.send(wire::Msg::FieldRelease);
             else c->channel.sendText(what == "insert" ? wire::Msg::TextInsert : wire::Msg::TextKey, data);
         });
-        for (artboard::GestureRecognizer *r : {&mHomeInput, &mShadeInput, &mCardsInput, &mDialogInput})
-        {
-            r->setDoubleClickMs(0.0);  // touch has no double-click: every tap is a tap
-            r->setDragThreshold(8.0);
-        }
         mHomeInput.setSink([this](const artboard::Gesture &g) { mHome->onGesture(g); });
         mShadeInput.setSink([this](const artboard::Gesture &g) { mShade->onGesture(g); });
         mCardsInput.setSink([this](const artboard::Gesture &g) { mCards->onGesture(g); });
@@ -330,6 +326,7 @@ namespace shell
             saveSettings();
             if (key == "accent" || key == "reduced-motion")
                 for (auto &c : mClients) configure(*c);
+            if ((key == "wifi" || key == "bluetooth") && mServices) mServices->radio(key, field(e, "value") == "true");
             if (key == "volume" && mServices) mServices->volume(std::atof(field(e, "value").c_str()));
         }
         else if (e.name == "live.changed")
@@ -357,6 +354,9 @@ namespace shell
         // System apps and control peers see the stream. A gesture in flight is not forwarded to
         // apps: it is sixty lines a second about something that is not theirs.
         const std::string line = formatEvent(e);
+        // What somebody types is nobody's business, and a finger is not news (R-LOG-4).
+        if (e.name.compare(0, 5, "text.") != 0 && e.name.compare(0, 8, "gesture.") != 0)
+            svc::noteOften(e.name, "event " + (e.name == "dialog.closed" ? "dialog.closed name=" + field(e, "name") : line));
         if (e.name == "app.page")
         {
             // For the app it names, whatever its permissions, and for nobody else.
@@ -385,12 +385,85 @@ namespace shell
             // The programs that ship with the stack are beside this one, whatever the prefix.
             const char *path = std::getenv("PATH");
             ::setenv("PATH", (programDir() + ":" + (path && *path ? path : "/usr/local/bin:/usr/bin:/bin")).c_str(), 1);
+            // What it prints goes to the log under its own name, its last words too.
+            if (svc::logging()) svc::captureOutput(app.id, true, programDir() + "/synos-cc");
             if (::chdir(app.dir.c_str()) != 0) { /* run where we are */ }
             ::execl(app.exec.c_str(), app.exec.c_str(), (char *)nullptr);
             ::_exit(127);
         }
         tv.pid = pid > 0 ? (int)pid : 0;
         if (pid < 0) mDeferred.push_back("task exited " + std::to_string(task));
+    }
+
+    static double steadyMs()
+    {
+        timespec t{};
+        ::clock_gettime(CLOCK_MONOTONIC, &t);
+        return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+    }
+
+    /** What the app's main thread has worked so far, in ms: the difference between waiting and being busy. */
+    static double mainThreadMs(int pid)
+    {
+        const std::string p = std::to_string(pid);
+        std::ifstream f("/proc/" + p + "/task/" + p + "/stat");
+        std::string s;
+        std::getline(f, s);
+        const size_t at = s.rfind(')');
+        if (at == std::string::npos) return 0.0;
+        std::istringstream in(s.substr(at + 1));
+        std::string skip;
+        for (int i = 0; i < 11; ++i) in >> skip;
+        double user = 0, system = 0;
+        in >> user >> system;
+        return (user + system) * 1000.0 / (double)::sysconf(_SC_CLK_TCK);
+    }
+
+    void ShellHost::watchApps()
+    {
+        // R-NAV-8: the app in front is asked every two seconds whether it is there. One that waits for something and
+        // does not answer is left, so nobody looks at a dead picture; one that is WORKING (an export) is not.
+        constexpr double kAskEveryMs = 2000.0, kLeaveMs = 5000.0, kAgainMs = 1500.0;
+        const Model &m = mService.model();
+        const double now = steadyMs();
+        for (auto &p : mClients)
+        {
+            Client &c = *p;
+            const Task *t = c.task && !c.dead ? m.task(c.task) : nullptr;
+            const auto tv = mTasks.find(c.task);
+            if (!t || t->state != TaskState::Running || m.live || tv == mTasks.end() || tv->second.pid <= 0)
+            {
+                if (c.asked >= 0.0) c.asked = 1e300;   // out, but nobody is waiting for it
+                continue;
+            }
+            const int pid = tv->second.pid;
+            if (c.asked < 0.0)
+            {
+                if (now - c.heard < kAskEveryMs) continue;
+                c.channel.send(wire::Msg::Ping);
+                c.asked = now;
+                c.cpu = mainThreadMs(pid);
+                continue;
+            }
+            if (c.asked == 1e300) { c.asked = now; c.cpu = mainThreadMs(pid); continue; } // in front again
+            const double waited = now - c.asked;
+            if (!c.answers || waited < (c.stuck ? kAgainMs : kLeaveMs)) continue;
+            const double cpu = mainThreadMs(pid);
+            if (cpu - c.cpu > 0.2 * waited) { c.asked = now; c.cpu = cpu; continue; }
+            c.stuck = true;
+            const AppInfo *app = m.app(t->appId);
+            const std::string name = app ? app->name : t->appId;
+            svc::note("app not answering task=" + std::to_string(c.task) + " waited_ms=" + std::to_string((int)waited));
+            Command go;
+            go.kind = CommandKind::NavHome;
+            mService.dispatch(go);
+            Command say;
+            say.kind = CommandKind::ToastShow;
+            say.fields = {{"text", name + " is not responding. Swipe it away in Recents, then open it again."}, {"kind", "warning"}};
+            mService.dispatch(say);
+            runDeferred();
+            return;   // the model has changed under the loop
+        }
     }
 
     void ShellHost::reap()
@@ -402,6 +475,8 @@ namespace shell
                 if (kv.second.pid == (int)pid)
                 {
                     kv.second.pid = 0;
+                    svc::note("app ended task=" + std::to_string(kv.first) + (WIFSIGNALED(status) ? " signal=" + std::to_string(WTERMSIG(status))
+                                                                                                    : " code=" + std::to_string(WEXITSTATUS(status))));
                     const Task *t = mService.model().task(kv.first);
                     if (!t) continue;
                     if (WIFEXITED(status) && WEXITSTATUS(status) == 127)
@@ -487,6 +562,12 @@ namespace shell
             ::close(m.fd);
             break;
         }
+        case wire::Msg::Pong:
+            c.answers = true;
+            c.stuck = false;
+            c.asked = -1.0;
+            c.heard = steadyMs();
+            break;
         case wire::Msg::Commit:
             if (c.task && c.pixels) c.committed = true;
             break;
@@ -559,7 +640,7 @@ namespace shell
             if (!m.as(f)) return;
             cmd.kind = CommandKind::TextFocus;
             cmd.fields = rect(f.rect);
-            const text::Kind kind = f.kind >= 0 && f.kind <= (int)text::Kind::Url ? (text::Kind)f.kind : text::Kind::Plain;
+            const text::Kind kind = f.kind >= 0 && f.kind <= (int)text::Kind::Terminal ? (text::Kind)f.kind : text::Kind::Plain;
             const text::Enter enter = f.enter >= 0 && f.enter <= (int)text::Enter::Go ? (text::Enter)f.enter : text::Enter::Done;
             cmd.fields.push_back({"kind", text::kindName(kind)});
             cmd.fields.push_back({"enter", text::enterName(enter)});
@@ -718,6 +799,24 @@ namespace shell
         }
     }
 
+    /** The kernel's own files, read now and then: a handful of small reads that never wait for a device. */
+    void ShellHost::pumpMachine(double nowMs)
+    {
+        if (nowMs - mBatteryAt >= 3000.0)
+        {
+            mBatteryAt = nowMs;
+            const BatteryState b = readBattery(mOptions.machineRoot), &was = mService.model().battery;
+            if (b.present != was.present || b.percent != was.percent || b.state != was.state)
+                dispatch(b.present ? "battery report present=true percent=" + std::to_string(b.percent) + " state=" + b.state : std::string("battery report present=false"));
+        }
+        if (nowMs - mPlugsAt >= 500.0)
+        {
+            mPlugsAt = nowMs;
+            for (const Plugged &p : mPlugs.look(readPlugged(mOptions.machineRoot), nowMs))
+                dispatch("notify post title=" + quoteValue((p.name.empty() ? std::string("A device") : p.name) + " connected") + " body=" + quoteValue(p.what()) + " show=true");
+        }
+    }
+
     std::string ShellHost::takeShotRequest()
     {
         std::string s;
@@ -801,6 +900,21 @@ namespace shell
                 }
                 mSynth.push_back({at + ms + 1.0, TouchSample::Kind::Up, x1, y1});
             }
+            return "ok";
+        }
+        if (w[0] == "fingers")
+        {
+            if (w.size() != 8u) return "error: usage: fingers <x0> <y0> <x1> <y1> <gap0> <gap1> <ms>";
+            const double at = std::max(mNow, mSynth.empty() ? 0.0 : mSynth.back().at) + 1.0, ms = std::max(16.0, numAt(7));
+            const auto both = [&](double t, TouchSample::Kind kind, double k) {
+                const double x = lerp(numAt(1), numAt(3), k), y = lerp(numAt(2), numAt(4), k), half = 0.5 * lerp(numAt(5), numAt(6), k);
+                mSynth.push_back({t, kind, x - half, y});
+                mSynth.push_back({t, kind, x + half, y, true});
+            };
+            both(at, TouchSample::Kind::Down, 0.0);
+            const int steps = std::max(2, (int)(ms / 12.0));
+            for (int i = 1; i <= steps; ++i) both(at + ms * i / steps, TouchSample::Kind::Move, (double)i / steps);
+            both(at + ms + 1.0, TouchSample::Kind::Up, 1.0);
             return "ok";
         }
         if (mInEvent) { mDeferred.push_back(line); return "ok"; }
@@ -921,6 +1035,27 @@ namespace shell
             cl->channel.send(wire::Msg::Touch, e);
         }
         if (kind == TouchSample::Kind::Up || kind == TouchSample::Kind::Cancel) mTarget_ = Target::None;
+    }
+
+    void ShellHost::secondTouch(TouchSample::Kind kind, double pxX, double pxY, double tMs)
+    {
+        if (kind == TouchSample::Kind::Down) mSecondTask = mTarget_ == Target::App ? mTargetTask : 0;
+        if (!mSecondTask) return;
+        // The first finger may have left already, or been taken by the system: the app hears of that by
+        // itself, and still has to hear the end of this one.
+        if (Client *c = clientFor(mSecondTask))
+        {
+            wire::TouchEvent e{};
+            e.phase = kind == TouchSample::Kind::Down ? wire::TouchPhase::Down
+                      : kind == TouchSample::Kind::Move ? wire::TouchPhase::Move
+                      : kind == TouchSample::Kind::Up ? wire::TouchPhase::Up : wire::TouchPhase::Cancel;
+            e.id = 1;
+            e.x = (float)pxX;
+            e.y = (float)pxY;
+            e.timeMs = tMs;
+            c->channel.send(wire::Msg::Touch, e);
+        }
+        if (kind == TouchSample::Kind::Up || kind == TouchSample::Kind::Cancel) mSecondTask = 0;
     }
 
     // ── drawing ──────────────────────────────────────────────────────────────────────────────
@@ -1351,15 +1486,17 @@ namespace shell
 
         pumpClients();
         reap();
+        watchApps();
         pumpControl();
         while (!mSynth.empty() && mSynth.front().at <= nowMs)
         {
             const Synth sy = mSynth.front();
             mSynth.erase(mSynth.begin());
-            touch(sy.kind, sy.x * mScale, sy.y * mScale, sy.at);
+            (this->*(sy.second ? &ShellHost::secondTouch : &ShellHost::touch))(sy.kind, sy.x * mScale, sy.y * mScale, sy.at);
         }
 
         if (mServices) mServices->poll(mService.model(), nowMs);
+        if (mOptions.machine) pumpMachine(nowMs);
         if (mService.needsTick())
         {
             Command tick;

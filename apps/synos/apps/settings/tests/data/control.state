@@ -16,3 +16,8 @@ ports id=128:0 name="Launchkey 49" direction=both
 ports id=129:0 name="Model D" direction=out
 ports id=130:0 name="Pad Box" direction=in
 routes from="Launchkey 49" to="Model D" active=true mine=true
+playing port="Launchkey 49" channel=1 note=60 name=C4 velocity=100
+playing port="Launchkey 49" channel=1 note=64 name=E4 velocity=80
+controls port="Launchkey 49" channel=1 type=cc number=1 name=Modulation value=64 min=0 max=127
+controls port="Launchkey 49" channel=1 type=cc number=21 name="Controller 21" value=127 min=0 max=127
+controls port="Launchkey 49" channel=1 type=bend number=0 name="Pitch bend" value=-8192 min=-8192 max=8191

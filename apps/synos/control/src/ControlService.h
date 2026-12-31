@@ -10,7 +10,9 @@
 #include "svc/Client.h"
 #include "svc/Main.h"
 #include <map>
+#include <map>
 #include <set>
+#include <tuple>
 
 namespace arstro
 {
@@ -69,6 +71,8 @@ namespace control
         void message(const std::string &from, const Message &m, int64_t ns);
         void toClock(const Message &m, int64_t ns);
         void monitor(const std::string &port, const Message &m);
+        void remember(const std::string &port, const Message &m);
+        void forgetPort(const std::string &port);
         void sendNote(const svc::Args &a, svc::Reply &r);
         void endNotes(bool all);
 
@@ -98,6 +102,9 @@ namespace control
         bool mMonitor = false;
         std::string mMonitorPort;             // "" : every port
         int mShown = 0, mSkipped = 0;
+        struct Place { std::string port; int channel, kind, number; bool operator<(const Place &o) const { return std::tie(port, channel, kind, number) < std::tie(o.port, o.channel, o.kind, o.number); } };
+        std::map<Place, int> mHeld;           // while something is watched: the keys that are down, by velocity
+        std::map<Place, int> mValues;         // ... and the last value of every controller that moved
 
         clock::Clock mPage;
         svc::Client mClockClient{"clock"};

@@ -51,7 +51,12 @@ OrangePi5PlusController at its `origin/main` (dbacf8b, server 2.8.0). Its requir
   **test pattern**: deterministic moving bars with the frame number burned into the pixels, so any
   frame can be identified after any round trip. A USB camera is listed with its own microphone. A
   combination the source does not have is refused by name with what it does have. The default source is the
-  test pattern: the service **never opens a camera nobody asked for**.
+  test pattern: the service **never opens a camera nobody asked for**. **AMENDED (a signal that began after
+  synos was never noticed on the Orange Pi, 2026-12-29)**: an HDMI input whose signal comes, goes or changes is
+  listed so within seconds without a scan, and the reason tells an empty socket, a source that sends no
+  picture, and another program streaming from the device apart. It is offered only in the pixel format its source sends. **AMENDED (the picture did not come
+  back after a short break of the link, Orange Pi 5 Plus, 2026-12-30)**: when the signal of the running HDMI input breaks, its picture
+  comes back by itself as soon as the signal does. A take that runs ends and is saved.
 - **R-VIDEO-12** The newest frame is published in shared memory, downscaled to a size that can be set, so an app
   shows it without a copy through the socket. A reader can tell a torn frame, needs no lock, survives a
   restart of the service, and one that dies must not keep the capture running.
@@ -99,6 +104,16 @@ OrangePi5PlusController at its `origin/main` (dbacf8b, server 2.8.0). Its requir
 
 - **R-VIDEO-22** Jobs give way: they run at low priority, one conversion at a time, a conversion does not start while
   a take is recorded, and `jobs hold` freezes them all (for Live mode).
+- **R-VIDEO-23** **A take is played into the shared preview** (`play start|pause|resume|seek|step|stop`): raw, lossless and coded files, and
+  a photo as one picture. Every place is met to the picture, also in the middle of a coded file. The source is closed meanwhile, and
+  comes back when the playing ends. Nothing in the take is changed.
+- **R-VIDEO-24** **The time is the take's own.** What comes too late is not shown. When the machine cannot decode every picture of a file whose
+  pictures stand alone (MagicYUV, FFV1), only every n-th is decoded; a file whose pictures need each other is played slower and silent. `play_note` says so.
+- **R-VIDEO-25** **Its sound goes with it** to the sound server's default output, else ALSA's. With no way out the picture plays and
+  `play_note` says why there is no sound. `play_sound=false` opens nothing.
+- **R-VIDEO-26** **Recording comes first:** `record start` and `photo` end the playing, and it cannot begin during a take. Conversions wait while a take
+  plays. It ends 5 s after the last viewer went, and when its file is removed or renamed.
+- **R-VIDEO-27** What the source gave is shown through the look the take was recorded with, unless that is burned in; the monitor's drawings are not on it.
 
 ## Stated gaps — asked for or in the design, not built
 
@@ -108,7 +123,6 @@ OrangePi5PlusController at its `origin/main` (dbacf8b, server 2.8.0). Its requir
 | **NVENC, VA-API, V4L2 M2M coders** | an encoder in FFmpeg's list is no proof that it works; needs a trial encode per coder |
 | **Zero-copy (DMA-BUF) into the Rockchip coder** | frames go through a pipe to `gst-launch-1.0`; it cannot carry a DMA-BUF. 4K60 on the board needs an in-process helper with GStreamer headers |
 | **Focus loupe** (REC-14) | needs a second, full-resolution region in the preview page |
-| **Playing a take** in the gallery | no decode path to the preview yet; `take show` gives the files |
 | **FFV1 on the GPU, several FFV1 encoders at once** (GAL-04) | the controller's FFmpeg 9 lanes; here one FFmpeg on all cores |
 | **Live mode by itself** | `jobs hold on|off` exists; nobody calls it until `guard` or the shell does |
 | **EDID choice for HDMI in** (REC-04) | needs the board |

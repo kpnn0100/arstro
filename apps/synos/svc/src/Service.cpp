@@ -1,4 +1,5 @@
 #include "svc/Service.h"
+#include "svc/Log.h"
 #include "svc/Paths.h"
 #include "svc/Settings.h"
 #include <algorithm>
@@ -142,14 +143,19 @@ namespace svc
                 if (r.error.empty()) r.error = "refused";
                 reject(line, r.error);
             }
-            else if (!query) clearError();
+            else if (!query)
+            {
+                clearError();
+                noteOften("commands", "command " + (line.size() > 400 ? line.substr(0, 400) + "..." : line));
+            }
             return r;
         }
 
         void reject(const std::string &line, const std::string &why)
         {
             lastError = why;
-            self.emit("rejected", {{"line", line.size() > 200 ? line.substr(0, 200) + "..." : line}, {"message", why}});
+            const std::string shown = maskSecrets(line);
+            self.emit("rejected", {{"line", shown.size() > 200 ? shown.substr(0, 200) + "..." : shown}, {"message", why}});
         }
 
         void guarded(const std::function<void()> &fn)
@@ -523,6 +529,7 @@ namespace svc
         Event e;
         std::string error;
         if (!makeEvent(d->spec, name, fields, e, error)) { fault(error); return; }
+        noteOften(e.name, "event " + formatRecord(e));
         for (size_t i = 0; i < d->subscribers.size(); ++i) d->subscribers[i](e);
         std::string line;
         for (auto &c : d->conns)

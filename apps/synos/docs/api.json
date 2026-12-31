@@ -15,7 +15,7 @@
     {"name": "shade close", "args": "", "readsOnly": false, "help": "Push the shade up."},
     {"name": "shade toggle", "args": "", "readsOnly": false, "help": "Open the shade if closed, close it if open."},
     {"name": "set", "args": "<key>=<value> ...", "readsOnly": false, "help": "Change settings. Keys and ranges: see settings."},
-    {"name": "notify post", "args": "title=<text> [body=<text>] [app=<app-id>]", "readsOnly": false, "help": "Post a notification."},
+    {"name": "notify post", "args": "title=<text> [body=<text>] [app=<app-id>] [show=<bool>]", "readsOnly": false, "help": "Post a notification. show=true: say it on the screen as well, for a moment, unless do not disturb is on."},
     {"name": "notify dismiss", "args": "<id>", "readsOnly": false, "help": "Remove one notification."},
     {"name": "notify clear", "args": "", "readsOnly": false, "help": "Remove every notification."},
     {"name": "touch", "args": "down|move|up|cancel <x> <y> <time-ms>", "readsOnly": false, "help": "One touch sample in dp. Drives the system gestures."},
@@ -30,8 +30,9 @@
     {"name": "dialog answer", "args": "<id> ok|cancel|<option number>", "readsOnly": false, "help": "Answer a dialog. An agent may not."},
     {"name": "card open", "args": "audio|video|clock", "readsOnly": false, "help": "What a tap on a Home card does: open the app for it, else the page of Settings."},
     {"name": "transport", "args": "play|stop|toggle", "readsOnly": false, "help": "Start or stop the musical clock (synos-clock)."},
-    {"name": "service report", "args": "service=audio|video|clock|guard running=<bool> [<key>=<value> ...]", "readsOnly": false, "help": "Host: what a service says about itself. Keys left out keep their value; running=false forgets them all."},
+    {"name": "service report", "args": "service=audio|video|clock|guard|net running=<bool> [<key>=<value> ...]", "readsOnly": false, "help": "Host: what a service says about itself. Keys left out keep their value; running=false forgets them all."},
     {"name": "display report", "args": "<index>:<name> <width>x<height>[|...]", "readsOnly": false, "help": "Host: the displays it found. They become the setting displays."},
+    {"name": "battery report", "args": "present=<bool> [percent=<0..100>] [state=charging|discharging|full|idle|unknown]", "readsOnly": false, "help": "Host: what the kernel says about the battery. present=false: there is none."},
     {"name": "shade extent", "args": "<dp>", "readsOnly": false, "help": "Host: how far down the open quick panel reaches."},
     {"name": "tick", "args": "<time-ms>", "readsOnly": false, "help": "Host: time passes, on the clock of touch. Ends a hold and a toast."},
     {"name": "keyboard show", "args": "", "readsOnly": false, "help": "Bring the keyboard up for the field that has the focus."},
@@ -39,9 +40,9 @@
     {"name": "keyboard key", "args": "<name>", "readsOnly": false, "help": "Press one key of the layer that is on: a letter or one of its other letters as it is written, or space, shift, backspace, enter, letters, symbols, more, layout, hide. Also left, right, home, end, delete, select-all and shift-left, shift-right, shift-home, shift-end, which move the caret."},
     {"name": "keyboard type", "args": "<text>", "readsOnly": false, "help": "Type a text into the field that has the focus, one letter after the other, as its keys do. Two spaces in a row need quotes."},
     {"name": "keyboard layout", "args": "en|vi", "readsOnly": false, "help": "Change the layout. The same as set keyboard-layout=."},
-    {"name": "hardware key", "args": "<name>", "readsOnly": false, "help": "Host: a key of a real keyboard: enter, tab, backspace, delete, left, right, home, end, select-all, shift-left and so on."},
+    {"name": "hardware key", "args": "<name>", "readsOnly": false, "help": "Host: a key of a real keyboard: enter, tab, backspace, delete, left, right, home, end, select-all, shift-left and so on. In a terminal also escape, up, page-up, f5, ctrl-c, alt-b."},
     {"name": "hardware type", "args": "<text>", "readsOnly": false, "help": "Host: a text from a real keyboard. The one on the screen stays away until the screen is touched."},
-    {"name": "text focus", "args": "task=<n> [kind=plain|password|number|email|url] [enter=done|next|search|go] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]", "readsOnly": false, "help": "Host: a field of this app has the focus. The app must be in front, under no dialog."},
+    {"name": "text focus", "args": "task=<n> [kind=plain|password|number|email|url|terminal] [enter=done|next|search|go] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]", "readsOnly": false, "help": "Host: a field of this app has the focus. The app must be in front, under no dialog."},
     {"name": "text blur", "args": "<task>", "readsOnly": false, "help": "Host: that field gave up the focus."},
     {"name": "text report", "args": "[task=<n>] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]", "readsOnly": false, "help": "Host: where the field with the focus is now and what it holds. A password's text is refused."},
     {"name": "text select", "args": "<anchor> <caret>", "readsOnly": false, "help": "Host: the selection in the field of the open dialog, in bytes."}
@@ -59,6 +60,7 @@
     {"name": "tap", "args": "<x> <y>", "readsOnly": false, "help": "A scripted finger, in dp."},
     {"name": "hold", "args": "<x> <y> <ms>", "readsOnly": false, "help": "A scripted finger that rests."},
     {"name": "swipe", "args": "<x0> <y0> <x1> <y1> <ms>", "readsOnly": false, "help": "A scripted finger that moves."},
+    {"name": "fingers", "args": "<x0> <y0> <x1> <y1> <gap0> <gap1> <ms>", "readsOnly": false, "help": "Two scripted fingers side by side: their middle moves, and the gap between them changes."},
     {"name": "clock", "args": "<HH:MM> <date ...>", "readsOnly": false, "help": "Show this time instead of the real one, for pictures."},
     {"name": "quit", "args": "", "readsOnly": false, "help": "End the shell."}
   ],
@@ -97,6 +99,7 @@
     {"name": "dialog.closed", "fields": "id=<n> task=<n> name=<text> answer=ok|cancel|<option number> [length=<n>] [text=<text>]", "help": "It was answered. The app leaving the front counts as cancel. length and text: a text was asked for and OK; a password has only the length."},
     {"name": "app.page", "fields": "task=<n> app=<app-id> page=<name>", "help": "This app should show that page. Every app hears its own."},
     {"name": "service.changed", "fields": "service=<name> running=true|false", "help": "A service came or went."},
+    {"name": "battery.changed", "fields": "present=true|false percent=<0..100> state=charging|discharging|full|idle|unknown", "help": "The battery has another charge or is used in another way."},
     {"name": "service.send", "fields": "service=<name> line=<command>", "help": "The host must send this line to that service."}
   ],
   "settings": [

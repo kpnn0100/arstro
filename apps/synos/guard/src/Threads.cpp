@@ -1,4 +1,5 @@
 #include "Threads.h"
+#include <map>
 #include <sys/resource.h>
 
 namespace arstro
@@ -63,9 +64,12 @@ namespace guard
         return nullptr;
     }
 
-    std::vector<Thread> findThreads(const Machine &m)
+    static std::vector<Thread> find(const Machine &m, bool family)
     {
         std::vector<Thread> o;
+        enum class Kin { Other, App, Video, Worker };
+        struct Process { int parent = 0; std::string program; Kin kin = Kin::Other; bool ours = false; };
+        std::map<int, Process> all;
         for (const std::string &p : listDir(m.path("/proc")))
         {
             const int pid = std::atoi(p.c_str());
@@ -89,6 +93,17 @@ namespace guard
             const std::string path = cmd.substr(0, cmd.find('\0'));
             const std::string program = path.substr(path.rfind('/') + 1);
             const bool bundle = path.find("/synos/apps/") != std::string::npos;
+            if (family)
+            {
+                std::string stat;
+                Process q;
+                if (readFile(dir + "/stat", stat) && stat.rfind(')') != std::string::npos)
+                    if (const std::vector<std::string> f = words(stat.substr(stat.rfind(')') + 1)); f.size() > 1) q.parent = std::atoi(f[1].c_str());
+                q.program = program;
+                q.ours = bundle || starts(program, "synos-") || program == "pipewire";
+                q.kin = bundle || starts(program, "synos-app-") ? Kin::App : cmd.find(std::string("\0--worker\0", 10)) != std::string::npos ? Kin::Worker : program == "synos-video" ? Kin::Video : Kin::Other;
+                all[pid] = q;
+            }
             if (!bundle && !starts(program, "synos-") && program != "pipewire") continue;
             for (const std::string &tid : listDir(dir + "/task"))
             {
@@ -99,8 +114,39 @@ namespace guard
                 o.push_back(one);
             }
         }
+        for (const auto &e : all)
+        {
+            if (e.second.ours) continue;
+            // Whose child is it? The nearest of ours above it says; a job of synos-video is itself (its argv is /proc/self/exe).
+            Kin kin = Kin::Other;
+            int at = e.first;
+            for (int up = 0; up < 32 && kin == Kin::Other; ++up)
+            {
+                const auto p = all.find(at);
+                if (p == all.end() || (p->second.ours && p->second.kin == Kin::Other)) break;
+                kin = p->second.kin;
+                at = p->second.parent;
+            }
+            if (kin == Kin::Worker)
+            {
+                const auto p = all.find(at);
+                if (p == all.end() || p->second.kin != Kin::Video) kin = Kin::Other;   // another program's --worker
+            }
+            if (kin == Kin::Other) continue;
+            for (const std::string &tid : listDir(m.path("/proc/" + std::to_string(e.first) + "/task")))
+            {
+                Thread one;
+                if (!readThread(m, e.first, std::atoi(tid.c_str()), one)) continue;
+                one.program = e.second.program;
+                one.helper = true;
+                one.role = kin == Kin::Video ? &rt::spec(rt::Role::Video) : kin == Kin::Worker ? &rt::spec(rt::Role::Background) : nullptr;
+                o.push_back(one);
+            }
+        }
         return o;
     }
+    std::vector<Thread> findThreads(const Machine &m) { return find(m, false); }
+    std::vector<Thread> findFamily(const Machine &m) { return find(m, true); }
 
     int LinuxSetter::schedule(int tid, const Attributes &to)
     {
@@ -129,6 +175,13 @@ namespace guard
         return ::sched_setaffinity(tid, sizeof set, &set) == 0 ? 0 : errno;
     }
 
+    Attributes aside(const rt::Cores &cores, const Thread &t)
+    {
+        Attributes a = t.is;
+        const rt::CpuList &l = t.program == "synos-shell" ? cores.rest : cores.small;
+        if (!l.empty()) a.cpus = rt::formatCpus(l);
+        return a;
+    }
     Attributes wanted(const rt::RoleSpec &role, const rt::Cores &cores, const Attributes &is)
     {
         Attributes a;

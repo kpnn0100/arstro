@@ -14,8 +14,14 @@ struct FakeSetter : Setter
     int rtprio = 89, calls = 0;
     std::string before;                 // what was on disk when the first change came
     explicit FakeSetter(const Tree &t) : tree(t) {}
-    Thread find(int tid) { Thread t; for (int pid : {50, 100, 200, 300, 400}) if (readThread(Machine(tree.root), pid, tid, t)) return t; return t; }
-    void write(const Thread &t) { tree.thread(t.pid, t.tid, t.pid == t.tid ? cmdline(t.pid) : "", t.name, t.is.policy, t.is.priority, t.is.nice, t.is.cpus, (long)t.started); }
+    Thread find(int tid) { Thread t; for (int pid : {50, 100, 200, 300, 400, 500, 510, 511, 520, 530, 531, 540}) if (readThread(Machine(tree.root), pid, tid, t)) return t; return t; }
+    void write(const Thread &t)
+    {
+        const std::string all = tree.get("/proc/" + std::to_string(t.pid) + "/cmdline");
+        put(t);
+        if (t.pid == t.tid) tree.put("/proc/" + std::to_string(t.pid) + "/cmdline", all);
+    }
+    void put(const Thread &t) { tree.thread(t.pid, t.tid, t.pid == t.tid ? cmdline(t.pid) : "", t.name, t.is.policy, t.is.priority, t.is.nice, t.is.cpus, (long)t.started); }
     std::string cmdline(int pid) { const std::string c = tree.get("/proc/" + std::to_string(pid) + "/cmdline"); return c.substr(0, c.find('\0')); }
     int schedule(int tid, const Attributes &to) override
     {
@@ -167,6 +173,91 @@ static void liveOnOff()
     CHECK(changeable(t) != was);
     b.svc->finish();
     CHECK(changeable(t) == was);
+}
+
+/** The machine knows what it is for (R-GUARD-20 … 23). */
+static void focusOnOff()
+{
+    TempDir d;
+    const Tree t(d.path);
+    t.board();
+    // Solaris, its agent and the agent's own child; synos-video's coder, and a job of it with a coder; a stranger.
+    const auto child = [&](int pid, int parent, const std::string &cmd, const std::string &name) {
+        t.limits(89, 31, "unlimited", pid);
+        t.thread(pid, pid, cmd, name, 0, 0, 0, "0-7");
+        std::string s = t.get("/proc/" + std::to_string(pid) + "/task/" + std::to_string(pid) + "/stat");
+        const size_t at = s.find(") S 1 ");
+        s.replace(at, 6, ") S " + std::to_string(parent) + " ");
+        t.put("/proc/" + std::to_string(pid) + "/stat", s);
+    };
+    child(500, 200, "/home/u/.local/share/synos/apps/a.solaris/bin/solaris-synos", "solaris-synos");
+    t.thread(500, 502, "", "pulse", 0, 0, 0, "0-7");
+    child(510, 500, "/usr/bin/claude", "claude");
+    child(511, 510, "/usr/bin/make", "make");
+    child(520, 300, "/usr/bin/ffmpeg", "ffmpeg");
+    child(530, 300, std::string("/proc/self/exe\0--worker", 23), "synos-video");
+    child(531, 530, "/usr/bin/ffmpeg", "ffmpeg");
+    child(540, 1, "/usr/bin/gcc", "gcc");
+    const auto on = [&](int pid, int tid) {
+        const std::string s = t.get("/proc/" + std::to_string(pid) + "/task/" + std::to_string(tid) + "/status");
+        const size_t at = s.find("list:\t") + 6;
+        return s.substr(at, s.find('\n', at) - at);
+    };
+    const std::vector<int> pids{500, 510, 511, 520, 530, 531, 540, 200, 300};
+    const auto where = [&] { std::string o; for (int p : pids) o += on(p, p) + " "; return o; };
+    const std::string was = changeable(t), before = where();
+    Bench b(t);
+    CHECK_EQ(b.run("set sample_ms=100"), "");
+    const auto until = [&](const std::function<bool()> &f, double ms) { const double from = nowMs(); while (!f() && nowMs() - from < ms) b.svc->step(20); return f(); };
+    until([] { return false; }, 300);
+    CHECK_EQ(b.get("doing"), "doing=nothing");
+    CHECK(changeable(t) == was);                                    // nothing is played: nothing is touched
+
+    t.thread(500, 501, "", "audio:player", 0, 0, 0, "0-7");
+    CHECK(until([&] { return b.get("doing") == "doing=audio"; }, 1000));
+    CHECK_EQ(b.event("focus.changed"), "focus.changed doing=audio why=solaris-synos/audio:player ui_cores=4 sound_cores=5-7 camera_cores=\"\"");
+    CHECK_EQ(on(500, 501), "5-7");
+    HAS(b.run("threads"), "tid=501 program=solaris-synos thread=audio:player role=audio scheduling=\"fifo 80\" cores=5-7");
+    CHECK_EQ(on(200, 200), "4");                                     // the screen
+    CHECK_EQ(on(500, 502), "0-3");                                   // a thread nobody knows: aside
+    CHECK_EQ(where(), "0-4 0-3 0-3 0-3 0-3 0-3 0-7 4 0-3 ");         // the stranger is not ours
+    CHECK_EQ(governors(t), "performance\nperformance\nperformance\n");
+    CHECK_EQ(b.get("background_held"), "background_held=true");
+    CHECK_EQ(b.get("live"), "live=false");                           // the shell's word, not the guard's
+    CHECK(!has(b.run("threads"), "claude"));
+
+    t.thread(300, 303, "", "video:capture", 0, 0, 0, "0-7");
+    CHECK(until([&] { return b.get("doing") == "doing=audio+video"; }, 1000));
+    CHECK_EQ(on(500, 501) + " " + on(300, 303) + " " + on(520, 520) + " " + on(200, 200), "6-7 0-3,5 0-3,5 4");
+    t.drop("/proc/500/task/501");
+    CHECK_EQ(b.get("doing"), "doing=audio+video");                   // a little longer
+    CHECK(until([&] { return b.get("doing") == "doing=video"; }, 7000));
+    CHECK_EQ(on(300, 303) + " " + on(520, 520) + " " + on(531, 531), "5-7 5-7 0-3");
+
+    // Born while its parent was aside, on the cores that one was given: it gets all of them back as well.
+    t.thread(510, 512, "", "worker", 0, 0, 0, "0-4", 4000000000000);
+    // Live mode comes and goes meanwhile: the focus stays.
+    HAS(b.run("live on"), "step=governor granted=true");
+    HAS(b.run("live off"), "step=background granted=true reason=\"asked to pause\"");
+    CHECK_EQ(on(300, 303), "5-7");
+    CHECK_EQ(governors(t), "performance\nperformance\nperformance\n");
+
+    CHECK_EQ(b.run("set focus=off"), "");
+    CHECK(until([&] { return b.get("doing") == "doing=nothing"; }, 1000));
+    CHECK(changeable(t) == was);
+    CHECK_EQ(where(), before);
+    CHECK_EQ(on(510, 512), "0-7");
+    CHECK(!std::filesystem::exists(t.root + "/state/synos/guard/before"));
+    CHECK_EQ(b.event("background.hold"), "background.hold held=false work=\"packages,video jobs,indexing,network\"");
+    CHECK_EQ(b.event("error"), "");
+
+    // Asked for by hand; and the end of the guard puts everything back.
+    CHECK_EQ(b.run("set focus=audio"), "");
+    CHECK(until([&] { return b.get("doing") == "doing=audio"; }, 1000));
+    CHECK_EQ(b.get("doing_why"), "doing_why=\"the setting focus\"");
+    b.svc->finish();
+    CHECK(changeable(t) == was);
+    CHECK_EQ(where(), before);
 }
 
 static void othersChanges()
@@ -345,7 +436,7 @@ static void privateRoot()
 
 int main()
 {
-    numbers(); missing(); liveOnOff(); othersChanges(); crash(); denied(); energy(); speed(); refusals(); readOnly(); privateRoot();
+    numbers(); missing(); liveOnOff(); focusOnOff(); othersChanges(); crash(); denied(); energy(); speed(); refusals(); readOnly(); privateRoot();
     std::printf("live: %d checks, %d failed\n", gChecks, gFailed);
     return gFailed != 0;
 }

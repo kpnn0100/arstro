@@ -58,3 +58,10 @@ Serves R-SYNOS-6 (the accepted design), R-SYNOS-9 (a reason for what is missing)
   tells (`displays`) and sent by the screen's name (`set display=`), with a line saying so when the
   chosen screen is not connected; and "Start when I log in" (`set autostart=`). (Added 2026-12-28,
   shell R-HOST-9, R-HOST-10.)
+- **R-SET-25** (added 2026-12-29, the founder: *"setting app right now need full feature for connecting wifi, bluetooth"*) **Network**
+  shows Wi-Fi and Bluetooth of `synos-net`: a switch for each, the networks with strength and lock, the paired and the found devices. A tap
+  connects; a password is asked for with the keyboard, hidden; a hidden network can be joined; a pairing code is shown and confirmed. What is
+  known can be forgotten. A refusal is shown in its row in the service's words. It looks again while the page is open, and not in Live mode.
+- **R-SET-26** (added 2026-12-29, the founder: *"should have page for manage midi device, see all the value of control and see which note is
+  press"*) **MIDI devices** lists every port with its connections. An opened one shows a keyboard with the notes that sound, and every controller that has
+  moved with its name and value, as they change. It listens only while the page is open.

@@ -27,7 +27,7 @@ is in [`INSTALL.md`](INSTALL.md), with what was tested where.
 |---|---|---|
 | programs | `/usr/bin/synos-*` | every unit's, and `synos-session`, `synos-setup` |
 | system apps | `/usr/lib/synos/apps/<id>/` | whatever `synos_bundle` installed |
-| user units | `/usr/lib/systemd/user/` | five services, `synos.target`, `synos-shell.service` |
+| user units | `/usr/lib/systemd/user/` | six services, `synos.target`, `synos-shell.service` |
 | `guard/share/` | `/usr/lib/{sysusers.d,tmpfiles.d,udev/rules.d,systemd/system}`, `/etc/security/limits.d` (a conffile) | the rights |
 | sessions | `/usr/share/wayland-sessions/synos.desktop`, `/usr/share/xsessions/synos-x11.desktop` | the login screen |
 | `synos-window.desktop` | `/usr/share/applications/` | the menu entry, in a window |

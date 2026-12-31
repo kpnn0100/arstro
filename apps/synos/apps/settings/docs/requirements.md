@@ -36,3 +36,7 @@ What the code does today. The intent is in [`../REQUIREMENTS.md`](../REQUIREMENT
 `<service>/docs/api.json`. `synos_settings_live_app`: `tests/live.py`, the real app, shell and services (fake back ends) and a
 finger. `tests/shots.py <build>/apps/synos <dir> [WxH …]` makes a picture of every page, with and without the services.
 - **DR-SET-12** (R-SET-24) `displayPage` in `model/Pages.cpp`: the row `screen` builds its choices from the shell's `displays`; two screens of one name, or a name of digits, go by number. The row `autostart` is a switch. Tested in `synos_settings_rest`.
+- **DR-SET-13** (R-SET-25) page `network` in `model/Pages.cpp`, from synos-net's state alone; `main.cpp` `attend` asks for a scan every 20 s while the
+  page is open and Live mode is off. A password goes from the dialog to the service's socket and into no trace.
+- **DR-SET-14** (R-SET-26) page `devices`; `attend` sends `monitor on` for as long as it is open. Rows of `Kind::Keys` (`view/RowView.h`) draw the piano.
+  The values are synos-control's `playing` and `controls` lists.

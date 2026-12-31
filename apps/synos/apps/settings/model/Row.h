@@ -39,7 +39,8 @@ namespace settings
             Stats,     // a strip of numbers
             Bar,       // how full something is
             Text,      // a paragraph
-            Code       // lines to read or copy, in the fixed-width face
+            Code,      // lines to read or copy, in the fixed-width face
+            Keys       // a piano keyboard: which keys are down (`notes`)
         };
 
         Kind kind = Kind::Value;
@@ -60,9 +61,17 @@ namespace settings
         std::vector<std::string> lines;                          // Code
         bool typed = false;            // Button: the new value is typed, in the shell's text dialog
         std::string text, hint;        // ... what is there now, and what an empty field says
+        bool secret = false;           // ... and it is a password: hidden while it is typed, kept nowhere
+        std::vector<std::pair<int, int>> notes;  // Keys: note and velocity
+        bool lively = false;           // Bar: it follows a hand, so it hardly eases
+        bool centred = false;          // Bar: it fills from the middle
+
+        // ── Button: a second, smaller one that takes something away. It asks first. ──
+        std::string moreLine;                    // its command; empty: there is none
+        std::string moreTitle, moreBody, moreOk; // the question
 
         // ── changing it ──
-        std::string to;       // audio, video, clock, control, guard, shell — or app: Settings itself
+        std::string to;       // audio, video, clock, control, guard, net, shell — or app: Settings itself
         std::string line;     // the command; {} is the new value, quoted when it must be
         std::string lineOff;  // Switch: the command for off, when it is another one
         bool asks = false;    // the service's `ok` only means asked: wait until the value is there

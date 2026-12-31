@@ -1,0 +1,25 @@
+lastError=""
+available=true
+reason=""
+wifi_available=true
+wifi_reason=""
+wifi=true
+wifi_scanning=false
+wifi_network=Studio
+wifi_address=192.168.1.20
+bluetooth_available=true
+bluetooth_reason=""
+bluetooth=true
+bluetooth_scanning=true
+pairing=00:11:22:33:44:03
+pairing_name="Keys Air"
+pairing_kind=confirm
+pairing_code=482913
+network name=Studio strength=82 signal=Strong security=password saved=true connected=true doing="" error="" retry=false
+network name="Rehearsal Room" strength=64 signal=Good security=password saved=false connected=false doing="" error="The password is wrong." retry=true
+network name=Cafe strength=41 signal=Fair security=none saved=false connected=false doing="" error="" retry=false
+network name=Office strength=28 signal=Weak security=enterprise saved=false connected=false doing="" error="" retry=false
+device id=00:11:22:33:44:02 name=Headphones kind=Audio paired=true connected=true doing="" error=""
+device id=00:11:22:33:44:01 name="Old Speaker" kind=Audio paired=true connected=false doing="" error=""
+device id=00:11:22:33:44:03 name="Keys Air" kind=MIDI paired=false connected=false doing=pairing error=""
+device id=00:11:22:33:44:04 name="Typing Board" kind=Keyboard paired=false connected=false doing="" error=""

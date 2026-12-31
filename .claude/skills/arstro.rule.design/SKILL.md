@@ -388,6 +388,12 @@ geometry eased over ~260 ms, with the chrome and the content drawn from the *sam
 
 ### Scrolling — the five co-located parts
 
+**Under a finger, everything that scrolls has velocity** (founder, 2026-12-29: *"when scroll, need to have velocity so i put my finger
+away, the scroll will continue a little bit"*). It runs on with the finger's speed and slows to a stop; a touch stops it and is not a
+tap; a finger that rested first starts nothing. In synos use `kit::TouchScroll`, or `kit::Momentum` fed by `T::Fling` for a scroller of your own,
+never a second implementation. Elsewhere note Artboard's order: Up releases the captured child **before** Fling comes, so a nested
+scroller gets no fling unless it is passed on. **Test it nested in a page, not as the root.**
+
 `clipToBounds = true` in the ctor · `scrollBy` moves only a plain target, clamped · `advance` eases
 toward it and re-`layout()`s **only while moving** · `layout()` positions from `-scroll.value()` and
 sets `visible` per row · paint skips off-screen content with the same test.

@@ -1,6 +1,7 @@
 #include "Audio.h"
 #include "Json.h"
 #include "Source.h"
+#include "rt/Rt.h"
 #include <algorithm>
 #include <cmath>
 #include <csignal>
@@ -39,6 +40,7 @@ namespace video
         mStop = false;
         mRunning = true;
         mThread = std::thread([this, test, give = std::move(give), ended = std::move(ended)] {
+            rt::beginWork(rt::Role::Video, "sound");
             ErrorTail tail;
             if (!test) { tail.start(mChild.err); mChild.err = -1; }
             std::vector<uint8_t> b(kChunk);

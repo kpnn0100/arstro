@@ -52,6 +52,7 @@ A client sends one line. The service answers zero or more payload lines, then `o
 | `client.dropped` | `client=<n> reason=stalled\|line-too-long` | The service closed a connection. |
 | `stats` | `[cpu_percent=<n>] [temp_c=<n>] [mem_used_mb=<n>] [disk_free_gb=<n>] [load=<n>] throttled=true\|false governor=<text> cores=<text>` | The numbers, at a low rate. |
 | `live.changed` | `live=true\|false granted=<n> denied=<n>` | Live mode went on or off here; the steps come before it. |
+| `focus.changed` | `doing=<text> why=<text> ui_cores=<text> sound_cores=<text> camera_cores=<text>` | The fast cores are for something else now. |
 | `live.step` | `step=<text> granted=true\|false reason=<text>` | One part of it. |
 | `background.hold` | `held=true\|false work=<text>` | Pause this work, or go on with it. |
 | `role.applied` | `role=<text> tid=<n> program=<text> thread=<text> granted=true\|false reason=<text>` | A thread was given its role, or not. |
@@ -81,6 +82,11 @@ A client sends one line. The service answers zero or more payload lines, then `o
 | `live.changed` | `live` | bool |  |  |  |
 | `live.changed` | `granted` | int |  |  |  |
 | `live.changed` | `denied` | int |  |  |  |
+| `focus.changed` | `doing` | text |  |  |  |
+| `focus.changed` | `why` | text |  |  |  |
+| `focus.changed` | `ui_cores` | text |  |  |  |
+| `focus.changed` | `sound_cores` | text |  |  |  |
+| `focus.changed` | `camera_cores` | text |  |  |  |
 | `live.step` | `step` | text |  |  |  |
 | `live.step` | `granted` | bool |  |  |  |
 | `live.step` | `reason` | text |  |  |  |
@@ -113,6 +119,11 @@ A client sends one line. The service answers zero or more payload lines, then `o
 | `available` | bool |  |  | stable | The guard can read this machine. |
 | `reason` | text |  |  | stable | Why it cannot; empty when available. |
 | `live` | bool |  |  | stable | The guard's side of Live mode is on. The shell owns Live mode. |
+| `doing` | text |  |  | stable | What the fast cores are kept for now: nothing, audio, video, audio+video. |
+| `doing_why` | text |  |  | stable | The program and thread it was seen by, or the setting. |
+| `ui_cores` | text |  |  | stable | Left to the screen while they are kept. |
+| `sound_cores` | text |  |  | stable | The sound's now; empty when they are not kept for it. |
+| `camera_cores` | text |  |  | stable | The camera's and its coders' now; empty when they are not kept for it. |
 | `cpu_percent` | number | % |  | only `--full` | All cores together, between the last two samples. |
 | `temp_c` | number | °C |  | only `--full` | The processor's hottest sensor. |
 | `governor` | text |  |  | stable | Of every frequency policy; several when they differ; empty when the kernel offers none. |
@@ -219,7 +230,7 @@ What the last live on or live off did. One line `live_steps step=<text> granted=
 
 ### List `background`
 
-Work that must pause while Live mode is on. Whoever does it obeys; the guard stops nobody. One line `background work=<text> who=<text> held=true|false` for each.
+Work that must pause while Live mode is on or the fast cores are kept for something. Whoever does it obeys; the guard stops nobody. One line `background work=<text> who=<text> held=true|false` for each.
 
 | Field | Type | Unit | Legal | In `state` | Meaning |
 |---|---|---|---|---|---|
@@ -255,4 +266,5 @@ Changed with `set`, printed by `state` as `setting key=value`, kept between runs
 | `live_ms` | int | ms | 1000 to 600000 | `5000` | Both of these while Live mode is on. |
 | `media_dir` | text |  |  | `""` | The directory disk_free_gb is about. Empty: the home directory. |
 | `audio_cores` | text |  |  | `auto` | auto: isolated cores, else two fast ones where the machine has fast and small cores. none: keep no core. Or a list like 6-7. |
+| `focus` | choice |  | `auto`, `off`, `audio`, `video` | `auto` | What the fast cores are for. auto: for the sound while an app plays (a thread named audio:...), for the camera while it is on (video:capture), shared out when both; one of them is always left to the screen. off: never. audio, video: all the time. |
 | `speed` | choice |  | `system`, `balanced`, `full` | `system` | The processor's governor outside Live mode. system: the guard leaves it alone. |

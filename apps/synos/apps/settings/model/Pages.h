@@ -22,6 +22,8 @@ namespace settings
     /** The page a name means ("clock" is on "midi"); "" when it means none. */
     std::string pageNamed(const std::string &name);
 
+    /** The device whose page is open and that gives MIDI: what synos-control should watch. "" = none. */
+    std::string watchedPort(const World &w);
     Page makePage(const std::string &id, const World &w);
 
     /** The last `count` lines of the agent's log, short enough to read: time, service, line, result. */

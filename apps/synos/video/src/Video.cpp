@@ -78,6 +78,7 @@ namespace video
         svc.setting(text("storage").def("").help("Folder of the takes; empty means ~/Videos/synos."));
         svc.setting(integer("preview_width").unit("px").range(160, kPreviewMaxWidth).def(960).help("Width of the shared preview; never more than the source's."));
         svc.setting(number("preview_fps").range(1, 60).def(30).help("At most this many preview frames a second."));
+        svc.setting(boolean("play_sound").def(true).help("Play the sound of a take with its picture, on the sound server's default output."));
         svc.setting(choice("overlay", {"off", "false_color", "zebra", "peaking"}).def("off").help("Drawn into the shared preview only."));
         svc.setting(number("zebra_level").unit("%").range(1, 100).def(95));
         svc.setting(text("lut").def("none").help("none, slog3, vlog, hlg (approximations) or cube:<name>; see the list `luts`."));
@@ -128,6 +129,15 @@ namespace video
         svc.field(text("timecode").transient(), [this] { return timecodeAt(monotonicNs(), wallSeconds(), mChosen.fpsN, mChosen.fpsD).label(); });
         svc.field(number("audio_left").unit("dBFS").transient(), [this] { return rounded((double)mPeak[0], 1); });
         svc.field(number("audio_right").unit("dBFS").transient(), [this] { return rounded((double)mPeak[1], 1); });
+
+        svc.field(choice("play_state", {"off", "loading", "playing", "paused", "ended"}).help("off: the preview shows the source. Else it shows a take."), [this] { return playState(); });
+        svc.field(text("play_take"), [this] { return mPlayTake; });
+        svc.field(text("play_variant").help("Which file of the take."), [this] { return mPlayer ? mPlayer->plan().kind : std::string(); });
+        svc.field(integer("play_frames").help("Pictures in it; the last one has the number play_frames - 1."), [this] { return mPlayer ? mPlayer->frames() : (uint64_t)0; });
+        svc.field(number("play_fps"), [this] { return mPlayer ? rounded(mPlayer->plan().fps(), 3) : 0.0; });
+        svc.field(text("play_note").help("When it does not play as it was recorded: every n-th picture only, slower, no sound; and why."), [this] { return playNote(); });
+        svc.field(integer("play_frame").transient().help("The picture on show, from 0."), [this] { return mPlayer ? mPlayer->frame() : (int64_t)0; });
+        svc.field(number("play_position_s").unit("s").transient(), [this] { return mPlayer ? rounded((double)mPlayer->frame() / mPlayer->plan().fps(), 3) : 0.0; });
 
         svc.list("sources", {text("id"), text("name"), choice("kind", {"pattern", "camera", "hdmi"}), boolean("available"), text("reason"), text("pixels"), text("sizes"), text("rates"), text("microphone"), text("unusable")},
                  "What can be captured. `source show` gives the legal combinations.", [this] {
@@ -196,7 +206,7 @@ namespace video
                  });
 
         const Field take = text("take"), job = integer("job"), error = text("error");
-        svc.event("sources.changed", {integer("count")}, "A device came or went, or `sources scan` ran.");
+        svc.event("sources.changed", {integer("count")}, "A device came or went, the signal on an HDMI input did, or `sources scan` ran.");
         svc.event("capture.started", {text("source"), integer("width"), integer("height"), number("fps"), text("format")}, "The source was opened.");
         svc.event("capture.stopped", {text("reason")}, "The source was closed; reason is empty when nobody needed it.");
         svc.event("signal", {boolean("present")}, "Frames began to come, or stopped coming.");
@@ -210,6 +220,8 @@ namespace video
         svc.event("take.repaired", {take, integer("frames")}, "A take that was cut off is whole again.");
         svc.event("variant.removed", {take, text("variant"), text("why")}, "One file of a take is gone; why: checked (the raw after its copy passed) or user.");
         svc.event("marker.added", {take, text("timecode"), text("label")}, "");
+        svc.event("play.changed", {take, text("variant"), choice("state", {"loading", "playing", "paused", "ended"}), text("note")}, "A take began to play, was paused, went on or came to its end.");
+        svc.event("play.stopped", {take, text("reason")}, "The preview shows the source again. reason: user, record, photo, removed, renamed, unwatched, or what went wrong.");
         svc.event("job.started", {job, take, text("op"), text("target"), integer("attempt")}, "");
         svc.event("job.progress", {job, take, choice("phase", {"copy", "check"}), number("progress"), number("fps")}, "At most once a second for each job.");
         svc.event("job.copied", {job, take, text("target"), number("mb").unit("MB")}, "The file is written; a lossless copy is compared next.");
@@ -299,7 +311,7 @@ namespace video
         svc.query("frame", {text("out").help("A .png file under the runtime folder, or a bare name for `frames_path`."), text("source").key().optional().help("Take it from this source; the chosen one does not change.")},
                   "Write the current preview picture, look included, as a PNG. With `waiting=true` the source was not running: `frame.saved` follows.", [this](const Args &a, Reply &r) { frameOut(a.text("out"), a.has("source") ? a.text("source") : svc.text("source"), r); });
         svc.query("analyze", {flag("waveform").help("Also 32 columns of lowest:mean:highest level.")}, "Exposure, focus and sound of the current picture, measured before the look; levels in % of the range.", [this](const Args &a, Reply &r) {
-            if (!live() || !mPreview->latest()) { r.fail("there is no picture; send 'preview start' first"); return; }
+            if ((!live() && !mPlayer) || !mPreview->latest()) { r.fail("there is no picture; send 'preview start' first"); return; }
             analyzeOut(r);
             if (!a.flag("waveform")) return;
             const auto p = mPreview->latest();
@@ -341,6 +353,7 @@ namespace video
             if (!t) return;
             if (takeBusy(t->name)) { r.fail("take '" + t->name + "' is being recorded or a job works on it"); return; }
             std::string e;
+            if (mPlayer && mPlayTake == t->name && (!a.has("variant") || a.text("variant") == mPlayer->plan().kind)) playStop("removed");
             if (!a.has("variant"))
             {
                 const std::string n = t->name;
@@ -362,6 +375,7 @@ namespace video
             if (!goodTakeName(to)) { r.fail("to: '" + to + "' is not a name of letters, digits, space . _ -"); return; }
             if (takeBusy(was)) { r.fail("take '" + was + "' is being recorded or a job works on it"); return; }
             std::string e;
+            if (mPlayer && mPlayTake == was) playStop("renamed");
             if (!mLibrary.rename(*t, to, e)) { r.fail("to: " + e); return; }
             mJobs.renameTake(was, to);
             svc.emit("take.renamed", {{"take", was}, {"to", to}});
@@ -397,6 +411,14 @@ namespace video
             if (a.text("path")[0] != '/') { r.fail("path: it must be absolute"); return; }
             if (!writeFileAtomic(a.text("path"), mLibrary.csv(), e)) r.fail("path: " + e);
         });
+
+        svc.command("play start", {name, text("variant").key().optional().help("Default: the raw, else the lossless copy, else the coded file."), number("from").key().unit("s").range(0, 864000).def(0), flag("paused").help("Show the picture there and wait.")},
+                    "Play a take into the shared preview, with its sound. A photo is shown. The source is closed meanwhile. It stops 5 s after the last viewer went; `preview start` keeps it.", [this](const Args &a, Reply &r) { playStart(a, r); });
+        svc.command("play pause", {}, "Hold the picture.", [this](const Args &, Reply &r) { if (Player *p = playing(r)) p->pause(); });
+        svc.command("play resume", {}, "Go on; from the start when it had ended.", [this](const Args &, Reply &r) { if (Player *p = playing(r)) p->play(); });
+        svc.command("play seek", {number("seconds").unit("s").range(0, 864000)}, "Show the picture at this time and go on as before, playing or paused. Of many in a row only the last one counts.", [this](const Args &a, Reply &r) { if (Player *p = playing(r)) p->seek(std::llround(a.number("seconds") * p->plan().fps())); });
+        svc.command("play step", {integer("frames").range(-1000, 1000)}, "Pause and go this many pictures on, or back.", [this](const Args &a, Reply &r) { if (Player *p = playing(r)) { p->pause(); p->seek(std::max<int64_t>(0, p->frame() + a.integer("frames"))); } });
+        svc.command("play stop", {}, "Show the source again.", [this](const Args &, Reply &r) { if (playing(r)) playStop("user"); });
 
         const Field id = integer("id").atLeast(1);
         svc.command("job cancel", {id}, "", [this](const Args &a, Reply &r) { std::string e; if (!mJobs.cancel((int)a.integer("id"), e)) r.fail(e); });
@@ -441,6 +463,7 @@ namespace video
     {
         if (!mRunning) return;
         mRunning = false;
+        mPlayer.reset();
         // the take first: it must be whole on the disk whatever happens after
         if (mRec)
         {
@@ -569,6 +592,7 @@ namespace video
         p.overlay = o == "zebra" ? Overlay::Zebra : o == "peaking" ? Overlay::Peaking : o == "false_color" ? Overlay::FalseColor : Overlay::Off;
         if (!buildLook([this](const std::string &k) { return svc.text(k); }, mLook, e)) { mLook.reset(); svc.fault(e); }
         p.look = mLook;
+        if (mPlayer) { p.look = mPlayLook; p.overlay = Overlay::Off; }  // the take as it was seen; the monitor's drawings are the source's
         mPreview->set(p);
 
         if (mCapture && !mCapture->stopping() && mCaptureKey != captureKey()) mCapture->requestStop();  // it starts again if somebody still wants it
@@ -605,6 +629,7 @@ namespace video
         // a viewer of the shared page
         const uint64_t seen = mPreview->viewer();
         if (seen && seen <= now && now - seen < 5000 * kMs) mNeedUntil = std::max(mNeedUntil, seen + 5000 * kMs);
+        if (mPlayer && mNeedUntil <= now) playStop("unwatched");
         if (users()) { if (!mCapture && now >= mRetryAt) ensureCapture(); }
         else if (mCapture && !mCapture->stopping()) mCapture->requestStop();
 
@@ -629,12 +654,12 @@ namespace video
             mPhotoTap.reset();
             svc.emit("photo.failed", {{"error", mReason.empty() ? "no picture came" : mReason}});
         }
-        mJobs.setRecording(mRec != nullptr);
+        mJobs.setRecording(mRec != nullptr || (mPlayer && mPlayer->state() == PlayState::Playing));  // a conversion would take its time from it
         mJobs.tick();
         mTasks.erase(std::remove_if(mTasks.begin(), mTasks.end(), [](auto &t) { return t.wait_for(std::chrono::seconds(0)) == std::future_status::ready; }), mTasks.end());
         static constexpr int kScanEvery = 20;
         static thread_local int n = 0;
-        if (++n % kScanEvery == 0 && listV4l2() != mNodes) scan();
+        if (++n % kScanEvery == 0) { if (listV4l2() != mNodes) scan(); else watchHdmi(); }
     }
 
     // ── sources and capture ──────────────────────────────────────────────────────────────────
@@ -661,12 +686,28 @@ namespace video
         svc.emit("sources.changed", {{"count", mSources.size()}});
         svc.post([this] { applied(); });
     }
+    /** An HDMI input keeps its node while its signal comes and goes, so the node list never tells (R-VIDEO-11). */
+    void Video::watchHdmi()
+    {
+        bool changed = false;
+        for (SourceInfo &s : mSources)
+        {
+            if (s.kind != "hdmi" || (mCapture && s.id == svc.text("source"))) continue;  // not while it streams
+            SourceInfo fresh = probeV4l2(*mHooks.v4l2, s.id, s.node);
+            if (fresh.kind != "hdmi" || (fresh.reason == s.reason && fresh.modes == s.modes)) continue;
+            s = std::move(fresh);
+            changed = true;
+        }
+        if (!changed) return;
+        svc.emit("sources.changed", {{"count", mSources.size()}});
+        svc.post([this] { applied(); });
+    }
     const SourceInfo *Video::source(const std::string &id) const
     {
         for (const SourceInfo &s : mSources) if (s.id == id) return &s;
         return nullptr;
     }
-    bool Video::users() const { return (mRec && !mRec->stopped) || mPhotoTap || !mFrameWaiting.empty() || mNeedUntil > monotonicNs(); }
+    bool Video::users() const { return (mRec && !mRec->stopped) || mPhotoTap || !mFrameWaiting.empty() || (!mPlayer && mNeedUntil > monotonicNs()); }
     void Video::need(int ms) { mNeedUntil = std::max(mNeedUntil, monotonicNs() + (uint64_t)ms * kMs); }
     std::string Video::captureKey() const
     { return svc.text("source") + " " + pixName(mChosen.pix) + " " + std::to_string(mChosen.width) + "x" + std::to_string(mChosen.height) + " " + std::to_string(mChosen.fpsN) + "/" + std::to_string(mChosen.fpsD); }
@@ -675,7 +716,7 @@ namespace video
 
     void Video::ensureCapture()
     {
-        if (mCapture || !mRunning) return;
+        if (mCapture || !mRunning || mPlayer) return;
         const SourceInfo *known = source(svc.text("source"));
         if (known && known->kind == "hdmi")  // the signal may be another one than at the last look
         {
@@ -792,6 +833,7 @@ namespace video
         }
         auto t = mLibrary.create(takeName(), e);
         if (!t) { r.fail(e); return; }
+        playStop("record");
         t->kind = raw ? "raw" : "video";
         t->state = "recording";
         t->createdUnix = wallSeconds();
@@ -948,6 +990,7 @@ namespace video
         if (mPhotoTap || mPhotoBusy) { r.fail("the last photo is still being written"); return; }
         if (!mReason.empty() && !source(svc.text("source"))) { r.fail(mReason); return; }
         if (freeGb() < kStopGb) { r.fail("the disk has only " + Value(rounded(freeGb(), 1)).text + " GB free"); return; }
+        playStop("photo");
         mPhotoTap = std::make_shared<OneShot>([this](FramePtr f) { svc.post([this, f] { photoTaken(f); }); });
         mPhotoUntil = monotonicNs() + 6000 * kMs;
         attach(mPhotoTap);
@@ -1032,6 +1075,15 @@ namespace video
         const SourceInfo *s = source(from);
         if (!s) { r.fail("source: there is no source '" + from + "'"); return; }
         if (from != svc.text("source")) { otherFrame(*s, path, r); return; }
+        if (mPlayer)
+        {
+            const auto p = mPreview->latest();
+            if (!p || mPlayer->state() == PlayState::Loading) { r.fail("the take is not on show yet"); return; }
+            if (!writePng(path, *p, e)) { r.fail("out: " + e); return; }
+            r.record("frame", {{"path", path}, {"width", p->width}, {"height", p->height}, {"frame", p->seq}, {"waiting", false}});
+            svc.emit("frame.saved", {{"path", path}, {"width", p->width}, {"height", p->height}, {"frame", p->seq}});
+            return;
+        }
         applied();  // what a `set` just before asked for
         need();
         const auto p = mPreview->latest(true);
@@ -1347,6 +1399,96 @@ namespace video
         if (t.look.isObject())
             r.record("look", {{"lut", t.look["lut"].text()}, {"exposure", t.look["exposure"].number()}, {"contrast", t.look["contrast"].number()}, {"saturation", t.look["saturation"].number()}, {"temperature", t.look["temperature"].number()}, {"tint", t.look["tint"].number()}, {"burned", t.look["burned"].flag()}});
         if (t.repair.isObject()) r.record("repair", {{"frames", t.repair["frames"].integer()}, {"dropped_bytes", t.repair["dropped_bytes"].integer()}});
+    }
+
+    // ── playing a take (R-VIDEO-23…27) ───────────────────────────────────────────────────────
+    std::string Video::playState() const { return mPlayer ? playStateName(mPlayer->state()) : "off"; }
+    std::string Video::playNote() const
+    {
+        if (!mPlayer) return "";
+        std::string n;
+        if (mPlayer->step() > 1) n = "1 of " + std::to_string(mPlayer->step()) + " pictures is shown: this machine cannot decode them all in time";
+        if (mPlayer->slow()) n = "slower than it was recorded, and silent: this machine cannot decode it in time";
+        const std::string s = mPlayer->soundReason();
+        if (!s.empty()) n += (n.empty() ? "" : "; ") + ("no sound: " + s);
+        return n;
+    }
+    Player *Video::playing(Reply &r) { if (!mPlayer) r.fail("no take is being played"); return mPlayer.get(); }
+    void Video::playStart(const Args &a, Reply &r)
+    {
+        const auto t = takeOf(a, r);
+        if (!t) return;
+        if (mRec || mPhotoTap) { r.fail("not while a take is recorded or finished"); return; }
+        if (mPhotoBusy && t->kind == "photo" && t->state == "recording") { r.fail("the photo is still being written"); return; }
+        const Variant *v = nullptr;
+        if (a.has("variant"))
+        {
+            v = t->variant(a.text("variant"));
+            if (!v) { r.fail("variant: take '" + t->name + "' has no '" + a.text("variant") + "'"); return; }
+        }
+        else
+        {
+            for (const char *k : {"raw", "magicyuv", "photo", "h264", "h265", "ffv1"}) if (!v) v = t->variant(k);
+            if (!v && !t->variants.empty()) v = &t->variants[0];
+            if (!v) { r.fail("take '" + t->name + "' has no file"); return; }
+        }
+        PlayPlan p;
+        p.file = t->file(*v);
+        if (::access(p.file.c_str(), R_OK) != 0) { r.fail(p.file + ": " + std::strerror(errno)); return; }
+        p.kind = v->kind;
+        p.width = t->width; p.height = t->height; p.fpsN = t->fpsN; p.fpsD = t->fpsD;
+        p.frames = t->kind == "photo" ? 1 : std::max<uint64_t>(1, t->frames);
+        p.show = (int)svc.integer("preview_width");
+        const bool same = v->kind == "magicyuv" || v->kind == "ffv1";  // the source's own values; what is coded is BT.709, limited
+        p.rgb = v->kind == "photo" || (same && (t->pixels == "BGR" || t->pixels == "RGB"));
+        p.full = same && t->full;
+        p.bt709 = !same || t->bt709;
+        p.sound = svc.flag("play_sound") && t->kind != "photo";
+
+        if (mPlayer) mPlayer.reset();
+        if (mCapture) { mCapture->detach(mPreview); if (!mCapture->stopping()) mCapture->requestStop(); }
+        for (const auto &w : mFrameWaiting) svc.emit("frame.failed", {{"path", w}, {"error", "a take is being played"}});
+        mFrameWaiting.clear();
+        // as it was seen: what the source gave gets the take's look, a version made from it has in it what it has
+        mPlayLook.reset();
+        const bool first = v->kind == "raw" || v->kind == "photo" || same || (t->kind == "video" && v == &t->variants[0]);
+        const bool burned = t->look["burned"].flag() && !same && v->kind != "raw";
+        if (t->look.isObject() && first && !burned)
+        {
+            std::string ignored;  // its LUT may be gone: then without
+            buildLook([&](const std::string &k) { return k == "lut" ? t->look["lut"].text() : Value(t->look[k].number()).text; }, mPlayLook, ignored);
+        }
+        need();
+        const uint64_t id = ++mPlayId;
+        mPlayTake = t->name;
+        mPlayWas.clear();
+        mPlayer = std::make_unique<Player>(p, mPreview, [this, id] { svc.post([this, id] { playChanged(id); }); });
+        applied();
+        mPlayer->seek(std::llround(a.number("from") * p.fps()));
+        if (!a.flag("paused") && p.frames > 1) mPlayer->play();
+        playChanged(id);
+        r.record("play", {{"take", t->name}, {"variant", p.kind}, {"frames", p.frames}, {"fps", rounded(p.fps(), 3)}});
+    }
+    void Video::playChanged(uint64_t id)
+    {
+        if (id != mPlayId || !mPlayer) return;
+        const PlayState s = mPlayer->state();
+        if (s == PlayState::Failed) { const std::string why = mPlayer->error(); svc.fault("cannot play " + mPlayTake + ": " + why); playStop(why); return; }
+        const std::string note = playNote(), now = std::string(playStateName(s)) + " " + note;
+        if (now == mPlayWas) return;
+        mPlayWas = now;
+        svc.emit("play.changed", {{"take", mPlayTake}, {"variant", mPlayer->plan().kind}, {"state", playStateName(s)}, {"note", note}});
+    }
+    void Video::playStop(const std::string &reason)
+    {
+        if (!mPlayer) return;
+        mPlayer.reset();
+        const std::string was = mPlayTake;
+        mPlayTake.clear();
+        mPlayLook.reset();
+        ++mPlayId;
+        applied();
+        svc.emit("play.stopped", {{"take", was}, {"reason", reason}});
     }
 
     void Video::diskTest(int mb, Reply &r)

@@ -1,5 +1,6 @@
 #include "Pages.h"
 #include <map>
+#include <set>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -448,6 +449,17 @@ namespace settings
                        : kept.empty()  ? "This machine has no cores that stand out, so none is kept."
                                        : "Cores " + kept + ". Nothing else of synos runs on them.";
             cpu.rows.push_back(keep);
+            if (!s.text("focus").empty())
+            {
+                const std::string doing = s.text("doing");
+                const std::string mine = s.text("ui_cores"), sound = s.text("sound_cores"), camera = s.text("camera_cores");
+                const std::string now = doing == "audio" ? "Now for sound: cores " + sound + "."
+                                        : doing == "video" ? "Now for the camera: cores " + camera + "."
+                                        : doing == "audio+video" ? "Now for both: sound " + sound + ", camera " + camera + "."
+                                                                 : "While you play they go to sound, while the camera is on to the picture.";
+                cpu.rows.push_back(keyRow(Kind::Choice, g, "guard", "focus", "focus", "Fast cores follow what you do", now + (mine.empty() ? "" : " The screen keeps core " + mine + "."),
+                                          {{"auto", "Automatic"}, {"off", "Off"}, {"audio", "Always sound"}, {"video", "Always camera"}}));
+            }
             const auto known = [&](const char *key, const std::string &shown) { return s.text(key).empty() ? std::string("\xE2\x80\x94") : shown; };
             cpu.rows.push_back(statRow("cpu.stats", {{s.flag("kernel_rt") ? "RT on" : "RT off", "kernel"},
                                                      {known("temp_c", num(s.number("temp_c"), 0) + " \xC2\xB0" "C"), s.flag("throttled") ? "too hot, slowed" : "processor"},
@@ -569,7 +581,7 @@ namespace settings
                 }
                 if (dev.rows.empty()) dev.rows.push_back(plain("port.none", "No MIDI device", "Plug one in: it appears here.", "", "keys"));
                 dev.rows.push_back(missing(Kind::Switch, "osc", "OSC", "synos-control does not speak OSC yet.", "net"));
-                dev.rows.push_back(missing(Kind::Switch, "btmidi", "Bluetooth MIDI", "Nothing in synos speaks to Bluetooth yet.", "bluetooth"));
+                dev.rows.push_back(plain("btmidi", "Bluetooth MIDI", "Pair it in Network. It then appears here, when the system's BlueZ was built with MIDI.", "", "bluetooth"));
                 p.groups.push_back(dev);
 
                 Group links{"routes", "Connections", {}};
@@ -604,6 +616,99 @@ namespace settings
                 }
             }
             clockGroup(p, w);
+            return p;
+        }
+
+        // ── one MIDI device: what it is doing now, and what it is joined to ─────────────────
+        svc::Record openPort(const World &w)
+        {
+            const std::vector<svc::Record> ports = w.control.state.rows("ports");
+            for (const svc::Record &r : ports) if (r.text("name") == w.midiPort) return r;
+            for (const svc::Record &r : ports) if (r.text("direction") != "out") return r;
+            return ports.empty() ? svc::Record{} : ports[0];
+        }
+
+        Page devicesPage(const World &w)
+        {
+            Page p{"devices", "MIDI devices", "Which key is down and where every wheel, knob and pedal stands.", {}};
+            const Service &c = w.control;
+            if (absent(p, c, "control", "The MIDI service", "midi")) return p;
+            const svc::State &s = c.state;
+            const std::vector<svc::Record> ports = s.rows("ports");
+            const svc::Record open = openPort(w);
+            const std::string name = open.text("name"), way = open.text("direction"), q = svc::quoteValue(name);
+            Group list{"list", "Devices", {}};
+            for (const svc::Record &r : ports)
+            {
+                const std::string n = r.text("name"), d = r.text("direction");
+                list.rows.push_back(radio("dev." + n, n, d == "both" ? "Gives and takes MIDI" : d == "in" ? "Gives MIDI" : "Takes MIDI", d == "out" ? "midi" : "keys", n == name, "app", "midi device " + svc::quoteValue(n)));
+            }
+            if (ports.empty())
+            {
+                list.rows.push_back(plain("dev.none", "No MIDI device", "Plug one in: it appears here.", "", "keys"));
+                p.groups.push_back(list);
+                return p;
+            }
+            p.groups.push_back(list);
+
+            if (way != "out")
+            {
+                Row keys = plain("keys", "No key is down");
+                keys.kind = Kind::Keys;
+                std::string down;
+                for (const svc::Record &r : s.rows("playing"))
+                {
+                    if (r.text("port") != name) continue;
+                    keys.notes.push_back({(int)r.number("note"), (int)r.number("velocity")});
+                    down += (down.empty() ? "" : "  ") + r.text("name");
+                }
+                if (!keys.notes.empty())
+                {
+                    keys.title = down;
+                    keys.value = keys.notes.size() == 1 ? "velocity " + std::to_string(keys.notes[0].second) : count((long)keys.notes.size(), "key", "keys");
+                }
+                p.groups.push_back({"playing", "Playing now", {keys}});
+
+                Group moved{"controls", "Controls", {}};
+                std::set<int> channels;
+                for (const svc::Record &r : s.rows("controls")) if (r.text("port") == name) channels.insert((int)r.number("channel"));
+                for (const svc::Record &r : s.rows("controls"))
+                {
+                    if (r.text("port") != name) continue;
+                    const std::string type = r.text("type"), channel = r.text("channel"), number = r.text("number"), called = r.text("name");
+                    // The number stands beside a name; "Controller 21" says it already. The channel only when there are two.
+                    std::string title = called + (type == "cc" && called.compare(0, 10, "Controller") != 0 ? " \xC2\xB7 CC " + number : "") + (channels.size() > 1 ? " \xC2\xB7 channel " + channel : "");
+                    Row b = plain("ctl." + channel + "." + type + "." + number, title, "", r.text("value"));
+                    b.kind = Kind::Bar;
+                    b.mono = b.lively = true;
+                    b.centred = type == "bend";
+                    b.number = (r.number("value") - r.number("min")) / std::max(1.0, r.number("max") - r.number("min"));
+                    moved.rows.push_back(b);
+                }
+                if (moved.rows.empty()) moved.rows.push_back(plain("ctl.none", "Nothing was moved yet", "Move a wheel, a knob or a pedal: it appears here with its value."));
+                p.groups.push_back(moved);
+            }
+
+            Group use{"use", name, {}};
+            const std::vector<svc::Record> routes = s.rows("routes");
+            for (const svc::Record &r : ports)
+            {
+                const std::string other = r.text("name"), o = svc::quoteValue(other);
+                if (way == "out" || r.text("direction") == "in" || other == name) continue;
+                bool on = false, mine = true;
+                for (const svc::Record &x : routes) if (x.text("from") == name && x.text("to") == other) { on = true; mine = x.flag("mine"); }
+                Row t = toggle("to." + other, "Plays " + other, mine ? "" : "Connected by another program.", on, "control", "route add " + q + " " + o, "route remove " + q + " " + o);
+                t.enabled = mine;
+                use.rows.push_back(t);
+            }
+            if (way != "in")
+            {
+                const std::vector<std::string> sending = split(s.text("clock_out"), ',');
+                use.rows.push_back(toggle("clockto", "Gets MIDI clock", "The tempo of synos.", std::find(sending.begin(), sending.end(), name) != sending.end(), "control", "clock out add " + q, "clock out remove " + q));
+            }
+            if (way != "out") use.rows.push_back(toggle("clockfrom", "Gives MIDI clock", "synos follows it when the tempo comes from MIDI in.", s.text("clock_in") == name, "control", "clock in set " + q, "clock in clear"));
+            if (way != "in") use.rows.push_back(button("test", "Test note", "Plays C4 for a third of a second.", "Play", "control", "send note " + q + " 60 length=300"));
+            p.groups.push_back(use);
             return p;
         }
 
@@ -677,25 +782,162 @@ namespace settings
             return p;
         }
 
+        /** The second, small button of a row, which takes something away after a question. */
+        void removes(Row &r, const std::string &line, const std::string &title, const std::string &body, const std::string &ok)
+        {
+            r.moreLine = line;
+            r.moreTitle = title;
+            r.moreBody = body;
+            r.moreOk = ok;
+        }
+
+        void wifiGroup(Page &p, const svc::State &s)
+        {
+            Group g{"wifi", "Wi-Fi", {}};
+            if (!s.flag("wifi_available"))
+            {
+                g.rows.push_back(missing(Kind::Switch, "wifi", "Wi-Fi", s.text("wifi_reason"), "wifi"));
+                p.groups.push_back(g);
+                return;
+            }
+            const bool on = s.flag("wifi");
+            Row sw = toggle("wifi", "Wi-Fi", !on ? "Off" : s.text("wifi_network").empty() ? "Not connected" : "Connected to " + s.text("wifi_network") + (s.text("wifi_address").empty() ? "" : " \xC2\xB7 " + s.text("wifi_address")), on, "net", "wifi {}");
+            sw.icon = "wifi";
+            sw.asks = true;
+            g.rows.push_back(sw);
+            for (const svc::Record &r : s.rows("network"))
+            {
+                if (!on) break;
+                const std::string name = r.text("name"), q = svc::quoteValue(name), how = r.text("security"), doing = r.text("doing");
+                const bool here = r.flag("connected"), saved = r.flag("saved");
+                std::string sub = here ? "Connected" : saved ? "Known" : how == "none" ? "Open to everybody" : how == "enterprise" ? "Wants a user name" : "Wants a password";
+                sub += " \xC2\xB7 " + r.text("signal") + " signal";
+                Row n = button("net." + name, name, sub, here ? "Disconnect" : "Connect", "net", here ? "wifi disconnect" : "wifi connect " + q);
+                n.icon = "wifi";
+                if (how == "enterprise" && !saved)
+                {
+                    n.enabled = false;
+                    n.sub = "It wants a user name and certificates. synos cannot set that up yet.";
+                }
+                else if (!here && how == "password" && (!saved || r.flag("retry")))
+                {
+                    n.typed = n.secret = true;
+                    n.hint = "Password";
+                    n.line = "wifi connect " + q + " password={}";
+                }
+                if (saved) removes(n, "wifi forget " + q, "Forget " + name + "?", here ? "This device disconnects, and asks for the password next time." : "This device asks for the password next time.", "Forget");
+                if (!r.text("error").empty()) n.error = r.text("error");
+                if (!doing.empty())
+                {
+                    n.error.clear();
+                    n.enabled = false;
+                    n.sub = doing == "connecting" ? "Connecting\xE2\x80\xA6" : doing == "forgetting" ? "Forgetting\xE2\x80\xA6" : "Disconnecting\xE2\x80\xA6";
+                }
+                g.rows.push_back(n);
+            }
+            if (on)
+            {
+                const bool looking = s.flag("wifi_scanning");
+                Row again = button("wifi.scan", looking ? "Looking for networks\xE2\x80\xA6" : "Look for networks", "", "Look", "net", "wifi scan");
+                if (looking) { again.enabled = false; again.sub = "This takes a few seconds."; }
+                g.rows.push_back(again);
+            }
+            p.groups.push_back(g);
+        }
+        void hiddenRows(Page &p, const World &w)
+        {
+            if (!w.net.state.flag("wifi")) return;
+            Row name = typed("hidden", "A network that hides its name", "", w.hiddenNetwork, "Its name, exactly", "app", "hidden name {}");
+            name.value = "Add";
+            Group g{"hidden", "", {name}};
+            if (!w.hiddenNetwork.empty())
+            {
+                Row pass = typed("hidden.password", "Password of " + w.hiddenNetwork, "Leave it empty when it has none.", "", "Password", "net", "wifi join " + svc::quoteValue(w.hiddenNetwork) + " password={}");
+                pass.secret = true;
+                pass.value = "Connect";
+                g.rows.push_back(pass);
+            }
+            p.groups.push_back(g);
+        }
+
+        void bluetoothGroup(Page &p, const svc::State &s)
+        {
+            Group g{"bluetooth", "Bluetooth", {}};
+            if (!s.flag("bluetooth_available"))
+            {
+                g.rows.push_back(missing(Kind::Switch, "bluetooth", "Bluetooth", s.text("bluetooth_reason"), "bluetooth"));
+                p.groups.push_back(g);
+                return;
+            }
+            const bool on = s.flag("bluetooth");
+            Row sw = toggle("bluetooth", "Bluetooth", on ? "On" : "Off", on, "net", "bluetooth {}");
+            sw.icon = "bluetooth";
+            sw.asks = true;
+            g.rows.push_back(sw);
+            for (const svc::Record &r : s.rows("device"))
+            {
+                if (!on) break;
+                const std::string id = r.text("id"), name = r.text("name"), kind = r.text("kind"), doing = r.text("doing");
+                const bool here = r.flag("connected"), paired = r.flag("paired");
+                Row d = button("bt." + id, name, (kind.empty() ? "" : kind + " \xC2\xB7 ") + (here ? "Connected" : paired ? "Paired" : "Not paired"), here ? "Disconnect" : paired ? "Connect" : "Pair", "net",
+                               std::string("bluetooth ") + (here ? "disconnect " : paired ? "connect " : "pair ") + id);
+                d.icon = kind == "Audio" ? "speaker" : kind == "MIDI" ? "keys" : "bluetooth";
+                if (paired) removes(d, "bluetooth remove " + id, "Remove " + name + "?", "It has to be paired again before it can connect.", "Remove");
+                d.error = r.text("error");
+                if (!doing.empty())
+                {
+                    d.error.clear();
+                    d.enabled = false;
+                    d.sub = doing == "pairing" ? "Pairing\xE2\x80\xA6" : doing == "connecting" ? "Connecting\xE2\x80\xA6" : doing == "removing" ? "Removing\xE2\x80\xA6" : "Disconnecting\xE2\x80\xA6";
+                }
+                g.rows.push_back(d);
+                if (s.text("pairing") != id) continue;
+                // What the device asks stands right under it.
+                const std::string ask = s.text("pairing_kind"), code = s.text("pairing_code");
+                Row c = plain("pair.code", ask == "show" ? "Type this on " + name : "Does " + name + " show this?", ask == "show" ? "Then press Enter on it." : "", code);
+                c.mono = true;
+                if (ask != "type") g.rows.push_back(c);
+                if (ask == "confirm") g.rows.push_back(button("pair.yes", "It is the same", "", "Pair", "net", "bluetooth answer on"));
+                if (ask == "type")
+                {
+                    Row t = typed("pair.type", "Type what " + name + " shows", "", "", "Code", "net", "bluetooth answer on code={}");
+                    t.value = "Type";
+                    g.rows.push_back(t);
+                }
+                g.rows.push_back(button("pair.no", ask == "confirm" ? "It is not the same" : "Do not pair", "", "Cancel", "net", "bluetooth answer off"));
+            }
+            if (on)
+            {
+                const bool looking = s.flag("bluetooth_scanning");
+                g.rows.push_back(button("bt.scan", looking ? "Looking for devices\xE2\x80\xA6" : "Look for devices", looking ? "Put the device in pairing mode." : "Headphones, keyboards, controllers.", looking ? "Stop" : "Look", "net",
+                                        looking ? "bluetooth scan off" : "bluetooth scan on"));
+            }
+            p.groups.push_back(g);
+        }
+
         Page networkPage(const World &w)
         {
             Page p{"network", "Network", "", {}};
-            Group g{"network", "", {}};
-            const std::string name = shellValue(w, "device-name", "synos");
-            g.rows.push_back(typed("devicename", "Device name", name, name, "synos", "shell", "set device-name={}"));
-            const std::string stored = "The shell remembers this switch and no more: nothing drives the radio yet.";
-            for (const bool wifi : {true, false})
+            if (!absent(p, w.net, "net", "The network service", "net"))
             {
-                Row r = missing(Kind::Switch, wifi ? "wifi" : "bluetooth", wifi ? "Wi-Fi" : "Bluetooth", stored, wifi ? "wifi" : "bluetooth");
-                r.on = shellFlag(w, r.id, wifi);
-                g.rows.push_back(r);
+                wifiGroup(p, w.net.state);
+                hiddenRows(p, w);
+                bluetoothGroup(p, w.net.state);
             }
-            p.groups.push_back(g);
-            Group nets{"interfaces", "Connections of this machine", {}};
+            else if (w.net.running)
+            {
+                // Neither radio: two reasons say more than one.
+                p.groups.clear();
+                wifiGroup(p, w.net.state);
+                bluetoothGroup(p, w.net.state);
+            }
+            const std::string name = shellValue(w, "device-name", "synos");
+            Group nets{"interfaces", "This machine", {}};
+            nets.rows.push_back(typed("devicename", "Device name", name, name, "synos", "shell", "set device-name={}"));
             for (const Facts::Net &n : w.facts.nets)
-                nets.rows.push_back(plain("net." + n.name, n.name, std::string(n.wireless ? "Wireless" : "Cable") + (n.mbit > 0 ? " \xC2\xB7 " + (n.mbit >= 1000 ? num(n.mbit / 1000.0, n.mbit % 1000 ? 1 : 0) + " Gbit/s" : std::to_string(n.mbit) + " Mbit/s") : ""),
+                nets.rows.push_back(plain("if." + n.name, n.name, std::string(n.wireless ? "Wireless" : "Cable") + (n.mbit > 0 ? " \xC2\xB7 " + (n.mbit >= 1000 ? num(n.mbit / 1000.0, n.mbit % 1000 ? 1 : 0) + " Gbit/s" : std::to_string(n.mbit) + " Mbit/s") : ""),
                                           n.state == "up" ? "Connected" : "Not connected", n.wireless ? "wifi" : "net"));
-            if (nets.rows.empty()) nets.rows.push_back(plain("net.none", "No network device", ""));
+            if (w.facts.nets.empty()) nets.rows.push_back(plain("if.none", "No network device", ""));
             p.groups.push_back(nets);
             p.groups.push_back({"remote", "Remote", {missing(Kind::Switch, "ssh", "Remote shell (SSH)", "Settings may not start or stop system services. The machine's own ssh is used as it is.", "terminal")}});
             return p;
@@ -788,8 +1030,9 @@ namespace settings
             {{"video", "Video", "cam", "video"}, videoPage},
             {{"live", "Live and real time", "live", "guard"}, livePage},
             {{"midi", "MIDI and control", "midi", "control clock"}, midiPage},
+            {{"devices", "MIDI devices", "keys", "control"}, devicesPage},
             {{"display", "Display", "display", ""}, displayPage},
-            {{"network", "Network", "net", ""}, networkPage},
+            {{"network", "Network", "net", "net"}, networkPage},
             {{"storage", "Storage", "disk", "video"}, storagePage},
             {{"apps", "Apps", "apps", "shell"}, appsPage},
             {{"agent", "Agent", "agent", "shell"}, agentPage},
@@ -811,9 +1054,15 @@ namespace settings
     {
         for (const PageInfo &p : pageList())
             if (name == p.id) return p.id;
-        static const Labels others{{"sound", "audio"}, {"camera", "video"}, {"performance", "live"}, {"guard", "live"}, {"control", "midi"}, {"clock", "midi"}, {"about", "system"}};
+        static const Labels others{{"sound", "audio"}, {"camera", "video"}, {"performance", "live"}, {"guard", "live"}, {"control", "midi"}, {"clock", "midi"}, {"keyboard", "devices"}, {"wifi", "network"}, {"bluetooth", "network"}, {"about", "system"}};
         const auto i = others.find(name);
         return i == others.end() ? "" : i->second;
+    }
+
+    std::string watchedPort(const World &w)
+    {
+        const svc::Record r = w.control.running ? openPort(w) : svc::Record{};
+        return r.text("direction") == "out" ? "" : r.text("name");
     }
 
     Page makePage(const std::string &id, const World &w)

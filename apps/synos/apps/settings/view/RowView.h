@@ -31,10 +31,19 @@ namespace settings
                 addChild(mControl);
             }
             for (size_t i = 0; i < r.stats.size(); ++i) mStats.emplace_back();
+            if (r.kind == Row::Kind::Button)
+            {
+                mMore = std::make_shared<IconButton>(kit::icons::kSetTrash);
+                mMore->onTap = [this] { if (onAction && !leaving && !mRow.moreLine.empty()) onAction(mRow, kMore); };
+                addChild(mMore);
+            }
+            if (r.kind == Row::Kind::Keys) for (int i = 0; i < 128; ++i) mKeys.emplace_back();
             show(r, false);
         }
 
         std::function<void(const Row &, const std::string &)> onAction;
+        /** The value of an action that is the second button of a row. */
+        static constexpr const char *kMore = "\x01more";
         bool compact = false;    // a 5 inch screen: smaller figures
         bool first = true;       // no line above it
         bool leaving = false;    // its row is gone from the page: it fades out
@@ -53,6 +62,18 @@ namespace settings
             if (!r.pending) mWaited = -1.0;
             enabled = !leaving && r.enabled;
             if (mControl) { mControl->show(r, animate); mControl->enabled = r.enabled; }
+            if (mMore)
+            {
+                mMore->enabled = mMore->visible = !leaving && !r.moreLine.empty();
+                mMore->opacity.set(r.enabled ? 1.0 : look::disabled());
+                if (!r.enabled) mMore->enabled = false;
+            }
+            if (!mKeys.empty())
+            {
+                for (Key &k : mKeys) k.goal = 0.0;
+                for (const auto &n : r.notes) if (n.first >= 0 && n.first < 128) mKeys[(size_t)n.first].goal = 0.45 + 0.55 * n.second / 127.0;
+                if (!animate) for (Key &k : mKeys) { k.on.set(k.goal); k.applied = k.goal; }
+            }
             words();
         }
 
@@ -64,7 +85,13 @@ namespace settings
             if (mRow.enabled != mLiveApplied) { mLiveApplied = mRow.enabled; mLive.animateTo(mRow.enabled ? 1.0 : 0.0, motion::fade(), artboard::Easing::EaseInOutSine, nowMs); }
             mOn.update(nowMs);
             mLive.update(nowMs);
-            if (mRow.kind == Row::Kind::Bar) { if (!mBarPlaced) { mBar.set(mRow.number); mBarPlaced = true; } else if (mRow.number != mBarGoal) mBar.animateTo(mRow.number, motion::move(), artboard::Easing::EaseInOutCubic, nowMs); mBarGoal = mRow.number; mBar.update(nowMs); }
+            if (mRow.kind == Row::Kind::Bar) { if (!mBarPlaced) { mBar.set(mRow.number); mBarPlaced = true; } else if (mRow.number != mBarGoal) mBar.animateTo(mRow.number, mRow.lively ? 90.0 : motion::move(), mRow.lively ? artboard::Easing::EaseOutCubic : artboard::Easing::EaseInOutCubic, nowMs); mBarGoal = mRow.number; mBar.update(nowMs); }
+            for (Key &k : mKeys)
+            {
+                // Down at once, so eye and ear agree; up a little slower.
+                if (k.goal != k.applied) { k.on.animateTo(k.goal, k.goal > k.applied ? 40.0 : motion::fade(), artboard::Easing::EaseOutCubic, nowMs); k.applied = k.goal; }
+                k.on.update(nowMs);
+            }
             mTitle.advance(nowMs);
             mSub.advance(nowMs);
             mValue.advance(nowMs);
@@ -99,12 +126,18 @@ namespace settings
             const double sub = mSub.text().empty() ? 0.0 : mSub.height(t, subWidth(t, w), look::subSize(), look::subLine());
             if (wide())
             {
-                const double top = 12.0 + 20.0 + sub + space::gap(), ch = mRow.kind == Row::Kind::Bar ? 12.0 : mControl->measure(t, inner);
+                const double top = 12.0 + 20.0 + sub + space::gap(), ch = mRow.kind == Row::Kind::Bar ? 12.0 : mRow.kind == Row::Kind::Keys ? (compact ? 64.0 : 88.0) : mControl->measure(t, inner);
+                mControlH = ch;
                 mControlTop = top;
                 if (mControl) place(*mControl, pad, top, inner, ch);
                 return top + ch + 12.0;
             }
             const double h = std::max(metric::rowH(), 12.0 + 20.0 + sub + 12.0);
+            if (mMore)
+            {
+                (void)trailing(t, w);  // it measures the button beside it
+                place(*mMore, w - pad - mButtonW - 4.0 - metric::touchTarget(), (h - metric::touchTarget()) * 0.5, metric::touchTarget(), metric::touchTarget());
+            }
             if (mControl) place(*mControl, w - pad - StepperControl::wide(), (h - metric::touchTarget()) * 0.5, StepperControl::wide(), metric::touchTarget());
             return h;
         }
@@ -118,7 +151,11 @@ namespace settings
                 << " title=" << svc::quoteValue(mRow.title) << " value=" << svc::quoteValue(valueForTrace()) << " shows=" << svc::quoteValue(mRow.value) << " enabled=" << (mRow.enabled ? "true" : "false")
                 << " pending=" << (mRow.pending ? "true" : "false") << " sub=" << svc::quoteValue(mRow.sub) << " error=" << svc::quoteValue(mRow.error) << "\n";
             if (mRow.kind == Row::Kind::Button)
+            {
                 out << "part page=" << page << " row=" << svc::quoteValue(mRow.id) << " value=\"\" x=" << (int)(o.x + width.value() - space::pad() - mButtonW) << " y=" << (int)o.y << " w=" << (int)mButtonW << " h=" << (int)height.value() << "\n";
+                if (!mRow.moreLine.empty())
+                    out << "part page=" << page << " row=" << svc::quoteValue(mRow.id) << " value=more x=" << (int)(o.x + mMore->x.value()) << " y=" << (int)(o.y + mMore->y.value()) << " w=" << (int)mMore->width.value() << " h=" << (int)mMore->height.value() << "\n";
+            }
             if (!mControl) return;
             const double cx = o.x + mControl->x.value(), cy = o.y + mControl->y.value();
             const size_t n = mRow.kind == Row::Kind::Stepper ? 2 : mRow.kind == Row::Kind::Slider ? 1 : mRow.options.size();
@@ -163,8 +200,15 @@ namespace settings
                 if (mRow.kind == Row::Kind::Bar)
                 {
                     fillRounded(t, {pad, mControlTop, w - 2 * pad, 10.0}, radius::pill(), palette::whiteAlpha(0.08));
-                    fillRounded(t, {pad, mControlTop, std::max(10.0, (w - 2 * pad) * mBar.value()), 10.0}, radius::pill(), palette::primary());
+                    const double full = w - 2 * pad, v = std::clamp(mBar.value(), 0.0, 1.0);
+                    if (mRow.centred)
+                    {
+                        const double a0 = std::min(v, 0.5) * full, a1 = std::max(v, 0.5) * full;
+                        fillRounded(t, {pad + a0 - 5.0 * (1.0 - (a1 - a0) / full), mControlTop, std::max(10.0, a1 - a0), 10.0}, radius::pill(), palette::primary());
+                    }
+                    else fillRounded(t, {pad, mControlTop, std::max(10.0, full * v), 10.0}, radius::pill(), palette::primary());
                 }
+                if (mRow.kind == Row::Kind::Keys) paintKeys(t, pad, mControlTop, w - 2 * pad, mControlH);
                 return;
             }
             const double cy = h * 0.5, x = textX(), trail = trailing(t, w), tw = std::max(0.0, w - pad - trail - (trail > 0 ? pad : 0) - x);
@@ -193,7 +237,7 @@ namespace settings
             return !on ? 0.0 : r.pending ? 0.6 : 1.0;
         }
         /** The control stands under the words. */
-        bool wide() const { return mRow.kind == Row::Kind::Bar || (mControl && mRow.kind != Row::Kind::Stepper); }
+        bool wide() const { return mRow.kind == Row::Kind::Bar || mRow.kind == Row::Kind::Keys || (mControl && mRow.kind != Row::Kind::Stepper); }
         const char *face() const { return mRow.mono ? font::monoMedium() : font::sans(); }
         double textX() const
         {
@@ -207,7 +251,7 @@ namespace settings
             case Row::Kind::Switch: return kSwitchW;
             case Row::Kind::Radio: return kRadio;
             case Row::Kind::Stepper: return StepperControl::wide();
-            case Row::Kind::Button: mButtonW = std::max(72.0, t.measureText(mRow.value, type::body(), font::sansMedium()) + 40.0); return mButtonW;
+            case Row::Kind::Button: mButtonW = std::max(72.0, t.measureText(mRow.value, type::body(), font::sansMedium()) + 40.0); return mButtonW + (mRow.moreLine.empty() ? 0.0 : metric::touchTarget() + 4.0);
             default: return mRow.value.empty() ? 0.0 : std::min(w * 0.4, mValue.lineWidth(t, type::label(), face()));
             }
         }
@@ -238,6 +282,29 @@ namespace settings
         }
         artboard::Point origin() const { return onScreen; }
 
+        /** The 88 keys of a piano. A key that is down has the accent, stronger the harder it was struck. */
+        void paintKeys(artboard::IRenderTarget &t, double x, double y, double w, double h) const
+        {
+            constexpr int kLow = 21, kHigh = 108, kWhite = 52;
+            const auto black = [](int n) { const int k = n % 12; return k == 1 || k == 3 || k == 6 || k == 8 || k == 10; };
+            const double kw = w / kWhite;
+            for (const bool blacks : {false, true})
+            {
+                int white = 0;
+                for (int n = kLow; n <= kHigh; ++n)
+                {
+                    const bool b = black(n);
+                    const double kx = x + kw * white;
+                    if (!b) ++white;
+                    if (b != blacks) continue;
+                    const double on = mKeys[(size_t)n].on.value();
+                    const artboard::Rect r = b ? artboard::Rect{kx - kw * 0.32, y, kw * 0.64, h * 0.6} : artboard::Rect{kx + 0.5, y, kw - 1.0, h};
+                    fillRounded(t, r, std::min(3.0, kw * 0.25), mix(b ? artboard::Color::hex(0x16181D) : artboard::Color::hex(0xC9CCD3), palette::primary(), on));
+                    // Every C has a dot, so a hand can be found on the picture.
+                    if (!b && n % 12 == 0) fillRounded(t, {kx + kw * 0.5 - 1.5, y + h - 8.0, 3.0, 3.0}, 1.5, artboard::Color::hex(n == 60 ? 0x16181D : 0x7A7E88));
+                }
+            }
+        }
         void paintMark(artboard::IRenderTarget &t, double cy) const
         {
             const Tone n = mRow.tone;
@@ -305,11 +372,14 @@ namespace settings
 
         Row mRow;
         std::shared_ptr<Control> mControl;
+        std::shared_ptr<IconButton> mMore;
+        struct Key { artboard::Property on{0.0}; double goal = 0, applied = 0; };
+        std::vector<Key> mKeys;
         FadeText mTitle, mSub, mValue;
         std::vector<FadeText> mStats;
         std::vector<std::string> mCode;
         artboard::Property mOn{0.0}, mLive{1.0}, mBar{0.0};
-        double mOnGoal = 0, mOnApplied = 0, mWaited = -1.0, mControlTop = 0, mBarGoal = -1;
+        double mOnGoal = 0, mOnApplied = 0, mWaited = -1.0, mControlTop = 0, mControlH = 0, mBarGoal = -1;
         mutable double mButtonW = 72.0;
         int mColumns = 1;
         bool mLiveApplied = true, mSaysWaiting = false, mBarPlaced = false;

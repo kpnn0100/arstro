@@ -48,3 +48,5 @@ OSC and controller mapping are **not** in this item (S1.1); they get their own e
   understands is refused on the real one.
 - **R-CONTROL-13** synos-clock being absent is not a failure: no clock is sent, the model says why, and it starts by
   itself when synos-clock does.
+- **R-CONTROL-14** (added 2026-12-29, for R-SET-26) While it is watched, the model says for each port which notes sound and the last value of
+  every controller that has moved, so that a page that opens later shows them too. A port that goes takes its own away.

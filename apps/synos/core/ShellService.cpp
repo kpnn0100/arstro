@@ -116,7 +116,7 @@ namespace shell
             {
                 if (mModel.live) return refuseAgent(name, "live");
                 // A scripted finger could press the dialog's button: the same thing as answering it.
-                const bool finger = name == "tap" || name == "hold" || name == "swipe";
+                const bool finger = name == "tap" || name == "hold" || name == "swipe" || name == "fingers";
                 if (finger && !mModel.dialogs.empty()) return refuseAgent(name, "screen");
             }
         return true;
@@ -261,7 +261,7 @@ namespace shell
                 d.danger = v == "danger";
                 d.asksText = v == "text";
             }
-            else if (f.first == "kind") { only = f.first; if (!text::kindFrom(v, d.edit.kind)) return reject("kind must be plain, password, number, email or url, got '" + v + "'"); }
+            else if (f.first == "kind") { only = f.first; if (!text::kindFrom(v, d.edit.kind) || d.edit.kind == text::Kind::Terminal) return reject("kind must be plain, password, number, email or url, got '" + v + "'"); }
             else if (f.first == "enter") { only = f.first; if (!text::enterFrom(v, d.enter)) return reject("enter must be done, next, search or go, got '" + v + "'"); }
             else if (f.first == "value") { only = f.first; value = f.second; }
             else if (f.first == "placeholder") { only = f.first; d.placeholder = v; }
@@ -391,7 +391,7 @@ namespace shell
         for (const auto &v : c.fields)
         {
             if (v.first == "task") { if (!frontTask(v.second, f.task, error)) return reject(error); }
-            else if (v.first == "kind") { if (!text::kindFrom(v.second, f.kind)) return reject("kind must be plain, password, number, email or url, got '" + v.second + "'"); }
+            else if (v.first == "kind") { if (!text::kindFrom(v.second, f.kind)) return reject("kind must be plain, password, number, email, url or terminal, got '" + v.second + "'"); }
             else if (v.first == "enter") { if (!text::enterFrom(v.second, f.enter)) return reject("enter must be done, next, search or go, got '" + v.second + "'"); }
             else if (!fieldPart(f, v, error)) return reject(error);
         }
@@ -461,7 +461,8 @@ namespace shell
     {
         bool known = name == "enter" || name == "tab";
         text::TextEdit probe;
-        if (!known) probe.key(name, known);
+        if (mModel.field.kind == text::Kind::Terminal) known = text::isTerminalKey(name);
+        else if (!known) probe.key(name, known);
         if (!known) return false;
         if (mModel.field.task) { if (mTextSink) mTextSink(mModel.field.task, "key", name); return true; }
         if (!mModel.field.dialog || name == "tab") return true;
@@ -557,6 +558,7 @@ namespace shell
         VideoState video = mModel.video;
         ClockState clock = mModel.clock;
         ServiceState guard = mModel.guard;
+        NetState net = mModel.net;
         std::string service, error;
         const std::string *running = nullptr;
         for (const auto &f : c.fields)
@@ -565,8 +567,8 @@ namespace shell
             if (f.first == "running") running = &f.second;
         }
         ServiceState *base = service == "audio" ? &audio : service == "video" ? &video : service == "clock" ? (ServiceState *)&clock
-                             : service == "guard" ? &guard : nullptr;
-        if (!base) return reject("unknown service '" + service + "' — audio, video, clock or guard");
+                             : service == "guard" ? &guard : service == "net" ? (ServiceState *)&net : nullptr;
+        if (!base) return reject("unknown service '" + service + "' — audio, video, clock, guard or net");
         const bool was = base->running;
         if (running && *running == "false")
         {
@@ -574,6 +576,7 @@ namespace shell
             if (base == &audio) audio = AudioState{};
             else if (base == &video) video = VideoState{};
             else if (base == &clock) clock = ClockState{};
+            else if (base == &net) net = NetState{};
             else guard = ServiceState{};
         }
         const auto number = [&](const Fields::value_type &f, double &out) {
@@ -614,6 +617,8 @@ namespace shell
             else if (base == &clock && k == "bar") whole(f, clock.bar);
             else if (base == &clock && k == "beat") whole(f, clock.beat);
             else if (base == &clock && k == "signature") clock.signature = plain(f.second);
+            else if (base == &net && k == "wifi") net.wifi = plain(f.second);
+            else if (base == &net && k == "bluetooth") net.bluetooth = plain(f.second);
             else error = "unknown key '" + k + "' for service " + service;
             if (!error.empty()) return reject(error);
         }
@@ -622,6 +627,7 @@ namespace shell
         mModel.video = video;
         mModel.clock = clock;
         mModel.guard = guard;
+        mModel.net = net;
         changed();
         if (was != is) emit("service.changed", {{"service", service}, {"running", is ? "true" : "false"}});
         return true;
@@ -789,7 +795,7 @@ namespace shell
         // A touch sample, the time and a service's report are not user-level commands; they must not
         // clear the error a previous command left for whoever comes to read it.
         if (c.kind != CommandKind::Touch && c.kind != CommandKind::Tick && c.kind != CommandKind::ServiceReport &&
-            c.kind != CommandKind::DisplayReport && c.kind != CommandKind::ShadeExtent && !mModel.lastError.empty())
+            c.kind != CommandKind::DisplayReport && c.kind != CommandKind::BatteryReport && c.kind != CommandKind::ShadeExtent && !mModel.lastError.empty())
         {
             mModel.lastError.clear();
             changed();
@@ -937,6 +943,26 @@ namespace shell
                 emit("setting.changed", {{"key", "displays"}, {"value", c.id}});
             }
             return true;
+        case CommandKind::BatteryReport:
+        {
+            BatteryState b;
+            for (const auto &f : c.fields)
+            {
+                char *end = nullptr;
+                const double n = std::strtod(f.second.c_str(), &end);
+                if (f.first == "present" && (f.second == "true" || f.second == "false")) b.present = f.second == "true";
+                else if (f.first == "percent" && !f.second.empty() && !*end && n >= 0 && n <= 100) b.percent = (int)std::lround(n);
+                else if (f.first == "state" && (f.second == "charging" || f.second == "discharging" || f.second == "full" || f.second == "idle" || f.second == "unknown")) b.state = f.second;
+                else return reject("battery: " + f.first + "=" + f.second + " is not a value it can have");
+            }
+            if (!b.present) b = BatteryState{};
+            const BatteryState &was = mModel.battery;
+            if (b.present == was.present && b.percent == was.percent && b.state == was.state) return true;
+            mModel.battery = b;
+            changed();
+            emit("battery.changed", {{"present", b.present ? "true" : "false"}, {"percent", str(b.percent)}, {"state", b.state}});
+            return true;
+        }
         case CommandKind::Tick:
         {
             mNowMs = c.timeMs;
@@ -989,15 +1015,19 @@ namespace shell
         case CommandKind::NotifyPost:
         {
             Notification n;
+            bool show = false;
             for (const auto &f : c.fields)
             {
                 if (f.first == "title") n.title = plain(f.second);
                 else if (f.first == "body") n.body = plain(f.second);
                 else if (f.first == "app") n.app = plain(f.second);
+                else if (f.first == "show" && (f.second == "true" || f.second == "false")) show = f.second == "true";
                 else return reject("unknown notification field '" + f.first + "'");
             }
             if (n.title.empty()) return reject("a notification needs a title");
             n.id = mNextNotification++;
+            // In Live mode the notification itself waits; there is no need to say it twice when it ends.
+            if (show && !mModel.live && mModel.settings["dnd"] != "true") ownToast("info", n.body.empty() ? n.title : n.title + " \xC2\xB7 " + n.body);
             postNotification(std::move(n));
             return true;
         }
@@ -1200,6 +1230,10 @@ namespace shell
         service("video", mModel.video, v.str());
         service("clock", mModel.clock, c.str());
         service("guard", mModel.guard, "");
+        service("net", mModel.net, " wifi=" + quoteValue(mModel.net.wifi) + " bluetooth=" + quoteValue(mModel.net.bluetooth));
+        o << "battery present=" << yes(mModel.battery.present);
+        if (mModel.battery.present) o << " percent=" << mModel.battery.percent << " state=" << mModel.battery.state;
+        o << "\n";
         for (const SettingSpec &s : settingSpecs())
             o << "setting " << s.key << "=" << quoteValue(mModel.settings.at(s.key)) << "\n";
         if (!mModel.lastError.empty()) o << "error " << quoteValue(mModel.lastError) << "\n";

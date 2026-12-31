@@ -22,7 +22,7 @@ Lengths are dp. One command per line; a value with a space is written `key="two 
 | `shade close` |  | Push the shade up. |
 | `shade toggle` |  | Open the shade if closed, close it if open. |
 | `set` | `<key>=<value> ...` | Change settings. Keys and ranges: see settings. |
-| `notify post` | `title=<text> [body=<text>] [app=<app-id>]` | Post a notification. |
+| `notify post` | `title=<text> [body=<text>] [app=<app-id>] [show=<bool>]` | Post a notification. show=true: say it on the screen as well, for a moment, unless do not disturb is on. |
 | `notify dismiss` | `<id>` | Remove one notification. |
 | `notify clear` |  | Remove every notification. |
 | `touch` | `down|move|up|cancel <x> <y> <time-ms>` | One touch sample in dp. Drives the system gestures. |
@@ -37,8 +37,9 @@ Lengths are dp. One command per line; a value with a space is written `key="two 
 | `dialog answer` | `<id> ok|cancel|<option number>` | Answer a dialog. An agent may not. |
 | `card open` | `audio|video|clock` | What a tap on a Home card does: open the app for it, else the page of Settings. |
 | `transport` | `play|stop|toggle` | Start or stop the musical clock (synos-clock). |
-| `service report` | `service=audio|video|clock|guard running=<bool> [<key>=<value> ...]` | Host: what a service says about itself. Keys left out keep their value; running=false forgets them all. |
+| `service report` | `service=audio|video|clock|guard|net running=<bool> [<key>=<value> ...]` | Host: what a service says about itself. Keys left out keep their value; running=false forgets them all. |
 | `display report` | `<index>:<name> <width>x<height>[|...]` | Host: the displays it found. They become the setting displays. |
+| `battery report` | `present=<bool> [percent=<0..100>] [state=charging|discharging|full|idle|unknown]` | Host: what the kernel says about the battery. present=false: there is none. |
 | `shade extent` | `<dp>` | Host: how far down the open quick panel reaches. |
 | `tick` | `<time-ms>` | Host: time passes, on the clock of touch. Ends a hold and a toast. |
 | `keyboard show` |  | Bring the keyboard up for the field that has the focus. |
@@ -46,9 +47,9 @@ Lengths are dp. One command per line; a value with a space is written `key="two 
 | `keyboard key` | `<name>` | Press one key of the layer that is on: a letter or one of its other letters as it is written, or space, shift, backspace, enter, letters, symbols, more, layout, hide. Also left, right, home, end, delete, select-all and shift-left, shift-right, shift-home, shift-end, which move the caret. |
 | `keyboard type` | `<text>` | Type a text into the field that has the focus, one letter after the other, as its keys do. Two spaces in a row need quotes. |
 | `keyboard layout` | `en|vi` | Change the layout. The same as set keyboard-layout=. |
-| `hardware key` | `<name>` | Host: a key of a real keyboard: enter, tab, backspace, delete, left, right, home, end, select-all, shift-left and so on. |
+| `hardware key` | `<name>` | Host: a key of a real keyboard: enter, tab, backspace, delete, left, right, home, end, select-all, shift-left and so on. In a terminal also escape, up, page-up, f5, ctrl-c, alt-b. |
 | `hardware type` | `<text>` | Host: a text from a real keyboard. The one on the screen stays away until the screen is touched. |
-| `text focus` | `task=<n> [kind=plain|password|number|email|url] [enter=done|next|search|go] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]` | Host: a field of this app has the focus. The app must be in front, under no dialog. |
+| `text focus` | `task=<n> [kind=plain|password|number|email|url|terminal] [enter=done|next|search|go] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]` | Host: a field of this app has the focus. The app must be in front, under no dialog. |
 | `text blur` | `<task>` | Host: that field gave up the focus. |
 | `text report` | `[task=<n>] [x=<dp> y=<dp> w=<dp> h=<dp>] [length=<n>] [text=<text>]` | Host: where the field with the focus is now and what it holds. A password's text is refused. |
 | `text select` | `<anchor> <caret>` | Host: the selection in the field of the open dialog, in bytes. |
@@ -71,6 +72,7 @@ The control socket and `--script` take these too. They act on the host, so `syno
 | `tap` | `<x> <y>` | no | A scripted finger, in dp. |
 | `hold` | `<x> <y> <ms>` | no | A scripted finger that rests. |
 | `swipe` | `<x0> <y0> <x1> <y1> <ms>` | no | A scripted finger that moves. |
+| `fingers` | `<x0> <y0> <x1> <y1> <gap0> <gap1> <ms>` | no | Two scripted fingers side by side: their middle moves, and the gap between them changes. |
 | `clock` | `<HH:MM> <date ...>` | no | Show this time instead of the real one, for pictures. |
 | `quit` |  | no | End the shell. |
 
@@ -124,6 +126,7 @@ error: dialog answer refused reason=screen (only the person at the screen may do
 | `dialog.closed` | `id=<n> task=<n> name=<text> answer=ok|cancel|<option number> [length=<n>] [text=<text>]` | It was answered. The app leaving the front counts as cancel. length and text: a text was asked for and OK; a password has only the length. |
 | `app.page` | `task=<n> app=<app-id> page=<name>` | This app should show that page. Every app hears its own. |
 | `service.changed` | `service=<name> running=true|false` | A service came or went. |
+| `battery.changed` | `present=true|false percent=<0..100> state=charging|discharging|full|idle|unknown` | The battery has another charge or is used in another way. |
 | `service.send` | `service=<name> line=<command>` | The host must send this line to that service. |
 
 ## Settings

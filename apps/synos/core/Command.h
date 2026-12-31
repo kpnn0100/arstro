@@ -30,7 +30,7 @@ namespace shell
         AgentAttach, AgentDetach,
         ToastShow, DialogAsk, DialogAnswer,
         CardOpen, Transport,
-        ServiceReport, DisplayReport, ShadeExtent, Tick,
+        ServiceReport, DisplayReport, BatteryReport, ShadeExtent, Tick,
         // R-TEXT, R-KEYB (2026-12-28): the keyboard and the text field that has the focus
         KeyboardShow, KeyboardHide, KeyboardKey, KeyboardType, KeyboardLayout,
         HardwareKey, HardwareType,

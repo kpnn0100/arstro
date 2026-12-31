@@ -6,6 +6,7 @@
 #include "Audio.h"
 #include "Capture.h"
 #include "Jobs.h"
+#include "Player.h"
 #include "Takes.h"
 #include "svc/Main.h"
 #include <filesystem>
@@ -57,6 +58,7 @@ namespace video
 
         // sources and capture
         void scan();
+        void watchHdmi();
         const SourceInfo *source(const std::string &id) const;
         void need(int ms = 5000);
         void ensureCapture();
@@ -107,6 +109,14 @@ namespace video
         void saveTake(Take &t);
         void diskTest(int mb, Reply &r);
 
+        // playing a take
+        void playStart(const Args &a, Reply &r);
+        void playStop(const std::string &reason);
+        void playChanged(uint64_t id);
+        Player *playing(Reply &r);
+        std::string playState() const;
+        std::string playNote() const;
+
         svc::Service &svc;
         const svc::Options mOptions;
         Hooks mHooks;
@@ -145,6 +155,11 @@ namespace video
         uint64_t mPhotoUntil = 0;
         bool mPhotoBusy = false;
         std::vector<std::future<void>> mTasks;  // photo, thumbnail, disk test
+
+        std::unique_ptr<Player> mPlayer;        // while there is one, no source is captured for the preview
+        std::string mPlayTake, mPlayWas;
+        std::shared_ptr<const Look> mPlayLook;
+        uint64_t mPlayId = 0;
 
         double mDiskSpeed = 0;
         bool mDiskTesting = false;

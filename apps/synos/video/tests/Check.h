@@ -70,6 +70,7 @@ struct Rig
         if (!svc.settingsFile(root + "/video.conf", error)) std::printf("settings: %s\n", error.c_str());
         if (!svc.start(error)) { ++gFailed; std::printf("FAIL start: %s\n", error.c_str()); }
         svc.step(0);
+        ok("set play_sound=false");  // a test is never heard
     }
     ~Rig() { end(); }
     void end() { if (video) { svc.finish(); video.reset(); } }

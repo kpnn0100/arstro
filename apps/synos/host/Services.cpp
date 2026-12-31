@@ -20,13 +20,17 @@ namespace shell
 
     ServiceLink::ServiceLink(const std::string &dir, Run run) : mRun(std::move(run))
     {
-        for (const char *name : {"audio", "video", "clock", "guard"})
+        for (const char *name : {"audio", "video", "clock", "guard", "net"})
         {
             auto l = std::make_unique<Link>();
             l->name = name;
             l->client = std::make_unique<svc::Client>(name, dir + "/" + name + ".sock");
             Link *p = l.get();
-            l->client->watch([p](const svc::Event &) { p->stale = true; });
+            l->client->watch([this, p](const svc::Event &e) {
+                p->stale = true;
+                // Headphones and keyboards without a cable: the kernel shows no sound card for them.
+                if (e.name == "bluetooth.connected") arrived(e.text("name") + " connected", e.text("kind").empty() ? "Bluetooth" : e.text("kind") + " over Bluetooth");
+            });
             mLinks.push_back(std::move(l));
         }
     }
@@ -88,6 +92,17 @@ namespace shell
                         for (const char *k : {"label", "description", "name"})
                             if (shown == source && !r.text(k).empty()) shown = r.text(k);
             f += pair("source", shown);
+            // A cable with a picture in it, or a camera: the kernel shows no new device for the first.
+            std::map<std::string, std::string> now;
+            for (const svc::Record &r : s.rows("sources"))
+                if (r.text("kind") == "hdmi" && r.text("reason").empty()) now[r.text("id")] = r.text("name");
+            if (!s.rows("sources").empty())
+            {
+                for (const auto &n : now)
+                    if (mSignalsKnown && !mSignals.count(n.first)) arrived((n.second.empty() ? std::string("HDMI input") : n.second) + " connected", "Video");
+                mSignals = now;
+                mSignalsKnown = true;
+            }
         }
         else if (l.name == "clock")
         {
@@ -104,7 +119,44 @@ namespace shell
             if (s.has("signature")) mBeat.signature = s.text("signature");
             mBar = mBeatNo = 0;  // say the position again
         }
+        else if (l.name == "net")
+        {
+            f += pair("wifi", s.text("wifi_network"));
+            std::string devices;
+            for (const svc::Record &r : s.rows("device"))
+                if (r.flag("connected")) devices += (devices.empty() ? "" : ", ") + r.text("name");
+            f += pair("bluetooth", devices);
+            // The switches in the quick panel show the radios as they are, whoever switched them.
+            for (const char *key : {"wifi", "bluetooth"})
+            {
+                Radio &r = mRadios[key];
+                const bool on = s.flag(key) && s.flag(std::string(key) + "_available");
+                // The shell has just asked for the other value: until it is there, the old one is no news.
+                if (r.asked && on != r.on && nowMs - r.askedAt < 4000.0) continue;
+                const bool changed = !r.known || on != r.on || r.asked;
+                r.known = true;
+                r.asked = false;
+                r.on = on;
+                if (changed) mRun(std::string("set ") + key + "=" + (on ? "true" : "false"));
+            }
+        }
         report(l, f);
+    }
+
+    void ServiceLink::arrived(const std::string &title, const std::string &body)
+    {
+        mRun("notify post title=" + quoteValue(title) + " body=" + quoteValue(body) + " show=true");
+    }
+
+    void ServiceLink::radio(const std::string &key, bool on)
+    {
+        Radio &r = mRadios[key];
+        Link *n = link("net");
+        if (!n || !n->client->connected() || !r.known || r.on == on) return;  // it is what synos-net said itself
+        r.on = on;
+        r.asked = true;
+        r.askedAt = mNow;
+        send("net", key + (on ? " on" : " off"));
     }
 
     void ServiceLink::ask(Link &l, double nowMs)
@@ -140,6 +192,8 @@ namespace shell
                 l.said.clear();
                 report(l, " running=false");
                 if (l.name == "clock") mPlaying = false;
+                if (l.name == "net") mRadios.clear();
+                if (l.name == "video") mSignalsKnown = false;
             }
             l.up = up;
             // Soon after an event, and now and then without one, because a position or a recording's

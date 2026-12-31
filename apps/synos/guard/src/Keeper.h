@@ -7,6 +7,7 @@
 #pragma once
 #include "Threads.h"
 #include <functional>
+#include <set>
 
 namespace arstro
 {
@@ -29,8 +30,11 @@ namespace guard
         Outcome recover();
         /** Give each policy the governor `want` names, "" meaning the one it had before the guard. */
         Outcome governors(const std::function<std::string(const FreqPolicy &)> &want);
-        /** Give these threads their role. Each thread is tried once until restoreThreads(). */
-        Outcome threads(const std::vector<Thread> &list, const rt::Cores &cores);
+        /** Give these threads their role; with `others`, one without a role is put aside. Each thread is tried once for
+         *  each role until restoreThreads(). */
+        Outcome threads(const std::vector<Thread> &list, const rt::Cores &cores, bool others = false);
+        /** From now on: a thread that starts on cores the guard gave its parent goes back to all of them in the end. */
+        void begin(uint64_t started) { mSince = started; mGiven.clear(); }
         Outcome restoreThreads();
         bool holds() const { return !mPolicies.empty() || !mThreads.empty(); }
 
@@ -48,7 +52,10 @@ namespace guard
         std::string mFile;
         std::vector<HeldPolicy> mPolicies;
         std::vector<HeldThread> mThreads;
-        std::vector<std::pair<int, uint64_t>> mTried;
+        struct Tried { int tid; uint64_t started; const rt::RoleSpec *role; };
+        std::vector<Tried> mTried;
+        uint64_t mSince = ~(uint64_t)0;
+        std::set<std::string> mGiven;
     };
 }
 }

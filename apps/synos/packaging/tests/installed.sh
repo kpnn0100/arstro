@@ -29,10 +29,10 @@ done
 
 # 2. The services, together.
 run() { name=$1; shift; $E "$P/bin/synos-$name" "$@" > "$W/$name.log" 2>&1 & pids="$pids $!"; }
-run clock; run control --backend fake; run audio --backend fake; run guard --root "$machine"; run video --root "$W/video"
+run clock; run control --backend fake; run net --backend fake; run audio --backend fake; run guard --root "$machine"; run video --root "$W/video"
 printf 'wait 3000000\n' > "$W/script"
 run shell --headless --size 1280x800 --script "$W/script" --control "$W/run/shell.sock" --services "$W/run"
-want="audio clock control guard shell video"
+want="audio clock control guard net shell video"
 n=0
 until [ "$(cc services 2>/dev/null | grep 'answers=true' | sed 's/.*name=\([a-z]*\).*/\1/' | sort | tr '\n' ' ')" = "$want " ]; do
   n=$((n+1)); [ $n -lt 100 ] || { cc services; fail "not every service answers (wanted: $want)"; }

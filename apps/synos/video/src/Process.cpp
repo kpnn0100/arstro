@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <mutex>
 #include <poll.h>
+#include <sched.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
@@ -48,6 +49,9 @@ namespace video
             if (plan.group) ::setpgid(0, 0);
             if (plan.nice) ::setpriority(PRIO_PROCESS, 0, plan.nice);
             ::signal(SIGPIPE, SIG_DFL);
+            cpu_set_t all;  // not the few cores its parent may be kept on: synos-guard gives it its own
+            std::memset(&all, 0xff, sizeof all);
+            ::sched_setaffinity(0, sizeof all, &all);
             sigset_t none;
             sigemptyset(&none);
             ::sigprocmask(SIG_SETMASK, &none, nullptr);

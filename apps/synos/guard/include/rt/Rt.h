@@ -34,7 +34,7 @@ namespace rt
     enum class Role { Irq, Audio, Clock, Midi, Compositor, Video, App, Background };
     enum class Policy { Fifo, Normal, Idle };
     /** AudioFirst: one audio core. Rest: every core that is not kept for audio. */
-    enum class Place { Audio, AudioFirst, Fast, Rest, Small };
+    enum class Place { Audio, AudioFirst, Fast, Ui, Video, Rest, Small };
 
     struct RoleSpec
     {
@@ -53,8 +53,8 @@ namespace rt
         {Role::Audio, "audio", Policy::Fifo, 80, 0, Place::Audio, "Audio graph and every app's audio thread"},
         {Role::Clock, "clock", Policy::Fifo, 75, 0, Place::AudioFirst, "synos-clock"},
         {Role::Midi, "midi", Policy::Fifo, 70, 0, Place::Fast, "MIDI and control input"},
-        {Role::Compositor, "compositor", Policy::Fifo, 20, 0, Place::Fast, "Shell: touch input and compositor"},
-        {Role::Video, "video", Policy::Normal, 0, -10, Place::Fast, "Video capture and encode"},
+        {Role::Compositor, "compositor", Policy::Fifo, 20, 0, Place::Ui, "Shell: touch input and compositor"},
+        {Role::Video, "video", Policy::Normal, 0, -10, Place::Video, "Video capture and encode"},
         {Role::App, "app", Policy::Normal, 0, 0, Place::Rest, "App screens"},
         {Role::Background, "background", Policy::Idle, 0, 0, Place::Small, "Background: packages, files, network"},
     };
@@ -114,6 +114,7 @@ namespace rt
     {
         CpuList online, isolated;
         CpuList audio, fast, small, rest;   // never empty when `online` is not
+        CpuList ui, video;                  // the screen's and the camera's; empty: the fast ones
         std::vector<int> capacity;          // by core number; 0 = the kernel does not say
         bool mixed = false;                 // fast and small cores (big.LITTLE)
         bool kept = false;                  // the audio cores are for audio alone
@@ -126,6 +127,8 @@ namespace rt
             case Place::Audio: return audio;
             case Place::AudioFirst: return kept ? first() : audio;
             case Place::Fast: return fast;
+            case Place::Ui: return ui.empty() ? fast : ui;
+            case Place::Video: return video.empty() ? fast : video;
             case Place::Small: return small;
             case Place::Rest: break;
             }
@@ -164,6 +167,38 @@ namespace rt
         if (c.fast.empty()) c.fast = c.rest;
         c.small = without(little, keep);
         if (c.small.empty()) c.small = c.rest;
+    }
+
+    /** The same cores while the machine is for one thing (R-GUARD-20): one fast core stays the screen's, the other fast
+     *  ones are the sound's, the camera's, or shared out between both; all the rest is for everything else. With fewer
+     *  than two fast cores there is nothing to share out: unchanged. */
+    inline Cores focusOn(const Cores &was, bool audio, bool video)
+    {
+        CpuList fast = was.audio;
+        for (int c : was.fast) if (std::find(fast.begin(), fast.end(), c) == fast.end()) fast.push_back(c);
+        std::sort(fast.begin(), fast.end());
+        if ((!audio && !video) || fast.size() < 2) return was;
+        Cores c = was;
+        const CpuList free = was.kept ? without(was.fast, was.audio) : fast;
+        c.ui = {free.empty() ? fast.front() : free.front()};
+        const CpuList work = without(fast, c.ui);
+        c.rest = without(was.online, work);
+        c.small = without(c.rest, c.ui);
+        if (c.small.empty()) c.small = c.rest;
+        c.kept = true;
+        c.audio = c.video = work;
+        if (audio && video && work.size() >= 2)
+        {
+            // The sound first: the cores it always had, else the larger half. The coder has the others and the small ones.
+            c.audio = without(was.audio, c.ui);
+            if (!was.kept || without(work, c.audio).empty()) c.audio.assign(work.end() - (long)((work.size() + 1) / 2), work.end());
+            c.video = without(work, c.audio);
+            for (int s : c.small) if (std::find(c.ui.begin(), c.ui.end(), s) == c.ui.end()) c.video.push_back(s);
+            std::sort(c.video.begin(), c.video.end());
+        }
+        else if (audio) c.video = c.small;
+        c.fast = audio ? c.audio : c.ui;   // MIDI goes with what is played
+        return c;
     }
 
     inline Cores readCores(const std::string &root = "", const std::string &choice = "auto")
@@ -253,6 +288,16 @@ namespace rt
         for (int c : cores) if (c >= 0 && c < CPU_SETSIZE) CPU_SET(c, &set);
         if (::sched_setaffinity(0, sizeof set, &set) == 0) return {true, ""};
         return {false, "cores " + formatCpus(cores) + ": " + std::strerror(errno)};
+    }
+
+    /** A thread that carries the sound or the pictures, at its start: every core is open to it again (it may come from a
+     *  thread the guard keeps on the small ones), then its name, by which the guard knows it (R-GUARD-20). */
+    inline void beginWork(Role r, const std::string &who)
+    {
+        cpu_set_t all;
+        std::memset(&all, 0xff, sizeof all);
+        ::sched_setaffinity(0, sizeof all, &all);
+        nameThread(r, who);
     }
 
     /** Lock all memory of the process, now and later, into RAM. Only with no limit: under a limit the

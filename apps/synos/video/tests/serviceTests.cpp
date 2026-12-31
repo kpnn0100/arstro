@@ -347,8 +347,38 @@ static void camera(const std::string &dir)
     cam->unplugged = false; cam->hdmi = true; cam->signal = false;
     {
         Rig r(dir + "/hdmi", [&](av::Hooks &h) { h.v4l2 = cam; });
-        r.svc.run("set source=video0");
-        CHECK(r.svc.run("state").text().find("no signal") != std::string::npos);
+        const auto listed = [&](const char *words) { return r.svc.run("state").text().find(words) != std::string::npos; };
+        CHECK(listed("no signal on the HDMI input"));
+        CHECK(!r.svc.run("set source=video0").ok);
+        // the node stays while the signal comes and goes: nobody asks for a scan (R-VIDEO-11)
+        cam->powered = true;
+        CHECK(r.until([&] { return listed("sends no picture"); }));
+        cam->signal = true;
+        CHECK(r.until([&] { return !listed("sends no picture"); }));
+        r.ok("source video0");
+        CHECK(r.until([&] { return r.get("width") == "320"; }));
+        CHECK_EQ(r.get("available"), "true");
+        cam->signal = false;
+        CHECK(r.until([&] { return r.get("available") == "false"; }));
+        cam->signal = true;
+        CHECK(r.until([&] { return r.get("available") == "true"; }));
+        r.ok("frame hdmi.png");
+        r.event("frame.saved", 1);
+        r.until([&] { return r.get("capturing") == "false"; });
+        // The link breaks for a moment while somebody looks: the picture comes back by itself.
+        const auto look = [&](const char *want) { return r.until([&] { r.svc.run("preview start"); return r.get("signal") == want; }); };
+        CHECK(look("true"));
+        cam->signal = false;
+        CHECK(look("false"));
+        cam->signal = true;
+        CHECK(look("true"));
+        CHECK_EQ(cam->streaming.load(), 1);
+        r.until([&] { return r.get("capturing") == "false"; });
+        // another program that streams from it is the reason given, not "no signal"
+        cam->taken = true;
+        r.svc.run("frame busy.png");
+        CHECK(r.until([&] { return r.get("reason").find("another program is using") != std::string::npos; }));
+        cam->taken = false;
     }
     ::setenv("SYNOS_VIDEO_DEVICES", (dir + "/none").c_str(), 1);
 }

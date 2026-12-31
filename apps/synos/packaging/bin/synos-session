@@ -9,7 +9,10 @@
 # that already ran are left running.
 set -u
 here=$(dirname "$(readlink -f "$0")")
-say() { echo "synos-session: $*" >&2; }
+say() {
+  echo "synos-session: $*" >&2
+  echo "$*" | "$here/synos-cc" log write session 2> /dev/null
+}
 
 case ${1:-} in
   --window) shift ;;
@@ -45,7 +48,7 @@ if systemctl --user cat synos.target > /dev/null 2>&1; then
   fi
 else
   # No systemd user manager, or a copy that was only unpacked: run them here. One that runs already refuses a second.
-  for name in guard clock control audio video; do
+  for name in guard clock control net audio video; do
     "$here/synos-$name" &
     services="$services $!"
   done

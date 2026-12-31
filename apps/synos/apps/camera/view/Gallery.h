@@ -80,7 +80,7 @@ namespace camera
             clipToBounds = true;  // while it opens and closes
             mCopy = button("copy", "Lossless copy");
             mCopy->outlined = true;
-            for (const auto &a : {std::pair<const char *, const char *>{"rename", "Rename"}, {"note", "Note"}, {"good", "Good"}, {"check", "Check again"},
+            for (const auto &a : {std::pair<const char *, const char *>{"play", "Play"}, {"rename", "Rename"}, {"note", "Note"}, {"good", "Good"}, {"check", "Check again"},
                                   {"convert", "Convert"}, {"export", "Export"}, {"remove", "Remove"}})
             {
                 mActions.push_back(button(a.first, a.second));
@@ -100,9 +100,11 @@ namespace camera
                 // What needs a question is not offered while a take is recorded (R-CAM-7).
                 const bool asks = b->id != "good" && b->id != "check";
                 b->enabled = open && !(recording && asks) && !t.recording && (b->id != "check" || t.canCheck);
+                if (b->id == "play") b->setLabel(t.photo ? "View" : "Play");
                 if (b->id == "good") b->setLabel(t.good ? "Not good" : "Good");
             }
             mWait = recording && open;
+            mPlays = !recording && !t.recording;
         }
         static constexpr double kHeadingH = 34.0;
         double top() const { return heading.empty() ? 0.0 : kHeadingH; }
@@ -214,6 +216,7 @@ namespace camera
             };
             std::string chips;
             for (const Chip &c : mChips) chips += (chips.empty() ? "" : " | ") + c.text;
+            line("thumb", "thumb", "", mThumbBox, mPlays);
             line("take", "row", chips, {0, top(), width.value(), 40.0}, true);
             for (const JobLine &j : mTake.jobs) line("job", std::to_string(j.id), j.text, {}, j.running);
             for (const auto &c : children())
@@ -248,6 +251,12 @@ namespace camera
 
     protected:
         bool hitTestSelf(const artboard::Point &p) const override { return p.y >= top() && localBounds().contains(p); }
+        bool handleGesture(const artboard::Gesture &g, const artboard::Point &local) override
+        {
+            using T = artboard::Gesture::Type;
+            if ((g.type == T::Click || g.type == T::DoubleClick) && mPlays && mThumbBox.contains(local)) { if (onAct) onAct(mTake.name, "play", 0); return true; }
+            return Pressable::handleGesture(g, local);
+        }
 
         void onPaint(artboard::IRenderTarget &t) const override
         {
@@ -321,6 +330,10 @@ namespace camera
         void paintThumb(artboard::IRenderTarget &t) const
         {
             paintCovering(t, mThumb, mThumbBox, 10.0);
+            if (mTake.photo || !mPlays) return;
+            const double d = 26.0, x = mThumbBox.x + (mThumbBox.w - d) * 0.5, y = mThumbBox.y + (mThumbBox.h - d) * 0.5;
+            fillRounded(t, {x, y, d, d}, radius::pill(), look::glass());
+            drawIcon(t, icons::kPlay, {x + 6.0, y + 5.0, 16.0, 16.0}, palette::white());
         }
 
         Take mTake;
@@ -334,7 +347,7 @@ namespace camera
         cairo_surface_t *mThumb = nullptr;
         double mX = 0, mTextW = 0, mNameY = 0, mInfoY = 0, mNoteY = 0, mMoreY = 0;
         artboard::Property mMoreIn{0.0}, mGood{0.0};
-        bool mThumbTried = false, mOpenShown = false, mCopyShown = true, mGoodShown = false, mWait = false;
+        bool mThumbTried = false, mOpenShown = false, mCopyShown = true, mGoodShown = false, mWait = false, mPlays = false;
     };
 
     class GalleryList : public artboard::Segment

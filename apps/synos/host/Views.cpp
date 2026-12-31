@@ -480,7 +480,12 @@ namespace shell
         want(Live, m.live, "LIVE", nowMs);
         want(Agent, m.agents > 0, "AGENT", nowMs);
         want(Rec, m.video.running && m.video.recording, elapsedText(m.video.elapsedS), nowMs);
-        want(Wifi, settingOn(m, "wifi"), "", nowMs);
+        const BatteryState &b = m.battery;
+        if (b.present && (b.percent != mBattery.percent || b.state != mBattery.state)) mBusy.touch(nowMs, 20.0);
+        if (b.present) mBattery = b;  // kept while it fades out
+        want(Battery, b.present, std::to_string(mBattery.percent) + "%", nowMs);
+        // With synos-net the arcs mean "connected"; without it all that is known is the switch.
+        want(Wifi, settingOn(m, "wifi") && (!m.net.running || !m.net.wifi.empty()), "", nowMs);
         want(Bluetooth, settingOn(m, "bluetooth"), "", nowMs);
         want(Dnd, settingOn(m, "dnd"), "", nowMs);
         want(Audio, !audio.empty(), audio, nowMs);
@@ -538,11 +543,26 @@ namespace shell
         const icons::IconPath *glyphs[3] = {&icons::kWifi, &icons::kBluetooth, &icons::kDndMoon};
         const double g = 15.0;
         x = w - space::pad();
-        for (Item i : {Wifi, Bluetooth, Dnd, Audio, Tempo, Dropout})
+        for (Item i : {Battery, Wifi, Bluetooth, Dnd, Audio, Tempo, Dropout})
         {
             const double a = mItems[i].amount.value();
             if (a <= 0.0) continue;
-            if (i <= Dnd)
+            if (i == Battery)
+            {
+                // The figure at the edge, the cell beside it, filled as far as the battery is.
+                const std::string &s = mItems[i].text;
+                const double tw = t.measureText(s, size, font::monoMedium()), cw = 22.0, ch = 11.0, iw = cw + 3.0 + 5.0 + tw;
+                x -= iw * a;
+                const artboard::Color ink = withAlpha(palette::foreground(), a);
+                const artboard::Color fill = mBattery.low() ? palette::destructive() : mBattery.charging() ? palette::success() : palette::foreground();
+                fillRounded(t, {x, cy - ch * 0.5, cw, ch}, 3.5, withAlpha(palette::foreground(), 0.30 * a));
+                fillRounded(t, {x + cw + 1.0, cy - 2.0, 2.0, 4.0}, 1.0, withAlpha(palette::foreground(), 0.45 * a));
+                const double full = cw - 3.0, part = std::max(3.0, full * mBattery.percent / 100.0);
+                fillRounded(t, {x + 1.5, cy - ch * 0.5 + 1.5, part, ch - 3.0}, 2.0, withAlpha(fill, a));
+                if (mBattery.charging()) drawIcon(t, icons::kBolt, {x + cw * 0.5 - 6.5, cy - 6.5, 13.0, 13.0}, withAlpha(palette::white(), a), 1.0);
+                drawLabel(t, s, x + cw + 3.0 + 5.0, cy, tw + 1.0, size, font::monoMedium(), mBattery.low() ? withAlpha(palette::destructive(), a) : ink);
+            }
+            else if (i <= Dnd)
             {
                 x -= g * a;
                 drawIcon(t, *glyphs[i - Wifi], {x, cy - g * 0.5, g, g}, withAlpha(palette::foreground(), a), 2.0);

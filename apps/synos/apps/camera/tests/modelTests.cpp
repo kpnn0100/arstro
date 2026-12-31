@@ -445,7 +445,8 @@ static void clockWakesNobody()  // R-CAM-4: a running number is not a change of 
 
 // ── the screen as numbers ────────────────────────────────────────────────────────────────────
 static const char *const kNames[kParts] = {"source", "take", "room", "look", "monitor", "settings", "fit", "photo", "video", "raw", "record", "gallery", "marker",
-                                           "histogram", "waveform", "sound", "lookwords", "legend", "sheet"};
+                                           "histogram", "waveform", "sound", "lookwords", "legend", "sheet",
+                                           "back", "title", "version", "play", "stepback", "stepon", "bar", "note"};
 static Screen screen(double w, double h)
 {
     Screen s;
@@ -491,6 +492,81 @@ static void everythingHasItsPlace()  // R-CAM-27, in every state there is
             }
     CHECK(states > 2000);
     CHECK(bad == 0);
+}
+static void playersPlace()  // R-CAM-29, R-CAM-30: nothing of the live page is there, and the bar has room for a finger
+{
+    for (const auto &size : {std::pair<double, double>{800, 480}, {480, 800}, {1024, 600}, {1280, 800}})
+        for (int bits = 0; bits < 16; ++bits)
+        {
+            Screen s = screen(size.first, size.second);
+            s.player = true;
+            s.histogram = s.sound = s.look = true;
+            s.sheet = Sheet::None;
+            s.title = 260;
+            s.photo = bits & 1; s.version = bits & 2 ? 110 : 0; s.note = bits & 4 ? 700 : 0; s.clean = bits & 8;
+            const Layout l = place(s);
+            for (int i = 0; i < kParts; ++i)
+            {
+                const Place &a = l.at[i];
+                CHECK(!a.shown || (i >= (int)Part::Back && !s.clean));
+                if (!a.shown) continue;
+                CHECK(!a.press || (a.r.w >= 56 && a.r.h >= 56));
+                CHECK(a.r.x >= 0 && a.r.y >= s.top && a.r.x + a.r.w <= s.w && a.r.y + a.r.h <= s.h - s.bottom && a.r.w > 0);
+                for (int k = 0; k < i; ++k) CHECK(!l.at[k].shown || !meet(a.r, l.at[k].r));
+            }
+            CHECK(l[Part::Bar].shown == (!s.photo && !s.clean) && l[Part::Back].shown == !s.clean);
+            CHECK(l[Part::Bar].r.w >= 360);
+            CHECK(tapOnPicture(s, l, s.w * 0.5, s.h * 0.4) == (s.clean ? Tap::Show : Tap::Hide));
+        }
+}
+/** The player's words to the service, and what comes back. */
+static void plays()  // R-CAM-29…33
+{
+    using S = CameraModel::Scrub;
+    Bench b("state-takes.txt");
+    CHECK(!b.m.playing().on);
+    b.m.playOrPause(); b.m.step(1); b.m.scrub(S::Begin, 1); b.m.playStop(); b.m.hush();
+    CHECK_EQ(b.settle(), "");  // nothing is played
+    b.m.act(kRaw, "play");
+    CHECK(b.m.playing().on && b.m.playing().state == "loading" && b.m.playing().take == kRaw && b.m.playing().frames == 30);  // at once
+    b.m.act(kPhoto, "play");  // one at a time
+    CHECK_EQ(b.settle(), "play start " + kRaw);
+    const auto says = [&](const std::string &line) { svc::Event e; CHECK(svc::parseRecord(line, e)); b.m.event("video", e); };
+    says("play.changed take=" + kRaw + " variant=magicyuv state=playing note=\"\"");
+    b.state.insert(b.state.end(), {"play_state=playing", "play_take=" + kRaw, "play_variant=magicyuv", "play_frames=30", "play_fps=25"});
+    b.m.reply("video", "play start " + kRaw, ok({"play take=" + kRaw}));
+    b.settle();
+    Playing p = b.m.playing();
+    CHECK(p.on && p.runs() && p.version == "MagicYUV" && p.choice && !p.photo && p.frames == 30 && p.fps == 25);
+    CHECK_EQ(std::to_string(p.seconds(25)), "1.000000");
+    b.m.playOrPause();
+    CHECK_EQ(b.settle(), "play pause");
+    // A finger on the bar: it is held, of many places only the last is asked for, and it goes on afterwards.
+    b.m.scrub(S::Begin, 0.2); b.m.scrub(S::Move, 0.4); b.m.scrub(S::Move, 0.6); b.m.scrub(S::Move, 0.8);
+    CHECK_EQ(b.settle(), "play pause | play seek 0.200");
+    b.m.reply("video", "play seek 0.200", ok());
+    CHECK_EQ(b.settle(), "play seek 0.800");
+    b.m.scrub(S::End, 1.0);
+    b.m.reply("video", "play seek 0.800", ok());
+    CHECK_EQ(b.settle(), "play resume | play seek 1.000");
+    b.m.reply("video", "play seek 1.000", no("no take is being played"));
+    CHECK(b.m.strip().serial == 0);  // it ended meanwhile: nothing to say
+    // Another version goes on at the same place.
+    b.m.askVersion(0.4);
+    CHECK(b.asked().find("version: Which version") == 0);
+    b.m.answered("version", "2");
+    CHECK_EQ(b.settle(), "play start " + kRaw + " variant=h264_180p from=0.400");
+    b.m.reply("video", "play start x", no("ffmpeg: no such thing"));
+    CHECK_EQ(b.m.strip().text, "ffmpeg: no such thing");
+    b.m.hush();
+    CHECK_EQ(b.settle(), "play pause");
+    says("play.changed take=" + kRaw + " variant=magicyuv state=paused note=\"\"");
+    b.m.playOrPause();
+    CHECK(b.settle().find("play resume") != std::string::npos);
+    b.m.playStop();
+    b.load("state-takes.txt");
+    says("play.stopped take=" + kRaw + " reason=user");
+    CHECK(!b.m.playing().on);
 }
 static void tapHides()  // R-CAM-25
 {
@@ -588,6 +664,8 @@ int main(int argc, char **argv)
     comesAndGoes();
     clockWakesNobody();
     everythingHasItsPlace();
+    playersPlace();
+    plays();
     tapHides();
     wordsGiveWay();
     fillOrWhole();

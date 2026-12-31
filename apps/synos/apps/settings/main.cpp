@@ -234,6 +234,7 @@ namespace
                 if (!mOpenPage.empty()) mPending.forget(mOpenPage);
                 mOpenPage = page;
                 mFresh = mDirty = true;
+                mScanAt = -1e9;
                 mSlowAt = -1e9;
                 mShownText.clear();
                 mCtx->invalidate();
@@ -241,6 +242,13 @@ namespace
             if (!mTracePath.empty()) mRoot->onArranged = [this] { trace(); };
             // Settings looks at the services without drawing, and draws when the page changed (R-SET-23).
             ctx.wakeEvery(kBeatMs);
+            mLinks.onEvent = [this](const std::string &service, const svc::Event &e) {
+                // A network that is not on the page has no row to say it in.
+                if (service != "net" || e.name != "failed" || mOpenPage != "network") return;
+                for (const svc::Record &r : mWorld.net.state.rows("network")) if (r.text("name") == e.text("target")) return;
+                for (const svc::Record &r : mWorld.net.state.rows("device")) if (r.text("name") == e.text("target")) return;
+                if (!e.text("target").empty()) mCtx->toast(e.text("target") + ": " + e.text("reason"), "warning");
+            };
         }
 
         artboard::Segment &root() override { return *mRoot; }
@@ -271,6 +279,22 @@ namespace
             mCtx->invalidate();
         }
 
+        void answered(const std::string &name, const std::string &answer) override
+        {
+            const std::string more = " more";
+            if (answer != "ok" || name.size() <= more.size() || name.compare(name.size() - more.size(), more.size(), more) != 0) return;
+            const Page p = makePage(mAskedOn, mWorld);
+            const Row *r = p.find(name.substr(0, name.size() - more.size()));
+            if (!r || r->moreLine.empty()) return;
+            Row second = *r;
+            second.typed = second.secret = false;
+            second.line = r->moreLine;
+            send(mAskedOn, second, "");
+            mCtx->invalidate();
+        }
+        void paused() override { mAway = true; look(mNow); }
+        void resumed() override { mAway = false; mScanAt = -1e9; }
+
         void shellEvent(const std::string &line) override
         {
             svc::Record e;
@@ -298,12 +322,24 @@ namespace
 
         void act(const Row &r, const std::string &value)
         {
+            app::Context::Question q;
+            if (r.kind == Row::Kind::Button && value == RowView::kMore)
+            {
+                q.name = r.id + " more";
+                q.title = r.moreTitle;
+                q.body = r.moreBody;
+                q.ok = r.moreOk;
+                q.danger = true;
+                mAskedOn = mOpenPage;
+                mCtx->ask(q);
+                return;
+            }
             if (!r.typed) { send(mOpenPage, r, value); return; }
             if (!r.enabled) return;
-            app::Context::Question q;
             q.name = r.id;
             q.title = r.title;
-            q.ok = "Save";
+            q.ok = r.secret ? "Connect" : "Save";
+            if (r.secret) q.kind = text::Kind::Password;
             q.asksText = true;
             q.value = r.text;
             q.placeholder = r.hint;
@@ -313,8 +349,13 @@ namespace
 
         void send(const std::string &page, const Row &r, const std::string &value)
         {
-            const std::string line = commandFor(r, value);
+            std::string line = commandFor(r, value);
             if (line.empty()) return;
+            if (r.id == "hidden.password")
+            {
+                if (value.empty()) line = line.substr(0, line.rfind(" password="));
+                mWorld.hiddenNetwork.clear();
+            }
             mDirty = true;
             if (r.to == "app") { own(line, value); return; }
             const bool answers = r.to != "shell" || r.kind != Row::Kind::Button || r.typed;  // the shell says nothing to `lock`
@@ -329,6 +370,43 @@ namespace
             if (line == "xruns mark") mWorld.xrunMark = (long)mWorld.audio.state.number("xruns");
             else if (line.compare(0, 9, "link from") == 0) mWorld.linkFrom = value;
             else if (line.compare(0, 7, "link to") == 0) mWorld.linkTo = value;
+            else if (line.compare(0, 11, "midi device") == 0)
+            {
+                svc::Record r;
+                if (svc::parseRecord("x name=" + line.substr(12), r)) mWorld.midiPort = r.text("name");
+            }
+            else if (line.compare(0, 11, "hidden name") == 0)
+            {
+                mWorld.hiddenNetwork = value;
+                const Page p = makePage("network", mWorld);
+                if (const Row *r = p.find("hidden.password")) act(*r, "");  // the next question at once
+            }
+        }
+
+        /** What a page needs while it is on the screen, and nobody needs after it: the MIDI watch and the
+         *  search for networks. Live mode holds the search back, as synos-guard says it does (R-SET-26). */
+        void attend(double now)
+        {
+            const std::string want = mAway || mOpenPage != "devices" ? "" : watchedPort(mWorld);
+            if (!mWorld.control.running) mWatching.clear();
+            else if (want != mWatching)
+            {
+                mLinks.send("control", want.empty() ? "monitor off" : "monitor on " + svc::quoteValue(want), 0, now);
+                mWatching = want;
+            }
+            const svc::State &n = mWorld.net.state;
+            const bool here = !mAway && mOpenPage == "network" && mWorld.net.running;
+            if (here && !mWorld.live && !mWorld.guard.state.flag("background_held") && n.flag("wifi") && !n.flag("wifi_scanning") && now - mScanAt > 20000.0)
+            {
+                mScanAt = now;
+                mLinks.send("net", "wifi scan", 0, now);
+            }
+            if (!here && mWorld.net.running && n.flag("bluetooth_scanning") && !mScanStopped)
+            {
+                mScanStopped = true;
+                mLinks.send("net", "bluetooth scan off", 0, now);
+            }
+            if (here) mScanStopped = false;
         }
 
         /** Reads the services, and builds the page again when something came. A frame is asked for only
@@ -340,6 +418,7 @@ namespace
             for (const PageInfo &p : pageList())
                 if (mOpenPage == p.id) services = p.services;
             if (mLinks.poll(services, now)) mDirty = true;
+            attend(now);
             if (now - mSlowAt > 2000.0)
             {
                 mSlowAt = now;
@@ -392,7 +471,9 @@ namespace
         std::string mOpenPage, mAskedOn, mTracePath, mTraced, mSize, mShownText;
         Page mNext;                 // what the open page is to show
         std::vector<int> mWatched;
-        double mNow = 0, mSlowAt = -1e9, mScrolled = 0;
+        double mNow = 0, mSlowAt = -1e9, mScrolled = 0, mScanAt = -1e9;
+        std::string mWatching;      // the port synos-control watches for us
+        bool mAway = false, mScanStopped = true;
         bool mDirty = true, mFresh = true, mNews = false, mPlaced = false;
     };
 }

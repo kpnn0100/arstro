@@ -21,6 +21,8 @@ namespace video
     bool workerMain(int argc, char **argv, int &code);
 
     struct Check { bool ok = false; uint64_t frames = 0, audioBytes = 0; std::string detail; };
+    /** The words that make ffmpeg write each picture once, as this version of it wants them. */
+    std::vector<std::string> keepFrames();
     using Report = std::function<void(uint64_t frames, uint64_t total)>;
     /** Decode `copy` and compare it with `raw`, byte for byte, every frame and every audio sample. */
     Check checkCopy(const std::string &raw, const std::string &copy, const Report &report);

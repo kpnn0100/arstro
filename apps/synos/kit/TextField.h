@@ -26,7 +26,7 @@ namespace kit
     class TextField : public artboard::Segment
     {
     public:
-        using Kind = text::Kind;    // Plain, Password, Number, Email, Url
+        using Kind = text::Kind;    // Plain, Password, Number, Email, Url, Terminal
         using Enter = text::Enter;  // Done, Next, Search, Go: the word on the enter key
 
         std::string placeholder;
@@ -78,12 +78,12 @@ namespace kit
         }
 
         // ── what the SDK calls ───────────────────────────────────────────────────────────────
-        void type(const std::string &utf8)
+        virtual void type(const std::string &utf8)
         {
             if (mEdit.insert(utf8)) edited();
             touch();
         }
-        void key(const std::string &name)
+        virtual void key(const std::string &name)
         {
             if (name == "enter" || name == "tab")
             {

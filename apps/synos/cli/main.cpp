@@ -8,6 +8,7 @@
  *    synos-cc state [--full]           every model, each line with its service in front
  *    synos-cc watch                    every event, the same way
  *    synos-cc mcp …                    the device for an agent (../mcp/)
+ *    synos-cc log [-f] [-n <lines>] [<source>]   the log of the whole of synos (R-LOG); log path says where
  *    synos-cc run <script|->           command lines against a fresh shell service, with no shell
  *                                      running; prints every event and the final state
  *    synos-cc send <socket> <line…>    one control line to the shell at this socket
@@ -19,6 +20,8 @@
 #include "../core/ShellService.h"
 #include "../mcp/Tools.h"
 #include "../protocol/Channel.h"
+#include "svc/Log.h"
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -38,6 +41,7 @@ static int usage(FILE *to = stderr)
                "       synos-cc state [--full]\n"
                "       synos-cc watch\n"
                "       synos-cc mcp [--read-only] [--rate <n>] | mcp --tools [--json]\n"
+               "       synos-cc log [-f] [-n <lines>] [<source>]   source: shell, a service, an app's id, session\n"
                "       synos-cc run <script|->         a shell service of its own, no shell needed\n"
                "       synos-cc send <socket> <line…>\n"
                "\n"
@@ -75,6 +79,51 @@ static int runLine(const std::string &service, const std::vector<std::string> &w
     return r.ok ? 0 : 1;
 }
 
+/** `log …`: read it, follow it, or (`log write <source>`) put stdin into it. */
+static int logMain(const std::vector<std::string> &args)
+{
+    using arstro::svc::Log;
+    const std::string dir = Log::directory();
+    if (args.size() == 2 && args[0] == "write") { arstro::svc::logFrom(0, args[1], 2); return 0; }
+    if (dir.empty()) { std::fprintf(stderr, "error: this synos keeps no log (SYNOS_RUNTIME_DIR is set and SYNOS_LOG_DIR is not)\n"); return 1; }
+    if (args.size() == 1 && args[0] == "path") { std::printf("%s\n", dir.c_str()); return 0; }
+    size_t count = 200;
+    bool follow = false;
+    std::string source;
+    for (size_t i = 0; i < args.size(); ++i)
+    {
+        if (args[i] == "-f") follow = true;
+        else if (args[i] == "-n" && i + 1 < args.size() && std::atol(args[i + 1].c_str()) >= 0) count = (size_t)std::atol(args[++i].c_str());
+        else if (args[i][0] != '-' && source.empty()) source = args[i];
+        else return usage();
+    }
+    for (const std::string &l : Log::tail(dir, count, source)) std::printf("%s\n", l.c_str());
+    std::fflush(stdout);
+    // Follow by position in the newest file; when another becomes the newest, finish this one first.
+    std::vector<std::string> all = Log::files(dir);
+    std::string at = all.empty() ? "" : all.back(), rest;
+    std::ifstream in(at, std::ios::ate);
+    while (follow)
+    {
+        char buf[16384];
+        while (in.read(buf, sizeof buf), in.gcount() > 0) rest.append(buf, (size_t)in.gcount());
+        in.clear();
+        for (size_t nl; (nl = rest.find('\n')) != std::string::npos; rest.erase(0, nl + 1))
+        {
+            const std::string line = rest.substr(0, nl);
+            const size_t a = line.find(' '), b = a == std::string::npos ? a : line.find(' ', a + 1);
+            if (source.empty() || (b != std::string::npos && line.substr(a + 1, b - a - 1) == source)) std::printf("%s\n", line.c_str());
+        }
+        std::fflush(stdout);
+        if (std::ferror(stdout)) return 0;
+        all = Log::files(dir);
+        const auto next = std::upper_bound(all.begin(), all.end(), at);
+        if (next != all.end()) { at = *next; in.close(); in.open(at); continue; }
+        ::usleep(200000);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) return usage();
@@ -82,6 +131,7 @@ int main(int argc, char **argv)
     const std::vector<std::string> rest(argv + 2, argv + argc);
     if (cmd == "help" || cmd == "--help" || cmd == "-h") return usage(stdout);
     if (cmd == "--version") { std::printf("synos %s\n", kShellVersion); return 0; }
+    if (cmd == "log") return logMain(rest);
     if (cmd == "mcp") return arstro::cc::mcpMain(rest);
     if (cmd == "services")
     {

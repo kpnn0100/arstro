@@ -151,6 +151,52 @@ try:
     r.until("the service's words", lambda: r.words() == "variant: the raw has no checked lossless copy; add --force to remove it all the same")
     expect("nothing was removed", files(photo) == before)
 
+    # 8b. A take is played from its little picture (R-CAM-29…33): the recorded pictures, on the screen and in the service.
+    def number():
+        """What is burned into the picture on show, as the service reads it from its own page."""
+        return int(r.value("play_frame"))
+    def player(key):
+        return r.find("player").get(key)
+    r.press(r.reach("thumb", take=raw))
+    r.until("the player", lambda: player("on") == "true" and player("take") == raw)
+    r.until("it runs to its end", lambda: player("state") == "ended", 15)
+    last = int(player("frames")) - 1
+    r.until("the last picture is on show", lambda: int(player("frame")) == last == number())
+    expect("nothing of the live page", all(r.find("control", id=n)["enabled"] == "false" for n in ("record", "look", "gallery", "photo")))
+    r.until("the whole frame", lambda: float(r.find("picture")["whole"]) == 1.0)
+    r.control("stepback")
+    r.until("one back", lambda: int(player("frame")) == last - 1 and player("state") == "paused")
+    t, bar = r.find("track"), r.find("control", id="bar")
+    y = int(bar["y"]) + 28
+    ui.send(f"swipe {int(t['x']) + int(t['w']) * 0.9:.0f} {y} {int(t['x']) + int(t['w']) * 0.5:.0f} {y} 400")
+    r.until("the finger's place", lambda: abs(int(player("frame")) - last / 2) <= 2)
+    r.until("and the service's", lambda: number() == int(player("frame")))
+    r.control("play")
+    r.until("it runs", lambda: int(player("frame")) > last / 2 + 5)
+    r.bare()
+    r.until("the player's controls go too", lambda: r.alpha("play") == 0.0 and r.alpha("back") == 0.0)
+    r.bare()
+    r.until("and come", lambda: r.alpha("back") == 1.0)
+    # another version, at the same place
+    r.control("version")
+    r.until("which one", lambda: asked("version"))
+    ui.send("dialog answer {} 2".format(asked("version")[-1].split("id=")[1].split(" ")[0]))
+    r.until("the coded one", lambda: "H.264" in player("version") and r.value("play_variant").startswith("h264"))
+    r.until("it is there", lambda: r.value("play_state") in ("playing", "paused", "ended"))
+    ui.send("nav back")
+    r.until("back in the gallery", lambda: player("on") == "false" and r.screen("sheet") == "gallery" and r.find("control", id="scroll"))
+    r.until("the source is live again", lambda: r.value("signal") == "true" and r.value("play_state") == "off")
+    # a photo is only shown; leaving the app does not leave it playing
+    r.press(r.reach("thumb", take=photo))
+    r.until("the photo", lambda: player("take") == photo and player("state") == "paused")
+    expect("with no bar", r.find("control", id="bar")["enabled"] == "false")
+    ui.send("nav home")
+    r.until("the player ends when nobody looks", lambda: r.value("play_state") == "off", 20)
+    ui.send("app launch synos.camera")
+    r.until("the gallery is there again", lambda: r.screen("sheet") == "gallery" and player("on") == "false" and r.find("control", id="scroll"))
+    if r.find("button", take=photo, id="rename") is None:
+        r.press(r.reach("take", take=photo))
+
     # 9. Rename, by the shell's own text field.
     r.button(photo, "rename")
     r.until("the text question", lambda: asked("rename"))

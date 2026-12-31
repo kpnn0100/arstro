@@ -45,6 +45,14 @@ namespace shell
         return {cx - cw * 0.5, cy - ch * 0.5, cw, ch};
     }
 
+    /** The app that was opening is left before it covered the screen: the row is a row again, and eases into its order. */
+    void Scene::unpark()
+    {
+        if (mOpening) mScrollTarget = 0.0;
+        mOpening = false;
+        for (Card &c : mCards) c.parked = false;
+    }
+
     void Scene::cancelTouch()
     {
         if (mDrag == Drag::Dismiss)
@@ -143,9 +151,7 @@ namespace shell
                 fresh.app = t.appId;
                 fresh.slot.reset((double)i);  // a first placement: nowhere to travel from
                 mCards.push_back(fresh);
-                c = &mCards.back();
             }
-            c->slot.setTarget((double)i);
         }
         for (Card &c : mCards)
             if (!c.dying && !m.task(c.task))
@@ -163,16 +169,42 @@ namespace shell
         {
             const bool noneVisible = std::none_of(mCards.begin(), mCards.end(),
                                                   [](const Card &c) { return c.presence.value() > 0.02; });
+            const bool opened = nav == NavState::App && (mPrevNav != NavState::App || m.focusedTask != mPrevFocused);
+            if (!opened) unpark();
             if (nav == NavState::App)
             {
                 if (mPrevNav == NavState::Home && noneVisible) mZoom.reset(0.0);
+                // The app that opens becomes the most recent one, which moves its place in the row to the
+                // front. That is a fact about recents, not a thing to look at: while it opens the row
+                // stands still, and the new order is taken once the app covers it (`settled`, below).
+                mOpening = opened && m.focusedTask;
+                double front = 0.0;
                 for (Card &c : mCards)
                 {
-                    c.toIcon = false;
+                    if (c.dying) continue;
+                    if (c.task != m.focusedTask)
+                    {
+                        // From Home the others are not part of this. One still on its way into its icon
+                        // finishes that; none comes back behind the app that opens.
+                        if (mPrevNav == NavState::Home) c.parked = opened;
+                        else { c.toIcon = false; c.dir = 1; }
+                        continue;
+                    }
+                    c.parked = c.toIcon = false;
                     c.dir = 1;
-                    if (c.task == m.focusedTask && mPrevNav == NavState::Home && !c.dying)
-                        c.toIcon = iconRect && iconRect(c.app, c.icon);  // it grows out of its icon
+                    // Out of sight in the row: it does not travel here from its old place there. It grows
+                    // from its icon, or rises over the app that is in front.
+                    if (mPrevNav != NavState::Recents && std::fabs(c.slot.value() - mScroll.value()) > 0.5)
+                    {
+                        c.slot.reset(mScroll.value());
+                        c.slot.setTarget(0.0);
+                        c.presence.reset(0.0);
+                    }
+                    if (mPrevNav == NavState::Home) c.toIcon = iconRect && iconRect(c.app, c.icon);
+                    // From recents the row slides until the card that was tapped is in the middle.
+                    if (mPrevNav == NavState::Recents) front = c.slot.target();
                 }
+                mScrollTarget = front;
             }
             else if (nav == NavState::Recents)
             {
@@ -190,11 +222,36 @@ namespace shell
                         c.toIcon = iconRect && iconRect(c.app, c.icon);  // it flies back into its icon
                 }
             }
-            if (nav != NavState::Recents) mScrollTarget = 0.0;
+            if (nav == NavState::Home) mScrollTarget = 0.0;
             mPrevNav = nav;
             mPrevFocused = m.focusedTask;
             mFirst = false;
         }
+
+        // ── the order of the row ─────────────────────────────────────────────────────────────
+        if (mOpening && m.gesture.kind == GestureKind::Home) unpark();
+        if (mOpening)
+        {
+            const Card *top = card(m.focusedTask);
+            const bool settled = top && top->presence.value() > 0.996 && std::fabs(mZoom.value()) < 0.004 && std::fabs(mScroll.value() - mScrollTarget) < 0.004;
+            if (settled || !top)
+            {
+                // The app covers everything: the cards take their new places unseen.
+                mOpening = false;
+                mScrollTarget = 0.0;
+                mScroll.reset(0.0);
+                for (Card &c : mCards)
+                {
+                    if (c.dying) continue;
+                    for (size_t i = 0; i < m.tasks.size(); ++i)
+                        if (m.tasks[i].id == c.task) c.slot.reset((double)i);
+                    if (c.parked) { c.parked = c.toIcon = false; c.presence.reset(1.0); }
+                }
+            }
+        }
+        else
+            for (size_t i = 0; i < m.tasks.size(); ++i)
+                if (Card *c = card(m.tasks[i].id)) c->slot.setTarget((double)i);
 
         // ── where everything is heading ──────────────────────────────────────────────────────
         if (nav == NavState::Recents) mZoom.setTarget(1.0);
@@ -211,7 +268,7 @@ namespace shell
         mEmpty.setTarget(nav == NavState::Recents && m.tasks.empty() ? 1.0 : 0.0);
         for (Card &c : mCards)
             if (!(mDrag == Drag::Dismiss && c.task == mDragTask))
-                c.presence.setTarget(c.dying || nav == NavState::Home ? 0.0 : 1.0);
+                c.presence.setTarget(c.dying || c.parked || nav == NavState::Home ? 0.0 : 1.0);
 
         // ── a gesture in flight: the finger is the animation ─────────────────────────────────
         const GestureModel &g = m.gesture;
@@ -280,6 +337,11 @@ namespace shell
                      mBack.isMoving() || mEmpty.isMoving() || mLock.isMoving() || mHold.isMoving();
         for (Card &c : mCards)
         {
+            // At either end both ways look the same, so there it is only set.
+            const double p = c.presence.value();
+            c.iconWay.setTarget(c.toIcon ? 1.0 : 0.0);
+            if (p < 0.02 || p > 0.98) c.iconWay.reset(c.toIcon ? 1.0 : 0.0);
+            c.iconWay.advance(dt, nav_w);
             c.presence.advance(dt, nav_w);
             c.slot.advance(dt, nav_w);
             c.dismiss.advance(dt, nav_w);
@@ -292,7 +354,6 @@ namespace shell
         // ── poses ────────────────────────────────────────────────────────────────────────────
         mPoses.clear();
         const double z = mZoom.value();
-        const CardPose *front = nullptr;
         for (const Card &c : mCards)
         {
             const double p = clamp01(c.presence.value());
@@ -301,7 +362,17 @@ namespace shell
             pose.app = c.app;
             artboard::Rect row = rowRect(c, w, h);
             double radius = lerp(0.0, kit::radius::tile(), clamp01(z * 3.0));
-            if (c.toIcon)
+            const double way = clamp01(c.iconWay.value());
+            CardPose risen = pose;
+            if (way < 1.0)
+            {
+                const double u = lerp(0.94, 1.0, p);  // uniform
+                const double cx = row.x + row.w * 0.5, cy = row.y + row.h * 0.5 + c.dir * (1.0 - p) * 48.0;
+                risen.rect = {cx - row.w * u * 0.5, cy - row.h * u * 0.5, row.w * u, row.h * u};
+                risen.radius = radius;
+                risen.alpha = p;
+            }
+            if (way > 0.0)
             {
                 // The container travels between the row and the icon, fading as it goes, and has
                 // faded out exactly when it reaches the icon. The ramp is this long on purpose: a
@@ -311,16 +382,13 @@ namespace shell
                 pose.rect = {lerp(row.x, c.icon.x, k), lerp(row.y, c.icon.y, k), lerp(row.w, c.icon.w, k), lerp(row.h, c.icon.h, k)};
                 pose.radius = lerp(std::max(radius, kit::radius::tile() * clamp01(k * 4.0)), c.icon.w * kit::radius::icon(), k);
                 pose.alpha = clamp01(p / 0.85);
-                pose.iconMix = k;
+                pose.iconMix = k * way;
+                if (way < 1.0) pose.rect = {lerp(risen.rect.x, pose.rect.x, way), lerp(risen.rect.y, pose.rect.y, way),
+                             lerp(risen.rect.w, pose.rect.w, way), lerp(risen.rect.h, pose.rect.h, way)};
+                if (way < 1.0) pose.radius = lerp(risen.radius, pose.radius, way);
+                if (way < 1.0) pose.alpha = lerp(risen.alpha, pose.alpha, way);
             }
-            else
-            {
-                const double u = lerp(0.94, 1.0, p);  // uniform
-                const double cx = row.x + row.w * 0.5, cy = row.y + row.h * 0.5 + c.dir * (1.0 - p) * 48.0;
-                pose.rect = {cx - row.w * u * 0.5, cy - row.h * u * 0.5, row.w * u, row.h * u};
-                pose.radius = radius;
-                pose.alpha = p;
-            }
+            else pose = risen;
             // A flicked card also fades with the distance it has been thrown.
             if (c.dismiss.value() < 0.0) pose.alpha *= clamp01(1.0 + c.dismiss.value() / (h * 0.45));
             // The name chip belongs to the recents row: it is gone well before a card reaches its icon.
@@ -333,7 +401,6 @@ namespace shell
         std::stable_sort(mPoses.begin(), mPoses.end(), [&](const CardPose &a, const CardPose &b) {
             return (a.task == m.focusedTask) < (b.task == m.focusedTask);
         });
-        (void)front;
     }
 }
 }

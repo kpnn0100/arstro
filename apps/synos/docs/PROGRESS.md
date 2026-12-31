@@ -22,12 +22,12 @@ headless at 800×480 and 1024×600; no finger, panel or camera has touched it. S
 
 **Open inside what is built** (each in its unit's requirements): nothing links a new app to the main
 output (audio); no unit obeys `background.hold`, units have not adopted `arstro::rt` thread names
-(guard); agent asks-on-screen and pairing (S1.6a); focus loupe and playing a take (video, Camera);
+(guard); agent asks-on-screen and pairing (S1.6a); focus loupe (video);
 OSC, controller mapping, Link (control, clock); app tiles are letters; the SDK cannot draw one frame
-only; the idle headless shell used about a third of a core in one measurement; Files, Terminal and
+only; the idle headless shell used about a third of a core in one measurement; Files and
 Visuals are not built; no user app is part of this.
 
-Last updated: 2026-12-28 · milestone S built: services, shell surfaces, system apps and the package.
+Last updated: 2027-01-01 · 0.1.7: an app in front that does not answer is left for Home (R-NAV-8). 0.1.6: the fast cores follow what is done — playing, filming, both — and one is always the screen's (R-GUARD-20 … 23). 0.1.5: a second finger reaches an app that asks (R-GEST-7), for Solaris, the first user app (`apps/solaris/synos`, installed with `synos-pm`, not part of the package). 0.1.4: a take is played in the Camera (raw, MagicYUV, FFV1, H.264, H.265) with its sound; an HDMI input that went silent is opened again. All uncommitted.
 
 ## Milestones
 
@@ -48,6 +48,10 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [!] S2.3 Camera (`apps/camera`, `synos.camera`) — photo, video and raw, Settings / Look / Monitor and the gallery on `synos-video` (R-CAM-1…18, DR-CAM-1…19); `synos_camera_frame` waits for a starting source and gives the service's reason (DR-MCP-7); 8 suites, 2.2–2.7 ms a frame at 1280x800. FULL SCREEN since 2026-12-28 (R-CAM-23 option A Glass, R-CAM-24…28, DR-CAM-20…25): the live picture covers the screen, the controls float on it, a tap on the picture hides them, Look / Monitor / Settings / Gallery are see-through sheets, Raw shows the whole frame; drawn for 800×480 and 1024×600 with nothing to press under 56 dp; 1.4–1.7 ms a frame at 800×480, 1.5–2.2 at 1024×600 on the desktop. Open: R-CAM-19…22 (focus loupe, playing a take, choosing files by touch, remembered monitoring). UNVERIFIED: a real camera, a board, a touch panel. Gaps outside it: `synos-video` sends no event for `lut add` / `jobs hold` / a queued job; the SDK cannot draw a single frame (`invalidate()` starts 700 ms of drawing); the kit cannot draw BGRA memory; an app cannot hide the shell's clock strip and home bar, so they lie over the picture; the kit has no blur (the glass is a dark see-through fill instead); the shell's dialog buttons are 48 dp and a toast can cover the Camera's top strip
 - [!] S2.4 On-screen keyboard and text input (R-TEXT, R-KEYB; also R-SDK-6, waking without drawing) — `synos_shell_keyboard`, `synos_shell_typing`; looked at headless at 1280×800, 1024×600, 800×480 and 480×800. UNVERIFIED: a finger on a panel, a real hardware keyboard. OPEN: two fingers at once, copy and paste, input methods for other scripts
 - [!] S3.1 The package (R-PKGS-1…14, DR-PKGS-1…12): `packaging/build-package.sh` makes `synos_<version>_<arch>.deb` and a tarball with `install.sh` / `uninstall.sh`; user units, `synos.target`, session entries, `synos-session`, `synos-setup` — 4 `synos_package_*` suites; installed, run, updated, removed and purged in clean Ubuntu 22.04 / 24.04 and Debian 12 / 13 containers, also under systemd. UNVERIFIED: a real screen, a login screen, KMSDRM, tty1 autologin, governor / udev on hardware, arm64, a board
+
+- [!] S2.5 `apps/terminal` (R-TERM-1…8) — the shells of Arstro Remote; 2 suites, looked at headless at 1280×800, 800×480, 480×800; the protocol also tried on a real remote. OPEN: copy and paste
+- [!] S1.7 `net/` + Settings › Network (R-NET-1…10, R-SET-25) — 3 suites on a fake and on a private bus. UNVERIFIED: joining a real network, pairing a real device
+- [!] S1.8 Log of 512 MB (R-SYNOS-14), battery (R-BAR-3), notifications of devices (R-PLUG-1…4), MIDI devices page (R-SET-26, R-CONTROL-14), momentum everywhere (R-SDK-7), launch from the icon (R-NAV-7) — suites green. UNVERIFIED: a real battery, a real plug, a real MIDI keyboard live
 
 ### T0 — the stack exists, end to end — DONE
 - [x] T0.1 Service: model, 19 commands, 15 events, 10 settings, one text codec, rejection by name — `synos_shell_core` (138 checks)
@@ -73,7 +77,7 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 ### T2 — the platform apps need
 - [ ] T2.1 The equivalence test (rung 5): one script headless and through a live window, dumps diffed
 - [ ] T2.2 On-screen keyboard and text input — **requirements first**, none written yet
-- [ ] T2.3 Multi-touch to apps: pinch, rotate (R-GEST-7); needs Artboard multi-pointer input
+- [!] T2.3 Two fingers to apps (R-GEST-7, DR-GEST-8): proven with scripted fingers; no real panel. Open: Artboard multi-pointer input
 - [ ] T2.4 Hardware back ends behind one interface: backlight, PipeWire volume, NetworkManager, BlueZ, battery (R-SET-3)
 - [ ] T2.5 Standalone window for an app started without a shell (R-SDK-5)
 - [ ] T2.6 Memory pressure: stop the least recently used paused task, restore from saved state (R-NAV-6)
@@ -98,6 +102,23 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [ ] AB-10 One pointer only: `RawPointer` has no pointer id.
 
 ## Decisions log (newest first)
+
+- **2026-12-30 — a take is played by the service, into the page the live picture uses (R-VIDEO-23…27, R-CAM-29…32).** The app decodes nothing, so an agent
+  can play and look too. A raw is read by its index; coded files go through ffmpeg in software. The hardware decoders are NOT used: a test of
+  `hevc_rkmpp` on the Orange Pi crashed its kernel and restarted the machine. Do not try them again there without asking.
+  UNVERIFIED: the sound by ear (the samples and their place are tested, the lead of 0.12 s is an estimate); a finger on a real panel.
+
+- **2026-12-30 — an HDMI source that is silent for 3 s is opened again (R-VIDEO-11 amended).** On the Orange Pi the picture came for a
+  minute, the link broke for a second, and synos said "no signal" for ever while the receiver had 3840x2160 locked: the Rockchip driver
+  gives no frame after a break until the stream is started again.
+
+- **2026-12-29 — a fling is told before the finger's Up (R-SDK-7, DR-SDK-5).** `TouchScroll` had momentum and a green test, and in
+  every app the list still stopped with the finger: Artboard's recogniser says Up, Drop, Fling, and a `Segment` forgets its captured child at Up.
+  The test's scroller was the root, so it never met this. Fixed in the kit's `TouchInput`; the test now has one inside a page inside a
+  root. Artboard itself is unchanged: other apps rely on its order.
+- **2026-12-29 — the Terminal has no shells of its own (R-TERM-1).** The founder wants them to go on in Arstro Remote, so the remote
+  keeps them and the app is one more viewer. Without the remote there is no terminal, and the page says so.
+- **2026-12-29 — one log of numbered files, not a daemon (R-SYNOS-14).** No process has to be alive for a line to be kept.
 
 - **2026-12-28 — the Camera is full screen, option A · Glass (R-CAM-23 accepted; R-CAM-24…28;
   R-CAM-3, 4, 6, 8, 12, 16, 18 amended; DR-CAM-20…25).** The founder answered the proposal with

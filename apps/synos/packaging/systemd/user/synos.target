@@ -1,5 +1,5 @@
-# The five services together. Nothing enables it: synos-session starts it, and stops it when it did.
+# The six services together. Nothing enables it: synos-session starts it, and stops it when it did.
 [Unit]
 Description=synos: the services
-Wants=synos-guard.service synos-clock.service synos-control.service synos-audio.service synos-video.service
-After=synos-guard.service synos-clock.service synos-control.service synos-audio.service synos-video.service
+Wants=synos-guard.service synos-clock.service synos-control.service synos-net.service synos-audio.service synos-video.service
+After=synos-guard.service synos-clock.service synos-control.service synos-net.service synos-audio.service synos-video.service

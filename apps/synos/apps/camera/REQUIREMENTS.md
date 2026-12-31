@@ -64,7 +64,7 @@ Camera of [`../../docs/synos/design.html`](../../docs/synos/design.html). Everyt
 
 - **R-CAM-19** *(open)* **Focus loupe** (design: a magnifying glass at 3×). It needs a full-resolution part of the picture from
   the service (R-VIDEO gap, REC-14).
-- **R-CAM-20** *(open)* **Playing a take** in the gallery. The service has no decode path to the preview.
+- **R-CAM-20** **Playing a take** in the gallery. **DONE (2026-12-30)** as R-CAM-29…32.
 - **R-CAM-21** *(open)* Choosing a `.cube` file or an export folder by touch waits for the Files app; until then the path is typed.
 - **R-CAM-22** *(open)* Remembering the app's own monitoring choices (guides, histogram) between starts.
 
@@ -95,3 +95,16 @@ Camera of [`../../docs/synos/design.html`](../../docs/synos/design.html). Everyt
   leaves the screen or stands under the shell's own bars. A row that holds something to press is at least 64 dp high.
 - **R-CAM-28** **Words stay readable over a white picture:** at least 4.5 : 1 against the glass they stand on, with pure white behind
   it. The glass is a dark fill; it does not pretend to blur.
+
+## R-CAM-29 — Playing a take (2026-12-30)
+
+The user: *"can you add playback for camera, even with raw and magicyuv"*.
+
+- **R-CAM-29** **A touch on a take's little picture, or its Play button, plays it** over the whole screen, whatever it is kept as: raw,
+  MagicYUV, FFV1, H.264 or H.265, with its sound. A photo is shown. Nothing of the live page is there meanwhile. A tap on the picture
+  hides the controls. The arrow or Back returns to the gallery. It is not offered while a take is recorded.
+- **R-CAM-30** **A bar shows the place and a finger moves it;** the picture follows the finger, and playing goes on afterwards if it did before.
+  Play, pause, one picture back and one on are buttons of 56 dp or more, also on a screen that is higher than wide.
+- **R-CAM-31** With more than one version of the take, its name is a button that changes to another one at the same place.
+- **R-CAM-32** When the app is left, the take stops being heard at once. What does not play as it was recorded (fewer pictures, slower, no
+  sound) is said on the page, with the reason.

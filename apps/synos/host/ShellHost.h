@@ -21,8 +21,10 @@
 #pragma once
 #include "../core/AppRegistry.h"
 #include "../core/ShellService.h"
+#include "../kit/Touch.h"
 #include "../protocol/Channel.h"
 #include "KeyboardView.h"
+#include "Machine.h"
 #include "Overlays.h"
 #include "Scene.h"
 #include "Services.h"
@@ -59,6 +61,8 @@ namespace shell
         std::string socketPath;           // the app socket; "" = pick one in the runtime dir
         std::string controlPath;          // "" = no control socket; one that answers is left alone
         std::string servicesDir;          // where the media services' sockets are; "" = none is looked for
+        bool machine = false;             // look at the battery and at what is plugged in (R-BAR-6, R-PLUG)
+        std::string machineRoot;          // ... under this directory instead of /; for tests
     };
 
     class ShellHost
@@ -75,9 +79,14 @@ namespace shell
         void resize(int pxW, int pxH);
         /** One touch sample in output pixels. */
         void touch(TouchSample::Kind kind, double pxX, double pxY, double tMs);
+        /** The second finger (R-GEST-7). Only an app that has the first one gets it; the system's own
+         *  gestures, Home and the panels are all one finger's. */
+        void secondTouch(TouchSample::Kind kind, double pxX, double pxY, double tMs);
         /** A real keyboard: a text (HardwareType) or an editing key by its name (HardwareKey). */
         void hardware(CommandKind kind, const std::string &what);
         /** Somebody is writing: a real keyboard's keys belong to the field. */
+        /** ... and a program reads its keys: a terminal. */
+        bool terminal() const { return writing() && mService.model().field.kind == text::Kind::Terminal; }
         bool writing() const { return mService.model().field.focused() && !mService.model().locked; }
         /** Advance everything to `nowMs` and draw one frame into the renderer (no present). */
         void frame(double nowMs);
@@ -123,6 +132,12 @@ namespace shell
             bool owesDone = false;    // a FrameDone is owed after the next present
             int keyboard = 0;         // pixels of its screen it was told are covered
             bool dead = false;
+            // Is it still there? (R-NAV-8) Real time, not the frame's: a scripted shell runs ahead of its apps.
+            bool answers = false;     // it has answered once
+            bool stuck = false;       // it was left for not answering, and still has not
+            double asked = -1.0;      // when the question that is out was put, or was last excused; -1 none
+            double heard = -1e18;     // when it last answered
+            double cpu = 0.0;         // its main thread's work until `asked`, ms
         };
         struct TaskView
         {
@@ -135,9 +150,10 @@ namespace shell
             bool headerDrawn = false;
             int idleFrames = 0;
         };
-        struct Synth { double at; TouchSample::Kind kind; double x, y; };
+        struct Synth { double at; TouchSample::Kind kind; double x, y; bool second = false; };
 
         void onEvent(const Event &e);
+        void watchApps();
         void dispatch(const std::string &line);  // safe from inside an event: deferred
         void runDeferred();
         void pumpClients();
@@ -149,6 +165,7 @@ namespace shell
         void loadSettings();
         void saveSettings();
         void pumpControl();
+        void pumpMachine(double nowMs);
         int iconImage(const AppInfo &app);
         void applyTheme();
         void drawStaticSprites();
@@ -188,7 +205,7 @@ namespace shell
         std::shared_ptr<DialogView> mDialog;
         std::shared_ptr<LockView> mLock;
         std::shared_ptr<KeyboardView> mKeys;
-        artboard::GestureRecognizer mHomeInput, mShadeInput, mCardsInput, mDialogInput;
+        kit::TouchInput mHomeInput, mShadeInput, mCardsInput, mDialogInput;
         Layer mHomeLayer, mCardsLayer, mStatusLayer, mShadeLayer, mToastLayer, mDialogLayer, mLockLayer;
         Layer mKeysLayer, mOthersLayer;
         std::vector<Layer> mBubbleLayers;
@@ -196,6 +213,8 @@ namespace shell
         Layer mWallpaper, mPill, mPillLit, mBackBubble, mEmptyText;
         int mCardsX = 0, mCardsY = 0;  // where the cards' layer starts, pixels
         std::unique_ptr<ServiceLink> mServices;
+        PlugWatch mPlugs;
+        double mBatteryAt = -1e9, mPlugsAt = -1e9;
         bool mSpritesDrawn = false, mViewsFresh = true;
         bool mHomeStale = true, mStatusStale = true, mShadeStale = true, mCardsStale = true, mToastStale = true, mDialogStale = true, mLockStale = true, mKeysStale = true;
         artboard::Spring mDim{0.0}, mScaleSpring{1.0};
@@ -205,6 +224,7 @@ namespace shell
         Target mTarget_ = Target::None;
         int mTargetTask = 0;
         std::vector<Synth> mSynth;
+        int mSecondTask = 0;  // the task whose app has the second finger; 0 = nobody
         double mSynthBase = 0.0;
 
         // apps

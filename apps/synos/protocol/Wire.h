@@ -39,6 +39,7 @@ namespace wire
         FieldBlur,      // (empty) it gave the focus up
         FieldMoved,     // FieldRect: where it is now
         FieldChanged,   // text: "<length>\n<text>"; a password sends "<length>" alone (R-TEXT-4)
+        Pong,           // (empty) the answer to Ping, from the loop that draws and takes touches (R-NAV-8)
         // shell → app
         Configure = 64, // Configure: size, density, insets, accent — sent first and on every change
         FrameDone,      // FrameDone: the committed frame is on screen; the buffer is the app's again
@@ -51,6 +52,7 @@ namespace wire
         TextKey,        // text: the name of an editing key ("backspace", "enter", "shift-left", …)
         FieldRelease,   // (empty) the focus is taken away: the field lets go and does not answer
         Keyboard,       // KeyboardArea: how much of the screen the keyboard covers from now on
+        Ping,           // (empty) is the app still there? Answered at once with Pong; an app that never did is not asked twice
     };
 
     struct Header

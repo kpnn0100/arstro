@@ -202,34 +202,60 @@ namespace guard
         return o;
     }
 
-    Outcome Keeper::threads(const std::vector<Thread> &list, const rt::Cores &cores)
+    Outcome Keeper::threads(const std::vector<Thread> &list, const rt::Cores &cores, bool others)
     {
         Outcome o;
+        struct Plan { const Thread *t; Attributes to; size_t held; };
+        std::vector<Plan> plans;
+        const std::vector<HeldThread> before = mThreads;
+        const std::vector<Tried> triedBefore = std::move(mTried);
+        mTried.clear();
+        std::set<std::pair<int, uint64_t>> here;
+        for (const Thread &t : list) here.insert({t.tid, t.started});
+        mThreads.erase(std::remove_if(mThreads.begin(), mThreads.end(), [&](const HeldThread &h) { return !here.count({h.tid, h.started}); }), mThreads.end());   // it ended
         for (const Thread &t : list)
         {
-            if (!t.role) continue;
-            const std::pair<int, uint64_t> key{t.tid, t.started};
-            if (std::find(mTried.begin(), mTried.end(), key) != mTried.end()) continue;
-            mTried.push_back(key);
-            const Attributes to = wanted(*t.role, cores, t.is);
-            if (t.is.sameSchedule(to) && t.is.cpus == to.cpus) { ++o.done; continue; }
-            std::string error;
-            mThreads.push_back({t.pid, t.tid, t.started, t.program + "/" + t.name, t.is, to});
-            if (!save(error))
-            {
-                mThreads.pop_back();
-                o.denied.push_back(t.program + "/" + t.name + ": left alone, because its old state could not be noted down: " + error);
-                continue;
-            }
-            const Applied a = change(mMachine, mSetter, t, to, true);
+            if (!t.role && !others) continue;
+            const bool tried = std::any_of(triedBefore.begin(), triedBefore.end(), [&](const Tried &x) { return x.tid == t.tid && x.started == t.started && x.role == t.role; });
+            mTried.push_back({t.tid, t.started, t.role});
+            if (tried) continue;
+            const Attributes to = t.role ? wanted(*t.role, cores, t.is) : aside(cores, t);
+            const size_t at = (size_t)(std::find_if(mThreads.begin(), mThreads.end(), [&](const HeldThread &h) { return h.tid == t.tid && h.started == t.started; }) - mThreads.begin());
+            // Born on the cores its parent was given: they are not its own.
+            const bool born = at == mThreads.size() && t.started >= mSince && mGiven.count(t.is.cpus);
+            if (t.is.sameSchedule(to) && t.is.cpus == to.cpus && !born) { ++o.done; continue; }
+            Attributes was = t.is;
+            if (born) was.cpus = rt::formatCpus(cores.online);
+            if (at == mThreads.size()) mThreads.push_back({t.pid, t.tid, t.started, t.program + "/" + t.name, was, to});
+            else mThreads[at].set = to;
+            plans.push_back({&t, to, at});
+        }
+        if (plans.empty()) return o;
+        // Every old value is on disk, in one write, before the first change; else nothing is changed.
+        std::string error;
+        if (!save(error))
+        {
+            mThreads = before;
+            for (const Plan &p : plans) o.denied.push_back(p.t->program + "/" + p.t->name + ": left alone, because its old state could not be noted down: " + error);
+            return o;
+        }
+        std::vector<bool> drop(mThreads.size(), false);
+        for (const Plan &p : plans)
+        {
+            const Applied a = change(mMachine, mSetter, *p.t, p.to, true);
             o.denied.insert(o.denied.end(), a.denied.begin(), a.denied.end());
+            if (a.denied.empty()) ++o.done;
             // What it really has now, which is less than asked when a step was denied.
             Thread now;
-            if (a.changed && readThread(mMachine, t.pid, t.tid, now) && now.started == t.started) mThreads.back().set = now.is;
-            else mThreads.pop_back();
-            if (!save(error)) o.denied.push_back(error);
-            if (a.denied.empty()) ++o.done;
+            HeldThread &h = mThreads[p.held];
+            if (!readThread(mMachine, p.t->pid, p.t->tid, now) || now.started != p.t->started) { drop[p.held] = true; continue; }
+            h.set = now.is;
+            if (now.is.cpus != h.was.cpus) mGiven.insert(now.is.cpus);
+            drop[p.held] = now.is.sameSchedule(h.was) && now.is.cpus == h.was.cpus;
         }
+        size_t i = 0;
+        mThreads.erase(std::remove_if(mThreads.begin(), mThreads.end(), [&](const HeldThread &) { return drop[i++]; }), mThreads.end());
+        if (!save(error)) o.denied.push_back(error);
         return o;
     }
 

@@ -277,6 +277,36 @@ try:
     os.write(pipe, b"nobody")
     time.sleep(0.4)
     expect("and then no more", ticks()[-1] == a)
+
+    # 11. An app that does not answer is left; one that works is not (R-NAV-8).
+    c.send("nav home")
+    c.send("app close 1")
+    until("it is gone", lambda: "app=test.wake state=" not in c.send("state"))
+    c.send("app launch test.wake")
+    front = lambda: "nav app" in c.send("state")
+    n = len(ticks())
+    until("it is there again", lambda: len(ticks()) > n + 5 and front())
+    time.sleep(2.5)  # it has answered once
+    os.write(pipe, b"work")
+    time.sleep(7)
+    expect("a busy app stays in front", front())
+    until("it is done", lambda: any(t[5] == "work" for t in ticks()))
+    os.write(pipe, b"hang")
+    t0 = time.time()
+    while front() and time.time() - t0 < 10:
+        time.sleep(0.05)
+    waited = time.time() - t0
+    expect(f"Home after five seconds or so, was {waited:.1f}", 4 < waited < 8.5)
+    expect("and it is said", "is not responding" in c.send("state --full"))
+    c.send("app launch test.wake")
+    t0 = time.time()
+    while front() and time.time() - t0 < 10:
+        time.sleep(0.05)
+    expect(f"opened while it hangs: Home sooner, was {time.time() - t0:.1f}", time.time() - t0 < 4)
+    until("it comes to itself", lambda: any(t[5] == "hang" for t in ticks()))
+    c.send("app launch test.wake")
+    time.sleep(4)
+    expect("and is an app like any other", front())
     os.close(pipe)
 
     c.send("quit")

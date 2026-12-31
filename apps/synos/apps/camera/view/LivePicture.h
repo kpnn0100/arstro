@@ -38,6 +38,9 @@ namespace camera
             mShownFresh = got || was;
             return mShownFresh != wasShown ? Pumped::Turned : got ? Pumped::Picture : Pumped::Nothing;
         }
+        /** A take is on show, not the source: its number of the picture is seen(), and none is late (R-CAM-29). */
+        void setPlaying(bool on, bool loading) { mPlaying = on; mLoading = on && loading; }
+        int64_t seen() const { return (int64_t)mInfo.captured; }
         void flash() { mFlashAt = -2; }
         unsigned frames() const { return mFrames; }
         const video::PreviewScopes &scopes() const { return mScopes; }
@@ -57,13 +60,14 @@ namespace camera
         void advance(double nowMs) override
         {
             const bool fresh = mFreshAt >= 0 && nowMs - mFreshAt < kStaleMs;
-            const std::string why = !mLive.blocked.empty() ? mLive.blocked : fresh ? "" : "Waiting for the picture\xE2\x80\xA6";
+            if (!mLoading) mLoadingAt = nowMs;
+            const std::string why = mPlaying ? (nowMs - mLoadingAt > 700.0 ? "Opening the take\xE2\x80\xA6" : "") : !mLive.blocked.empty() ? mLive.blocked : fresh ? "" : "Waiting for the picture\xE2\x80\xA6";
             if (!why.empty()) mWhy = why;
             fade(mVeil, !why.empty(), nowMs, 1.0, 400.0);
-            fade(mTally, mLive.recording && mLive.tally, nowMs);
-            fade(mGrid, mLive.grid, nowMs);
-            fade(mSafe, mLive.safe, nowMs);
-            fade(mGuide, mLive.guide > 0, nowMs);
+            fade(mTally, !mPlaying && mLive.recording && mLive.tally, nowMs);
+            fade(mGrid, !mPlaying && mLive.grid, nowMs);
+            fade(mSafe, !mPlaying && mLive.safe, nowMs);
+            fade(mGuide, !mPlaying && mLive.guide > 0, nowMs);
             if (mLive.guide > 0 && mLive.guide != mRatioGoal)
             {
                 if (mGuide.p.value() <= 0.01) mRatio.set(mLive.guide);  // it was not seen: nowhere to travel from
@@ -241,7 +245,8 @@ namespace camera
         bool mShownFresh = false;
         double mTryAt = 0, mFreshAt = -1, mFlashAt = -1, mFlash = 0, mRatioGoal = 0;
         Fit mFit = Fit::Fill, mFitGoal = Fit::Fill;
-        bool mFitted = false;
+        bool mFitted = false, mPlaying = false, mLoading = false;
+        double mLoadingAt = 0;
         Live mLive;
         Fade mVeil, mTally, mGrid, mSafe, mGuide;
         artboard::Property mRatio{16.0 / 9}, mWhole{0.0};

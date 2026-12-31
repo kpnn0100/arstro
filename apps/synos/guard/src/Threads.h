@@ -24,12 +24,15 @@ namespace guard
         int pid = 0, tid = 0, lastCore = -1;
         uint64_t started = 0;                           // with the tid, this names one thread for ever
         std::string program, name;
+        bool helper = false;                            // of a program that a synos app started: its agent, a shell's command
         const rt::RoleSpec *role = nullptr;             // nullptr: not known, so never changed by itself
         Attributes is;
     };
 
     /** Every thread of a synos program, of the PipeWire daemon, and the sound card's interrupt threads. */
     std::vector<Thread> findThreads(const Machine &m);
+    /** The same and, for a focus (R-GUARD-20), what they started: synos-video's coders, and an app's helpers. */
+    std::vector<Thread> findFamily(const Machine &m);
     bool readThread(const Machine &m, int pid, int tid, Thread &out);
 
     /** Changes a thread. 0 or an errno. Tests put a fake here. */
@@ -51,6 +54,8 @@ namespace guard
         int cores(int, const std::string &) override { return ENOTSUP; }
     };
 
+    /** What an unknown thread gets during a focus: as it is, on the small cores. The shell's own may use the screen's too. */
+    Attributes aside(const rt::Cores &cores, const Thread &t);
     Attributes wanted(const rt::RoleSpec &role, const rt::Cores &cores, const Attributes &is);
 
     struct Applied { bool changed = false; std::vector<std::string> denied; };

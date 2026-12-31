@@ -60,7 +60,7 @@ class Stand:
         if name == "guard" and not os.path.isdir(root):
             subprocess.run([self.programs + "/guard/synos_guard_make_tree", tree, root], check=True)
         os.makedirs(root, exist_ok=True)
-        extra = ("--backend", "fake") if name in ("audio", "control") else ()
+        extra = ("--backend", "fake") if name in ("audio", "control", "net") else ()
         self.start(name, f"{self.programs}/{name}/synos-{name}", "--root", root, "--socket", f"{self.run}/{name}.sock", *extra, *more)
         if name == "control":
             for port in ('"Launchkey 49" both', '"Model D" out', '"Pad Box" in'):

@@ -24,7 +24,7 @@ static void design()
         std::string what = r.what;
         for (size_t at = 0; (at = what.find('\'', at)) != std::string::npos; at += 2) what.insert(at, "\\");
         const std::string how = r.policy == rt::Policy::Fifo ? "FIFO " + std::to_string(r.priority) : r.policy == rt::Policy::Idle ? "idle" : r.nice < 0 ? "normal, raised" : "normal";
-        const std::string where = r.place == rt::Place::Audio ? "the 2 audio cores" : r.place == rt::Place::AudioFirst ? "an audio core" : r.place == rt::Place::Fast ? "fast cores" : r.place == rt::Place::Small ? "small cores" : "fast, then small";
+        const std::string where = r.place == rt::Place::Audio ? "the 2 audio cores" : r.place == rt::Place::AudioFirst ? "an audio core" : r.place == rt::Place::Fast || r.place == rt::Place::Ui || r.place == rt::Place::Video ? "fast cores" : r.place == rt::Place::Small ? "small cores" : "fast, then small";
         if (js.find("['" + what + "', '" + how + "', '" + where) == std::string::npos) { ++gFailed; std::printf("FAIL the design has no row %s | %s | %s\n", what.c_str(), how.c_str(), where.c_str()); }
         ++gChecks;
     }
@@ -38,6 +38,32 @@ static void lists()
     CHECK(rt::parseCpus("7,6,5,7", l)); CHECK_EQ(cpus(l), "5-7");
     CHECK(rt::parseCpus("", l) && l.empty());
     for (const char *bad : {"x", "1-", "-1", "3-1", "1,", ",1", "1 2", "99999", "1-2-3"}) if (rt::parseCpus(bad, l)) { ++gFailed; std::printf("FAIL parseCpus took '%s'\n", bad); }
+}
+
+/** One fast core stays the screen's, whatever the others are for (R-GUARD-20). */
+static void focus()
+{
+    const auto all = [](const rt::Cores &c) {
+        std::string o;
+        for (rt::Role r : {rt::Role::Compositor, rt::Role::Audio, rt::Role::Midi, rt::Role::Video, rt::Role::App, rt::Role::Background}) o += cpus(c.of(r)) + " ";
+        return o;
+    };
+    TempDir d;
+    const Tree t(d.path);
+    t.board();
+    const rt::Cores c = rt::readCores(t.root);
+    CHECK_EQ(all(rt::focusOn(c, false, false)), "4-5 6-7 4-5 4-5 0-5 0-3 ");
+    CHECK_EQ(all(rt::focusOn(c, true, false)), "4 5-7 5-7 0-3 0-4 0-3 ");
+    CHECK_EQ(all(rt::focusOn(c, false, true)), "4 5-7 4 5-7 0-4 0-3 ");
+    CHECK_EQ(all(rt::focusOn(c, true, true)), "4 6-7 6-7 0-3,5 0-4 0-3 ");
+    CHECK_EQ(all(rt::focusOn(rt::readCores(t.root, "none"), true, true)), "4 6-7 6-7 0-3,5 0-4 0-3 ");
+    TempDir e;
+    const Tree pc(e.path);
+    pc.desktop();
+    CHECK_EQ(all(rt::focusOn(rt::readCores(pc.root), true, false)), "0 1-3 1-3 0 0 0 ");
+    pc.put("/sys/devices/system/cpu/online", "0\n");
+    const rt::Cores one = rt::readCores(pc.root);
+    CHECK_EQ(all(rt::focusOn(one, true, true)), all(one));    // nothing to share out
 }
 
 static void cores()
@@ -180,7 +206,7 @@ static void limitsFile()
 
 int main()
 {
-    design(); limitsFile(); lists(); cores(); ownThreads(); setter(); jitter();
+    design(); limitsFile(); lists(); cores(); focus(); ownThreads(); setter(); jitter();
     std::printf("rt: %d checks, %d failed\n", gChecks, gFailed);
     return gFailed != 0;
 }

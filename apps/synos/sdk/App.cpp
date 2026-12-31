@@ -2,6 +2,7 @@
 #include "../kit/Fonts.h"
 #include "../kit/TextField.h"
 #include "../kit/Theme.h"
+#include "../kit/Touch.h"
 #include "../core/Keyboard.h"
 #include "../protocol/Channel.h"
 #include "adapter/native/CairoTarget.h"
@@ -227,9 +228,8 @@ namespace app
 
         kit::registerFonts();
         artboard::CairoTarget target;
-        artboard::GestureRecognizer recognizer;
-        recognizer.setDoubleClickMs(0.0);     // touch has no double-click: every tap is a tap
-        recognizer.setDragThreshold(8.0);     // dp — a fingertip wobbles more than a mouse
+        kit::TouchInput recognizer;
+        double touchClock = 0.0;  // from the shell's clock to this one, for the finger that is down
         bool created = false;
         recognizer.setSink([&](const artboard::Gesture &g) { if (created) app.root().onGesture(g); });
 
@@ -299,11 +299,19 @@ namespace app
                 case wire::Msg::Touch:
                 {
                     wire::TouchEvent e;
-                    if (!m.as(e) || e.id != 0) break;  // one finger reaches Artboard today (ledger: multi-touch)
+                    if (!m.as(e) || e.id < 0 || e.id > 1) break;
                     artboard::RawPointer p{};
                     p.touch = true;
-                    p.timeMs = monotonicMs();
+                    // When the finger was there, not when the message was read: several samples are often
+                    // read at once, and their speed would come out as nonsense.
+                    const double read = monotonicMs();
+                    if ((e.phase == wire::TouchPhase::Down && e.id == 0) || e.timeMs + touchClock > read) touchClock = read - e.timeMs;
+                    p.timeMs = e.phase == wire::TouchPhase::Cancel ? read : e.timeMs + touchClock;
                     p.pos = artboard::Point{e.x / rt.ctx.scale, e.y / rt.ctx.scale};
+                    rt.ctx.invalidate();
+                    rt.ctx.nowMs = read;
+                    if (created && app.finger({(App::Finger::Phase)e.phase, e.id, p.pos.x, p.pos.y, p.timeMs})) break;
+                    if (e.id != 0) break;  // Artboard's gestures are one finger's
                     if (e.phase == wire::TouchPhase::Down) p.kind = artboard::RawPointer::Kind::Down;
                     else if (e.phase == wire::TouchPhase::Move) p.kind = artboard::RawPointer::Kind::Move;
                     else
@@ -385,6 +393,7 @@ namespace app
                     rt.ctx.invalidate();
                     break;
                 }
+                case wire::Msg::Ping: rt.channel.send(wire::Msg::Pong); break;
                 default: break;
                 }
             }
@@ -411,6 +420,7 @@ namespace app
             root.height.set(rt.ctx.height);
             recognizer.advance(now);
             root.advance(now);
+            if (kit::Momentum::drawing(now)) rt.drawUntil = std::max(rt.drawUntil, now + 50.0);  // a list still runs on
             app.layout(rt.ctx);
 
             cairo_t *cr = cairo_create(rt.surface);

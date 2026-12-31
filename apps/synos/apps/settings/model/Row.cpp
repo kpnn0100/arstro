@@ -35,7 +35,9 @@ namespace settings
             add(g.title);
             for (const Row &r : g.rows)
             {
-                for (const std::string *x : {&r.id, &r.title, &r.sub, &r.icon, &r.value, &r.current, &r.text, &r.to, &r.line, &r.lineOff, &r.wanted, &r.error}) add(*x);
+                for (const std::string *x : {&r.id, &r.title, &r.sub, &r.icon, &r.value, &r.current, &r.text, &r.to, &r.line, &r.lineOff, &r.error, &r.moreLine}) add(*x);
+                if (!r.secret) add(r.wanted);
+                for (const auto &n : r.notes) add(std::to_string(n.first) + ":" + std::to_string(n.second));
                 add(std::string{(char)('a' + (int)r.kind), (char)('a' + (int)r.tone), r.enabled ? '1' : '0', r.on ? '1' : '0', r.pending ? '1' : '0'});
                 for (const double v : {r.number, r.min, r.max, r.step}) add(formatNumber(v, 3));
                 for (const Option &o : r.options) { add(o.value); add(o.label); add(o.enabled ? "1" : "0"); }

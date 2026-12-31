@@ -79,7 +79,9 @@ stable, never renumbered, never reused. What the code does today is in
   tap beside it.
 - **R-GEST-6** While a gesture is in flight the model carries its live travel, its progress and
   **what releasing now would do**, so a view can show the outcome before the finger lifts.
-- **R-GEST-7** *(open)* Multi-touch — pinch and rotate — reaches apps. Today one finger does.
+- **R-GEST-7** An app that asks for it gets the first TWO fingers as they are (`App::finger`), and makes of them what
+  it needs; the system's own gestures, Home and the panels stay one finger's. (2026-12-30, for Solaris: a timeline
+  needs scrolling and a zoom.) *(Open: more than two; pinch and rotate as Artboard gestures.)*
 
 ## R-NAV — Tasks, recents, lifecycle
 
@@ -96,6 +98,13 @@ stable, never renumbered, never reused. What the code does today is in
   over it, Back only takes the keyboard away, before a dialog and before the app.
 - **R-NAV-5** An app that exits, hangs up, or cannot start is removed from recents; one that could
   not start says so in a notification.
+- **R-NAV-7** (added 2026-12-29, the founder: *"the transistion is too weird, it run from the left to right if i
+  just open that app recently"*) Opening an app from home always opens it out of its icon. Tasks slide past each
+  other sideways only when the finger, or recents, moves between them.
+- **R-NAV-8** (2027-01-01, the user: *"why i click solaris, the app freeze, it should go back to home"*) An app in front that
+  does not answer for five seconds is left for Home, and a line says which one and what to do. It is not closed: it may
+  come to itself, and its work may be unsaved. Opened while it still does not answer, it is left sooner. One that is
+  busy (an export) is not taken for stuck. In Live mode nothing is left by itself.
 - **R-NAV-6** *(open)* Under memory pressure the shell stops the least recently used paused task
   and restarts it from its saved state when it is brought back.
 
@@ -143,6 +152,10 @@ them.
 - **R-BAR-2** It also shows, only while true: **LIVE**; **AGENT** (R-AGENT-1); a red dot with the
   recording's length; the sample rate, buffer and delay; the tempo while the clock plays; and drop-outs,
   in the warning colour. A narrow screen drops the delay and the tempo first.
+- **R-BAR-3** **The battery** (added 2026-12-29, the founder: *"show battery (using standard linux interface) on
+  status bar"*). When the machine has one: its level as a picture and in per cent, a bolt while it charges, the
+  warning colour when it is low. A machine with none shows nothing. The source is the kernel's
+  `/sys/class/power_supply`; the battery of a mouse or a headset is not the machine's.
 - **R-SHADE-1** The shade holds quick settings (Wi-Fi, Bluetooth, do not disturb, reduce motion),
   brightness and volume, and notifications, on one sheet, in one scrolling column. **AMENDED (R-SYNOS-6, 2026-12-28):** it
   is the **quick panel**: at most 600 dp wide, as high as its content; six tiles (Live mode and Lock are
@@ -192,6 +205,17 @@ For a person on a stage: nothing on the screen may happen by accident, and nothi
 - **R-TOAST-2** Any app may show one **while it is in front**; from behind, an app posts a notification.
   Each app has at most one waiting: a newer one takes its place. Behind the lock screen toasts wait.
 
+## R-PLUG — Something was connected (added 2026-12-29)
+
+The founder: *"when audio/midi/video device is connected, show notification"*.
+
+- **R-PLUG-1** A sound, MIDI or video device that is connected gives one notification with its name and kind; a
+  device that shows itself in several ways gives one. It is shown as a short message too.
+- **R-PLUG-2** What was there when the shell started is not news. Nor is a virtual device.
+- **R-PLUG-3** A signal that arrives at the HDMI input, and a Bluetooth device that connects, are told the same way.
+- **R-PLUG-4** The kernel's own lists are the source, so it works when the services do not run. In Live mode it is held
+  like every notification.
+
 ## R-DIALOG — A question
 
 - **R-DIALOG-1** The shell draws it, over the asking app: a title, a text and two buttons, or two to six
@@ -230,6 +254,9 @@ Added 2026-12-28 (S2.4). One field on the whole device has the focus, or none.
   answer goes to the app that asked; for a password the event says only how long it is.
 - **R-TEXT-8** An agent may type into an app's field, not into a shell dialog (R-DIALOG-4), and in Live mode
   into neither (R-LIVE-6).
+- **R-TEXT-10** (added 2026-12-29) A field may be a **terminal**: it holds no text, and is told letters and **every named
+  key** (arrows, Tab, Esc, Ctrl and Alt with a letter), which it answers itself. A shell dialog may not be one. Keys of the
+  system (home, recents, shade) stay the system's. R-TEXT-4 holds for it: what is typed is told to nobody else.
 - **R-TEXT-9** *(open)* Copy and paste; selecting a word; input methods for scripts that compose (Chinese,
   Japanese, Korean); right-to-left text.
 
@@ -272,7 +299,7 @@ high (42 on a screen of 520 dp or less) and at most 84 dp wide, on a sheet that 
 
 ## R-SVCLINK — The shell and the services
 
-- **R-SVCLINK-1** The shell is a client of `synos-audio`, `-video`, `-clock` and `-guard` over their own
+- **R-SVCLINK-1** The shell is a client of `synos-audio`, `-video`, `-clock`, `-guard` and `-net` over their own
   sockets, and reads only the contract keys (`docs/DEVELOPING.md`). Each may be absent, start later or
   restart; what a stopped service last said is not shown any more.
 - **R-SVCLINK-2** What the shell sends a service is an event of its own service first, so a test sees it
@@ -307,6 +334,10 @@ high (42 on a screen of 520 dp or less) and at most 84 dp wide, on a sheet that 
   asks, or continuously while it says an animation is running.
 - **R-SDK-4** The shell's tokens, typeface, icons and touch controls are one kit shared by the
   shell and every app, so an app cannot look like a guest.
+- **R-SDK-7** (added 2026-12-29, the founder: *"all app … when scroll, need to have velocity so i put my finger away,
+  the scroll will continue a little bit"*) **Everything that scrolls runs on after the finger has left**, with the finger's
+  speed, and slows down to a stop. A finger that rested before it left starts nothing; a touch stops it, and that touch is not a
+  tap. It holds at any depth in the tree, and is the same at every frame rate. Everything uses the kit's one implementation.
 - **R-SDK-5** *(open)* An app started without a shell opens its own window, for development.
 - **R-SDK-6** (added 2026-12-28) An app may be woken on a beat it names, or when a descriptor it names can be read,
   **and nothing is drawn for that**: it asks for a frame only when what it shows has changed. While it is not in front it
@@ -365,6 +396,9 @@ high (42 on a screen of 520 dp or less) and at most 84 dp wide, on a sheet that 
   (`$XDG_CONFIG_HOME/autostart/synos.desktop`), running `synos-session` (full screen). It needs no
   root and acts only when the setting changes: a shell that merely starts writes nothing. On a board
   with no desktop the same wish is `synos-setup kiosk` (R-PKGS), which the setting does not replace.
+- **R-HOST-11** **No mouse pointer on the full screen** (added 2026-12-29, the founder: *"hide the mouse
+  when in synos"*). A mouse still works as one finger (R-HOST-8). In a window the pointer stays: there it
+  belongs to the desktop.
 
 ## R-PERF — Performance
 
@@ -479,6 +513,13 @@ orange pi · also design the layers for me to review · the goal is real time, h
   `shell.sock` there without being asked (R-SYNOS-10); a second shell must not take the socket from
   one that is still answering. A headless run opens a control socket only when told to. Settings
   are in `$XDG_CONFIG_HOME/synos/shell.conf`, a user's own apps in `$XDG_DATA_HOME/synos/apps`.
+
+- **R-SYNOS-14** **One log, never over 512 MB** (added 2026-12-29, the founder: *"make sure synos have log running
+  (circular buffer) upto 512MB of log"*). In detail:
+  **R-LOG-1** the shell, the session, every service and every app write into one log; the oldest goes when the limit is reached.
+  **R-LOG-2** The limit holds for all of it together, whoever writes. **R-LOG-3** A line has its time, its source and its text, and is
+  never mixed with another. **R-LOG-4** Writing may never stop or fail a program, also on a full disk. **R-LOG-5** It is read with
+  `synos-cc log`. **R-LOG-6** Passwords, typed text and what a terminal shows are never in it.
 
 ## Open areas with no requirement written yet
 

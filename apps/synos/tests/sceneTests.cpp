@@ -228,6 +228,116 @@ static void test_recents_scroll_tap_and_flick_to_close()
     CHECK(cmds.size() == 1 && cmds[0] == "nav back");
 }
 
+/** Every frame of a transition: where a card's middle was, and what was seen beside the one that opens. */
+static void test_an_open_app_comes_from_its_icon_and_not_along_the_row()
+{
+    // Three apps are open; the oldest is opened again from Home (its place in the row is two to the left).
+    Rig r;
+    for (const char *a : {"a.clock", "a.notes", "a.settings"}) r.svc.run(std::string("app launch ") + a);
+    r.settle();
+    r.svc.run("nav home");
+    r.settle();
+    r.svc.run("app launch a.clock");
+    const double from = kIcon.x + kIcon.w * 0.5, to = W * 0.5;
+    double last = 0.0, step = 0.0;
+    for (int i = 0; i < 300; ++i)
+    {
+        r.step(1);
+        const CardPose *c = r.pose(1);
+        if (c)
+        {
+            const double mid = c->rect.x + c->rect.w * 0.5;
+            CHECK(mid >= std::min(from, to) - 1.0 && mid <= std::max(from, to) + 1.0);  // straight from the icon
+            CHECK(c->rect.w > last - 0.01);
+            step = std::max(step, last > 0.0 ? c->rect.w - last : 0.0);
+            last = c->rect.w;
+        }
+        CHECK(!r.pose(2) && !r.pose(3));  // nobody else is on the way
+    }
+    CHECK(near(last, W) && step < W * 0.12);
+    // The row has the new order by then: opened last, first.
+    r.svc.run("nav recents");
+    r.settle();
+    CHECK(r.pose(1) && near(r.pose(1)->rect.x + r.pose(1)->rect.w * 0.5, W * 0.5));
+    CHECK(r.pose(3) && r.pose(3)->rect.x < r.pose(1)->rect.x);
+}
+
+static void test_an_app_opens_over_the_one_in_front()
+{
+    Rig r;
+    r.svc.run("app launch a.clock");
+    r.svc.run("app launch a.notes");
+    r.settle();
+    r.svc.run("app launch a.clock");  // from a notification, say
+    double alpha = 0.0;
+    for (int i = 0; i < 300; ++i)
+    {
+        r.step(1);
+        const CardPose *top = r.pose(1), *under = r.pose(2);
+        if (top) CHECK(near(top->rect.x + top->rect.w * 0.5, W * 0.5));  // it rises, it does not slide in
+        if (top) CHECK(top->alpha >= alpha - 1e-9 && top->alpha - alpha < 0.06);
+        alpha = top ? top->alpha : 0.0;
+        if (alpha < 0.99) CHECK(under && near(under->rect.x, 0) && near(under->alpha, 1.0, 0.01));  // the other holds still
+    }
+    CHECK(alpha > 0.99 && !r.pose(2));
+}
+
+static void test_a_card_tapped_in_the_row_carries_its_neighbours_with_it()
+{
+    Rig r;
+    for (const char *a : {"a.clock", "a.notes", "a.settings"}) r.svc.run(std::string("app launch ") + a);
+    r.svc.run("nav recents");
+    r.settle();
+    // Notes stands one to the left; Settings is in the middle and must leave to the right.
+    r.svc.run("task focus 2");
+    const auto mid = [](const CardPose *c) { return c->rect.x + c->rect.w * 0.5; };
+    double at = mid(r.pose(3));
+    for (int i = 0; i < 300; ++i)
+    {
+        r.step(1);
+        const CardPose *c = r.pose(3), *mine = r.pose(2);
+        CHECK(mine != nullptr);
+        if (c && mine) { CHECK(mid(c) >= at - 0.01 && mid(c) > mid(mine)); at = mid(c); }  // never across the one that opens
+    }
+    CHECK(near(r.pose(2)->rect.x, 0) && near(r.pose(2)->rect.w, W) && !r.pose(3) && !r.pose(1));
+    r.svc.run("nav recents");
+    r.settle();
+    CHECK(near(r.pose(2)->rect.x + r.pose(2)->rect.w * 0.5, W * 0.5) && r.pose(3) && r.pose(3)->rect.x < r.pose(2)->rect.x);
+}
+
+static void test_an_open_that_is_broken_off_still_eases()
+{
+    Rig r;
+    for (const char *a : {"a.clock", "a.notes"}) r.svc.run(std::string("app launch ") + a);
+    r.settle();
+    r.svc.run("nav home");
+    r.step(6);                          // Notes is still flying into its icon
+    CHECK(r.pose(2) != nullptr);
+    double before = r.pose(2)->alpha;
+    r.svc.run("app launch a.clock");
+    for (int i = 0; i < 8; ++i)
+    {
+        r.step(1);
+        const double a = r.pose(2) ? r.pose(2)->alpha : 0.0;
+        CHECK(a <= before + 1e-9 && before - a < 0.08);  // and goes on into it
+        before = a;
+    }
+    r.svc.run("nav recents");           // before Clock covers the screen
+    double was[4] = {};
+    for (int id : {1, 2}) was[id] = r.pose(id) ? r.pose(id)->rect.x : -1e9;
+    for (int i = 0; i < 300; ++i)
+    {
+        r.step(1);
+        for (int id : {1, 2})
+        {
+            const double x = r.pose(id) ? r.pose(id)->rect.x : -1e9;
+            if (x > -1e8 && was[id] > -1e8 && r.pose(id)->alpha > 0.1) CHECK(std::fabs(x - was[id]) < 90.0);
+            was[id] = x;
+        }
+    }
+    CHECK(near(r.pose(1)->rect.x + r.pose(1)->rect.w * 0.5, W * 0.5) && r.pose(2)->rect.x < r.pose(1)->rect.x);
+}
+
 static void test_empty_recents_says_so()
 {
     Rig r;
@@ -370,6 +480,10 @@ int main()
     test_a_card_in_the_row_always_has_the_screens_proportions();
     test_a_gesture_moves_values_exactly_and_release_eases();
     test_recents_scroll_tap_and_flick_to_close();
+    test_an_open_app_comes_from_its_icon_and_not_along_the_row();
+    test_an_app_opens_over_the_one_in_front();
+    test_a_card_tapped_in_the_row_carries_its_neighbours_with_it();
+    test_an_open_that_is_broken_off_still_eases();
     test_empty_recents_says_so();
     test_toast_and_dialog_poses_obey_the_motion_law();
     test_the_lock_follows_the_finger_and_eases_in();

@@ -36,6 +36,7 @@ app"*. Do not resume it. The post-mortem is in `apps/synos/REQUIREMENTS.md`, *Wi
 | where things are this frame, how they travel | `host/Scene` (pure, springs) | `ShellHost::composite` |
 | what a shell surface shows | `host/Views` (Artboard trees) | the compositor |
 | drawing textures at poses, processes, sockets, files | `host/ShellHost` | the service |
+| Wi-Fi, Bluetooth | `net/` (its own service; test on `--backend fake` or the private bus) | the shell, an app, or a test on the machine's own network |
 | a control an app could also use, a token, an icon | `kit/` | one app or one view |
 | a message between shell and app | `protocol/Wire.h` + both ends | either end alone |
 | a new Artboard primitive or a fix to its input model | `core/Artboard` via `arstro.artboard.implement` | a workaround here (the ledger lists AB-7…AB-10) |
@@ -66,7 +67,8 @@ ctest --test-dir build -R synos_shell --output-on-failure
   (it listens on `$XDG_RUNTIME_DIR/synos/shell.sock`), then `synos-cc send <sock> …`. The control socket path must be under 108 bytes. The desktop
   at `:1` is the founder's; put a window there only when asked.
 - After changing a command, event or setting table:
-  `synos-cc api > docs/API.md; synos-cc api --json > docs/api.json`.
+  `synos-cc shell api > docs/API.md; synos-cc shell api --json > docs/api.json`, with `SYNOS_RUNTIME_DIR` set to an
+  empty directory: a shell that runs on this machine would answer instead, with ITS document.
 
 ## Rules this unit adds
 
@@ -76,6 +78,10 @@ ctest --test-dir build -R synos_shell --output-on-failure
   that animates inside a full-screen layer.
 - **Anything a finger can interrupt is a spring**, and during a gesture the value is set straight
   from the finger. A fixed-length tween is for a control's own state (a switch, a press).
+- **Everything that scrolls has velocity** (R-SDK-7, the founder): it runs on after the finger has left, slows to a stop, and a
+  touch stops it. Use `kit::TouchScroll`; a scroller of your own feeds `T::Fling` to `kit::Momentum` and calls
+  `Momentum::keepDrawing` while it moves. Gestures come through `kit::TouchInput` only. Test it **inside a page inside a root**:
+  as the root it passes even when no app would scroll on.
 - **Platform code lives in two places**: SDL in `host/`, and `protocol/Channel.cpp`. A `#include`
   of a POSIX or SDL header anywhere else is a layering bug.
 - **Claims about a Pi are measurements or they are not made.** The ledger's honesty section says

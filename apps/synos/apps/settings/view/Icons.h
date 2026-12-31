@@ -20,7 +20,7 @@ namespace settings
             {"speaker", &kSetSpeaker}, {"usb", &kSetUsb},   {"hdmi", &kSetHdmi},   {"cam", &kSetCam},   {"keys", &kSetKeys},         {"midi", &kSetMidi},
             {"net", &kSetNet},         {"disk", &kSetDisk}, {"agent", &kSetAgent}, {"mic", &kSetMic},   {"terminal", &kSetTerminal}, {"live", &kLive},
             {"display", &kDisplay},    {"apps", &kApps},    {"info", &kInfo},      {"wifi", &kWifi},    {"bluetooth", &kBluetooth},  {"clock", &kClock},
-            {"brightness", &kBrightness}};
+            {"brightness", &kBrightness}, {"trash", &kSetTrash}};
         const auto i = all.find(name);
         return i == all.end() ? nullptr : i->second;
     }

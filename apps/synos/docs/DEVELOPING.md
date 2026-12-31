@@ -87,6 +87,14 @@ void tick(app::Context &ctx) override { if (readAll()) ctx.invalidate(); }   // 
 
 While the app is not in front `tick` comes at most once a second. Read all there is, without blocking.
 
+**Work with a deadline says so by its thread's name** (R-GUARD-20): `rt::beginWork(rt::Role::Audio, "looper")` first thing in the
+thread (`guard/include/rt/Rt.h`, a header, nothing to link) names it `audio:looper`. While such a thread lives the guard keeps the fast
+cores for it; `video:capture` does the same for a camera. Start it when you play and end it when you stop. Threads
+without a name, and programs an app starts, go to the small cores meanwhile; the app's screen keeps its own.
+
+An app that wants the fingers themselves (a timeline that scrolls and zooms) overrides `bool finger(const Finger &)`:
+the first two, every sample. Return true and no gesture is made of them. `apps/solaris/synos/Hands.h` is an example.
+
 ### Use a text field
 
 ```cpp
@@ -143,6 +151,7 @@ apps/`). Every other part is **its own folder with its own `CMakeLists.txt`**, p
 | `svc/` | `synos_svc` | the shape every service shares: spec tables → API document, text codec, control socket, client |
 | `clock/` | `synos-clock` | one tempo and transport for the machine; a shared page apps read |
 | `control/` | `synos-control` | MIDI devices and routing (ALSA sequencer), clock out |
+| `net/` | `synos-net` | Wi-Fi (NetworkManager) and Bluetooth (BlueZ): list, scan, connect, pair |
 | `audio/` | `synos-audio` | devices, sample rate and buffer, routes, drop-outs — the PipeWire manager |
 | `video/` | `synos-video` | sources, capture, raw `.arh`, coders as helper processes, takes, jobs |
 | `guard/` | `synos-guard` | priorities, cores, processor speed, heat, Live mode's freeze; the numbers Monitor shows |
@@ -157,7 +166,7 @@ apps/`). Every other part is **its own folder with its own `CMakeLists.txt`**, p
 the family's `arstro::` namespace (`arstro::svc`, `arstro::audio`, …).
 
 **Run time.** Sockets live in `$SYNOS_RUNTIME_DIR`, else `$XDG_RUNTIME_DIR/synos/`:
-`shell.sock audio.sock video.sock clock.sock control.sock guard.sock` (a path must stay under 108
+`shell.sock audio.sock video.sock clock.sock control.sock guard.sock net.sock` (a path must stay under 108
 bytes). State that persists is under `$XDG_STATE_HOME/synos/<service>/`, settings under
 `$XDG_CONFIG_HOME/synos/`. A write is never half a file (write beside, rename).
 

@@ -108,7 +108,7 @@ synos_bundle(synos-app-clock synos.clock ${SHELL_DIR}/apps/clock)
 # ── the host ─────────────────────────────────────────────────────────────────────────────────
 if(SHELL_SDL3_FOUND)
   add_executable(synos-shell host/main.cpp host/ShellHost.cpp host/Scene.cpp host/Views.cpp host/Overlays.cpp
-    host/KeyboardView.cpp host/Services.cpp protocol/Channel.cpp)
+    host/KeyboardView.cpp host/Services.cpp host/Machine.cpp protocol/Channel.cpp)
   target_link_libraries(synos-shell PRIVATE synos_shell_core synos_kit synos_svc PkgConfig::SHELL_SDL3)
   add_dependencies(synos-shell synos-app-settings synos-app-clock)
 else()
@@ -133,6 +133,11 @@ add_test(NAME synos_shell_api_doc COMMAND synos_shell_core_tests --api-check ${S
 add_executable(synos_shell_scene_tests tests/sceneTests.cpp host/Scene.cpp host/Views.cpp)
 target_link_libraries(synos_shell_scene_tests PRIVATE synos_shell_core synos_kit)
 add_test(NAME synos_shell_scene COMMAND synos_shell_scene_tests)
+
+# The battery and what is plugged in, from a tree of files made by the test.
+add_executable(synos_shell_machine_tests tests/machineTests.cpp host/Machine.cpp)
+target_link_libraries(synos_shell_machine_tests PRIVATE synos_shell_core)
+add_test(NAME synos_shell_machine COMMAND synos_shell_machine_tests)
 
 # The text field and the keyboard: the rules, the layouts, the kit's field and how it all moves.
 add_executable(synos_shell_keyboard_tests tests/keyboardTests.cpp host/KeyboardView.cpp host/Overlays.cpp host/Views.cpp)
@@ -184,8 +189,8 @@ endif()
 # agents) adding units never edit this file. A folder listed here that does not exist yet is
 # skipped. Order matters only where one unit links another: svc is first.
 set(SYNOS_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-foreach(unit svc clock control audio video guard mcp
-             apps/settings apps/patchbay apps/monitor apps/camera apps/files packaging)
+foreach(unit svc clock control audio video guard net mcp
+             apps/settings apps/patchbay apps/monitor apps/camera apps/files apps/terminal packaging)
   if(EXISTS ${SYNOS_DIR}/${unit}/CMakeLists.txt)
     add_subdirectory(${unit})
   endif()

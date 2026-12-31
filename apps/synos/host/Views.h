@@ -186,7 +186,7 @@ namespace shell
         void advance(double nowMs) override;
         bool busy(double nowMs) const { return mBusy.busy(nowMs); }
         /** How far an indicator has arrived, 0..1 — for tests. */
-        enum Item { Live, Agent, Rec, Wifi, Bluetooth, Dnd, Audio, Tempo, Dropout, kItems };
+        enum Item { Live, Agent, Rec, Battery, Wifi, Bluetooth, Dnd, Audio, Tempo, Dropout, kItems };
         double amount(Item i) const { return mItems[i].amount.value(); }
 
     protected:
@@ -202,6 +202,7 @@ namespace shell
         void want(Item i, bool on, const std::string &text, double nowMs);
         std::string mTime;
         Indicator mItems[kItems];
+        BatteryState mBattery;
         bool mPlaced = false;
         BusyClock mBusy;
     };

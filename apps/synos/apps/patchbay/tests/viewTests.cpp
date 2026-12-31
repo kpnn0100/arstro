@@ -31,7 +31,7 @@ static bool wholeCharacters(const std::string &s)
 struct Stage
 {
     MatrixView v;
-    artboard::GestureRecognizer finger;
+    kit::TouchInput finger;
     cairo_surface_t *image = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 800, 400);
     double now = 1000;
     std::string tapped;
@@ -46,8 +46,6 @@ struct Stage
         v.tint = signal::audio();
         v.onCell = [this](const std::string &r, const std::string &c) { tapped += r + ">" + c + " "; };
         v.onName = [this](bool row, const std::string &k) { tapped += (row ? "row:" : "col:") + k + " "; };
-        finger.setDragThreshold(8.0);
-        finger.setDoubleClickMs(0.0);
         finger.setSink([this](const artboard::Gesture &g) { v.onGesture(g); });
     }
     ~Stage() { cairo_surface_destroy(image); }

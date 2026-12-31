@@ -91,7 +91,7 @@ static void test_every_layer_fits_every_screen()
 {
     for (const auto &z : kSizes)
         for (const KeyLayout &l : keyLayouts())
-            for (const text::Kind kind : {text::Kind::Plain, text::Kind::Password, text::Kind::Number, text::Kind::Email, text::Kind::Url})
+            for (const text::Kind kind : {text::Kind::Plain, text::Kind::Password, text::Kind::Number, text::Kind::Email, text::Kind::Url, text::Kind::Terminal})
             {
                 Keyboard k;
                 k.setScreen(z[0], z[1]);
@@ -561,14 +561,12 @@ struct Stage
     cairo_surface_t *one = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 400, 400);
     cairo_t *cr = cairo_create(one);
     artboard::CairoTarget target;
-    artboard::GestureRecognizer rec;
+    kit::TouchInput rec;
     artboard::Segment &root;
     double t = 1000;
     explicit Stage(artboard::Segment &r) : root(r)
     {
         target.setContext(cr);
-        rec.setDragThreshold(8);
-        rec.setDoubleClickMs(0);
         rec.setSink([this](const artboard::Gesture &g) { root.onGesture(g); });
         kit::InputFocus::get() = kit::InputFocus{};
         wait(50);
@@ -667,6 +665,86 @@ static void test_the_field()
     for (double ms = 0; ms < kit::TextField::kBlinkFor + 100; ms += 8)
         CHECK(std::fabs(kit::TextField::caretAlpha(ms + 8) - kit::TextField::caretAlpha(ms)) <= 0.06);
     CHECK(kit::TextField::caretAlpha(0) == 1.0 && kit::TextField::caretAlpha(1e6) == 1.0 && kit::TextField::caretAlpha(550) < 0.01);
+}
+
+static void test_a_scroll_runs_on_after_the_finger()
+{
+    using K = artboard::RawPointer::Kind;
+    auto scroll = std::make_shared<kit::TouchScroll>();
+    auto page = std::make_shared<artboard::Segment>();
+    scroll->width.set(400);
+    scroll->height.set(400);
+    page->width.set(400);
+    page->height.set(4000);
+    scroll->setContent(page);
+    scroll->setContentHeight(4000);
+    Stage s(*scroll);
+    // 16 ms a sample: `by` dp each. Returns how far it went after the finger had left.
+    const auto drag = [&](double by, double rest) {
+        double y = 380;
+        s.touch(K::Down, 200, y);
+        for (int i = 0; i < 8; ++i) s.touch(K::Move, 200, y -= by);
+        s.wait(rest);
+        const double left = scroll->offset();
+        s.touch(K::Up, 200, y);
+        double before = scroll->offset(), step = 1e9;
+        for (int i = 0; i < 500; ++i)
+        {
+            CHECK(!scroll->moving() || kit::Momentum::drawing(s.t));  // the app goes on drawing until it stands
+            s.wait(8);
+            const double now = scroll->offset() - before;
+            CHECK(now >= -1e-9 && now <= step + 1e-9);                 // only ever slower
+            step = std::max(now, 1e-9);
+            before = scroll->offset();
+        }
+        CHECK(!scroll->moving());
+        return scroll->offset() - left;
+    };
+    const double slow = drag(3, 0), quick = drag(12, 0);   // 190 and 750 dp/s
+    CHECK(slow > 30 && slow < 110);
+    CHECK(quick > 200 && quick < 330 && quick > slow * 3);
+    CHECK(near(drag(12, 300), 0, 0.01));                   // the finger had stopped: nothing runs on
+    // A touch stops it.
+    for (int i = 0; i < 1; ++i)
+    {
+        s.touch(K::Down, 200, 380);
+        for (int k = 1; k < 6; ++k) s.touch(K::Move, 200, 380 - k * 14);
+        s.touch(K::Up, 200, 310);
+        CHECK(scroll->moving());
+        s.touch(K::Down, 200, 200);
+        const double at = scroll->offset();
+        s.wait(200);
+        CHECK(near(scroll->offset(), at, 0.01));
+        // The system takes the touch away while it drags: no leap.
+        for (int k = 1; k < 6; ++k) s.touch(K::Move, 200, 200 - k * 14);
+        const double held = scroll->offset();
+        s.touch(K::Up, -1e7, -1e7);
+        s.wait(500);
+        CHECK(near(scroll->offset(), held, 1.0));
+    }
+}
+
+/** In an app a scroller is never the root: the pages, the panes and the root pass the gestures on to it. */
+static void test_a_scroller_inside_a_page_runs_on_too()
+{
+    using K = artboard::RawPointer::Kind;
+    auto root = std::make_shared<artboard::Segment>(), pane = std::make_shared<artboard::Segment>(), page = std::make_shared<artboard::Segment>();
+    auto scroll = std::make_shared<kit::TouchScroll>();
+    for (const auto &s : std::initializer_list<std::shared_ptr<artboard::Segment>>{root, pane, scroll}) { s->width.set(400); s->height.set(400); }
+    page->width.set(400);
+    page->height.set(4000);
+    scroll->setContent(page);
+    scroll->setContentHeight(4000);
+    pane->addChild(scroll);
+    root->addChild(pane);
+    Stage s(*root);
+    s.touch(K::Down, 200, 380);
+    for (int i = 1; i <= 8; ++i) s.touch(K::Move, 200, 380 - i * 12);
+    s.touch(K::Up, 200, 284);
+    const double left = scroll->offset();
+    CHECK(scroll->moving());
+    for (int i = 0; i < 400; ++i) s.wait(8);
+    CHECK(scroll->offset() - left > 200 && !scroll->moving());
 }
 
 static void test_the_scroller_brings_the_field_above_the_keyboard()
@@ -815,6 +893,8 @@ int main()
     test_agents_and_live_mode();
     test_real_keys_keep_the_keyboard_away();
     test_the_field();
+    test_a_scroll_runs_on_after_the_finger();
+    test_a_scroller_inside_a_page_runs_on_too();
     test_the_scroller_brings_the_field_above_the_keyboard();
     test_the_keyboards_motion_obeys_the_law();
     test_the_view_shows_a_press_at_once();

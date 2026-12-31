@@ -1,4 +1,5 @@
 #include "Capture.h"
+#include "rt/Rt.h"
 #include "svc/Paths.h"
 #include <algorithm>
 #include <cerrno>
@@ -16,6 +17,7 @@ namespace video
     void Capture::start(std::shared_ptr<Source> source, std::function<void(std::string)> ended)
     {
         mThread = std::thread([this, ended = std::move(ended), src = std::move(source)] {
+            rt::beginWork(rt::Role::Video, "capture");
             std::string error;
             if (src->start(error))
             {
@@ -80,6 +82,7 @@ namespace video
                 mChild.err = -1;
                 if (a.present && mChild.extra >= 0)
                     mSoundThread = std::thread([this] {
+                        rt::beginWork(rt::Role::Video, "sound");
                         for (;;)
                         {
                             std::vector<uint8_t> d;
@@ -166,7 +169,7 @@ namespace video
     Recorder::Recorder(size_t bufferBytes, std::function<void(FramePtr)> first, std::function<void()> done)
         : mFirst(std::move(first)), mDone(std::move(done)), mLimit(bufferBytes)
     {
-        mThread = std::thread([this] { run(); mDone(); });
+        mThread = std::thread([this] { rt::beginWork(rt::Role::Video, "record"); run(); mDone(); });
     }
     Recorder::~Recorder() { finish(); join(); }
     static constexpr uint64_t kSoundPerSecond = 48000 * 4;
@@ -351,7 +354,7 @@ namespace video
     {
         mOnShown = std::move(shown);
         mStop = false;
-        mThread = std::thread([this] { run(); });
+        mThread = std::thread([this] { rt::beginWork(rt::Role::Video, "preview"); run(); });
     }
     void Preview::stop()
     {
@@ -380,6 +383,11 @@ namespace video
             mDue = std::max(mDue + step, f->pts);
             mNext = f;  // one that was not shown in time is replaced, never queued
         }
+        mWake.notify_one();
+    }
+    void Preview::show(const FramePtr &f)
+    {
+        { std::lock_guard<std::mutex> hold(mLock); mDue = 0; mNext = f; }
         mWake.notify_one();
     }
     void Preview::run()

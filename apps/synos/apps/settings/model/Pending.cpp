@@ -25,8 +25,8 @@ namespace settings
         Change c;
         c.ticket = ++mTickets;
         c.to = row.to;
-        c.line = line;
-        c.wanted = value;
+        c.line = row.secret ? row.line : line;  // a password is not kept here
+        c.wanted = row.secret ? "" : value;
         c.asks = row.asks;
         c.valued = row.kind != Row::Kind::Button || row.typed;
         c.at = nowMs;
@@ -54,8 +54,10 @@ namespace settings
     void Pending::event(const std::string &service, const svc::Event &e)
     {
         const bool audio = service == "audio" && e.name == "request.failed", shell = service == "shell" && e.name == "error";
-        if (!audio && !shell) return;
-        const std::string what = e.text("what");
+        // synos-net's own `ok` to a radio's switch means asked. Everything else it does is told in its rows.
+        const bool net = service == "net" && e.name == "failed" && (e.text("what") == "wifi.power" || e.text("what") == "bt.power");
+        if (!audio && !shell && !net) return;
+        const std::string what = net ? (e.text("what") == "wifi.power" ? "wifi " : "bluetooth ") : e.text("what");
         Change *hit = nullptr;
         for (auto &i : mChanges)
         {
@@ -63,10 +65,10 @@ namespace settings
             if (c.settled || c.to != service) continue;
             // `what` is the beginning of the line that was sent; the shell does not repeat the line, so
             // the newest change is the one it means.
-            if (audio && c.line.compare(0, what.size(), what) != 0) continue;
+            if ((audio || net) && c.line.compare(0, what.size(), what) != 0) continue;
             if (!hit || c.ticket > hit->ticket) hit = &c;
         }
-        if (hit) fail(*hit, e.text(audio ? "reason" : "message"));
+        if (hit) fail(*hit, e.text(shell ? "message" : "reason"));
     }
 
     void Pending::gone(const std::string &service, const std::string &why)

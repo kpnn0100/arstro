@@ -24,10 +24,11 @@ namespace patchbay
     {
     public:
         double value() const { return mAt; }
-        bool moving() const { return mHeld || mBacking || mSpeed != 0.0; }
+        bool held() const { return mHeld; }
+        bool moving() const { return mHeld || mBacking || mMomentum.moving(); }
         void setLimit(double v) { mLimit = std::max(0.0, v); }
         double limit() const { return mLimit; }
-        void stop() { mSpeed = 0.0; }
+        void stop() { mMomentum.stop(); }
         void grab() { mHeld = true; mFrom = mAt; }
         void drag(double by)
         {
@@ -35,7 +36,7 @@ namespace patchbay
             if (mLimit <= 0.0) return;   // nothing beyond the edge to look for
             mAt = raw < 0.0 ? raw * 0.5 : raw > mLimit ? mLimit + (raw - mLimit) * 0.5 : raw;
         }
-        void fling(double speed) { if (mLimit > 0.0) mSpeed = -speed; }
+        void fling(double speed) { if (mLimit > 0.0) mMomentum.fling(-speed); }
         void release() { mHeld = false; }
         void advance(double dt)
         {
@@ -45,18 +46,18 @@ namespace patchbay
                 if (!mBacking) { mBack.reset(mAt); mBacking = true; }
                 mBack.setTarget(mAt < 0.0 ? 0.0 : mLimit);
                 mAt = mBack.advance(dt, motion::springFast());
-                mSpeed = 0.0;
+                mMomentum.stop();
                 if (!mBack.isMoving(0.3)) { mAt = mBack.target(); mBacking = false; }
                 return;
             }
             mBacking = false;
-            if (std::fabs(mSpeed) > 4.0) { mAt += mSpeed * dt; mSpeed *= std::exp(-3.6 * dt); }
-            else mSpeed = 0.0;
+            mAt += mMomentum.step(dt);
         }
 
     private:
-        double mAt = 0.0, mSpeed = 0.0, mFrom = 0.0, mLimit = 0.0;
+        double mAt = 0.0, mFrom = 0.0, mLimit = 0.0;
         bool mHeld = false, mBacking = false;
+        kit::Momentum mMomentum;
         artboard::Spring mBack{0.0};
     };
 
@@ -120,6 +121,7 @@ namespace patchbay
             place(nowMs);
             mX.advance(dt);
             mY.advance(dt);
+            if ((mX.moving() && !mX.held()) || (mY.moving() && !mY.held())) kit::Momentum::keepDrawing(nowMs);
             if (mDown != mDownShown)
             {
                 mDownShown = mDown;

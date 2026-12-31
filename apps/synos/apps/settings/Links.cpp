@@ -12,7 +12,7 @@ namespace settings
 
     Links::Links(World &world, Pending &pending) : mWorld(world), mPending(pending)
     {
-        const std::pair<const char *, Service *> all[] = {{"audio", &world.audio}, {"video", &world.video}, {"clock", &world.clock}, {"control", &world.control}, {"guard", &world.guard}, {"shell", nullptr}};
+        const std::pair<const char *, Service *> all[] = {{"audio", &world.audio}, {"video", &world.video}, {"clock", &world.clock}, {"control", &world.control}, {"guard", &world.guard}, {"net", &world.net}, {"shell", nullptr}};
         for (const auto &a : all)
         {
             mLinks.push_back(std::make_unique<Link>());
@@ -23,6 +23,7 @@ namespace settings
             l.client->watch([this, &l](const svc::Event &e) {
                 l.stale = true;
                 mPending.event(l.name, e);
+                if (onEvent) onEvent(l.name, e);
                 if (l.name == "guard" && (e.name == "live.changed" || e.name == "setting.changed")) check(l);
             });
         }

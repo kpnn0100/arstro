@@ -88,6 +88,18 @@ namespace app
         /** The user went back. Return true if the app used it (closed a page); false lets the
          *  shell go home. */
         virtual bool back() { return false; }
+        /** Every sample of the first two fingers, before anything is made of it (R-GEST-7). Return true if
+         *  the app takes it as it is; false makes gestures of the FIRST finger for root(), which is what an
+         *  app wants that does not override this. A Cancel has no place: the system took the finger. */
+        struct Finger
+        {
+            enum class Phase { Down, Move, Up, Cancel };
+            Phase phase;
+            int id;          // 0 the first, 1 the second
+            double x, y;     // dp
+            double timeMs;   // when the finger was there, on Context::nowMs's clock
+        };
+        virtual bool finger(const Finger &) { return false; }
         virtual void paused() {}
         virtual void resumed() {}
         /** The answer to ctx.ask(): "ok", "cancel", the number of the option from "1", or "refused"

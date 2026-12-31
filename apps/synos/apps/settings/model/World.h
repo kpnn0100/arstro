@@ -59,7 +59,7 @@ namespace settings
 
     struct World
     {
-        Service audio, video, clock, control, guard;
+        Service audio, video, clock, control, guard, net;
 
         // ── the shell ──
         std::map<std::string, std::string> shell;  // its settings, from setting.changed
@@ -76,6 +76,8 @@ namespace settings
         // ── Settings' own ──
         long xrunMark = 0;                         // count drop-outs from here (R-SET-14)
         std::string linkFrom, linkTo;              // the MIDI connection being put together
+        std::string midiPort;                      // the device whose page is open; empty: the first one
+        std::string hiddenNetwork;                 // the name of a hidden network, before its password
     };
 }
 }

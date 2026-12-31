@@ -63,6 +63,7 @@ namespace
         load(w.clock, "clock", root + "/clock/docs/api.json", "clock.state");
         load(w.control, "control", root + "/control/docs/api.json", "control.state");
         load(w.guard, "guard", root + "/guard/docs/api.json", "guard.state");
+        load(w.net, "net", root + "/net/docs/api.json", "net.state");
         load(w.video, "video", data("video.api.json"), "video.state");
         loadChecks(w.guard, "guard.check");
         w.shell = {{"brightness", "0.8"}, {"accent", "#4F7EF7"}, {"scale", "1"}, {"device-name", "synos"}, {"wifi", "true"}};
@@ -99,7 +100,7 @@ namespace
     {
         std::string rail;
         for (const PageInfo &p : pageList()) rail += std::string(p.title) + "|";
-        SAME(rail, "Audio|Video|Live and real time|MIDI and control|Display|Network|Storage|Apps|Agent|System|");
+        SAME(rail, "Audio|Video|Live and real time|MIDI and control|MIDI devices|Display|Network|Storage|Apps|Agent|System|");
         SAME(pageNamed("audio"), "audio");
         SAME(pageNamed("clock"), "midi");
         SAME(pageNamed("performance"), "live");
@@ -126,7 +127,7 @@ namespace
                         // R-SET-10: a row that cannot be used says why.
                         if (!r.enabled && r.sub.empty()) { ++failures; std::printf("FAIL %s/%s is disabled without a reason\n", info.id, r.id.c_str()); }
                         // ... and one that looks as if it can be used really sends something.
-                        const bool control = r.kind != Row::Kind::Value && r.kind != Row::Kind::Check && r.kind != Row::Kind::Stats && r.kind != Row::Kind::Bar && r.kind != Row::Kind::Text && r.kind != Row::Kind::Code;
+                        const bool control = r.kind != Row::Kind::Value && r.kind != Row::Kind::Check && r.kind != Row::Kind::Stats && r.kind != Row::Kind::Bar && r.kind != Row::Kind::Text && r.kind != Row::Kind::Keys && r.kind != Row::Kind::Code;
                         if (control && r.enabled && commandFor(r, "true").empty()) { ++failures; std::printf("FAIL %s/%s does nothing\n", info.id, r.id.c_str()); }
                         if (!r.enabled) CHECK(commandFor(r, "true").empty());
                         // The text face has no arrows; only the fixed-width one (Kind::Code) does.
@@ -141,7 +142,8 @@ namespace
     {
         World w;
         const struct { const char *page, *service, *title; } expected[] = {{"audio", "audio", "The sound service is not running"}, {"video", "video", "The video service is not running"},
-            {"live", "guard", "The real-time guard is not running"}, {"midi", "control", "The MIDI service is not running"}, {"midi", "clock", "The clock is not running"}};
+            {"live", "guard", "The real-time guard is not running"}, {"midi", "control", "The MIDI service is not running"}, {"midi", "clock", "The clock is not running"}, {"devices", "control", "The MIDI service is not running"},
+            {"network", "net", "The network service is not running"}};
         for (const auto &e : expected) SAME(row(makePage(e.page, w), std::string("absent.") + e.service).title, e.title);
         // One missing service does not take the other's rows away (R-SET-11).
         const World all = full();
@@ -252,6 +254,15 @@ namespace
         SAME(commandFor(row(p, "live"), "true"), "live on");
         SAME(commandFor(row(p, "live"), "false"), "live off");
         SAME(row(p, "live").to, "shell");  // the shell owns Live mode
+        {
+            World f = w;
+            std::vector<std::string> v = linesOf(slurp(data("guard.state")));
+            for (const char *l : {"focus=auto", "doing=audio+video", "ui_cores=4", "sound_cores=6-7", "camera_cores=0-3,5"}) v.push_back(l);
+            f.guard.state = svc::State(v);
+            const Page q = makePage("live", f);
+            SAME(row(q, "focus").sub, "Now for both: sound 6-7, camera 0-3,5. The screen keeps core 4.");
+            SAME(commandFor(row(q, "focus"), "off"), "set focus=off");
+        }
         SAME(valuesOf(row(p, "speed")), "system balanced full");
         SAME(row(p, "speed").value, "schedutil, ondemand");
         SAME(commandFor(row(p, "speed"), "full"), "set speed=full");
@@ -347,8 +358,6 @@ namespace
         }
         w.shell["scale"] = "1.07";
         SAME(row(makePage("display", w), "scale").current, "");
-        for (const char *id : {"wifi", "bluetooth"}) CHECK(!row(makePage("network", w), id).enabled);
-        CHECK(row(makePage("network", w), "wifi").on);
         const Row name = row(makePage("network", w), "devicename");
         CHECK(name.typed);
         SAME(name.text, "synos");
@@ -379,6 +388,100 @@ namespace
         const std::string readme = slurp(root + "/mcp/README.md");
         for (const auto *lines : {&connectOnDevice(), &connectOverSsh()})
             for (const std::string &s : *lines) CHECK(readme.find(s) != std::string::npos);
+    }
+
+    // ── one MIDI device ─────────────────────────────────────────────────────────────────────
+    void devices()
+    {
+        World w = full();
+        SAME(watchedPort(w), "Launchkey 49");
+        Page p = makePage("devices", w);
+        CHECK(row(p, "dev.Launchkey 49").on && !row(p, "dev.Model D").on);
+        const Row keys = row(p, "keys");
+        CHECK(keys.kind == Row::Kind::Keys && keys.notes.size() == 2 && keys.notes[0].first == 60 && keys.notes[0].second == 100);
+        SAME(keys.title, "C4  E4");
+        SAME(keys.value, "2 keys");
+        SAME(row(p, "ctl.1.cc.1").title, "Modulation \xC2\xB7 CC 1");
+        SAME(row(p, "ctl.1.cc.1").value, "64");
+        SAME(row(p, "ctl.1.cc.21").title, "Controller 21");
+        CHECK(row(p, "ctl.1.cc.21").number == 1.0 && row(p, "ctl.1.bend.0").number == 0.0 && row(p, "ctl.1.bend.0").centred);
+        CHECK(row(p, "to.Model D").on && !p.find("to.Launchkey 49") && !p.find("to.Pad Box"));
+        SAME(commandFor(row(p, "to.Model D"), "false"), "route remove \"Launchkey 49\" \"Model D\"");
+        SAME(commandFor(row(p, "test"), ""), "send note \"Launchkey 49\" 60 length=300");
+        SAME(commandFor(row(p, "dev.Pad Box"), "true"), "midi device \"Pad Box\"");
+
+        w.midiPort = "Pad Box";  // it only gives, and has said nothing
+        p = makePage("devices", w);
+        SAME(watchedPort(w), "Pad Box");
+        SAME(row(p, "keys").title, "No key is down");
+        CHECK(p.find("ctl.none") && !p.find("test") && row(p, "clockfrom").on);
+        w.midiPort = "Model D";  // it only takes: there is nothing to watch
+        p = makePage("devices", w);
+        SAME(watchedPort(w), "");
+        CHECK(!p.find("keys") && p.find("test") && row(p, "clockto").on);
+        w.midiPort = "unplugged";
+        SAME(watchedPort(w), "Launchkey 49");
+        SAME(watchedPort(World()), "");
+    }
+
+    // ── Wi-Fi and Bluetooth ─────────────────────────────────────────────────────────────────
+    void network()
+    {
+        World w = full();
+        Page p = makePage("network", w);
+        CHECK(row(p, "wifi").on && row(p, "wifi").asks);
+        SAME(row(p, "wifi").sub, "Connected to Studio \xC2\xB7 192.168.1.20");
+        SAME(commandFor(row(p, "wifi"), "false"), "wifi false");
+        SAME(commandFor(row(p, "net.Studio"), ""), "wifi disconnect");
+        SAME(row(p, "net.Studio").moreLine, "wifi forget Studio");
+        SAME(commandFor(row(p, "net.Cafe"), ""), "wifi connect Cafe");
+        CHECK(!row(p, "net.Cafe").typed && row(p, "net.Cafe").moreLine.empty() && !row(p, "net.Office").enabled);
+        const Row room = row(p, "net.Rehearsal Room");
+        CHECK(room.typed && room.secret);
+        SAME(room.error, "The password is wrong.");
+        SAME(commandFor(room, "my \"secret\" words"), "wifi connect \"Rehearsal Room\" password=\"my \\\"secret\\\" words\"");
+        CHECK(p.find("hidden") && !p.find("hidden.password"));
+        w.hiddenNetwork = "Backstage";
+        SAME(commandFor(row(makePage("network", w), "hidden.password"), "12345678"), "wifi join Backstage password=12345678");
+
+        SAME(commandFor(row(p, "bt.00:11:22:33:44:02"), ""), "bluetooth disconnect 00:11:22:33:44:02");
+        SAME(commandFor(row(p, "bt.00:11:22:33:44:01"), ""), "bluetooth connect 00:11:22:33:44:01");
+        SAME(commandFor(row(p, "bt.00:11:22:33:44:04"), ""), "bluetooth pair 00:11:22:33:44:04");
+        CHECK(!row(p, "bt.00:11:22:33:44:03").enabled);  // it is being paired
+        // What it asks stands right under it.
+        const Group *bt = nullptr;
+        for (const Group &g : p.groups) if (g.id == "bluetooth") bt = &g;
+        for (size_t i = 0; bt && i + 1 < bt->rows.size(); ++i) if (bt->rows[i].id == "bt.00:11:22:33:44:03") SAME(bt->rows[i + 1].id, "pair.code");
+        SAME(row(p, "pair.code").value, "482913");
+        SAME(commandFor(row(p, "pair.yes"), ""), "bluetooth answer on");
+        SAME(commandFor(row(p, "pair.no"), ""), "bluetooth answer off");
+        patch(w.net, "net.state", "pairing_kind=", "pairing_kind=type");
+        CHECK(row(makePage("network", w), "pair.type").typed && !makePage("network", w).find("pair.yes"));
+
+        // A password is written down nowhere: not in the page's text, not in what waits.
+        Pending q;
+        q.ask("network", room, "hunter22", commandFor(room, "hunter22"), 0);
+        q.apply(p, 1);
+        CHECK(row(p, "net.Rehearsal Room").pending && textOf(p).find("hunter22") == std::string::npos && row(p, "net.Rehearsal Room").wanted.empty());
+
+        patch(w.net, "net.state", "wifi=", "wifi=false");
+        p = makePage("network", w);
+        CHECK(!row(p, "wifi").on && !p.find("net.Studio") && !p.find("wifi.scan"));
+        patch(w.net, "net.state", "bluetooth_available=", "bluetooth_available=false");
+        CHECK(!row(makePage("network", w), "bluetooth").enabled || row(makePage("network", w), "bluetooth").sub.empty());
+        // The switch: `ok` means asked, and `failed` ends it with its words.
+        w = full();
+        const Row sw = row(makePage("network", w), "wifi");
+        const unsigned t = q.ask("network", sw, "false", commandFor(sw, "false"), 10);
+        q.answered(t, true, "");
+        q.stateRead("net", 20);
+        p = makePage("network", w);
+        q.apply(p, 30);
+        CHECK(row(p, "wifi").pending);
+        q.event("net", {"failed", {{"what", "wifi.power"}, {"reason", "This user may not change it."}}});
+        p = makePage("network", w);
+        q.apply(p, 40);
+        SAME(row(p, "wifi").error, "This user may not change it.");
     }
 
     // ── a change on its way ─────────────────────────────────────────────────────────────────
@@ -462,7 +565,7 @@ namespace
 
 int main(int argc, char **argv)
 {
-    const std::pair<const char *, std::function<void()>> all[] = {{"pages", pages}, {"absent", absent}, {"audio", audio}, {"video", video}, {"live", live}, {"midi", midi}, {"rest", rest}, {"pending", pending}};
+    const std::pair<const char *, std::function<void()>> all[] = {{"pages", pages}, {"absent", absent}, {"audio", audio}, {"video", video}, {"live", live}, {"midi", midi}, {"devices", devices}, {"network", network}, {"rest", rest}, {"pending", pending}};
     if (argc != 3) return 2;
     root = argv[1];
     bool ran = false;

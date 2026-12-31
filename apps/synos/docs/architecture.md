@@ -51,7 +51,8 @@ app: advance · layout · render (Cairo ─▶ shm) ─▶ Commit ─▶ shell c
 synos-audio ┐ state --full, events            service report …
 synos-video ├──────────────▶ ServiceLink ─────────────────────▶ ShellService ─▶ Model ─▶ cards, status bar
 synos-clock │  (svc::Client,                                         │
-synos-guard ┘   never waits) ◀── volume · play/stop · live on|off ◀──┘ setting.changed · service.send · live.changed
+synos-guard │   never waits) ◀── volume · play/stop · live on|off ◀──┘ setting.changed · service.send · live.changed
+synos-net   ┘ Wi-Fi and Bluetooth on|off, both ways
 ```
 
 The service never opens a socket: what a media service says reaches it as a command, and what it wants

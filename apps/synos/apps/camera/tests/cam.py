@@ -35,6 +35,7 @@ class Cam(Rig):
         self.video.send("watch")
         r = self.video.send(f"set source=test storage={self.store} size={self.frames} rate={self.rate}")
         assert r.endswith("ok"), r
+        self.video.send("set play_sound=false")  # a test is never heard
         return self.video
 
     def camera(self):
@@ -79,7 +80,7 @@ class Cam(Rig):
             middle = int(r["y"]) + int(r["h"]) / 2
             still = still + 1 if (r["x"], r["y"], r["w"], r["h"]) == last else 0
             last = (r["x"], r["y"], r["w"], r["h"])
-            if still < 3:
+            if still < 5:
                 time.sleep(0.05)
                 continue
             if top + 24 <= middle <= top + high - 24:
@@ -87,6 +88,7 @@ class Cam(Rig):
             by = max(-high * 0.6, min(high * 0.6, top + high / 2 - middle))
             x = int(s["x"]) + int(s["w"]) - 4  # beside the controls, so that a slider is not moved
             y = top + high * (0.8 if by < 0 else 0.2)
+            by = max(20, abs(by) / 2.1) * (1 if by > 0 else -1)  # it runs on about as far again (R-SDK-7)
             self.ui.send(f"swipe {x} {y:.0f} {x} {y + by:.0f} 350")
             still = 0
             time.sleep(0.6)

@@ -269,7 +269,7 @@ static void test_codec_round_trip_and_dump_is_stable()
                              "agent attach", "agent detach", "toast show text=\"a b\" kind=warning",
                              "dialog ask title=\"Delete it?\" ok=Delete style=danger", "dialog answer 3 ok", "dialog answer 3 2",
                              "card open audio", "transport toggle", "service report service=clock running=true bpm=120",
-                             "shade extent 420", "tick 1500", "display report \"0:DP-1 2560x1440\"",
+                             "shade extent 420", "tick 1500", "battery report present=true percent=80 state=charging", "display report \"0:DP-1 2560x1440\"",
                              "keyboard show", "keyboard hide", "keyboard key shift", "keyboard type \"a  b\"", "keyboard layout vi",
                              "hardware key left", "hardware type é", "text focus task=1 kind=email", "text blur 1",
                              "text report task=1 length=4", "text select 0 3"})
@@ -280,7 +280,7 @@ static void test_codec_round_trip_and_dump_is_stable()
         CHECK(formatCommand(c) == line);
     }
     // Every kind in the table is covered above: the table and the test cannot drift apart.
-    CHECK(commandSpecs().size() == 44);
+    CHECK(commandSpecs().size() == 45);
     Rig a, b;
     for (Rig *r : {&a, &b})
     {
@@ -590,6 +590,33 @@ static void test_services_cards_and_transport()
     CHECK(r.svc.model().audio.rate == 0 && audioCard(r.svc.model()).quiet);
 }
 
+static void test_the_battery_the_network_and_a_shown_notification()
+{
+    LiveRig r(false);
+    CHECK(!r.svc.model().battery.present && r.svc.dump().find("battery present=false\n") != std::string::npos);
+    CHECK(r.svc.run("battery report present=true percent=16 state=discharging"));
+    CHECK(r.saw("battery.changed present=true percent=16 state=discharging") && !r.svc.model().battery.low());
+    r.svc.run("battery report present=true percent=15 state=discharging");
+    CHECK(r.svc.model().battery.low());
+    r.svc.run("battery report present=true percent=15 state=charging");
+    CHECK(!r.svc.model().battery.low() && r.svc.model().battery.charging());
+    r.events.clear();
+    CHECK(r.svc.run("battery report present=true percent=15 state=charging") && r.events.empty());  // the same is no news
+    for (const char *bad : {"percent=101", "percent=x", "state=empty", "colour=red", "present=maybe"}) CHECK(!r.svc.run(std::string("battery report present=true ") + bad));
+    CHECK(r.svc.model().battery.percent == 15);
+    CHECK(r.svc.run("service report service=net running=true wifi=\"my net\" bluetooth=\"A, B\"") && r.svc.model().net.wifi == "my net");
+    r.svc.run("service report service=net running=false");
+    CHECK(r.svc.model().net.wifi.empty());
+
+    CHECK(r.svc.run("notify post title=\"Keys connected\" body=MIDI show=true"));
+    r.svc.run("tick 10");
+    CHECK(r.svc.model().notifications.size() == 1 && r.svc.model().toast.text == "Keys connected \u00b7 MIDI");
+    r.svc.run("set dnd=true");
+    r.svc.run("notify post title=Quiet show=true");
+    CHECK(r.svc.model().notifications.size() == 2 && r.svc.model().toastQueue.empty());  // it arrives silently
+    CHECK(!r.svc.run("notify post title=x show=loud"));
+}
+
 static void test_a_card_opens_the_page_that_shows_it()
 {
     LiveRig r(false);
@@ -692,7 +719,8 @@ int main(int argc, char **argv)
         test_the_lock_covers_everything();
         test_agents_are_counted_and_refused_by_name();
         test_services_cards_and_transport();
-        test_a_card_opens_the_page_that_shows_it();
+        test_the_battery_the_network_and_a_shown_notification();
+    test_a_card_opens_the_page_that_shows_it();
         test_the_beat_is_carried_forward();
         test_the_panel_closes_from_its_own_handle();
         test_the_display_and_autostart_settings();

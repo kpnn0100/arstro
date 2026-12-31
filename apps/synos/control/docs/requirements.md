@@ -42,3 +42,5 @@ What the code contractually does **today**. An entry is current or it is a bug. 
   port itself; ALSA gives no way to send as another program's port, so it does not test the route that begins there.
 - **DR-CONTROL-14** (R-CONTROL-12) `--backend alsa|fake` (`main.cpp:14`). Without it: ALSA, and when the sequencer cannot be opened the fake with `available=false` and a
   `reason`. `--backend alsa` with no sequencer is `backend=none`. The choice is made once, at the start. The `fake …` commands are refused on any other backend.
+- **DR-CONTROL-15** (R-CONTROL-14) lists `playing` and `controls`, kept by `remember` and `forgetPort` (`src/ControlService.cpp`) only while `monitor on`;
+  they are empty again after `monitor off`. The limit on `monitor` events does not touch them: they hold the newest value.

@@ -14,6 +14,7 @@
 #include "Draw.h"
 #include "GeneratedIcons.h"
 #include "InputFocus.h"
+#include "Touch.h"
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -379,7 +380,7 @@ namespace kit
         void setContentHeight(double h) { mContentH = h; }
         double offset() const { return mOffset; }
         double maxOffset() const { return std::max(0.0, mContentH - viewHeight()); }
-        bool moving() const { return mHeld || mReturning || mGliding || mVelocity != 0.0; }
+        bool moving() const { return mHeld || mReturning || mGliding || mMomentum.moving(); }
         /** What the keyboard leaves of this viewport (R-KEYB-7): its whole height when there is none. */
         double viewHeight() const
         {
@@ -389,7 +390,7 @@ namespace kit
         }
         /** Back to the top with no travel — only for a scroller nobody can see (a page about to
          *  fade in): on screen it would be a jump. */
-        void resetToTop() { mOffset = 0.0; mVelocity = 0.0; mReturning = mGliding = false; }
+        void resetToTop() { mOffset = 0.0; mMomentum.stop(); mReturning = mGliding = false; }
 
         void render(artboard::IRenderTarget &t, const artboard::Transform &parent) const override
         {
@@ -424,21 +425,17 @@ namespace kit
                     if (!mReturning) { mBack.reset(mOffset); mReturning = true; }
                     mBack.setTarget(mOffset < 0.0 ? 0.0 : hi);
                     mOffset = mBack.advance(dt, motion::springFast());
-                    mVelocity = 0.0;
+                    mMomentum.stop();
                     if (!mBack.isMoving(0.3)) { mOffset = mBack.target(); mReturning = false; }
                 }
                 else
                 {
                     mReturning = false;
-                    if (std::fabs(mVelocity) > 4.0)
-                    {
-                        mOffset += mVelocity * dt;
-                        mVelocity *= std::exp(-3.6 * dt);
-                    }
-                    else mVelocity = 0.0;
+                    mOffset += mMomentum.step(dt);
                 }
             }
             else mReturning = mGliding = false;
+            if (moving() && !mHeld) Momentum::keepDrawing(nowMs);
             if (mContent) mContent->advance(nowMs);
             artboard::Segment::advance(nowMs);
         }
@@ -452,7 +449,7 @@ namespace kit
             if (g.type == T::Down)
             {
                 mScrolling = false;
-                mVelocity = 0.0;  // a touch stops a fling, like a finger on a spinning wheel
+                mMomentum.stop();  // a touch stops a fling, like a finger on a spinning wheel
                 mGliding = false;
             }
             else if (g.type == T::DragStart && !mScrolling &&
@@ -488,7 +485,7 @@ namespace kit
                 mHeld = true;
             }
             else if (g.type == T::Fling)
-                mVelocity = -g.velocity.y;
+                mMomentum.fling(-g.velocity.y);
             else if (g.type == T::Drop || g.type == T::Up)
                 mHeld = false;
             return true;
@@ -536,7 +533,7 @@ namespace kit
             mGlide.setTarget(to);
             mGliding = true;
             mReturning = false;
-            mVelocity = 0.0;
+            mMomentum.stop();
         }
 
         std::shared_ptr<artboard::Segment> mContent;
@@ -544,7 +541,8 @@ namespace kit
         bool mGliding = false;
         unsigned mRevealed = 0;
         mutable artboard::Transform mWorld;
-        double mContentH = 0.0, mOffset = 0.0, mVelocity = 0.0;
+        double mContentH = 0.0, mOffset = 0.0;
+        Momentum mMomentum;
         double mGrabOffset = 0.0, mGrabY = 0.0, mLast = -1.0;
         bool mScrolling = false, mHeld = false, mReturning = false;
         artboard::Spring mBack{0.0};

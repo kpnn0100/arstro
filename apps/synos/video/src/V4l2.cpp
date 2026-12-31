@@ -38,6 +38,16 @@ namespace video
         return s;
     }
     static std::string sys(const std::string &what) { return what + ": " + std::strerror(errno); }
+    /** A device streams for one program at a time; "busy" alone does not say whose turn it is. */
+    static std::string refused(const std::string &node, const std::string &what) { return errno == EBUSY ? "another program is using " + node : sys(node + what); }
+    /** Why QUERY_DV_TIMINGS found nothing. The source's 5 V tells an empty socket from one that sends no picture. */
+    static std::string noSignal(V4l2Sys &s, int fd, int why)
+    {
+        if (why != ENOLINK) return "the HDMI signal is not stable";
+        v4l2_control c{};
+        c.id = V4L2_CID_DV_RX_POWER_PRESENT;
+        return s.ioctl(fd, VIDIOC_G_CTRL, &c) == 0 && c.value ? "no signal: something is plugged into the HDMI input but sends no picture" : "no signal on the HDMI input";
+    }
     static std::pair<int, int> rateOf(double fps) { int n = 30, d = 1; char b[32]; std::snprintf(b, sizeof b, "%.4f", fps); parseRate(b, n, d); return {n, d}; }
 
     static bool timingsOf(V4l2Sys &s, int fd, v4l2_dv_timings &t, double &fps)
@@ -93,7 +103,16 @@ namespace video
         if (signal || why == ENOLINK || why == ENOLCK || why == ERANGE)
         {
             o.kind = "hdmi";
-            if (!signal) o.reason = why == ENOLINK ? "no signal on the HDMI input" : "the HDMI signal is not stable";
+            if (!signal) o.reason = noSignal(s, fd, why);
+        }
+        // An HDMI input delivers what its source sends. The Rockchip driver lists every format it knows and then
+        // refuses all but that one, so the list is not believed when the driver says which it is.
+        uint32_t sent = 0;
+        if (signal)
+        {
+            v4l2_format now{};
+            now.type = planes ? V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE : V4L2_BUF_TYPE_VIDEO_CAPTURE;
+            if (s.ioctl(fd, VIDIOC_G_FMT, &now) == 0) sent = planes ? now.fmt.pix_mp.pixelformat : now.fmt.pix.pixelformat;
         }
         for (uint32_t i = 0; i < 64; ++i)
         {
@@ -101,6 +120,7 @@ namespace video
             f.index = i;
             f.type = planes ? V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE : V4L2_BUF_TYPE_VIDEO_CAPTURE;
             if (s.ioctl(fd, VIDIOC_ENUM_FMT, &f) != 0) break;
+            if (sent && f.pixelformat != sent) continue;
             const auto *known = std::find_if(std::begin(kFormats), std::end(kFormats), [&](const auto &k) { return k.fourcc == f.pixelformat; });
             if (known == std::end(kFormats)) { o.unusable.push_back(fourccText(f.pixelformat)); continue; }
             if (o.kind == "hdmi")
@@ -163,7 +183,7 @@ namespace video
                 {
                     v4l2_dv_timings t;
                     double fps = 0;
-                    if (!timingsOf(*mSys, mFd, t, fps)) return failed("no signal on the HDMI input");
+                    if (!timingsOf(*mSys, mFd, t, fps)) return failed(noSignal(*mSys, mFd, errno));
                     if ((int)t.bt.width != mWant.width || (int)t.bt.height != mWant.height) return failed("the HDMI signal is now " + std::to_string(t.bt.width) + "x" + std::to_string(t.bt.height));
                     mSys->ioctl(mFd, VIDIOC_S_DV_TIMINGS, &t);
                 }
@@ -174,7 +194,7 @@ namespace video
                 if (mSys->ioctl(mFd, VIDIOC_G_FMT, &f) != 0) { std::memset(&f, 0, sizeof f); f.type = mType; }
                 if (mPlanes) { f.fmt.pix_mp.width = (uint32_t)mWant.width; f.fmt.pix_mp.height = (uint32_t)mWant.height; f.fmt.pix_mp.pixelformat = fourcc; f.fmt.pix_mp.field = V4L2_FIELD_NONE; f.fmt.pix_mp.num_planes = 1; f.fmt.pix_mp.plane_fmt[0] = {}; }
                 else { f.fmt.pix.width = (uint32_t)mWant.width; f.fmt.pix.height = (uint32_t)mWant.height; f.fmt.pix.pixelformat = fourcc; f.fmt.pix.field = V4L2_FIELD_NONE; f.fmt.pix.bytesperline = 0; f.fmt.pix.sizeimage = 0; }
-                if (mSys->ioctl(mFd, VIDIOC_S_FMT, &f) != 0) return failed(sys(mInfo.node + " refuses the format"));
+                if (mSys->ioctl(mFd, VIDIOC_S_FMT, &f) != 0) return failed(refused(mInfo.node, " refuses the format"));
                 const uint32_t w = mPlanes ? f.fmt.pix_mp.width : f.fmt.pix.width, h = mPlanes ? f.fmt.pix_mp.height : f.fmt.pix.height, got = mPlanes ? f.fmt.pix_mp.pixelformat : f.fmt.pix.pixelformat;
                 if (got != fourcc || (int)w != mWant.width || (int)h != mWant.height)
                     return failed(mInfo.node + " answered with " + fourccText(got) + " " + std::to_string(w) + "x" + std::to_string(h) + " instead of " + pixName(mWant.pix) + " " + std::to_string(mWant.width) + "x" + std::to_string(mWant.height));
@@ -217,7 +237,7 @@ namespace video
 
                 v4l2_requestbuffers rb{};
                 rb.count = 6; rb.type = mType; rb.memory = V4L2_MEMORY_MMAP;
-                if (mSys->ioctl(mFd, VIDIOC_REQBUFS, &rb) != 0 || rb.count < 2) return failed(sys(mInfo.node + " gives no buffers"));
+                if (mSys->ioctl(mFd, VIDIOC_REQBUFS, &rb) != 0 || rb.count < 2) return failed(refused(mInfo.node, " gives no buffers"));
                 for (uint32_t i = 0; i < rb.count; ++i)
                 {
                     v4l2_buffer b{};
@@ -231,23 +251,24 @@ namespace video
                     if (mSys->ioctl(mFd, VIDIOC_QBUF, &b) != 0) return failed(sys(mInfo.node));
                 }
                 int type = (int)mType;
-                if (mSys->ioctl(mFd, VIDIOC_STREAMON, &type) != 0) return failed(sys(mInfo.node + " does not start"));
+                if (mSys->ioctl(mFd, VIDIOC_STREAMON, &type) != 0) return failed(refused(mInfo.node, " does not start"));
                 mOn = true;
+                mGood = monotonicNs();
                 return true;
             }
             Grab grab(FramePool &pool, std::shared_ptr<Frame> &out, int ms, std::string &error) override
             {
                 pollfd p{mFd, POLLIN, 0};
                 const int n = mSys->poll(&p, ms);
-                if (n == 0 || (n < 0 && errno == EINTR)) return Grab::Nothing;
+                if (n == 0 || (n < 0 && errno == EINTR)) return nothing(error);
                 if (n < 0 || (p.revents & POLLNVAL)) { error = sys(mInfo.node); return Grab::Gone; }
                 v4l2_buffer b{};
                 v4l2_plane pl{};
                 prepare(b, pl, 0);
                 if (mSys->ioctl(mFd, VIDIOC_DQBUF, &b) != 0)
                 {
-                    if (errno == EAGAIN) return Grab::Nothing;
-                    error = errno == ENODEV ? mInfo.name + " was unplugged" : sys(mInfo.node);
+                    if (errno == EAGAIN) return nothing(error);
+                    error = lost();
                     return Grab::Gone;
                 }
                 const size_t used = mPlanes ? pl.bytesused : b.bytesused;
@@ -267,8 +288,10 @@ namespace video
                     out->pts = stamped && t && t <= now ? t : now;
                     out->wall = wallSeconds() - (double)(now - out->pts) / 1e9;
                 }
-                if (mSys->ioctl(mFd, VIDIOC_QBUF, &b) != 0) { error = sys(mInfo.node); return Grab::Gone; }
-                return good ? Grab::Frame : Grab::Nothing;
+                if (mSys->ioctl(mFd, VIDIOC_QBUF, &b) != 0) { error = lost(); return Grab::Gone; }
+                if (!good) return nothing(error);
+                mGood = monotonicNs();
+                return Grab::Frame;
             }
             void stop() override
             {
@@ -283,6 +306,19 @@ namespace video
             }
 
         private:
+            /** The cable may come out between any two calls. */
+            std::string lost() const { return errno == ENODEV ? mInfo.name + " was unplugged" : sys(mInfo.node); }
+            /** After an interruption the Rockchip HDMI input gives no frame any more, also with the signal back, until it is
+             *  opened again. So a long silence ends this source, and whoever wants the picture opens the next (R-VIDEO-11). */
+            Grab nothing(std::string &error) const
+            {
+                if (mInfo.kind != "hdmi" || monotonicNs() - mGood < kSilence) return Grab::Nothing;
+                v4l2_dv_timings t;
+                double fps = 0;
+                error = timingsOf(*mSys, mFd, t, fps) ? "the HDMI signal was interrupted" : noSignal(*mSys, mFd, errno);
+                return Grab::Gone;
+            }
+            static constexpr uint64_t kSilence = 3000000000ull;
             void prepare(v4l2_buffer &b, v4l2_plane &pl, uint32_t index) const
             {
                 b.index = index; b.type = mType; b.memory = V4L2_MEMORY_MMAP;
@@ -293,7 +329,7 @@ namespace video
             Chosen mWant;
             int mFd = -1;
             uint32_t mType = V4L2_BUF_TYPE_VIDEO_CAPTURE, mLast = 0;
-            uint64_t mSeq = 0;
+            uint64_t mSeq = 0, mGood = 0;
             bool mPlanes = false, mOn = false, mFirst = true;
             std::vector<std::pair<void *, size_t>> mBuffers;
         };

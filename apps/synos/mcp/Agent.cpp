@@ -8,6 +8,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "svc/Log.h"
+
 namespace arstro
 {
 namespace cc
@@ -119,7 +121,7 @@ namespace cc
     {
         svc::Event e;
         e.name = event;
-        e.fields = {{"service", service}, {"line", line}, {"result", result}};
+        e.fields = {{"service", service}, {"line", svc::maskSecrets(line)}, {"result", result}};
         const std::string text = svc::formatRecord(e);
         std::fprintf(stderr, "[evt] %s\n", text.c_str());
         if (mLogPath.empty()) return;

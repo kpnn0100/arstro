@@ -27,7 +27,7 @@ synos_bundle(synos-app-settings synos.settings ${CMAKE_CURRENT_SOURCE_DIR})
 add_executable(synos_settings_model_tests tests/modelTests.cpp)
 target_link_libraries(synos_settings_model_tests PRIVATE synos_settings_model)
 target_compile_options(synos_settings_model_tests PRIVATE -Wall -Wextra)
-foreach(suite pages absent audio video live midi rest pending)
+foreach(suite pages absent audio video live midi devices network rest pending)
   add_test(NAME synos_settings_${suite} COMMAND synos_settings_model_tests ${CMAKE_CURRENT_SOURCE_DIR}/../.. ${suite})
 endforeach()
 # The real app in the real shell beside the real services on fake back ends; no display.

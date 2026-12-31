@@ -84,13 +84,26 @@ namespace camera
     struct Take
     {
         std::string name, info, note, thumb, more;
-        bool good = false, recording = false;
+        bool good = false, recording = false, photo = false;
         std::vector<Version> versions;
         std::vector<JobLine> jobs;
         std::vector<std::string> markers;
         bool canCopy = false;          // the design's "Lossless copy" button
         bool canCheck = false;
         std::string day;               // "Today", "27 December": the heading it stands under
+    };
+
+    /** The take that is played (R-CAM-29…33). */
+    struct Playing
+    {
+        bool on = false;
+        std::string take, state;       // loading, playing, paused, ended
+        std::string version, note;     // "MagicYUV"; why it is not as it was recorded
+        bool photo = false, choice = false;  // choice: there is another version of it
+        int64_t frames = 0;
+        double fps = 0;
+        bool runs() const { return state == "playing"; }
+        double seconds(int64_t frame) const { return fps > 0 ? (double)frame / fps : 0.0; }
     };
 
     struct Notice
@@ -139,7 +152,20 @@ namespace camera
         void press();                                              // the large button
         void marker();
         void pick(const std::string &row, const std::string &value);  // a row of the panel
-        /** rename, note, good, copy, check, convert, export, remove; retry, cancel with the job's id. */
+        // the player
+        Playing playing() const;
+        void play(const std::string &take, const std::string &variant = "", double from = 0, bool paused = false);
+        void playOrPause();
+        void step(int frames);
+        /** A finger on the bar: Begin holds the picture, Move shows the place, End goes on as before. */
+        enum class Scrub { Begin, Move, End };
+        void scrub(Scrub phase, double seconds);
+        void playStop();
+        void hush() { if (playing().runs()) send("play pause"); }  // the app goes away
+        /** Which version? Another one goes on at `seconds`. */
+        void askVersion(double seconds);
+
+        /** play, rename, note, good, copy, check, convert, export, remove; retry, cancel with the job's id. */
         void act(const std::string &take, const std::string &what, int job = 0);
         void releaseJobs() { send("jobs hold false"); }
         void answered(const std::string &name, const std::string &answer);
@@ -220,6 +246,11 @@ namespace camera
         std::string mAbout, mAboutVariant;                          // the take a question is about
         std::vector<std::string> mAnswers;                          // what each choice of the question stands for
         std::string mFolder;                                        // the last export folder
+
+        std::string mPlayAsked;                                     // `play start` that is not answered
+        bool mScrubbing = false, mScrubRan = false, mSeekOpen = false;
+        double mSeekNext = -1, mPlayAt = 0;                         // of many places only the last is asked for
+        void seek(double seconds);
     };
 
     // small words the tests check too

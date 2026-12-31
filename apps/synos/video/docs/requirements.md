@@ -43,7 +43,11 @@ Commands, events, settings and the model are in the generated [`API.md`](API.md)
 
 - **DR-VIDEO-11** (R-VIDEO-11) `probeV4l2` (`src/V4l2.cpp:74`) only asks. A device's id is its node name, `video0`, which can change when it is plugged in elsewhere.
   Refusals of `choose` name the key and what there is. The driver must answer with exactly the format asked for. Rows may be padded. The folder of
-  devices is compared every 2 s. The pattern has 6 formats, 5 sizes, 8 rates; `drawPattern` (`src/Frame.cpp:304`) burns a 32-bit frame number with a parity bit.
+  devices is compared every 2 s, and every HDMI input that is not the running source is probed again (`watchHdmi`, `src/Video.cpp`): its node stays while its
+  signal comes and goes. `noSignal` reads the source's 5 V; `refused` names a busy device (`src/V4l2.cpp`). An HDMI input offers only the format the driver holds now (`G_FMT`): the Rockchip one lists four and refuses
+  all but the one being sent. The pattern has 6 formats, 5 sizes, 8 rates; `drawPattern` (`src/Frame.cpp:304`) burns a 32-bit frame number with a parity bit.
+  An HDMI source with no good frame for 3 s is `Gone` (`nothing`, `src/V4l2.cpp`); while somebody looks it is tried again every 2 s. The Rockchip driver
+  gives no frame after a break until it is opened again, though its timings are locked.
 - **DR-VIDEO-12** (R-VIDEO-12) The page is `include/synosvideo/Preview.h`; its layout is documented there. `video.preview` lies beside the socket, mode 0600. Memory is
   reserved before it is used (`publish`, `src/Capture.cpp:430`), so a full tmpfs ends the preview and not the service. The page's `service` field is
   cleared by an orderly stop only; after a crash it keeps the old process number until the next start.
@@ -80,6 +84,17 @@ Commands, events, settings and the model are in the generated [`API.md`](API.md)
   **Never run on hardware.**
 - **DR-VIDEO-22** (R-VIDEO-22) Workers run at nice 10 and the lowest best-effort disk priority. A copy that follows a recording starts at once; every other job waits for
   the end of the recording and for the job before it. `jobs hold on` stops the running ones with SIGSTOP.
+- **DR-VIDEO-23** (R-VIDEO-23) `src/Player.cpp`: one thread for the pictures, one for the sound. A raw is read by its own `INDX`, only the pictures that are shown; a
+  coded file is decoded and scaled to `preview_width` by `ffmpeg -ss` half a picture before the wanted one, which lands on it exactly. A jump of up to 15 pictures
+  on reads on instead of starting anew. The number in the preview page (`captured`) is the picture's place in the take. Decoding is **software only**: on the Orange
+  Pi 5 Plus (kernel 6.1.99) `ffmpeg -c:v hevc_rkmpp` corrupted the kernel's memory through its RGA driver and the machine restarted (2026-12-30).
+- **DR-VIDEO-24** (R-VIDEO-24) Half a second behind, the step becomes what the measured speed allows: one `ffmpeg` copies every n-th coded picture (the `noise` filter's
+  `drop`), a second decodes them. Measured on that Pi, 4K 4:2:2 to 960 px: MagicYUV 42/s, H.264 90/s, H.265 18/s, FFV1 9/s. So 4K FFV1 shows about one
+  picture in four, and 4K H.265 at 30 plays at about 0.6 of its speed.
+- **DR-VIDEO-25** (R-VIDEO-25) The output is a helper, `ffmpeg -f pulse`, then `-f alsa`, fed 20 ms at a time, silence while it waits, so its delay stays the same (0.12 s is
+  allowed for). It starts with the first take that has sound. The sound begins 0.2 to 0.4 s after the picture at the very start. A raw's sound is played when it is S16LE, stereo, 48 kHz.
+- **DR-VIDEO-26** (R-VIDEO-26) `Video::users()` does not count viewers while there is a player, and `Capture` gives the preview up before the first picture of the take.
+- **DR-VIDEO-27** (R-VIDEO-27) A version made by `take convert` is shown as it is in its file: nothing records whether the look was burned into it.
 
 ## Tests
 
@@ -94,6 +109,7 @@ Commands, events, settings and the model are in the generated [`API.md`](API.md)
 | `synos_video_service` | refusals, disk guards, looks, coded takes frame by frame, dead sound, photo, frame, preview, camera, unplugging |
 | `synos_video_program` | the real program over its socket, killed while recording and while coding |
 | `synos_video_devices` | asks the real devices what they can do, starts none; skipped when there are none |
+| `synos_video_player` | the burned number of the pattern on show for raw, MagicYUV, FFV1, H.264 and H.265: seek, step, order and time; the rules; the look; a decoder made slow; the samples sent to a loudspeaker that is a file |
 | `synos_video_api_doc` | the committed API document is the program's own |
 
 `synos_video_bench [WxH] [frames]` is not a test: frames per second of the lossless coders.

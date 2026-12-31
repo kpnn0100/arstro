@@ -18,6 +18,8 @@ namespace guard
         {"network", "Settings: Wi-Fi and Bluetooth scans"},
     };
 
+    static constexpr double kLinger = 5000;   // ms a focus outlives the work it was for
+
     static double round1(double v) { return std::round(v * 10) / 10; }
     /** "schedutil", or "performance,schedutil" when the policies differ. */
     static std::string governorNames(const std::vector<FreqPolicy> &l)
@@ -75,12 +77,18 @@ namespace guard
         s.setting(integer("live_ms").unit("ms").range(1000, 600000).def(5000).help("Both of these while Live mode is on."));
         s.setting(text("media_dir").def("").help("The directory disk_free_gb is about. Empty: the home directory."));
         s.setting(text("audio_cores").def("auto").help("auto: isolated cores, else two fast ones where the machine has fast and small cores. none: keep no core. Or a list like 6-7."));
+        s.setting(choice("focus", {"auto", "off", "audio", "video"}).def("auto").help("What the fast cores are for. auto: for the sound while an app plays (a thread named audio:...), for the camera while it is on (video:capture), shared out when both; one of them is always left to the screen. off: never. audio, video: all the time."));
         s.setting(choice("speed", {"system", "balanced", "full"}).def("system").help("The processor's governor outside Live mode. system: the guard leaves it alone."));
 
         // The contract's keys (docs/DEVELOPING.md, "Contracts between units").
         s.field(boolean("available").help("The guard can read this machine."), [this] { return !mNow.times.empty(); });
         s.field(text("reason").help("Why it cannot; empty when available."), [this] { return mNow.times.empty() ? "/proc/stat cannot be read" : ""; });
         s.field(boolean("live").help("The guard's side of Live mode is on. The shell owns Live mode."), [this] { return mLive; });
+        s.field(text("doing").help("What the fast cores are kept for now: nothing, audio, video, audio+video."), [this] { return doing(); });
+        s.field(text("doing_why").help("The program and thread it was seen by, or the setting."), [this] { return mWhy; });
+        s.field(text("ui_cores").help("Left to the screen while they are kept."), [this] { return focused() ? rt::formatCpus(mCores.ui) : ""; });
+        s.field(text("sound_cores").help("The sound's now; empty when they are not kept for it."), [this] { return mSound ? rt::formatCpus(mCores.audio) : ""; });
+        s.field(text("camera_cores").help("The camera's and its coders' now; empty when they are not kept for it."), [this] { return mCamera ? rt::formatCpus(mCores.video) : ""; });
         s.field(number("cpu_percent").unit("%").optional().transient().help("All cores together, between the last two samples."), [this] { return num(mNow.cpu); });
         s.field(number("temp_c").unit("°C").optional().transient().help("The processor's hottest sensor."), [this] {
             const Temperature *t = Machine::hottest(mNow.temps);
@@ -107,7 +115,7 @@ namespace guard
         s.field(boolean("cores_kept").help("The audio cores are for audio alone, as far as synos programs go."), [this] { return mCores.kept; });
         s.field(boolean("big_little").help("Fast and small cores."), [this] { return mCores.mixed; });
         s.field(boolean("idle_held").help("Deep idle states are held off."), [this] { return mIdleFd >= 0; });
-        s.field(boolean("background_held").help("Background work must pause; see the list background."), [this] { return mLive; });
+        s.field(boolean("background_held").help("Background work must pause; see the list background."), [this] { return held(); });
         s.field(text("speed_reason").help("Why the setting speed could not be applied; empty when it was."), [this] { return mSpeedReason; });
         s.field(text("recovered").help("What this start put back after a guard that was killed; empty when nothing."), [this] { return mRecovered; });
         s.field(boolean("measuring").transient().help("measure jitter is running."), [this] { return mProbing; });
@@ -161,9 +169,9 @@ namespace guard
             for (const Step &st : mSteps) rows.push_back({{"step", st.name}, {"granted", st.granted}, {"reason", st.reason}});
             return rows;
         });
-        s.list("background", {text("work"), text("who"), boolean("held")}, "Work that must pause while Live mode is on. Whoever does it obeys; the guard stops nobody.", [this] {
+        s.list("background", {text("work"), text("who"), boolean("held")}, "Work that must pause while Live mode is on or the fast cores are kept for something. Whoever does it obeys; the guard stops nobody.", [this] {
             std::vector<Pairs> rows;
-            for (const auto &b : kBackground) rows.push_back({{"work", b.work}, {"who", b.who}, {"held", mLive}});
+            for (const auto &b : kBackground) rows.push_back({{"work", b.work}, {"who", b.who}, {"held", held()}});
             return rows;
         });
         const std::vector<Field> jitter = {integer("samples"), number("min_us").unit("µs"), number("avg_us").unit("µs"), number("p99_us").unit("µs"), number("max_us").unit("µs"), integer("missed").help("Whole periods slept through."),
@@ -173,6 +181,7 @@ namespace guard
         s.event("stats", {number("cpu_percent").optional(), number("temp_c").optional(), number("mem_used_mb").optional(), number("disk_free_gb").optional(), number("load").optional(), boolean("throttled"),
                           text("governor"), text("cores").help("Percent of each core, in the order of the list cores.")}, "The numbers, at a low rate.");
         s.event("live.changed", {boolean("live"), integer("granted"), integer("denied")}, "Live mode went on or off here; the steps come before it.");
+        s.event("focus.changed", {text("doing"), text("why"), text("ui_cores"), text("sound_cores"), text("camera_cores")}, "The fast cores are for something else now.");
         s.event("live.step", {text("step"), boolean("granted"), text("reason")}, "One part of it.");
         s.event("background.hold", {boolean("held"), text("work").help("Separated by commas.")}, "Pause this work, or go on with it.");
         s.event("role.applied", {text("role"), integer("tid"), text("program"), text("thread"), boolean("granted"), text("reason")}, "A thread was given its role, or not.");
@@ -209,9 +218,9 @@ namespace guard
 
     Pairs Guard::row(const Thread &t) const
     {
-        const Attributes to = t.role ? wanted(*t.role, mCores, t.is) : Attributes{};
+        const Attributes to = t.role ? wanted(*t.role, mCores, t.is) : focused() ? aside(mCores, t) : Attributes{};
         return {{"pid", t.pid}, {"tid", t.tid}, {"program", t.program}, {"thread", t.name}, {"role", t.role ? t.role->name : ""}, {"scheduling", describe(t.is)}, {"cores", t.is.cpus},
-                {"wanted", t.role ? describe(to) : ""}, {"wanted_cores", to.cpus}, {"as_wanted", !t.role || (t.is.sameSchedule(to) && t.is.cpus == to.cpus)}, {"on", t.lastCore}};
+                {"wanted", t.role ? describe(to) : ""}, {"wanted_cores", to.cpus}, {"as_wanted", (!t.role && !focused()) || (t.is.sameSchedule(to) && t.is.cpus == to.cpus)}, {"on", t.lastCore}};
     }
     Pairs Guard::jitterRow() const
     {
@@ -264,7 +273,7 @@ namespace guard
         if (mTimer >= 0) { mSvc.removeFd(mTimer); ::close(mTimer); mTimer = -1; }
         if (mIdleFd >= 0) { ::close(mIdleFd); mIdleFd = -1; }
         if (mPassive) return;
-        Outcome o = mKeeper.restoreThreads();
+        Outcome o = releaseThreads();
         const Outcome g = mKeeper.governors([](const FreqPolicy &) { return ""; });
         o.denied.insert(o.denied.end(), g.denied.begin(), g.denied.end());
         if (!o.denied.empty()) mSvc.fault("not put back: " + o.reason());
@@ -272,7 +281,7 @@ namespace guard
     void Guard::arm()
     {
         if (mTimer < 0) return;
-        const int64_t ms = mSvc.integer(mLive ? "live_ms" : "sample_ms");
+        const int64_t ms = mSvc.integer(mLive && !focused() ? "live_ms" : "sample_ms");
         itimerspec t{};
         t.it_interval = {(time_t)(ms / 1000), (long)(ms % 1000) * 1000000};
         t.it_value = t.it_interval;
@@ -281,11 +290,94 @@ namespace guard
     void Guard::tick()
     {
         sample();
-        const double ms = (double)mSvc.integer(mLive ? "live_ms" : "sample_ms");
+        const double ms = (double)mSvc.integer(mLive && !focused() ? "live_ms" : "sample_ms");
         mSinceStats += ms;
-        // Programs that started since Live mode went on get their role too.
-        if (mLive) mKeeper.threads(findThreads(mMachine), mCores);
+        const std::vector<Thread> list = findThreads(mMachine);
+        look(list, mSvc.text("focus"));
+        // Programs that started since get their role too.
+        if (focused()) holdThreads();
+        else if (mLive) mKeeper.threads(list, mCores);
         if (mLive || mSinceStats + ms / 2 >= (double)mSvc.integer("stats_ms")) { mSinceStats = 0; emitStats(); }
+    }
+
+    // ── what the machine is for (R-GUARD-20 … 23) ────────────────────────────────────────────
+    void Guard::readCores(const std::string &choice)
+    {
+        mBase = rt::readCores(mMachine.root(), choice);
+        mCores = rt::focusOn(mBase, mSound, mCamera);
+    }
+    static double clockMs(clockid_t which)
+    {
+        timespec t{};
+        ::clock_gettime(which, &t);
+        return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+    }
+    void Guard::look(const std::vector<Thread> &list, const std::string &setting)
+    {
+        const double now = clockMs(CLOCK_MONOTONIC);
+        std::string sound, camera;
+        for (const Thread &x : list)
+        {
+            if (sound.empty() && x.name.compare(0, 6, "audio:") == 0) sound = x.program + "/" + x.name;
+            if (camera.empty() && x.name == "video:capture") camera = x.program + "/" + x.name;
+        }
+        if (!sound.empty()) mSoundAt = now;
+        if (!camera.empty()) mCameraAt = now;
+        // At once when it begins; a little after it ends, so a stop and a start again change nothing.
+        const bool aut = setting == "auto";
+        const bool s = aut ? now - mSoundAt < kLinger : setting == "audio", c = aut ? now - mCameraAt < kLinger : setting == "video";
+        if (s == mSound && c == mCamera) return;
+        focus(s, c, !aut ? (s || c ? "the setting focus" : "") : sound + (sound.empty() || camera.empty() ? "" : ", ") + camera);
+    }
+    Outcome Guard::holdThreads() { return mKeeper.threads(focused() ? findFamily(mMachine) : findThreads(mMachine), mCores, focused()); }
+    Outcome Guard::releaseThreads()
+    {
+        // Those that started since the last look were born on their parents' cores: held first, so they too get all of them back.
+        if (focused()) holdThreads();
+        return mKeeper.restoreThreads();
+    }
+    std::string Guard::holdIdle(bool on)
+    {
+        if (!on)
+        {
+            if (mIdleFd >= 0) ::close(mIdleFd);
+            mIdleFd = -1;
+            return "";
+        }
+        if (mIdleFd >= 0) return "";
+        // The kernel holds off deep sleep for as long as this stays open, so a kill undoes it too.
+        const std::string file = mMachine.idleLatencyFile();
+        const int32_t us = 0;
+        mIdleFd = ::open(file.c_str(), O_WRONLY | O_CLOEXEC);
+        if (mIdleFd >= 0 && ::write(mIdleFd, &us, sizeof us) == (ssize_t)sizeof us) return "";
+        const int e = errno;
+        if (mIdleFd >= 0) ::close(mIdleFd);
+        mIdleFd = -1;
+        return file + ": " + (e == EACCES ? "not writable for this user (join the group synos)" : std::strerror(e));
+    }
+    void Guard::sayBackground()
+    {
+        std::string work;
+        for (const auto &b : kBackground) work += (work.empty() ? "" : ",") + std::string(b.work);
+        mSvc.emit("background.hold", {{"held", held()}, {"work", work}});
+    }
+    void Guard::focus(bool sound, bool camera, const std::string &why)
+    {
+        const bool was = held();
+        if (was) releaseThreads();
+        if (!focused()) mKeeper.begin((uint64_t)(clockMs(CLOCK_BOOTTIME) / 1e3 * (double)::sysconf(_SC_CLK_TCK)));
+        mSound = sound;
+        mCamera = camera;
+        mWhy = why;
+        mCores = rt::focusOn(mBase, sound, camera);
+        // What this user may not do is left out: rt_reason and check say what is missing.
+        if (held()) holdThreads();
+        const Outcome speed = applyGovernors(held(), mSvc.text("speed"));
+        if (!held() && mSvc.text("speed") != "system") mSpeedReason = speed.reason();
+        holdIdle(held());
+        arm();
+        mSvc.emit("focus.changed", {{"doing", doing()}, {"why", why}, {"ui_cores", focused() ? rt::formatCpus(mCores.ui) : ""}, {"sound_cores", sound ? rt::formatCpus(mCores.audio) : ""}, {"camera_cores", camera ? rt::formatCpus(mCores.video) : ""}});
+        if (was != held()) sayBackground();
     }
 
     std::string Guard::mediaDir() const
@@ -311,7 +403,7 @@ namespace guard
         }
         // Cores can be switched off and on.
         rt::CpuList online;
-        if (rt::parseCpus(readLine(mMachine.path("/sys/devices/system/cpu/online")), online) && online != mCores.online) readCores(mSvc.text("audio_cores"));
+        if (rt::parseCpus(readLine(mMachine.path("/sys/devices/system/cpu/online")), online) && online != mBase.online) readCores(mSvc.text("audio_cores"));
         for (int c : mCores.online) mNow.mhz[c] = mMachine.coreMhz(c);
         mNow.load = mMachine.load();
         mNow.memory = mMachine.memory();
@@ -374,7 +466,8 @@ namespace guard
             if (mStarted) readCores(v);
         }
         if (!mStarted) return true;   // start() applies it
-        if (c.has("speed") && !mPassive) mSpeedReason = applyGovernors(mLive, c.text("speed")).reason();
+        if (c.has("speed") && !mPassive) mSpeedReason = applyGovernors(held(), c.text("speed")).reason();
+        if (c.has("focus") && !mPassive) mSvc.post([this] { look(findThreads(mMachine), mSvc.text("focus")); });
         if (c.has("sample_ms") || c.has("live_ms")) mSvc.post([this] { arm(); });   // the new value stands after this
         return true;
     }
@@ -387,39 +480,23 @@ namespace guard
         {
             mSteps.clear();
             const auto step = [&](const char *name, bool granted, const std::string &reason) { mSteps.push_back({name, granted, reason}); };
-            const Outcome g = applyGovernors(on, mSvc.text("speed"));
+            const bool before = held();
+            const Outcome g = applyGovernors(on || focused(), mSvc.text("speed"));
             const bool none = mMachine.policies().empty();
             step("governor", g.denied.empty() && !none, none ? "the kernel offers no frequency scaling here" : g.reason());
 
-            const Outcome t = on ? mKeeper.threads(findThreads(mMachine), mCores) : mKeeper.restoreThreads();
+            const Outcome t = on || focused() ? holdThreads() : releaseThreads();
             step("threads", t.denied.empty(), t.denied.empty() && t.notes.empty() && !t.done ? "no thread to change" : t.reason());
 
-            if (on)
-            {
-                // The kernel holds off deep sleep for as long as this stays open, so a kill undoes it too.
-                const std::string file = mMachine.idleLatencyFile();
-                const int32_t us = 0;
-                mIdleFd = ::open(file.c_str(), O_WRONLY | O_CLOEXEC);
-                const bool ok = mIdleFd >= 0 && ::write(mIdleFd, &us, sizeof us) == (ssize_t)sizeof us;
-                const int e = errno;
-                if (!ok && mIdleFd >= 0) { ::close(mIdleFd); mIdleFd = -1; }
-                step("idle_states", ok, ok ? "" : file + ": " + (e == EACCES ? "not writable for this user (join the group synos)" : std::strerror(e)));
-            }
-            else
-            {
-                if (mIdleFd >= 0) ::close(mIdleFd);
-                mIdleFd = -1;
-                step("idle_states", true, "");
-            }
+            const std::string idle = holdIdle(on || focused());
+            step("idle_states", idle.empty(), idle);
             mLive = on;
             arm();
-            step("background", true, on ? "asked to pause" : "may go on");
-            step("sampling", true, "every " + std::to_string(mSvc.integer(on ? "live_ms" : "sample_ms")) + " ms");
+            step("background", true, held() ? "asked to pause" : "may go on");
+            step("sampling", true, "every " + std::to_string(mSvc.integer(on && !focused() ? "live_ms" : "sample_ms")) + " ms");
             if (!on) mSpeedReason = mSvc.text("speed") == "system" ? "" : g.reason();
 
-            std::string work;
-            for (const auto &b : kBackground) work += (work.empty() ? "" : ",") + std::string(b.work);
-            mSvc.emit("background.hold", {{"held", on}, {"work", work}});
+            if (before != held()) sayBackground();
             int granted = 0;
             for (const Step &s : mSteps) { granted += s.granted; mSvc.emit("live.step", {{"step", s.name}, {"granted", s.granted}, {"reason", s.reason}}); }
             mSvc.emit("live.changed", {{"live", on}, {"granted", granted}, {"denied", (int)mSteps.size() - granted}});

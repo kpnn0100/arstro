@@ -24,6 +24,8 @@ namespace settings
 
         /** The descriptors of the connections, for a poll() that waits for them. */
         std::vector<int> descriptors() const;
+        /** Every event of every service, after it was taken in. */
+        std::function<void(const std::string &service, const svc::Event &)> onEvent;
 
     private:
         struct Link

@@ -34,8 +34,9 @@ namespace camera
     };
 
     enum class Part { Source, Take, Room, Look, Monitor, Settings, Fit, Photo, Video, Raw, Record, Gallery, Marker,
-                      Histogram, Waveform, Sound, LookWords, Legend, Sheet };
-    constexpr int kParts = 19;
+                      Histogram, Waveform, Sound, LookWords, Legend, Sheet,
+                      Back, Title, Version, Play, StepBack, StepOn, Bar, Note };  // from Back on: the player's (R-CAM-29)
+    constexpr int kParts = 27;
 
     /** Everything the page depends on. */
     struct Screen
@@ -45,6 +46,8 @@ namespace camera
         bool clean = false;                        // a tap on the picture has hidden the controls
         camera::Sheet sheet = camera::Sheet::None;
         bool histogram = false, waveform = false, sound = false, look = false, legend = false;
+        bool player = false, photo = false;        // a take is on show in place of the source
+        double title = 0, version = 0, note = 0;   // how wide its words are; 0: none
         // how wide the words are: each from the longest form to the shortest
         double source[2] = {0, 0}, room[3] = {0, 0, 0}, take = 0, lookWords = 0, marker = 0;
     };
@@ -72,6 +75,8 @@ namespace camera
     }
 
     Layout place(const Screen &s);
+    /** The player's page: the live page's parts are all away. */
+    Layout placePlayer(const Screen &s);
 
     /** The picture on a `w` × `h` screen: one scale for both directions. `whole` 0 covers the screen, 1 shows all of it, and
      *  between them is the way from one to the other. */

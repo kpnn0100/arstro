@@ -21,11 +21,12 @@ target_include_directories(synos_video_preview INTERFACE ${CMAKE_CURRENT_SOURCE_
 add_library(synos_video_core STATIC
   src/Json.cpp src/Frame.cpp src/Arh.cpp src/Process.cpp src/Coders.cpp src/Worker.cpp src/Timecode.cpp
   src/Look.cpp src/Monitor.cpp src/Png.cpp src/Source.cpp src/V4l2.cpp src/Capture.cpp src/Audio.cpp
-  src/Gpio.cpp src/Takes.cpp src/Jobs.cpp src/Video.cpp)
+  src/Gpio.cpp src/Takes.cpp src/Jobs.cpp src/Player.cpp src/Video.cpp)
 target_include_directories(synos_video_core PUBLIC src)
 target_compile_features(synos_video_core PUBLIC cxx_std_17)
 target_compile_options(synos_video_core PRIVATE -Wall -Wextra)
 target_link_libraries(synos_video_core PUBLIC synos_svc synos_video_preview)
+target_include_directories(synos_video_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../guard/include)  # rt/Rt.h: a header, nothing to link
 # the per-pixel loops
 set_source_files_properties(src/Frame.cpp src/Look.cpp src/Monitor.cpp PROPERTIES COMPILE_OPTIONS "-O3")
 find_package(ZLIB QUIET)
@@ -39,7 +40,7 @@ synos_add_api_doc_test(synos-video docs)
 
 # ── tests ────────────────────────────────────────────────────────────────────────────────────
 # All on the test pattern, with small frames, in a private folder on /dev/shm. No test starts a camera.
-foreach(suite arh core jobs service program)
+foreach(suite arh core jobs service player program)
   add_executable(synos_video_${suite}_tests tests/${suite}Tests.cpp)
   target_link_libraries(synos_video_${suite}_tests PRIVATE synos_video_core)
   target_compile_options(synos_video_${suite}_tests PRIVATE -Wall -Wextra)
@@ -48,8 +49,9 @@ add_test(NAME synos_video_arh COMMAND synos_video_arh_tests)
 add_test(NAME synos_video_core COMMAND synos_video_core_tests)
 add_test(NAME synos_video_jobs COMMAND synos_video_jobs_tests)
 add_test(NAME synos_video_service COMMAND synos_video_service_tests)
+add_test(NAME synos_video_player COMMAND synos_video_player_tests)
 add_test(NAME synos_video_program COMMAND synos_video_program_tests $<TARGET_FILE:synos-video>)
-set_tests_properties(synos_video_arh synos_video_core synos_video_jobs synos_video_service synos_video_program PROPERTIES TIMEOUT 180)
+set_tests_properties(synos_video_arh synos_video_core synos_video_jobs synos_video_service synos_video_player synos_video_program PROPERTIES TIMEOUT 180)
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
   add_test(NAME synos_video_controller_files

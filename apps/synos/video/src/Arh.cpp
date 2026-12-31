@@ -279,6 +279,34 @@ namespace video
         }
     }
 
+    bool readArhChunk(int fd, const ArhInfo &info, uint64_t pos, ArhChunk &c)
+    {
+        Head h{};
+        if (!readHead(fd, pos, h) || !plausible(h, info.layout.size) || h.is("INDX") || h.is("END ")) return false;
+        c.video = h.is("VFRM");
+        c.offset = pos + kChunk;
+        c.size = h.size; c.pts = h.pts; c.seq = h.seq;
+        return true;
+    }
+    bool readArhIndex(const std::string &path, const ArhInfo &info, std::vector<std::pair<uint64_t, uint64_t>> &out)
+    {
+        const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0) return false;
+        Head h{};
+        const uint64_t size = sizeOf(fd);
+        bool ok = info.indexOffset >= kHeader && readHead(fd, info.indexOffset, h) && h.is("INDX") && h.size == info.frames * 16 && info.indexOffset + kChunk + h.size <= size;
+        std::vector<uint8_t> b(ok ? h.size : 0);
+        ok = ok && ::pread(fd, b.data(), b.size(), (off_t)(info.indexOffset + kChunk)) == (ssize_t)b.size();
+        ::close(fd);
+        out.clear();
+        for (size_t i = 0; ok && i < b.size(); i += 16)
+        {
+            out.push_back({get<uint64_t>(&b[i]), get<uint64_t>(&b[i + 8])});
+            ok = out.back().first >= kHeader && out.back().first + kChunk + info.layout.size <= size && (i == 0 || out.back().second >= out[out.size() - 2].second);
+        }
+        return ok;
+    }
+
     ArhReader::~ArhReader() { if (mFd >= 0) ::close(mFd); }
     bool ArhReader::open(const std::string &path, bool follow, std::string &error)
     {

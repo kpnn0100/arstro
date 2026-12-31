@@ -31,6 +31,9 @@ struct Wake : app::App
         if (got == "draw") c.invalidate();
         if (got == "slow") c.wakeEvery(0);
         if (got == "deaf") c.unwatchFd(fifo);
+        if (got == "hang") ::sleep(12);
+        if (got == "work")
+            for (const time_t end = ::time(nullptr) + 8; ::time(nullptr) < end;) {}
         std::printf("tick %d frames %d got %s\n", ++ticks, frames, got.c_str());
         std::fflush(stdout);
     }

@@ -1,6 +1,8 @@
 #include "svc/Main.h"
+#include "svc/Log.h"
 #include "svc/Paths.h"
 #include <cstdio>
+#include <unistd.h>
 
 namespace arstro
 {
@@ -46,6 +48,12 @@ namespace svc
         if (json && !api) return wrong("--json goes with --api");
         if (version) { std::printf("%s %s\n", program.c_str(), info.version.c_str()); return 0; }
 
+        if (!api && !opt.once && opt.root.empty())
+        {
+            captureOutput(info.name);  // before there is a thread
+            openLog(info.name);
+            note("started version=" + info.version + " pid=" + std::to_string(::getpid()));
+        }
         Service s(info);
         const std::shared_ptr<void> author = make(s, opt);
         std::string error;
@@ -56,6 +64,7 @@ namespace svc
         const auto finished = [&](int code) {
             std::fflush(stdout);
             s.finish();
+            note("stopped");
             return code;
         };
 

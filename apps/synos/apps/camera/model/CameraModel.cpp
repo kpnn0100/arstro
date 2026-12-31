@@ -183,6 +183,18 @@ namespace camera
             changed();
             return;
         }
+        if (startsWith(e.name, "play."))  // the page of the player follows at once; what went wrong comes as an error too
+        {
+            const bool off = e.name == "play.stopped";
+            mValues["play_state"] = off ? "off" : e.text("state");
+            mValues["play_take"] = off ? "" : take;
+            mValues["play_variant"] = off ? "" : e.text("variant");
+            mValues["play_note"] = off ? "" : e.text("note");
+            if (off) mScrubbing = mSeekOpen = false, mSeekNext = -1;
+            changed();
+            readState(false);
+            return;
+        }
         if (e.name == "rejected" || e.name == "setting.ignored" || e.name == "client.dropped" || startsWith(e.name, "frame.")) return;
 
         if (e.name == "error") say(e.text("message"), true);
@@ -270,6 +282,14 @@ namespace camera
             }
             return;
         }
+
+        if (startsWith(line, "play seek "))
+        {
+            mSeekOpen = false;
+            if (r.ok && mSeekNext >= 0) { const double to = mSeekNext; mSeekNext = -1; seek(to); }
+            return;  // a take that has just ended or was stopped: nothing to say
+        }
+        if (startsWith(line, "play start ")) { mPlayAsked.clear(); changed(); }
 
         // what a finger asked for
         if (!r.ok) say(r.error, true);  // the service's words, whole (R-CAM-11)
@@ -750,6 +770,7 @@ namespace camera
         v.good = t.flag("good");
         v.recording = t.text("state") == "recording";
         const bool photo = t.text("kind") == "photo";
+        v.photo = photo;
         const auto f = mFiles.find(v.name);
         const Files *files = f != mFiles.end() && f->second.known ? &f->second : nullptr;
 
@@ -838,6 +859,7 @@ namespace camera
         if (what == "cancel") { send("job cancel " + std::to_string(job)); return; }
         const Record *t = row("takes", "name", name);
         if (!t) return;
+        if (what == "play") { play(name); return; }
         const std::string id = quoteValue(name);
         const std::vector<std::string> kinds = split(t->text("variants"));
         app::Context::Question q;
@@ -906,6 +928,87 @@ namespace camera
         mAbout = name;
         ask(q);
     }
+    // ── the player ───────────────────────────────────────────────────────────────────────────
+    Playing CameraModel::playing() const
+    {
+        Playing p;
+        const std::string state = text("play_state");
+        const bool there = !state.empty() && state != "off";
+        p.on = mService == Service::Ready && (there || !mPlayAsked.empty()) && !recording();
+        if (!p.on) return p;
+        p.take = mPlayAsked.empty() ? text("play_take") : mPlayAsked;
+        p.state = mPlayAsked.empty() ? state : "loading";
+        const std::string kind = text("play_variant");
+        p.version = versionName(kind);
+        p.note = text("play_note");
+        p.frames = (int64_t)number("play_frames");
+        p.fps = number("play_fps");
+        if (const Record *t = row("takes", "name", p.take))
+        {
+            p.photo = t->text("kind") == "photo";
+            p.choice = split(t->text("variants")).size() > 1;
+            if (p.frames <= 0 || !mPlayAsked.empty()) { p.frames = p.photo ? 1 : (int64_t)t->number("frames"); p.fps = t->number("fps"); }
+        }
+        return p;
+    }
+    void CameraModel::play(const std::string &take, const std::string &variant, double from, bool paused)
+    {
+        if (recording() || !mPlayAsked.empty()) return;
+        mPlayAsked = take;
+        mScrubbing = mSeekOpen = false;
+        mSeekNext = -1;
+        send("play start " + quoteValue(take) + (variant.empty() ? "" : " variant=" + variant) + (from > 0 ? " from=" + format("%.3f", from) : "") + (paused ? " --paused" : ""));
+        changed();
+    }
+    void CameraModel::playOrPause()
+    {
+        const Playing p = playing();
+        if (!p.on || p.photo) return;
+        send(p.runs() ? "play pause" : "play resume");
+    }
+    void CameraModel::step(int frames) { if (playing().on) send("play step " + std::to_string(frames)); }
+    void CameraModel::playStop() { if (playing().on) send("play stop"); }
+    void CameraModel::seek(double seconds)
+    {
+        if (mSeekOpen) { mSeekNext = seconds; return; }
+        mSeekOpen = true;
+        send("play seek " + format("%.3f", std::max(0.0, seconds)));
+    }
+    void CameraModel::scrub(Scrub phase, double seconds)
+    {
+        const Playing p = playing();
+        if (!p.on) return;
+        if (phase == Scrub::Begin)
+        {
+            mScrubbing = true;
+            mScrubRan = p.runs();
+            if (mScrubRan) send("play pause");
+        }
+        if (!mScrubbing) return;
+        seek(seconds);
+        if (phase != Scrub::End) return;
+        mScrubbing = false;
+        if (mScrubRan) send("play resume");
+    }
+    void CameraModel::askVersion(double seconds)
+    {
+        const Record *t = row("takes", "name", playing().take);
+        if (!t) return;
+        app::Context::Question q;
+        q.name = "version";
+        q.title = "Which version";
+        q.body = t->text("name");
+        mAnswers.clear();
+        for (const Version &v : takeOf(*t).versions)
+        {
+            if (q.options.size() == 6) break;
+            q.options.push_back(v.label + (v.size.empty() ? "" : kDot + v.size));
+            mAnswers.push_back(v.kind);
+        }
+        mAbout = t->text("name");
+        mPlayAt = seconds;
+        ask(q);
+    }
     void CameraModel::askRemove(const std::string &variant)
     {
         mAboutVariant = variant;
@@ -929,6 +1032,7 @@ namespace camera
         const std::string chosen = mAnswers[(size_t)n - 1];
         if (name == "convert") send("take convert " + quoteValue(mAbout) + " " + chosen);
         if (name == "remove") askRemove(chosen);
+        if (name == "version") play(mAbout, chosen, mPlayAt, !playing().runs());
     }
     void CameraModel::answeredText(const std::string &name, const std::string &value)
     {

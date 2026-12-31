@@ -92,11 +92,14 @@ namespace shell
             artboard::Spring slot{0.0};      // its place in the row (0 = most recent)
             artboard::Spring dismiss{0.0};   // dp it has been flicked upward
             bool toIcon = false;             // it collapses into its home icon, not just fades
+            artboard::Spring iconWay{0.0};   // how much of `toIcon` its pose has taken: eased when it changes in sight
             artboard::Rect icon;
             int dir = 1;                     // when it merely fades: +1 arrives from below, -1 leaves upward
             bool dying = false;              // its task is gone; it is only finishing its exit
+            bool parked = false;             // out of sight until the app that is opening covers the screen
         };
         Card *card(int task);
+        void unpark();
         artboard::Rect rowRect(const Card &c, double w, double h) const;
         double pitch(double w) const;
 
@@ -110,6 +113,7 @@ namespace shell
         int mPrevFocused = 0;
         bool mGestureSeen = false, mAnimating = false, mFirst = true;
         double mScrollTarget = 0.0;
+        bool mOpening = false;               // an app is on its way to the front: the row keeps its order
 
         // recents drag
         enum class Drag { None, Pending, Scroll, Dismiss };

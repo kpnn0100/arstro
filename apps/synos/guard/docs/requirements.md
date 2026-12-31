@@ -60,6 +60,20 @@ Commands, events and the model are in the generated [`API.md`](API.md).
   conservative, and powersave where the driver has an energy preference (`wantGovernor`, `src/Guard.cpp:346`). A denial is in `speed_reason`.
   The original governor comes back when the guard ends.
 
+## What the machine is for
+
+- **DR-GUARD-20** (R-GUARD-20) `Guard::look`, each `sample_ms`: a thread `audio:*` of a synos program is sound, `video:capture` is the
+  camera; it lasts `kLinger` (5 s) after the last was seen. `rt::focusOn` shares the cores out. RK3588: screen 4; playing 5-7;
+  filming 5-7; both: sound 6-7, camera 5 and 0-3; app screens 0-4; everything else 0-3. Fewer than two fast cores: as before. Setting `focus`;
+  fields `doing`, `doing_why`, `ui_cores`, `sound_cores`, `camera_cores`; event `focus.changed`.
+- **DR-GUARD-21** (R-GUARD-21) `findFamily` adds the children: of synos-video the role video, of its `--worker` background, of an app
+  none. `aside` gives a thread without a role its own scheduling on the small cores; the shell's may use the screen's core too. Children are not in `threads`.
+- **DR-GUARD-22** (R-GUARD-22) `Guard::focus` holds threads, governors and `/dev/cpu_dma_latency` through the same Keeper as Live
+  mode; `held()` is either. What is denied is not an error; `rt_reason` and `check` say what is missing.
+- **DR-GUARD-23** (R-GUARD-23) `Keeper::threads` writes all old values in ONE file write before the first change. A thread that started
+  after `begin` on cores the guard has given out counts as having had all. `rt::beginWork` opens all cores to a thread and
+  names it, since the guard finds it only at its next look.
+
 ## Rights and measuring
 
 - **DR-GUARD-15** (R-GUARD-15) [`../share/README.md`](../share/README.md) lists the files, what each gives, and what is verified.
