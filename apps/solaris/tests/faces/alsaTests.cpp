@@ -1,4 +1,4 @@
-// R-DEV-11: samples as a card has them, with no card. With arguments — `<hw:card | ""> <frames> <seconds> [level]` — a card
+// R-DEV-11: samples as a card has them, with no card. With arguments — `<hw:card | ""> <frames> <seconds> [level] [input]` — a card
 // played for real beside its input: silence (or a sine at `level`), its dropouts, delay and the longest a block waited.
 #include "AudioAlsa.h"
 #include <cassert>
@@ -30,6 +30,13 @@ static void samples()
     float x = 0;
     fromPcm(Pcm::S24in4, minus, &x, 1);
     assert(std::fabs(x + 0.5f) < 1e-6f);
+    // one input of four, and a pair that ends past the card's last
+    const float four[] = {1, 2, 3, 4, 5, 6, 7, 8};
+    float two[4];
+    pickChannels(four, 4, 1, two, 1, 2);
+    assert(two[0] == 2 && two[1] == 6);
+    pickChannels(four, 4, 3, two, 2, 2);
+    assert(two[0] == 4 && two[1] == 0 && two[2] == 8 && two[3] == 0);
     std::puts("[PASS] samples to a card and back in five formats: clamped, a NaN silent, no byte past the end (R-DEV-11)");
 }
 
@@ -50,8 +57,9 @@ int main(int argc, char **argv)
     AudioOutAlsa out;
     AudioInAlsa in;
     if (!out.open(argv[1], rate, 2, block, err)) { std::printf("output: %s\n", err.c_str()); return 1; }
-    const bool hears = in.open(argv[1], rate, 2, block, err);
+    const bool hears = in.open(argc > 5 ? argv[5] : argv[1], rate, argc > 5 ? 1 : 2, block, err);
     if (!hears) std::printf("input: %s\n", err.c_str());
+    if (hears) assert(in.onClock());
     std::vector<float> b((size_t)block * 2), c((size_t)block * 2);
     double worst = 0, late = 0, heard = 0;
     long long n = 0;
@@ -68,7 +76,7 @@ int main(int argc, char **argv)
         last = now;
     }
     const double took = std::chrono::duration<double>(last - t0).count();
-    std::printf("%d frames: %lld dropouts, output delay up to %.1f ms, input %.1f ms (missed %lld, peak %.4f), longest wait %.2f ms (a block is %.2f), %.0f Hz, %s\n",
+    std::printf("%d frames: %lld dropouts, output delay up to %.1f ms, input %.1f ms (missed %lld, peak %.6f), longest wait %.2f ms (a block is %.2f), %.0f Hz, %s\n",
                 block, out.xruns(), late * 1e3, in.latency() * 1e3, in.missed(), heard, worst * 1e3, 1e3 * block / rate, (double)n / took,
                 sched_getscheduler(0) == SCHED_OTHER ? "normal priority" : "realtime");
     return 0;

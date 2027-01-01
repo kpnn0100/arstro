@@ -81,6 +81,14 @@ at=$home/current/usr
 lib=$at/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH 2> /dev/null || basename "$(dirname "$home"/current/usr/lib/*/pipewire-0.3)")
 # The same places PulseAudio answered at here, so that nobody has to be told.
 extra=$(pactl list modules 2> /dev/null | sed -n 's/^.*Argument:.*socket=\(\/[^ ]*\).*/ "unix:\1"/p' | head -1)
+# Each socket of an interface a mono input of its own (R-AUDIO-25).
+here_dir=$(dirname "$(readlink -f "$0")")
+for f in "$here_dir/../share/synos/mono-inputs.lua" "$here_dir/mono-inputs.lua"; do
+  [ -r "$f" ] || continue
+  cp -- "$f" "$at/share/wireplumber/scripts/synos-mono-inputs.lua"
+  echo 'load_script("synos-mono-inputs.lua")' > "$at/share/wireplumber/main.lua.d/95-synos.lua"
+  break
+done
 mkdir -p "$at/share/pipewire/pipewire-pulse.conf.d"
 if [ -n "$extra" ]; then echo "pulse.properties = { server.address = [ \"unix:native\"$extra ] }" > "$at/share/pipewire/pipewire-pulse.conf.d/synos.conf"; fi
 env="Environment=LD_LIBRARY_PATH=$lib PIPEWIRE_MODULE_DIR=$lib/pipewire-0.3 SPA_PLUGIN_DIR=$lib/spa-0.2 PIPEWIRE_CONFIG_DIR=$at/share/pipewire

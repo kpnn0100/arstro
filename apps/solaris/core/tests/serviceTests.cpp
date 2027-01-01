@@ -170,6 +170,8 @@ namespace
     {
         std::shared_ptr<std::map<std::string, PacedIn>> pacedIns; // R-DEV-1: by device
         const PacedIn *paced = nullptr;
+        bool onCard = false; // R-DEV-13: another input of the card that is the clock
+        bool onClock() const override { return onCard; }
         double t0 = 0;               // steady seconds when it opened
         long long consumed = 0;      // frames read
         long long landed(double now) const // frames landed by `now`: whole blocks
@@ -199,6 +201,7 @@ namespace
             if (fails) { err = "PipeWire: the stream linked to no input within 2 s"; return false; }
             ch = channels;
             rate = r;
+            onCard = dev == "card-in.input2";
             if (pacedIns && pacedIns->count(dev)) { paced = &pacedIns->at(dev); t0 = steadyNow(); }
             delay = std::llround((outLat + inLat) * r);
             if (device) *device = dev;
@@ -5839,6 +5842,14 @@ static void test_an_input_on_another_device_follows_the_clock()
     r.ok("settings set input=card-in");
     r.ok("transport play --from 0");
     bool held = false;
+    for (const auto &dv : r.svc.model().transport.devices) held = held || dv.role == "input";
+    r.ok("transport stop");
+    assert(!held);
+    // R-DEV-13: and so is another input of the card that is the clock, though a device of its own name
+    (*r.fake.pacedIns)["card-in.input2"] = PacedIn{0.0, 0.003, 256};
+    r.ok("settings set port.Guitar=card-in.input2:0");
+    r.ok("transport play --from 0");
+    assert(r.fake.inDevice == "card-in.input2");
     for (const auto &dv : r.svc.model().transport.devices) held = held || dv.role == "input";
     r.ok("transport stop");
     assert(!held);

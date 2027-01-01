@@ -1217,6 +1217,9 @@ a process is the host's (law 12).
   default" is then the USB interface that is plugged in; none: the sound server, said once. Plugged in while the song is
   stopped, the live lines move to it; pulled out, the song stops where it is. PulseAudio is asked to let go of the card
   and gets it back. The audio threads ask for real-time priority and work without it, with a deeper buffer.
+- **R-DEV-13 One input of an interface** ✅ (DR-DEV-13) (the user, 2027-01-02: *"evo4, should have 2 independent input, like a mono in"*). Each socket
+  of an interface is an input of its own, mono, chosen for a port as any device is; through the card's own driver
+  (R-DEV-11) too, where it is on the clock's crystal: read as it is, not resampled.
 - **R-DEV-10 An output, added and pointed at a device from the mixer** ✅ (DR-DEV-10) (user request, 2026-12-21: *"need to have
   output device so that user can send sound to, default is master out to default audio out device"*). The default is
   as it was and is now SEEN: the master feeds the port "Main", which plays on the machine's output (the default device

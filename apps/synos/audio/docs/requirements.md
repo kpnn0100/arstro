@@ -45,6 +45,10 @@ Commands, events, model fields and legal values are in the generated [`API.md`](
   units and a drop-in that gives `synos-audio` the same libraries, PulseAudio's user units masked. `pipewire-pulse` answers on PulseAudio's
   socket and on the extra one it had. It refuses when the system has PipeWire or the units are somebody else's.
 
+- **DR-AUDIO-25** (R-AUDIO-25) `mono-inputs.lua`, run by WirePlumber of `synos-sound-engine`: for a source whose name is in its table, a passive
+  `module-loopback` per socket, `<source>.input<n>`, mono, with `alsa.card` and `synos.channel`. It goes with the source. Only with our own
+  PipeWire, not the system's. The table has the EVO 4 alone (two sockets; its channels 3 and 4 are what the computer plays).
+
 ## Rate, buffer, delay
 
 - **DR-AUDIO-6** (R-AUDIO-6, R-AUDIO-10) `rate` and `quantum` are the **settable keys** (what is asked, `auto` or a

@@ -35,6 +35,7 @@ target_compile_options(synos-tone PRIVATE -Wall -Wextra)
 install(TARGETS synos-tone RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT synos)
 # PipeWire for one user without root, where the system has none (R-AUDIO-24).
 install(PROGRAMS synos-sound-engine DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT synos)
+install(FILES mono-inputs.lua DESTINATION ${CMAKE_INSTALL_DATADIR}/synos COMPONENT synos) # R-AUDIO-25
 
 # ── the service ──────────────────────────────────────────────────────────────────────────────
 add_library(synos_audio_core STATIC src/Audio.cpp src/Graph.cpp src/Routes.cpp src/FakeBackend.cpp)

@@ -25,6 +25,8 @@ namespace solaris
         virtual int read(float *interleaved, int frames) = 0;
         /** Seconds between a sound reaching the input and its frame being readable. */
         virtual double latency() = 0;
+        /** It runs on the crystal of the output being played (the same card, opened directly): nothing to correct. */
+        virtual bool onClock() const { return false; }
         /** The frames `read` had to fill with silence since `open` (an overrun of the capture, or it falling behind). */
         virtual long long missed() const { return 0; }
         /** R-DEV-2: what it holds for `read` now, and when its last block landed (steady clock, ns) and how many frames

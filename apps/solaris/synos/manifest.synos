@@ -1,7 +1,7 @@
 # Solaris as a synos app (R-SYNOS): `synos-pm install <build>/apps/solaris/synos/bundle/arstro.solaris`.
 id = arstro.solaris
 name = Solaris
-version = 1.2.2
+version = 1.2.3
 exec = bin/solaris-synos
 icon = icon.png
 accent = #DD5A0C

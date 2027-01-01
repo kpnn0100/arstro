@@ -136,7 +136,7 @@ namespace solaris
         auto held = [&](std::unique_ptr<IAudioIn> in) -> std::unique_ptr<IAudioIn> {
             const int block = mSettings.bufferSize;
             // R-REC-5: on the clock's own device nothing drifts, but what landed before the first read must not wait for ever
-            if (device.empty() || device == mSettings.input) return std::make_unique<TrimIn>(std::move(in), channels, block);
+            if (device.empty() || device == mSettings.input || in->onClock()) return std::make_unique<TrimIn>(std::move(in), channels, block);
             double start = 0.0;
             if (auto d = mDriftOf.find(device); d != mDriftOf.end()) start = d->second; // locked from the start
             return std::make_unique<DriftIn>(std::move(in), device, mProject.header.sampleRate, channels, block, Follower::minTarget(block, block), start);

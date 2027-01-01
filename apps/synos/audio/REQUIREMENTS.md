@@ -89,6 +89,9 @@ a reason in the model) and R-SYNOS-10 (one shape). Built on `svc/`. The accepted
   PipeWire a person shall get it without root and without a change to the system, and give it back with one command. Programs made for
   PulseAudio go on working. If it does not show an output, PulseAudio carries the sound again by itself.
 
+- **R-AUDIO-25** (added 2027-01-02; the founder: *"evo4, should have 2 independent input, like a mono in, make it"*.) Each input socket of a sound
+  interface synos knows is a mono input of its own, beside the whole, while it is plugged in: "EVO 4 Input 1", "EVO 4 Input 2".
+
 ### Proof
 
 - **R-AUDIO-21** Tests run on the fake back end. A test may read the machine's own PipeWire and may never

@@ -51,6 +51,12 @@ namespace solaris_host
         }
     }
 
+    void pickChannels(const float *in, int inCh, int first, float *out, int outCh, int frames)
+    {
+        for (int i = 0; i < frames; ++i)
+            for (int c = 0; c < outCh; ++c) out[i * outCh + c] = first + c < inCh ? in[i * inCh + first + c] : 0.0f;
+    }
+
     // ── which card ─────────────────────────────────────────────────────────────────────────────
 
     namespace
@@ -78,7 +84,7 @@ namespace solaris_host
          *  `card` given — every stream on that card suspended (it closes the card) or resumed. */
         struct PulseAsk
         {
-            struct Dev { uint32_t index; std::string name; int card; bool sink; };
+            struct Dev { uint32_t index; std::string name; int card; bool sink; int channel; };
             std::vector<Dev> devs;
             int pending = 0;
             static int cardOf(pa_proplist *p)
@@ -86,17 +92,24 @@ namespace solaris_host
                 const char *c = pa_proplist_gets(p, "alsa.card");
                 return c ? std::atoi(c) : -1;
             }
+            /** Which socket a mono input of synos is (`synos.channel`, 1 …), from 0; else the first. */
+            static int channelOf(pa_proplist *p)
+            {
+                const char *c = pa_proplist_gets(p, "synos.channel");
+                return c ? std::max(0, std::atoi(c) - 1) : 0;
+            }
+            int channel = 0; // … of the input asked for
             static void sink(pa_context *, const pa_sink_info *i, int eol, void *u)
             {
                 auto *a = static_cast<PulseAsk *>(u);
                 if (eol) --a->pending;
-                else a->devs.push_back({i->index, i->name, cardOf(i->proplist), true});
+                else a->devs.push_back({i->index, i->name, cardOf(i->proplist), true, 0});
             }
             static void source(pa_context *, const pa_source_info *i, int eol, void *u)
             {
                 auto *a = static_cast<PulseAsk *>(u);
                 if (eol) --a->pending;
-                else if (i->monitor_of_sink == PA_INVALID_INDEX) a->devs.push_back({i->index, i->name, cardOf(i->proplist), false});
+                else if (i->monitor_of_sink == PA_INVALID_INDEX) a->devs.push_back({i->index, i->name, cardOf(i->proplist), false, channelOf(i->proplist)});
             }
             static void done(pa_context *, int, void *u) { --static_cast<PulseAsk *>(u)->pending; }
 
@@ -121,7 +134,7 @@ namespace solaris_host
                     else if (stage == 1)
                         for (const auto &d : devs)
                         {
-                            if (!name.empty() && d.name == name) found = d.card;
+                            if (!name.empty() && d.name == name) { found = d.card; channel = d.channel; }
                             if (suspend < 0 || d.card != card) continue;
                             found = card;
                             pending += drop(d.sink ? pa_context_suspend_sink_by_index(ctx, d.index, suspend, done, this)
@@ -135,16 +148,23 @@ namespace solaris_host
                 return found;
             }
         };
-        int cardNamed(const std::string &name) { return PulseAsk().run(name, -1, -1); }
+        int cardNamed(const std::string &name, int &channel)
+        {
+            PulseAsk a;
+            const int c = a.run(name, -1, -1);
+            channel = a.channel;
+            return c;
+        }
         bool serverHolds(int card, bool off) { return PulseAsk().run("", card, off ? 1 : 0) == card; }
 #else
-        int cardNamed(const std::string &) { return -1; }
+        int cardNamed(const std::string &, int &) { return -1; }
         bool serverHolds(int, bool) { return false; }
 #endif
 
-        int findCard(const std::string &device, std::string &err)
+        int findCard(const std::string &device, int &channel, std::string &err)
         {
             int c = -1;
+            channel = 0;
             if (device.empty())
             {
                 if ((c = usbCard()) < 0) err = "no USB audio interface is plugged in";
@@ -153,7 +173,7 @@ namespace solaris_host
             {
                 if ((c = snd_card_get_index(device.substr(3).c_str())) < 0) err = "there is no sound card " + device.substr(3);
             }
-            else if ((c = cardNamed(device)) < 0) err = device + " is not a sound card of this machine";
+            else if ((c = cardNamed(device, channel)) < 0) err = device + " is not a sound card of this machine";
             return c;
         }
 
@@ -183,15 +203,16 @@ namespace solaris_host
             AudioRing *ring = nullptr;
             solaris::CaptureStamp *stamp = nullptr;
             int channels = 2;
+            int first = 0; // an input: the card's channel it begins at
         };
 
         /** The card's owner: the one there is, or a new one. */
-        static std::shared_ptr<AlsaCard> get(const std::string &device, int rate, int block, std::string &err)
+        static std::shared_ptr<AlsaCard> get(const std::string &device, int rate, int block, int &channel, std::string &err)
         {
             static std::mutex mx;
             static std::map<int, std::weak_ptr<AlsaCard>> all;
             std::lock_guard<std::mutex> l(mx);
-            const int c = findCard(device, err);
+            const int c = findCard(device, channel, err);
             if (c < 0) return nullptr;
             if (auto have = all[c].lock(); have && have->alive())
             {
@@ -220,6 +241,12 @@ namespace solaris_host
 
         bool alive() const { return mAlive.load(std::memory_order_acquire); }
         bool hears() const { return mIn != nullptr; }
+        bool plays() const
+        {
+            for (const auto &s : mOuts)
+                if (s.load()) return true;
+            return false;
+        }
         int period() const { return mPeriod; }
         bool isRealtime() const { return mRealtime; }
         double playDelay() const { return mDelay.load(std::memory_order_relaxed) / std::max(1, mRate); }
@@ -374,8 +401,7 @@ namespace solaris_host
                 for (auto &slot : mIns)
                     if (Stream *s = slot.load(std::memory_order_seq_cst))
                     {
-                        for (int i = 0; i < (int)n; ++i)
-                            for (int c = 0; c < s->channels; ++c) mOne[(size_t)(i * s->channels + c)] = c < mInCh ? mMix[(size_t)(i * mInCh + c)] : 0.0f;
+                        pickChannels(mMix.data(), mInCh, s->first, mOne.data(), s->channels, (int)n);
                         s->ring->push(mOne.data(), (int)n);
                         s->stamp->mark((int)n);
                     }
@@ -459,14 +485,15 @@ namespace solaris_host
 
     bool AudioOutAlsa::open(const std::string &device, int rate, int channels, int bufferFrames, std::string &err)
     {
-        mCard = AlsaCard::get(device, rate, bufferFrames, err);
+        int first = 0;
+        mCard = AlsaCard::get(device, rate, bufferFrames, first, err);
         if (!mCard) return false;
         mChannels = std::clamp(channels, 1, 8);
         mRate = rate;
         // One block waits beside the card's own buffer: written while the card takes the one before
         mRing.reset(mChannels, std::max(bufferFrames, mCard->period()) * (mCard->isRealtime() ? 1 : 2));
         mXrunsAt = mCard->xruns();
-        mSlot = mCard->add(true, {&mRing, nullptr, mChannels});
+        mSlot = mCard->add(true, {&mRing, nullptr, mChannels, 0});
         if (mSlot < 0) { err = "too many streams"; mCard.reset(); }
         return mSlot >= 0;
     }
@@ -507,13 +534,14 @@ namespace solaris_host
 
     bool AudioInAlsa::open(const std::string &device, int rate, int channels, int bufferFrames, std::string &err)
     {
-        mCard = AlsaCard::get(device, rate, bufferFrames, err);
+        int first = 0;
+        mCard = AlsaCard::get(device, rate, bufferFrames, first, err);
         if (!mCard) return false;
         if (!mCard->hears()) { err = "the sound card has no input"; mCard.reset(); return false; }
         mChannels = std::clamp(channels, 1, 2);
         mRate = rate;
         mRing.reset(mChannels, std::max(8 * std::max(bufferFrames, mCard->period()), 4096));
-        mSlot = mCard->add(false, {&mRing, &mStamp, mChannels});
+        mSlot = mCard->add(false, {&mRing, &mStamp, mChannels, first});
         if (mSlot < 0) { err = "too many streams"; mCard.reset(); }
         return mSlot >= 0;
     }
@@ -526,6 +554,7 @@ namespace solaris_host
         return n;
     }
 
+    bool AudioInAlsa::onClock() const { return mCard && mCard->plays(); }
     double AudioInAlsa::latency() { return mCard ? (double)(mRing.filled() + mCard->period()) / std::max(1, mRate) : 0.0; }
 }
 }

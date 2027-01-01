@@ -55,6 +55,7 @@ namespace solaris_host
         bool open(const std::string &device, int rate, int channels, int bufferFrames, std::string &err) override;
         int read(float *interleaved, int frames) override;
         double latency() override;
+        bool onClock() const override;
         long long missed() const override { return mMissed.load() + mRing.dropped(); }
         bool held(long long &frames, long long &lastNs, int &lastFrames) const override
         {
@@ -76,5 +77,7 @@ namespace solaris_host
     /** `frames` of `n` samples each: clamped, never wrapped. */
     void toPcm(Pcm f, const float *in, void *out, int samples);
     void fromPcm(Pcm f, const void *in, float *out, int samples);
+    /** `outCh` of a card's `inCh` interleaved channels, from channel `first` (0 …) on; one it has not is silence. */
+    void pickChannels(const float *in, int inCh, int first, float *out, int outCh, int frames);
 }
 }

@@ -17,6 +17,8 @@ A session reads **NEXT**, does one task, updates this file, and commits — in t
 
 ## NEXT
 
+**2027-01-02 (one input of an interface).** `[x]` R-DEV-13 — EVO 4 Input 1 and 2, each mono, through the card's own driver.
+
 **2027-01-01 (D-37).** `[x]` R-DEV-12 — a stopped output no longer stops Solaris; it is said.
 
 **2027-01-01 (D-36).** `[x]` An instrument added by itself has its track at once (R-LANE-3 amended).

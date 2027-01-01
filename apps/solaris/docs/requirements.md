@@ -5475,6 +5475,9 @@ one `info` event each way, a toast in the window and the web page. Followers and
 - A device is "" (the first card with `usbid` and a playback), `hw:<card>`, or a PulseAudio name (its `alsa.card`).
   PulseAudio's streams on the card are suspended while it is held; busy is tried again for a second.
 - `watchInterface` (each second, from `pump`): in use when seen twice, gone at once. Inputs go the way the clock went.
+- **DR-DEV-13** (R-DEV-13) synos' sound engine gives each socket a PulseAudio source with `alsa.card` and `synos.channel` (1 …). `PulseAsk`
+  (`host/AudioAlsa.cpp`) reads both, an input stream takes the card's channels from `Stream::first` (`pickChannels`), and
+  `IAudioIn::onClock` (true beside an output of the same card) makes `openInput` use `TrimIn`, not `DriftIn`.
 - Tests: `solaris_alsa` (formats; with arguments a real card is measured), `test_a_usb_interface_is_played_directly`.
 
 - **DR-PERF-5** (R-PERF-5) `core/AudioThread.h` `beAudioThread`: the player, its workers (`WorkerPool(n, true)`), followers,
