@@ -124,6 +124,33 @@ static void test_every_layer_fits_every_screen()
             }
 }
 
+/** As on any keyboard: one width, the second row half a key in, comma and full stop beside the space bar (R-KEYB-11). */
+static void test_the_rows_line_up()
+{
+    for (const auto &z : kSizes)
+        for (const KeyLayout &l : keyLayouts())
+        {
+            Keyboard k;
+            k.setScreen(z[0], z[1]);
+            k.setLayout(l.id);
+            k.setField(text::Kind::Plain, text::Enter::Done);
+            std::vector<KeyAct> none;
+            const auto at = [&](const std::string &n) { for (const Key &q : k.model().keys) if (n == (q.role == KeyRole::Char ? q.text : roleName(q.role))) return q; return Key{}; };
+            const Key q = at("q"), p = at("p"), a = at("a"), z1 = at("z");
+            for (const Key &c : k.model().keys) CHECK(c.role != KeyRole::Char || near(c.w, q.w));
+            CHECK(near(a.x, q.x + (q.w + keyb::kGap) / 2) && near(z1.x, at("s").x));
+            for (const char *left : {"shift", "symbols"}) CHECK(near(at(left).x, q.x));
+            for (const char *right : {"backspace", "enter"}) CHECK(near(at(right).x + at(right).w, p.x + p.w));
+            const Key comma = at(","), space = at("space"), stop = at(".");
+            CHECK(near(comma.x + comma.w + keyb::kGap, space.x) && near(space.x + space.w + keyb::kGap, stop.x) && space.w > 3 * q.w);
+            for (const char *layer : {"symbols", "more"}) { CHECK(k.press(layer, 0, none)); CHECK(at(",").w > 0 && at("space").w > 0); }
+            k.setField(text::Kind::Url, text::Enter::Go);
+            for (const char *n : {"/", ".com", "space", "."}) CHECK(at(n).w > 0);
+            k.setField(text::Kind::Email, text::Enter::Next);
+            CHECK(at("@").w > 0 && at(".com").w > 0 && at("space").w == 0);
+        }
+}
+
 static void test_the_vietnamese_table_has_every_letter_once()
 {
     const KeyLayout *vi = keyLayout("vi");
@@ -880,6 +907,7 @@ int main()
     test_the_caret_goes_by_whole_letters();
     test_each_kind_takes_what_it_can_hold();
     test_every_layer_fits_every_screen();
+    test_the_rows_line_up();
     test_the_vietnamese_table_has_every_letter_once();
     test_tapping_types();
     test_backspace_repeats_faster_and_faster();

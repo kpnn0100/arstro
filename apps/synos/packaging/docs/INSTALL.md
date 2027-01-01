@@ -37,7 +37,7 @@ goes inside the package. You do not have to install it on the other computer.
 
 ```sh
 sudo apt install build-essential cmake ninja-build pkg-config python3 dpkg-dev libcairo2-dev libfreetype-dev \
-  libasound2-dev libpipewire-0.3-dev zlib1g-dev
+  libasound2-dev libpipewire-0.3-dev zlib1g-dev libjpeg-dev libpulse-dev
 ```
 
 and SDL3: `sudo apt install libsdl3-dev` where the system has it, else compile it from its source with KMSDRM support (it needs
@@ -116,6 +116,28 @@ synos-cc services       # while synos runs: six lines, each with answers=true
 
 No sound? `synos-cc audio get reason` says why. synos plays through PipeWire, so PipeWire and a session manager (`wireplumber`) must
 be running and nothing else may hold the sound card. `apt` installs both unless you told it not to.
+
+The rate, the buffer and free connections need PipeWire. Where the system has none (Debian 12 with PulseAudio), each user gets it without root:
+
+```sh
+synos-sound-engine install     # about 15 MB; `remove` gives the sound back to PulseAudio
+```
+
+Without PipeWire, synos manages PulseAudio, without those three. On an Orange Pi 5 Plus with the screen on USB-C that needs two changes, or the screen stays silent:
+copy `/etc/pulse/default.pa` to `~/.config/pulse/default.pa`, and in the copy write
+
+    load-module module-udev-detect tsched_buffer_size=131072
+    load-module module-switch-on-connect blacklist="platform-"
+
+then `systemctl --user restart pulseaudio` and choose the output in Settings › Audio.
+
+The Browser needs an engine, Chromium. It is not in the package. On Debian each user gets it without root, checked by Debian's signature:
+
+```sh
+synos-browser-engine install    # about 110 MB to fetch, 360 MB on the disk; the same command renews it
+```
+
+Renew it now and then: a browser that is old is not safe. Elsewhere install the system's `chromium` package (not a snap).
 
 ## 5. Connect an agent
 

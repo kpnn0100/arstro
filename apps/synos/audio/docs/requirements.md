@@ -12,6 +12,7 @@ Commands, events, model fields and legal values are in the generated [`API.md`](
 | `src/Backend.h` | the interface, the read-only gate, `NoneBackend` |
 | `src/FakeBackend.*` | a small studio in memory: two cards, `synth`, `fx`, `verb`, `recorder` |
 | `src/PipewireBackend.*`, `src/NoPipewire.cpp` | libpipewire-0.3, or what is built without it |
+| `src/PulseBackend.*`, `src/NoPulse.cpp` | libpulse, or what is built without it |
 | `src/Audio.*` | the service: model, commands, events, every decision |
 | `src/Routes.*` | the remembered routes' file |
 | `include/audio/Stream.h`, `src/Stream.cpp` | `arstro::audio`, for apps (`synos_audio_client`) |
@@ -34,6 +35,15 @@ Commands, events, model fields and legal values are in the generated [`API.md`](
   `Backend`, which `--read-only` closes (`src/Backend.h:63` `allowed`).
 - **DR-AUDIO-5** (R-AUDIO-5) A node is listed when its class has "Audio" or it has a port with an audio format.
   `notice` says when PipeWire has no sound card, no keeper of the main output, or no profiler.
+
+- **DR-AUDIO-23** (R-AUDIO-23) `--backend auto` (`src/main.cpp`) takes PipeWire when its socket is there, else PulseAudio when its is. `PulseBackend`: libpulse's
+  own thread reads everything into one `Snapshot` at every change (one reading at a time, one more after it) and posts it to the
+  service's thread. No ports and no links; `rate_now` and `quantum_now` are the main output's, the second only while it plays (0: not
+  known; the shell and Settings leave it out). `set rate|quantum` is refused. Suite `synos_audio_pulse` runs it against a PulseAudio of its own.
+
+- **DR-AUDIO-24** (R-AUDIO-24) `synos-sound-engine install|status|remove`: Debian's signed packages unpacked in `$XDG_DATA_HOME/synos/sound/<version>`, five user
+  units and a drop-in that gives `synos-audio` the same libraries, PulseAudio's user units masked. `pipewire-pulse` answers on PulseAudio's
+  socket and on the extra one it had. It refuses when the system has PipeWire or the units are somebody else's.
 
 ## Rate, buffer, delay
 

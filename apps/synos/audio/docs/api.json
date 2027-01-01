@@ -1,6 +1,6 @@
 {
   "app": "synos-audio",
-  "help": "The machine's sound: devices, rate and buffer, connections, drop-outs. PipeWire carries the samples; this only manages it.",
+  "help": "The machine's sound: devices, rate and buffer, connections, drop-outs. PipeWire or PulseAudio carries the samples; this only manages it.",
   "grammar": "One command per line. A value with a space, `=` or `\"` is written `key=\"two words\"`; inside the quotes `\\\"`, `\\\\` and `\\n` stand for a quote, a backslash and a line break. `bool` also takes `on|off` and `1|0`.",
   "reply": "A client sends one line. The service answers zero or more payload lines, then `ok` or `error: <message>`. After `watch`, `[evt] <event>` lines come between replies, never inside one. A payload line that is `ok`, or starts with `error:`, `[evt] ` or a backslash, is sent with one backslash in front; take one off.",
   "commands": [
@@ -50,7 +50,7 @@
   ],
   "model": [
     {"name": "lastError", "type": "text", "required": true, "stable": true, "help": "Why the last command was refused, or the last error. Cleared by the next command that changes something."},
-    {"name": "backend", "type": "choice", "required": true, "values": ["pipewire", "fake", "none"], "stable": true, "help": "What carries the sound."},
+    {"name": "backend", "type": "choice", "required": true, "values": ["pipewire", "pulseaudio", "fake", "none"], "stable": true, "help": "What carries the sound."},
     {"name": "available", "type": "bool", "required": true, "stable": true, "help": "A sound graph is there and has been listed."},
     {"name": "reason", "type": "text", "required": false, "stable": true, "help": "Why it is not available."},
     {"name": "notice", "type": "text", "required": false, "stable": true, "help": "What is missing although the graph is there."},

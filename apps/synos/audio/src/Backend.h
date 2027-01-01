@@ -78,5 +78,6 @@ namespace audio
 
     /** The real one, or a NoneBackend that says why there is none. */
     std::unique_ptr<Backend> makePipewireBackend();
+    std::unique_ptr<Backend> makePulseBackend();
 }
 }

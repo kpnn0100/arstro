@@ -166,7 +166,7 @@ namespace text
         bool insert(const std::string &typed)
         {
             std::string in = clean(typed);
-            if (kind == Kind::Email || kind == Kind::Url || kind == Kind::Number) in.erase(std::remove(in.begin(), in.end(), ' '), in.end());
+            if (kind == Kind::Email || kind == Kind::Number) in.erase(std::remove(in.begin(), in.end(), ' '), in.end());
             const std::string left = text.substr(0, from()), right = text.substr(to());
             if (maxLength > 0)
             {

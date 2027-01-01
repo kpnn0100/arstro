@@ -27,7 +27,7 @@ OSC, controller mapping, Link (control, clock); app tiles are letters; the SDK c
 only; the idle headless shell used about a third of a core in one measurement; Files and
 Visuals are not built; no user app is part of this.
 
-Last updated: 2027-01-01 · 0.1.7: an app in front that does not answer is left for Home (R-NAV-8). 0.1.6: the fast cores follow what is done — playing, filming, both — and one is always the screen's (R-GUARD-20 … 23). 0.1.5: a second finger reaches an app that asks (R-GEST-7), for Solaris, the first user app (`apps/solaris/synos`, installed with `synos-pm`, not part of the package). 0.1.4: a take is played in the Camera (raw, MagicYUV, FFV1, H.264, H.265) with its sound; an HDMI input that went silent is opened again. All uncommitted.
+Last updated: 2027-01-01 · 0.1.10: PipeWire without root, `synos-sound-engine` (R-AUDIO-24). 0.1.9: sound on a machine with PulseAudio (R-AUDIO-23). 0.1.8: a browser (R-WEB), and the keyboard laid out as any other, with its comma (R-KEYB-11). 0.1.7: an app in front that does not answer is left for Home (R-NAV-8). 0.1.6: the fast cores follow what is done — playing, filming, both — and one is always the screen's (R-GUARD-20 … 23). 0.1.5: a second finger reaches an app that asks (R-GEST-7), for Solaris, the first user app (`apps/solaris/synos`, installed with `synos-pm`, not part of the package). 0.1.4: a take is played in the Camera (raw, MagicYUV, FFV1, H.264, H.265) with its sound; an HDMI input that went silent is opened again. All uncommitted.
 
 ## Milestones
 
@@ -50,6 +50,8 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [!] S3.1 The package (R-PKGS-1…14, DR-PKGS-1…12): `packaging/build-package.sh` makes `synos_<version>_<arch>.deb` and a tarball with `install.sh` / `uninstall.sh`; user units, `synos.target`, session entries, `synos-session`, `synos-setup` — 4 `synos_package_*` suites; installed, run, updated, removed and purged in clean Ubuntu 22.04 / 24.04 and Debian 12 / 13 containers, also under systemd. UNVERIFIED: a real screen, a login screen, KMSDRM, tty1 autologin, governor / udev on hardware, arm64, a board
 
 - [!] S2.5 `apps/terminal` (R-TERM-1…8) — the shells of Arstro Remote; 2 suites, looked at headless at 1280×800, 800×480, 480×800; the protocol also tried on a real remote. OPEN: copy and paste
+- [!] S2.6 `apps/browser` (R-WEB-1…10) — Chromium without a window, got without root by `synos-browser-engine`; 2 suites with the real engine, looked at
+  headless at 1280×800, 800×480, 480×800. UNVERIFIED: a finger on a panel, two fingers, video with sound, signing in. OPEN: R-WEB-11
 - [!] S1.7 `net/` + Settings › Network (R-NET-1…10, R-SET-25) — 3 suites on a fake and on a private bus. UNVERIFIED: joining a real network, pairing a real device
 - [!] S1.8 Log of 512 MB (R-SYNOS-14), battery (R-BAR-3), notifications of devices (R-PLUG-1…4), MIDI devices page (R-SET-26, R-CONTROL-14), momentum everywhere (R-SDK-7), launch from the icon (R-NAV-7) — suites green. UNVERIFIED: a real battery, a real plug, a real MIDI keyboard live
 
@@ -102,6 +104,21 @@ Built by parallel agents, one unit each; conventions in `DEVELOPING.md` › *Uni
 - [ ] AB-10 One pointer only: `RawPointer` has no pointer id.
 
 ## Decisions log (newest first)
+
+- **2027-01-01 — PipeWire for one user, beside PulseAudio support (R-AUDIO-24).** With an EVO 4 the rate, the buffer and the connections are the point, and
+  PulseAudio has none of them. Measured on the Orange Pi with the EVO 4: 48 kHz / 128 and / 256 without a drop-out on an idle machine, but 10 in
+  about 6 s at 128 with four busy processes, WITHOUT real-time rights (they need root: `packaging` setup). Solaris' own ALSA driver beside it:
+  0 drop-outs at 128 and 64. UNVERIFIED: a real restart of the machine, a voice through the microphone, Bluetooth sound.
+
+- **2027-01-01 — synos-audio manages PulseAudio too (R-AUDIO-23).** The Orange Pi's Debian 12 has PulseAudio and no PipeWire, so the slider and Settings › Audio did
+  nothing there. Changing the machine's sound server was left: Solaris and the desktop run on it, and it needs root. Two faults of the machine were
+  found beside it and are in `packaging/docs/INSTALL.md`: its DisplayPort output stands still with periods of 44100 frames (24000 work), and
+  PulseAudio gave the main output to the card found last, an HDMI socket with nothing in it. `synos-tone` and `arstro::audio::Stream` still need PipeWire.
+
+- **2027-01-01 — the browser's engine is a headless Chromium on a pipe (R-WEB-1…3).** The shell stays no display server (R-SCOPE-2), nothing needs root,
+  and the engine is renewed apart from synos, which a browser needs for safety. Looked at and left: WPE WebKit in Debian 12 is 2.38 (2022)
+  and WebKitGTK draws only into GTK. The price: pictures come as JPEG and the engine draws in software; Mali's GL was tried and Chromium fell
+  back to software each time. Measured on the Orange Pi on a long article: 23 pictures a second at 1920 pixels across, about 35 at 1440, which is the default.
 
 - **2026-12-30 — a take is played by the service, into the page the live picture uses (R-VIDEO-23…27, R-CAM-29…32).** The app decodes nothing, so an agent
   can play and look too. A raw is read by its index; coded files go through ffmpeg in software. The hardware decoders are NOT used: a test of

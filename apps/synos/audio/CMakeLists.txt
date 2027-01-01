@@ -20,6 +20,7 @@ find_package(Threads REQUIRED)
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
   pkg_check_modules(SYNOS_PIPEWIRE IMPORTED_TARGET libpipewire-0.3>=0.3.48)
+  pkg_check_modules(SYNOS_PULSE IMPORTED_TARGET libpulse)
 endif()
 
 # ── for apps ─────────────────────────────────────────────────────────────────────────────────
@@ -32,6 +33,8 @@ add_executable(synos-tone examples/tone.cpp)
 target_link_libraries(synos-tone PRIVATE synos_audio_client Threads::Threads)
 target_compile_options(synos-tone PRIVATE -Wall -Wextra)
 install(TARGETS synos-tone RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT synos)
+# PipeWire for one user without root, where the system has none (R-AUDIO-24).
+install(PROGRAMS synos-sound-engine DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT synos)
 
 # ── the service ──────────────────────────────────────────────────────────────────────────────
 add_library(synos_audio_core STATIC src/Audio.cpp src/Graph.cpp src/Routes.cpp src/FakeBackend.cpp)
@@ -50,6 +53,15 @@ else()
   target_sources(synos_audio_core PRIVATE src/NoPipewire.cpp)
 endif()
 
+# A machine whose sound server is PulseAudio (R-AUDIO-23).
+if(SYNOS_PULSE_FOUND)
+  target_sources(synos_audio_core PRIVATE src/PulseBackend.cpp)
+  target_link_libraries(synos_audio_core PUBLIC PkgConfig::SYNOS_PULSE)
+else()
+  message(STATUS "synos-audio: libpulse is not here; a machine with PulseAudio cannot be managed")
+  target_sources(synos_audio_core PRIVATE src/NoPulse.cpp)
+endif()
+
 synos_add_service(audio SOURCES src/main.cpp LIBS synos_audio_core)
 synos_add_api_doc_test(synos-audio docs)
 
@@ -63,6 +75,10 @@ foreach(suite core routes stream)
 endforeach()
 add_test(NAME synos_audio_program COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/program.sh $<TARGET_FILE:synos-audio>)
 set_tests_properties(synos_audio_program PROPERTIES TIMEOUT 60)
+if(SYNOS_PULSE_FOUND)
+  add_test(NAME synos_audio_pulse COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/pulse.sh $<TARGET_FILE:synos-audio>)
+  set_tests_properties(synos_audio_pulse PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
+endif()
 if(SYNOS_PIPEWIRE_FOUND)
   add_executable(synos_audio_live_tests tests/liveTests.cpp)
   target_link_libraries(synos_audio_live_tests PRIVATE synos_audio_core)

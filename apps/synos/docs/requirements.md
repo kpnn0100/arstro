@@ -100,8 +100,9 @@ are a file and a symbol, so they survive an edit above them.
   `reason=screen` while a dialog is open, and like everything else `reason=live` in Live mode.
 - **DR-KEYB-1** (R-KEYB-2..5) `Keyboard` (`core/Keyboard.cpp`): `keyLayouts()` is the table of layouts; a row is a string, `^`
   at its start is shift and `<` at its end backspace. `rebuild` places the keys of the layer for the size of the
-  screen, by the page's rule: widths grow to a limit and the row is centred. `height` is 252 dp, or 224 when
+  screen (R-KEYB-11): `unit` is a tenth of the sheet, at most 84 dp, `end` one and a half, and a row is centred. `height` is 252 dp, or 224 when
   the screen is 520 dp high or less. The narrowest key is 41 dp wide, at 480×800.
+  `test_the_rows_line_up` holds it. Other marks are behind a held comma and full stop (`kOthers`).
 - **DR-KEYB-2** (R-KEYB-3, R-KEYB-4) `keyAt` gives the nearest key, the row first; more than one key's height above the sheet
   is no key. `kHoldMs` 400 opens the other letters; the choice is counted in cells of 48 dp from where the
   finger was, mirrored near the right edge. Backspace: 420 ms, then 120 ms × 0.86 each time, down to 32 ms.

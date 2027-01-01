@@ -289,6 +289,11 @@ high (42 on a screen of 520 dp or less) and at most 84 dp wide, on a sheet that 
   mind on the way goes on from where it is. Layers and labels dissolve into each other.
 - **R-KEYB-9** All of it can be driven and asserted without a finger: show, hide, a key by name, a text, a layout; its state,
   layer and layout are model keys, and `keyboard.shown` / `keyboard.hidden` are events.
+- **R-KEYB-11** **It is laid out as any keyboard is.** (Added 2027-01-01; the founder: *"synos keyboard is missing comma and layout is weird fix
+  it"*. AMENDS the accepted page's rows, which filled the sheet each by itself and had `-` and `_` beside the space bar.) Every key that writes
+  has one width, so the rows line up: the second row stands half a key in, and the keys at the ends of the third and fourth take the
+  rest. The **comma stands left of the space bar and the full stop right of it**, on the letters and on both layers of symbols. A web
+  address has `/`, a space bar and `.com` there, because the same field takes words to search for; a mail address has `@` and `.com`.
 - **R-KEYB-10** *(open)* Two fingers at once (typing with overlapping presses) waits on R-GEST-7. Word suggestions, a
   one-handed or split keyboard, key sounds: not asked for.
 

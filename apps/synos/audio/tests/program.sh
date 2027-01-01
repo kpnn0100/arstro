@@ -8,17 +8,20 @@ pid=
 trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null; rm -r "${dir:?}"' EXIT
 export SYNOS_RUNTIME_DIR="$dir/run" XDG_CONFIG_HOME="$dir/home" XDG_STATE_HOME="$dir/state"
 # Whatever goes wrong below, the machine's own PipeWire is out of reach.
-export PIPEWIRE_RUNTIME_DIR="$dir" PIPEWIRE_REMOTE=synos-test-nobody
+export PIPEWIRE_RUNTIME_DIR="$dir" PIPEWIRE_REMOTE=synos-test-nobody PULSE_SERVER="unix:$dir/nobody"
 failed=0
 check() { # <what> <got> <want>
   [ "$2" = "$3" ] || { echo "FAIL $1"; echo "  got  '$2'"; echo "  want '$3'"; failed=1; }
 }
-check bad-backend "$($bin --backend alsa 2>&1; echo $?)" "synos-audio: --backend: 'alsa' is not one of pipewire, fake, none
+check bad-backend "$($bin --backend alsa 2>&1; echo $?)" "synos-audio: --backend: 'alsa' is not one of auto, pipewire, pulseaudio, fake, none
 2"
 check bad-option "$($bin --quiet 2>&1 | head -1)" "synos-audio: unknown option '--quiet'"
 check none "$($bin --backend none --once 'get reason')" 'reason="started with --backend none"'
 check none-answers "$($bin --backend none --once 'link a b' 2>&1)" 'error: there is no sound graph: started with --backend none'
 check no-server "$($bin --once 'get available')" "available=false"
+check auto-takes-pipewire "$($bin --once 'get backend')" "backend=pipewire"
+check auto-takes-pulse "$(unset PIPEWIRE_REMOTE; $bin --once 'get backend')" "backend=pulseaudio"
+check no-pulse "$($bin --backend pulseaudio --once 'get reason')" 'reason="cannot reach PulseAudio: Connection refused; trying every second"'
 check read-only "$($bin --backend fake --read-only --once 'link synth fx' 2>&1)" 'error: synos-audio runs with --read-only'
 check nothing-written "$(ls -A "$dir")" ""
 

@@ -212,13 +212,15 @@ namespace settings
             Row buffer = keyRow(Kind::Choice, a, "audio", "buffer", "quantum", "Buffer",
                                 asked("quantum", s.text("quantum_now")) ? "Asked for " + s.text("quantum") + ". The value at the right is in force."
                                                                         : "Smaller answers faster and needs more processor.", {{"auto", "Auto"}});
-            buffer.value = s.text("quantum_now") + " frames";
+            // PulseAudio says its buffer only while it plays: not known is not 0.
+            const bool known = s.number("quantum_now") > 0;
+            buffer.value = known ? s.text("quantum_now") + " frames" : "\xE2\x80\x94";
             rate.mono = buffer.mono = rate.asks = buffer.asks = true;
             const long total = (long)s.number("xruns"), since = total >= w.xrunMark ? total - w.xrunMark : total;
             const bool counted = s.flag("xruns_measured");
             engine.rows = {rate, buffer,
-                           statRow("engine.stats", {{num(s.number("latency_ms"), 1) + " ms", s.text("latency_from") == "device" ? "output delay" : "output delay, at least"},
-                                                    {num(s.number("round_trip_ms"), 1) + " ms", "in to out"},
+                           statRow("engine.stats", {{known ? num(s.number("latency_ms"), 1) + " ms" : "\xE2\x80\x94", s.text("latency_from") == "device" ? "output delay" : "output delay, at least"},
+                                                    {known ? num(s.number("round_trip_ms"), 1) + " ms" : "\xE2\x80\x94", "in to out"},
                                                     {num(s.number("load_percent"), 0) + " %", "engine load"},
                                                     {counted ? std::to_string(since) : "\xE2\x80\x94", "drop-outs"}})};
             std::string drops = !counted ? "Nobody is counting them now."

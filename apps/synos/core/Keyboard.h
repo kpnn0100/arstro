@@ -25,7 +25,6 @@ namespace shell
         constexpr double kGap = 6.0, kPadX = 8.0, kPadTop = 10.0;
         constexpr double kPadBottom = 26.0, kPadBottomShort = 22.0;
         constexpr double kKeyMax = 84.0, kWideMax = 126.0;
-        constexpr double kWideScreen = 720.0;         // from here on the bottom row has room for more
         constexpr double kRiseMs = 360.0, kLeaveMs = 280.0;
 
         constexpr double kHoldMs = 400.0;             // resting on a letter opens its other letters

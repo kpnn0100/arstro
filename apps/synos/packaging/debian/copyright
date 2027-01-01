@@ -18,3 +18,9 @@ Copyright: The Roboto, DM Sans and JetBrains Mono project authors
 License: OFL-1.1
  The typefaces are compiled into these programs. The full texts are in Roboto-OFL.txt, DMSans-OFL.txt and
  JetBrainsMono-OFL.txt beside this file.
+
+Files: usr/lib/synos/apps/synos.browser/bin/synos-app-browser
+Copyright: The Independent JPEG Group; D. R. Commander and the libjpeg-turbo contributors
+License: IJG and BSD-3-clause
+ libjpeg-turbo is linked into this program. This software is based in part on the work of the Independent JPEG Group.
+ The full text is in /usr/share/doc/libjpeg62-turbo/copyright on a Debian system.

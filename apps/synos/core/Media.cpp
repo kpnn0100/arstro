@@ -64,7 +64,7 @@ namespace shell
         CardText c;
         if (missing(m.audio, "synos-audio", c)) return c;
         c.value = m.audio.output.empty() ? "No output" : m.audio.output;
-        c.detail = kilo(m.audio.rate) + " kHz" + kDot + fmt("%.0f", m.audio.quantum) + " frames" + kDot + fmt("%.1f", m.audio.latencyMs) + " ms";
+        c.detail = kilo(m.audio.rate) + " kHz" + (m.audio.quantum > 0 ? kDot + fmt("%.0f", m.audio.quantum) + " frames" + kDot + fmt("%.1f", m.audio.latencyMs) + " ms" : "");
         c.badge = m.audio.xruns > 0 ? dropoutStatus(m) : "0 drop-outs";
         c.alert = m.audio.xruns > 0;
         return c;
@@ -99,6 +99,7 @@ namespace shell
     std::string audioStatus(const Model &m, bool brief)
     {
         if (!m.audio.running || !m.audio.available || m.audio.rate <= 0) return "";
+        if (m.audio.quantum <= 0) return kilo(m.audio.rate) + "k";
         const std::string s = kilo(m.audio.rate) + "k" + kDot + fmt("%.0f", m.audio.quantum);
         return brief ? s : s + kDot + fmt("%.1f", m.audio.latencyMs) + " ms";
     }

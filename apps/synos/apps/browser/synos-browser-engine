@@ -1,0 +1,60 @@
+#!/bin/sh
+# synos-browser-engine — get and renew the engine of the synos browser (Chromium), for this user and without root.
+#
+#   synos-browser-engine install    get the newest one of Debian's security archive, or do nothing when it is here (also: update)
+#   synos-browser-engine status     which one is here, and when it was last looked for
+#   synos-browser-engine remove     take it away again. Pages, favourites and history stay
+#
+# apt fetches it and checks Debian's signature; nothing of the system's own apt is touched.
+# Where it goes: $XDG_DATA_HOME/synos/browser/engine (about 360 MB).
+set -eu
+die() { echo "synos-browser-engine: $*" >&2; exit 1; }
+home=${XDG_DATA_HOME:-$HOME/.local/share}/synos/browser/engine
+here() { [ -L "$home/current" ] && readlink "$home/current" || true; }
+case ${1:-} in
+  status) v=$(here); [ -n "$v" ] || { echo "none"; exit 1; }
+    echo "version=$v looked=$(date -r "$home/looked" +%F 2> /dev/null || echo never)"; exit 0 ;;
+  remove) [ -d "$home" ] || exit 0; rm -rf -- "$home"; echo "removed"; exit 0 ;;
+  install|update) ;;
+  *) sed -n '2,/^set/{/^#/s/^# \{0,1\}//p}' "$0"; [ "${1:-}" = --help ] || [ "${1:-}" = -h ] && exit 0; exit 2 ;;
+esac
+[ "$(id -u)" != 0 ] || die "run it as the user who uses the browser, not as root"
+. /etc/os-release
+[ "${ID:-}" = debian ] && [ -n "${VERSION_CODENAME:-}" ] || die "this gets Debian's chromium, and this is not Debian. Install the system's chromium package instead"
+key=/usr/share/keyrings/debian-archive-keyring.gpg
+[ -r $key ] || die "$key is not here (package debian-archive-keyring)"
+for t in apt-get apt-cache dpkg-deb flock; do command -v $t > /dev/null || die "$t is not here"; done
+mkdir -p "$home"
+exec 9> "$home/lock"
+flock -n 9 || die "it is being got already"
+work=$home/work
+rm -rf -- "$work"; mkdir -p "$work/lists/partial" "$work/cache/archives/partial" "$work/deb"
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' INT TERM
+arch=$(dpkg --print-architecture)
+echo "deb [arch=$arch signed-by=$key] http://deb.debian.org/debian-security $VERSION_CODENAME-security main" > "$work/list"
+cat > "$work/apt.conf" <<C
+Dir::State::lists "$work/lists";
+Dir::Cache "$work/cache";
+Dir::Etc::sourcelist "$work/list";
+Dir::Etc::sourceparts "-";
+APT::Get::AllowUnauthenticated "false";
+Acquire::AllowInsecureRepositories "false";
+C
+export APT_CONFIG="$work/apt.conf" LC_ALL=C
+apt-get -qq update || die "Debian's archive cannot be reached"
+v=$(apt-cache policy chromium | sed -n 's/^ *Candidate: //p')
+[ -n "$v" ] && [ "$v" != "(none)" ] || die "there is no chromium for $arch in $VERSION_CODENAME"
+if [ "$v" = "$(here)" ]; then touch "$home/looked"; echo "version=$v (the newest)"; exit 0; fi
+echo "getting chromium $v ..."
+(cd "$work/deb" && apt-get -qq download "chromium=$v" "chromium-common=$v") || die "the download failed"
+mkdir "$work/new"
+for d in "$work"/deb/*.deb; do dpkg-deb -x "$d" "$work/new"; done
+"$work/new/usr/lib/chromium/chromium" --version > /dev/null 2>&1 || die "it does not run here: $(ldd "$work/new/usr/lib/chromium/chromium" | grep 'not found' | tr -s '\n\t' ' ')"
+[ ! -e "$home/$v" ] || rm -rf -- "${home:?}/$v"
+mv "$work/new" "$home/$v"
+ln -s "$v" "$work/current" && mv -T "$work/current" "$home/current"
+touch "$home/looked"
+# A browser that is open keeps the files it has open; the older ones go.
+for d in "$home"/*/; do d=${d%/}; case ${d##*/} in current|work|"$v") ;; *) rm -rf -- "$d" ;; esac; done
+echo "version=$v"

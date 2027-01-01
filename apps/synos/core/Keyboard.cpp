@@ -36,12 +36,12 @@ namespace shell
     }
 
     /** The layers every layout shares. ^ here is the key to the other layer of symbols. */
-    static const char *const kSymbols[3] = {"1234567890", "@#$%&-+()", "^*\"':;!?<"};
-    static const char *const kMore[3] = {"~`|^=[]{}\\", "€£₫¥°•/<>", "^«»…×÷§¿<"};
+    static const char *const kSymbols[3] = {"1234567890", "@#$_&-+()/", "^*\"':;!?<"};
+    static const char *const kMore[3] = {"~`|^=[]{}\\", "€£₫¥°•%<>", "^«»…×÷§¿<"};
     static const char *const kNumber[3] = {"123<", "456-", "789."};
     static const char *const kCom = ".com";
     static const std::vector<KeyOthers> kOthers = {
-        {".", {". , ? ! : ;"}}, {"-", {"- _ – —"}}, {kCom, {".com .vn .net .org"}}, {"$", {"$ € £ ₫ ¥"}}, {"\"", {"\" “ ” „"}}, {"'", {"' ‘ ’"}}};
+        {".", {". ? ! / - _ @"}}, {",", {", ; : ' \""}}, {"-", {"- _ – —"}}, {kCom, {".com .vn .net .org"}}, {"$", {"$ € £ ₫ ¥"}}, {"\"", {"\" “ ” „"}}, {"'", {"' ‘ ’"}}};
 
     const char *roleName(KeyRole r)
     {
@@ -152,8 +152,8 @@ namespace shell
             c.most = most;
             return c;
         }
-        Cell letterKey(const std::string &s) { return cell(KeyRole::Char, s, 1.0, keyb::kKeyMax); }
-        Cell wideKey(KeyRole r, const std::string &s) { return cell(r, s, 1.5, keyb::kWideMax); }
+        /** A key of one width: every one is, but the space bar and the ends of a row. */
+        Cell sized(KeyRole r, const std::string &s, double w) { return cell(r, s, w, w); }
     }
 
     void Keyboard::rebuild()
@@ -165,6 +165,10 @@ namespace shell
         const bool number = layer == KeyLayer::Number;
         // On the number pad every key is as wide as the others, so its columns are straight.
         const double pad = std::min(keyb::kWideMax, (mW - 2 * keyb::kPadX - 3 * keyb::kGap) / 4.0);
+        // Everywhere else a key is a tenth of the sheet: a row of nine stands half a key in, and a key at the end of a row
+        // (`end`) takes what seven letters leave, so the rows line up as on any keyboard.
+        const double unit = std::min(keyb::kKeyMax, (mW - 2 * keyb::kPadX - 9 * keyb::kGap) / 10.0);
+        const double end = 1.5 * unit + 0.5 * keyb::kGap;
         mModel.height = keyb::height(mH);
         mModel.keys.clear();
         double y = keyb::kPadTop;
@@ -174,13 +178,12 @@ namespace shell
             const std::vector<std::string> keys = letters(rows[r]);
             for (size_t i = 0; i < keys.size(); ++i)
             {
-                Cell c = letterKey(keys[i]);
+                Cell c = sized(KeyRole::Char, keys[i], number ? pad : unit);
                 // The marks are marks only at the ends of a row: < is also a character to type.
-                if (keys[i] == "<" && i + 1 == keys.size()) c = wideKey(KeyRole::Backspace, "Delete");
+                if (keys[i] == "<" && i + 1 == keys.size()) c = sized(KeyRole::Backspace, "Delete", number ? pad : end);
                 else if (keys[i] == "^" && i == 0)
-                    c = layer == KeyLayer::Letters ? wideKey(KeyRole::Shift, "Shift")
-                        : layer == KeyLayer::Symbols ? wideKey(KeyRole::More, "#+=") : wideKey(KeyRole::Symbols, "123");
-                if (number) c.grow = c.most = pad;
+                    c = layer == KeyLayer::Letters ? sized(KeyRole::Shift, "Shift", end)
+                        : layer == KeyLayer::Symbols ? sized(KeyRole::More, "#+=", end) : sized(KeyRole::Symbols, "123", end);
                 row.push_back(c);
             }
             placeRow(row, mW, y, kh, mModel.keys);
@@ -192,19 +195,18 @@ namespace shell
                      mW, y, kh, mModel.keys);
             return;
         }
-        const bool wide = mW >= keyb::kWideScreen, email = mKind == text::Kind::Email, url = mKind == text::Kind::Url;
-        std::vector<Cell> row = {layer == KeyLayer::Letters ? wideKey(KeyRole::Symbols, "123") : wideKey(KeyRole::Letters, "abc"),
-                                 cell(KeyRole::Layout, mLayout->tag, 1.0, keyb::kKeyMax)};
-        if (email) row.push_back(letterKey("@"));
-        else if (url) row.push_back(letterKey("/"));
-        else if (wide) row.push_back(letterKey("-"));
-        // An address holds no space, so its place goes to what an address does have.
-        if (email || url) row.push_back(cell(KeyRole::Char, kCom, wide ? 5.0 : 3.0, 1e9));
-        else row.push_back(cell(KeyRole::Space, "space", wide ? 5.0 : 4.0, 1e9));
-        if (wide) row.push_back(letterKey(url ? "-" : "_"));
-        row.push_back(letterKey("."));
-        row.push_back(cell(KeyRole::Hide, "", 1.0, keyb::kKeyMax));
-        row.push_back(wideKey(KeyRole::Enter, kEnter[(int)mEnter]));
+        const bool email = mKind == text::Kind::Email, url = mKind == text::Kind::Url;
+        const auto key = [&](const char *c) { return sized(KeyRole::Char, c, unit); };
+        const double space = 3 * unit + 2 * keyb::kGap;  // the letters c to b stand over it
+        std::vector<Cell> row = {layer == KeyLayer::Letters ? sized(KeyRole::Symbols, "123", end) : sized(KeyRole::Letters, "abc", end),
+                                 sized(KeyRole::Layout, mLayout->tag, unit), key(email ? "@" : url ? "/" : ",")};
+        // A mail address holds no space. A web address shares its place: what is typed there may be a search.
+        if (email) row.push_back(sized(KeyRole::Char, kCom, space));
+        else row.push_back(sized(KeyRole::Space, "space", url ? end : space));
+        if (url) row.push_back(sized(KeyRole::Char, kCom, end));
+        row.push_back(key("."));
+        row.push_back(sized(KeyRole::Hide, "", unit));
+        row.push_back(sized(KeyRole::Enter, kEnter[(int)mEnter], end));
         placeRow(row, mW, y, kh, mModel.keys);
     }
 

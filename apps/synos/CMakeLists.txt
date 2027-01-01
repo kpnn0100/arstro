@@ -190,7 +190,7 @@ endif()
 # skipped. Order matters only where one unit links another: svc is first.
 set(SYNOS_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 foreach(unit svc clock control audio video guard net mcp
-             apps/settings apps/patchbay apps/monitor apps/camera apps/files apps/terminal packaging)
+             apps/settings apps/patchbay apps/monitor apps/camera apps/files apps/terminal apps/browser packaging)
   if(EXISTS ${SYNOS_DIR}/${unit}/CMakeLists.txt)
     add_subdirectory(${unit})
   endif()

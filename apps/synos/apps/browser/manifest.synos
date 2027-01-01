@@ -1,0 +1,6 @@
+id = synos.browser
+name = Browser
+version = 1.0.0
+exec = bin/synos-app-browser
+accent = #4F7EF7
+category = system

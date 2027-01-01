@@ -6,7 +6,7 @@
 #   --build-dir   where to build (default /dev/shm/synos-pkg, in memory; needs about 1 GB). Never in the repository.
 #   --out         where to put the two files (default <build-dir>/out)
 #   --skip-tests  do not run the synos tests first
-# Needs: cmake, ninja, pkg-config, python3, dpkg-dev, a C++17 compiler, and the headers of cairo, freetype, SDL3, ALSA, PipeWire.
+# Needs: cmake, ninja, pkg-config, python3, dpkg-dev, a C++17 compiler, and the headers of cairo, freetype, SDL3, ALSA, PipeWire, libjpeg.
 set -eu
 here=$(dirname "$(readlink -f "$0")")
 repo=$(readlink -f "$here/../../..")
@@ -30,7 +30,7 @@ for tool in cmake ninja pkg-config python3 dpkg-deb dpkg-shlibdeps dpkg-architec
   command -v $tool > /dev/null || die "$tool is not here"
 done
 # A package with a part missing must not look like a whole one (R-PKGS-1).
-for lib in cairo:libcairo2-dev freetype2:libfreetype-dev sdl3:libsdl3-dev alsa:libasound2-dev libpipewire-0.3:libpipewire-0.3-dev zlib:zlib1g-dev; do
+for lib in cairo:libcairo2-dev freetype2:libfreetype-dev sdl3:libsdl3-dev alsa:libasound2-dev libpipewire-0.3:libpipewire-0.3-dev zlib:zlib1g-dev libjpeg:libjpeg-dev libpulse:libpulse-dev; do
   pkg-config --exists "${lib%%:*}" || die "${lib%%:*} is not here (package ${lib#*:}; for SDL3 before Debian 13 and Ubuntu 25.04: build it from its source)"
 done
 

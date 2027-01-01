@@ -78,6 +78,17 @@ a reason in the model) and R-SYNOS-10 (one shape). Built on `svc/`. The accepted
 - **R-AUDIO-20** `synos-tone`, built on that library: a test tone; a way to measure the real delay from an
   output to an input through a cable; and an overload, to see that drop-outs are counted.
 
+### A machine with PulseAudio
+
+- **R-AUDIO-23** (added 2027-01-01; the founder: *"fix audio, look like synos cant play audio yet"*. AMENDS R-AUDIO-2's three implementations.) Where PulseAudio is
+  the sound server and PipeWire is not there, synos-audio shall manage PulseAudio: cards, main output and input, volume, mute, profiles,
+  and what plays. What PulseAudio does not have shall be said, not shown as 0: free connections, a rate and a buffer that can be
+  asked for, drop-outs. PipeWire is taken when both are there.
+
+- **R-AUDIO-24** (added 2027-01-01; the founder: *"i just plug evo4 but, can not change sample rate, buffer size or have any input output"*.) On a Debian without
+  PipeWire a person shall get it without root and without a change to the system, and give it back with one command. Programs made for
+  PulseAudio go on working. If it does not show an output, PulseAudio carries the sound again by itself.
+
 ### Proof
 
 - **R-AUDIO-21** Tests run on the fake back end. A test may read the machine's own PipeWire and may never

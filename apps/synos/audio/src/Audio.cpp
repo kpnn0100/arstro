@@ -105,7 +105,7 @@ namespace audio
         svc.setting(boolean("watch_xruns").def(true).help("Follow every block to count drop-outs and load. PipeWire then writes one small record for each block."));
         svc.setting(boolean("routes_auto").def(true).help("Connect remembered routes again when their device or program returns, and at start."));
 
-        svc.field(choice("backend", {"pipewire", "fake", "none"}).help("What carries the sound."), [this] { return mBackend->name(); });
+        svc.field(choice("backend", {"pipewire", "pulseaudio", "fake", "none"}).help("What carries the sound."), [this] { return mBackend->name(); });
         svc.field(boolean("available").help("A sound graph is there and has been listed."), [this] { return mSeen.available; });
         svc.field(text("reason").optional().help("Why it is not available."), [this] { return mSeen.available ? std::string() : mSeen.reason; });
         svc.field(text("notice").optional().help("What is missing although the graph is there."), [this] { return notice(); });
@@ -462,9 +462,11 @@ namespace audio
         std::vector<std::string> n;
         bool hardware = !mSeen.devices.empty();
         for (const auto &x : mSeen.nodes) hardware = hardware || startsWith(x.second.mediaClass, "Audio/");
-        if (!hardware) n.push_back("PipeWire has no sound card or sink; another sound server may hold the card, or the session manager has sound switched off");
+        const bool pulse = std::string(mBackend->name()) == "pulseaudio";
+        if (!hardware) n.push_back((pulse ? std::string("PulseAudio") : std::string("PipeWire")) + " has no sound card or sink; another sound server may hold the card, or the session manager has sound switched off");
         if (!mSeen.hasDefaults) n.push_back("nobody keeps a main output and input; that is the work of a session manager such as wireplumber");
-        if (!mSeen.countsXruns) n.push_back("PipeWire offers no profiler, so drop-outs are not counted");
+        if (pulse) n.push_back("PulseAudio carries the sound: it chooses the rate and the buffer by itself and counts no drop-outs");
+        else if (!mSeen.countsXruns) n.push_back("PipeWire offers no profiler, so drop-outs are not counted");
         return joined(n, ". ");
     }
 

@@ -1,0 +1,167 @@
+#!/bin/sh
+# synos-sound-engine — PipeWire for this user and without root, on a Debian that has only PulseAudio (R-AUDIO-24).
+#
+#   synos-sound-engine install    get Debian's PipeWire, or do nothing when it is here, and let it carry the sound in PulseAudio's place
+#   synos-sound-engine status     which one is here, and what carries the sound
+#   synos-sound-engine remove     give the sound back to PulseAudio
+#
+# Programs made for PulseAudio go on working: PipeWire answers on its socket. apt fetches the packages and checks
+# Debian's signature; nothing of the system is touched. Where it goes: $XDG_DATA_HOME/synos/sound (about 15 MB).
+set -eu
+die() { echo "synos-sound-engine: $*" >&2; exit 1; }
+home=${XDG_DATA_HOME:-$HOME/.local/share}/synos/sound
+conf=${XDG_CONFIG_HOME:-$HOME/.config}
+units=$conf/systemd/user
+ours="pipewire.socket pipewire.service wireplumber.service pipewire-pulse.socket pipewire-pulse.service"
+mark="# written by synos-sound-engine"
+here() { [ -L "$home/current" ] && readlink "$home/current" || true; }
+back() {  # the sound goes to PulseAudio again
+  for u in pipewire-pulse.socket pipewire-pulse.service wireplumber.service pipewire.socket pipewire.service; do
+    systemctl --user disable --now $u > /dev/null 2>&1 || true
+  done
+  for u in $ours synos-audio.service.d/sound-engine.conf; do
+    if grep -qs "^$mark" "$units/$u"; then rm -f -- "$units/$u"; fi
+  done
+  rmdir "$units/synos-audio.service.d" 2> /dev/null || true
+  systemctl --user unmask pulseaudio.service pulseaudio.socket > /dev/null 2>&1 || true
+  systemctl --user daemon-reload
+  systemctl --user start pulseaudio.socket pulseaudio.service || true
+  systemctl --user try-restart synos-audio.service || true
+}
+case ${1:-} in
+  status) v=$(here); [ -n "$v" ] || { echo "none"; exit 1; }
+    echo "version=$v carries=$(systemctl --user is-active pipewire.service || true)"; exit 0 ;;
+  remove) back; [ ! -d "$home" ] || rm -rf -- "$home"; echo "removed; PulseAudio carries the sound"; exit 0 ;;
+  install) ;;
+  *) sed -n '2,/^set/{/^#/s/^# \{0,1\}//p}' "$0"; [ "${1:-}" = --help ] || [ "${1:-}" = -h ] && exit 0; exit 2 ;;
+esac
+[ "$(id -u)" != 0 ] || die "run it as the user who hears it, not as root"
+[ ! -x /usr/bin/pipewire ] || die "the system has PipeWire already"
+. /etc/os-release
+[ "${ID:-}" = debian ] && [ -n "${VERSION_CODENAME:-}" ] || die "this gets Debian's PipeWire, and this is not Debian. Install the system's pipewire, pipewire-pulse and wireplumber"
+key=/usr/share/keyrings/debian-archive-keyring.gpg
+[ -r $key ] || die "$key is not here (package debian-archive-keyring)"
+for t in apt-get apt-cache dpkg-deb flock systemctl; do command -v $t > /dev/null || die "$t is not here"; done
+for u in $ours; do [ ! -e "$units/$u" ] || grep -qs "^$mark" "$units/$u" || die "$units/$u is somebody else's"; done
+mkdir -p "$home"
+exec 9> "$home/lock"
+flock -n 9 || die "it is being got already"
+work=$home/work
+rm -rf -- "$work"; mkdir -p "$work/lists/partial" "$work/cache/archives/partial" "$work/deb" "$work/new"
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' INT TERM
+arch=$(dpkg --print-architecture)
+{ echo "deb [arch=$arch signed-by=$key] http://deb.debian.org/debian $VERSION_CODENAME main"
+  echo "deb [arch=$arch signed-by=$key] http://deb.debian.org/debian-security $VERSION_CODENAME-security main"; } > "$work/list"
+cat > "$work/apt.conf" <<C
+Dir::State::lists "$work/lists";
+Dir::Cache "$work/cache";
+Dir::Etc::sourcelist "$work/list";
+Dir::Etc::sourceparts "-";
+APT::Get::AllowUnauthenticated "false";
+Acquire::AllowInsecureRepositories "false";
+C
+export LC_ALL=C
+apt() { APT_CONFIG="$work/apt.conf" "$@"; }
+apt apt-get -qq update || die "Debian's archive cannot be reached"
+v=$(apt apt-cache policy pipewire | sed -n 's/^ *Candidate: //p')
+[ -n "$v" ] && [ "$v" != "(none)" ] || die "there is no pipewire for $arch in $VERSION_CODENAME"
+if [ "$v" != "$(here)" ]; then
+  echo "getting pipewire $v ..."
+  # Our own copy of what the system may have in another version, and what those need that is not here.
+  more=$(apt apt-get -s --no-install-recommends install pipewire pipewire-pulse wireplumber libspa-0.2-bluetooth | awk '/^Inst/{print $2}')
+  all=$(printf '%s\n' $more pipewire pipewire-bin pipewire-pulse wireplumber libspa-0.2-modules libspa-0.2-bluetooth libpipewire-0.3-0 libpipewire-0.3-modules | sort -u)
+  (cd "$work/deb" && apt apt-get -qq download $all) || die "the download failed"
+  for d in "$work"/deb/*.deb; do dpkg-deb -x "$d" "$work/new"; done
+  [ ! -e "$home/$v" ] || rm -rf -- "${home:?}/$v"
+  mv "$work/new" "$home/$v"
+  ln -s "$v" "$work/current" && mv -T "$work/current" "$home/current"
+fi
+at=$home/current/usr
+lib=$at/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH 2> /dev/null || basename "$(dirname "$home"/current/usr/lib/*/pipewire-0.3)")
+# The same places PulseAudio answered at here, so that nobody has to be told.
+extra=$(pactl list modules 2> /dev/null | sed -n 's/^.*Argument:.*socket=\(\/[^ ]*\).*/ "unix:\1"/p' | head -1)
+mkdir -p "$at/share/pipewire/pipewire-pulse.conf.d"
+if [ -n "$extra" ]; then echo "pulse.properties = { server.address = [ \"unix:native\"$extra ] }" > "$at/share/pipewire/pipewire-pulse.conf.d/synos.conf"; fi
+env="Environment=LD_LIBRARY_PATH=$lib PIPEWIRE_MODULE_DIR=$lib/pipewire-0.3 SPA_PLUGIN_DIR=$lib/spa-0.2 PIPEWIRE_CONFIG_DIR=$at/share/pipewire
+Environment=SPA_DATA_DIR=$at/share/spa-0.2 WIREPLUMBER_MODULE_DIR=$lib/wireplumber-0.4 WIREPLUMBER_DATA_DIR=$at/share/wireplumber WIREPLUMBER_CONFIG_DIR=$at/share/wireplumber
+Environment=ACP_PATHS_DIR=$at/share/alsa-card-profile/mixer/paths ACP_PROFILES_DIR=$at/share/alsa-card-profile/mixer/profile-sets"
+mkdir -p "$units/synos-audio.service.d"
+unit() { { echo "$mark"; cat; } > "$units/$1"; }
+unit pipewire.socket <<C
+[Unit]
+Description=PipeWire (of synos)
+[Socket]
+ListenStream=%t/pipewire-0
+Priority=6
+[Install]
+WantedBy=sockets.target
+C
+unit pipewire.service <<C
+[Unit]
+Description=PipeWire: the sound of this session (of synos)
+Requires=pipewire.socket
+[Service]
+$env
+ExecStart=$at/bin/pipewire
+Restart=on-failure
+Slice=session.slice
+[Install]
+Also=pipewire.socket
+WantedBy=default.target
+C
+unit wireplumber.service <<C
+[Unit]
+Description=WirePlumber: who is heard where (of synos)
+BindsTo=pipewire.service
+After=pipewire.service
+[Service]
+$env
+ExecStart=$at/bin/wireplumber
+Restart=on-failure
+Slice=session.slice
+[Install]
+WantedBy=pipewire.service
+C
+unit pipewire-pulse.socket <<C
+[Unit]
+Description=PipeWire in PulseAudio's place (of synos)
+Conflicts=pulseaudio.socket
+[Socket]
+ListenStream=%t/pulse/native
+Priority=6
+[Install]
+WantedBy=sockets.target
+C
+unit pipewire-pulse.service <<C
+[Unit]
+Description=PipeWire in PulseAudio's place (of synos)
+Requires=pipewire-pulse.socket
+Wants=wireplumber.service
+After=pipewire.service wireplumber.service
+Conflicts=pulseaudio.service
+[Service]
+$env
+ExecStart=$at/bin/pipewire-pulse
+Restart=on-failure
+Slice=session.slice
+[Install]
+Also=pipewire-pulse.socket
+WantedBy=default.target
+C
+unit synos-audio.service.d/sound-engine.conf <<C
+[Service]
+$env
+C
+was=$(pactl get-default-sink 2> /dev/null || true)
+systemctl --user daemon-reload
+systemctl --user mask --now pulseaudio.socket pulseaudio.service > /dev/null 2>&1 || true
+systemctl --user enable pipewire.socket pipewire.service wireplumber.service pipewire-pulse.socket pipewire-pulse.service > /dev/null 2>&1
+systemctl --user restart pipewire.socket pipewire-pulse.socket pipewire.service wireplumber.service pipewire-pulse.service || true
+n=0
+while ! pactl list short sinks 2> /dev/null | grep -q . && [ $n -lt 50 ]; do sleep 0.2; n=$((n + 1)); done
+if [ $n -ge 50 ]; then back; die "PipeWire shows no output within ten seconds; PulseAudio carries the sound again"; fi
+[ -z "$was" ] || pactl set-default-sink "$was" 2> /dev/null || true
+systemctl --user try-restart synos-audio.service || true
+for d in "$home"/*/; do d=${d%/}; case ${d##*/} in current|work|"$v") ;; *) rm -rf -- "$d" ;; esac; done
+echo "version=$v"
